@@ -20,14 +20,19 @@ import org.json.JSONObject;
 import java.util.List;
 
 /**
- * 锁屏答题界面（改造版）：
- * - 展示一道题（语文/数学/英语，按年级/教材/进度抽取），4 个选项。
- * - 一轮 requiredCount 道题；任一道答错 → 展示参考答案与解析 → 重新开始本轮。
- * - 一轮全对 → 解锁并进入 interval 分钟自由观看，到点再次锁屏。
- * - 家长 PIN 解锁 → 切换到家长模式（不再弹题）。
+ * 答题界面，两种模式共用一套布局：
+ * 1. 锁屏模式（默认）：本轮全对 → 解锁并进入自由观看；「家长解锁」输入 PIN 临时放行。
+ * 2. 主动答题模式（EXTRA_PRACTICE=true，设置页「主动答题」进入）：
+ *    不计入锁屏解锁；答题期间暂停自由观看计时，底部按钮变为「退出答题」（无需 PIN），
+ *    退出/去后台后计时继续。
  * - 按 HOME/BACK 无法绕过；断电重启仍锁（由 PrefManager + BootReceiver 保证）。
  */
 public class LockScreenActivity extends AppCompatActivity {
+
+    /** 主动答题模式标记：从设置页进入时带上，true 表示不参与锁屏解锁。 */
+    public static final String EXTRA_PRACTICE = "com.kidslock.app.EXTRA_PRACTICE";
+
+    private boolean practiceMode;
 
     private PrefManager pref;
     private QuestionBank bank;
@@ -44,10 +49,12 @@ public class LockScreenActivity extends AppCompatActivity {
 
     // Views
     private View layoutMain;
+    private TextView tvLockTitle;
     private TextView tvSubject;
     private TextView tvStem;
     private TextView tvProgress;
     private TextView tvFeedback;
+    private Button btnParentUnlock;
     private Button[] optionButtons;
 
     // PIN
@@ -65,6 +72,7 @@ public class LockScreenActivity extends AppCompatActivity {
         pref = new PrefManager(this);
         bank = QuestionBank.loadFromAssets(this);
         requiredCount = pref.getUnlockCount();
+        practiceMode = getIntent().getBooleanExtra(EXTRA_PRACTICE, false);
 
         getWindow().addFlags(
                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
@@ -75,11 +83,13 @@ public class LockScreenActivity extends AppCompatActivity {
         hideSystemUI();
 
         initViews();
+        applyPracticeUi();
         loadRound();
     }
 
     private void initViews() {
         layoutMain = findViewById(R.id.layoutMain);
+        tvLockTitle = findViewById(R.id.tvLockTitle);
         tvSubject = findViewById(R.id.tvSubject);
         tvStem = findViewById(R.id.tvStem);
         tvProgress = findViewById(R.id.tvProgress);
@@ -96,7 +106,7 @@ public class LockScreenActivity extends AppCompatActivity {
             optionButtons[i].setOnClickListener(v -> onOptionSelected(idx));
         }
 
-        findViewById(R.id.btnParentUnlock).setOnClickListener(v -> showPinPad());
+        btnParentUnlock = findViewById(R.id.btnParentUnlock);
 
         // PIN 界面
         layoutPin = findViewById(R.id.layoutPin);
@@ -121,6 +131,33 @@ public class LockScreenActivity extends AppCompatActivity {
             pinInput.setLength(0);
             updatePinDisplay();
         });
+    }
+
+    /** 按模式刷新界面：锁屏模式显示「家长解锁」，主动答题模式显示「退出答题」。 */
+    private void applyPracticeUi() {
+        if (practiceMode) {
+            tvLockTitle.setText("主动答题");
+            btnParentUnlock.setText("退出答题");
+            btnParentUnlock.setOnClickListener(v -> exitPractice());
+        } else {
+            tvLockTitle.setText(R.string.screen_locked);
+            btnParentUnlock.setText(R.string.parent_unlock);
+            btnParentUnlock.setOnClickListener(v -> showPinPad());
+        }
+    }
+
+    // ==================== 主动答题：计时暂停/恢复 ====================
+
+    /** 答题界面在前台 → 冻结锁屏倒计时。 */
+    private void pauseTimerForPractice() {
+        if (!practiceMode) return;
+        pref.pauseTimer();
+    }
+
+    /** 离开答题界面（退出 / 返回桌面 / 答完）→ 恢复倒计时。 */
+    private void resumeTimerForPractice() {
+        if (!practiceMode) return;
+        pref.resumeTimer();
     }
 
     // ==================== 出题 ====================
@@ -205,7 +242,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
             roundIndex++;
             if (roundIndex >= round.size()) {
-                handler.postDelayed(this::unlockChild, 700); // 本轮全对 → 解锁
+                handler.postDelayed(this::onRoundComplete, 700); // 本轮全对
             } else {
                 handler.postDelayed(this::loadCurrent, 900);
             }
@@ -233,7 +270,8 @@ public class LockScreenActivity extends AppCompatActivity {
 
     private void updateProgress() {
         int total = round != null ? round.size() : requiredCount;
-        tvProgress.setText("第 " + (roundIndex + 1) + "/" + total + " 题 · 本轮全部答对即可解锁");
+        tvProgress.setText("第 " + (roundIndex + 1) + "/" + total + " 题 · "
+                + (practiceMode ? "全部答对即可结束" : "本轮全部答对即可解锁"));
     }
 
     /** 记录一次答题结果，用于本轮结束后回传后台。 */
@@ -258,6 +296,22 @@ public class LockScreenActivity extends AppCompatActivity {
         pref.startTimer(pref.getIntervalMinutes()); // 启动自由窗口计时
         LockService.requestFreeWindow(this);        // 隐藏悬浮窗，继续守护（到点再锁）
         finishAffinity();
+    }
+
+    /** 本轮全对：锁屏模式走解锁；主动答题模式直接退出。 */
+    private void onRoundComplete() {
+        if (practiceMode) {
+            exitPractice();
+        } else {
+            unlockChild();
+        }
+    }
+
+    /** 主动答题：退出答题（无需 PIN）；onPause 会恢复计时。 */
+    private void exitPractice() {
+        submitIfOnline();
+        Toast.makeText(this, "退出答题，计时继续", Toast.LENGTH_SHORT).show();
+        finish();
     }
 
     /** 在线模式：把本轮答题结果回传后台更新掌握度（后台线程，静默失败）。 */
@@ -340,7 +394,24 @@ public class LockScreenActivity extends AppCompatActivity {
     };
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        boolean nowPractice = intent.getBooleanExtra(EXTRA_PRACTICE, false);
+        if (nowPractice != practiceMode) {
+            practiceMode = nowPractice;
+            applyPracticeUi();
+            loadRound();
+        }
+    }
+
+    @Override
     public void onBackPressed() {
+        if (practiceMode) {
+            // 主动答题：返回键等同于「退出答题」
+            exitPractice();
+            return;
+        }
         if (layoutPin.getVisibility() == View.VISIBLE) {
             layoutPin.setVisibility(View.GONE);
             layoutMain.setVisibility(View.VISIBLE);
@@ -353,7 +424,10 @@ public class LockScreenActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (pref.isLocked()) {
+        if (practiceMode) {
+            // 离开答题界面（退出/返回桌面/答完）→ 计时继续
+            resumeTimerForPractice();
+        } else if (pref.isLocked()) {
             handler.postDelayed(reLockRunnable, RELOCK_DELAY_MS);
         }
     }
@@ -362,6 +436,8 @@ public class LockScreenActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         handler.removeCallbacks(reLockRunnable);
+        // 主动答题期间暂停锁屏倒计时
+        pauseTimerForPractice();
         hideSystemUI();
     }
 

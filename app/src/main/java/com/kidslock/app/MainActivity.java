@@ -33,7 +33,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvStatus, tvRemaining, tvMode, tvGrade, tvSubjects, tvInterval, tvUnlockCount;
     private TextView tvOnline;
     private Button btnModeToggle, btnGradeDown, btnGradeUp;
-    private Button btnEnableChild, btnEnableParent;
+    private Button btnEnableChild, btnEnableParent, btnPracticeQuiz;
     private Button btnConfigOnline, btnToggleOnline;
 
     private final Runnable updateRunnable = new Runnable() {
@@ -68,6 +68,12 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        // 兜底：主动答题正常退出会在 onPause 恢复计时；若进程重启等原因残留暂停状态，
+        // 回到设置页时补一次恢复，避免计时永久冻结。
+        if (pref.isChildMode() && pref.isTimerPaused() && !pref.isLocked()) {
+            pref.resumeTimer();
+            startLockService();
+        }
         handler.post(updateRunnable);
     }
 
@@ -90,6 +96,7 @@ public class MainActivity extends AppCompatActivity {
         btnGradeUp = findViewById(R.id.btnGradeUp);
         btnEnableChild = findViewById(R.id.btnEnableChild);
         btnEnableParent = findViewById(R.id.btnEnableParent);
+        btnPracticeQuiz = findViewById(R.id.btnPracticeQuiz);
         tvOnline = findViewById(R.id.tvOnline);
         btnConfigOnline = findViewById(R.id.btnConfigOnline);
         btnToggleOnline = findViewById(R.id.btnToggleOnline);
@@ -101,9 +108,12 @@ public class MainActivity extends AppCompatActivity {
             if (pref.isChildMode()) {
                 verifyParentPin("切换到家长模式（需验证PIN）", this::enterParentMode);
             } else {
+                // 家长模式 → 孩子模式：不需要 PIN，立即开始自由观看计时
                 pref.setMode(PrefManager.MODE_CHILD);
+                pref.startTimer(pref.getIntervalMinutes());
+                startLockService();
                 updateStatus();
-                toast("已切换到孩子模式，配置变为只读");
+                toast("已切换到孩子模式，" + pref.getIntervalMinutes() + " 分钟后答题锁屏");
             }
         });
 
@@ -172,6 +182,13 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btnSetPin).setOnClickListener(v -> {
             if (!requireParentMode()) return;
             showPinDialog();
+        });
+
+        // 主动答题：进入答题界面，答题期间暂停锁屏计时，退出后继续
+        btnPracticeQuiz.setOnClickListener(v -> {
+            Intent practiceIntent = new Intent(this, LockScreenActivity.class);
+            practiceIntent.putExtra(LockScreenActivity.EXTRA_PRACTICE, true);
+            startActivity(practiceIntent);
         });
 
         // 开启孩子模式（立即锁屏）

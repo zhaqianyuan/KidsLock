@@ -285,6 +285,19 @@
             android:layout_marginBottom="@dimen/spacing_small" />
 
         <Button
+            android:id="@+id/btnPracticeQuiz"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="300dp"
+            android:text="主动答题（暂停计时）"
+            android:textSize="@dimen/text_button"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
+
+        <Button
             android:id="@+id/btnEnableChild"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/btn_height"
@@ -313,7 +326,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="默认PIN码：1234，请尽快修改\n孩子模式 → 家长模式：需验证PIN；家长模式 → 孩子模式：无需PIN\n只有家长模式可修改配置（孩子模式下年级/间隔/题数/在线题库/PIN 均只读）"
+            android:text="默认PIN码：1234，请尽快修改\n孩子模式 → 家长模式：需验证PIN；家长模式 → 孩子模式：无需PIN，立即开始计时\n只有家长模式可修改配置（孩子模式下配置只读）\n「主动答题」答题期间暂停计时，退出后计时继续"
             android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_body"
             android:gravity="center"
