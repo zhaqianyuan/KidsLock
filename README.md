@@ -87,14 +87,26 @@ kidslock/
 
 ## 编译方法
 
-- **自动**：推送到 GitHub 即由 Actions 用 AGP 8.2 + Gradle 8.4 + JDK 17 构建（debug 密钥签名，可 sideload）。产物为 `app-universal-debug.apk`（开启了 ABI splits + universalApk）。
+- **自动**：推送到 GitHub 即由 Actions 用 AGP 8.2 + Gradle 8.4 + JDK 17 构建。已配置签名密钥时产出**正式签名**的 `app-universal-release.apk`；未配置时回退 debug 包 `app-universal-debug.apk`。
 - **本地**：需 JDK 17 与 Android SDK（platforms;android-34、build-tools;34.0.0）。
   ```bash
   export JAVA_HOME=<JDK17路径>
   export ANDROID_HOME=<SDK路径>
   ./gradle-dist/bin/gradle assembleDebug   # 或自备 wrapper: ./gradlew assembleDebug
   ```
-- **正式签名发布**：配自有 keystore 走 `assembleRelease`，产物 `app-universal-release.apk`。
+- **正式签名发布**：CI Secrets 已配置（`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`），tag 发版自动走 `assembleRelease`。
+
+## 发版（版本号按 tag 自动生成）
+
+在 GitHub 上新建 Release（或推送 tag）即可，tag 形如 `v1.2.3`：
+
+- `versionName` = tag 去掉前缀 `v` → `1.2.3`
+- `versionCode` = `major*10000 + minor*100 + patch` → `v1.2.3` 得 `10203`
+- CI 自动构建签名 APK 并附到 Release 资源
+
+非 tag 构建（push main / 手动 Run workflow）固定使用默认版本 `1.0.0`（versionCode `10000`）。
+
+> 提示：minor / patch 建议保持在 0–99，避免 versionCode 与更高版本冲突；电视上已装更高版本号正式包时，装 dev 包需先卸载。
 
 ## 注意事项
 
