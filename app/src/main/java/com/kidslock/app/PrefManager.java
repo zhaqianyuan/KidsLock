@@ -46,6 +46,8 @@ public class PrefManager {
     private static final String KEY_ONLINE = "online_enabled";
     private static final String KEY_SERVER_URL = "server_url";
     private static final String KEY_CHILD_ID = "child_id";
+    private static final String KEY_WRONG_ADVANCE = "wrong_advance";
+    private static final String KEY_WRONG_DELAY_SEC = "wrong_delay_sec";
     /** 出题范围：{"subjects":["语文",...],"editions":{"语文":"人教版","英语":""}}；"" = 任意版本 */
     private static final String KEY_SUBJECT_SCOPE = "subject_scope";
 
@@ -53,6 +55,7 @@ public class PrefManager {
     private static final boolean DEFAULT_AUTO_START = true;
     private static final int DEFAULT_INTERVAL_MIN = 10;
     private static final int DEFAULT_UNLOCK_COUNT = 3;
+    private static final int DEFAULT_WRONG_DELAY_SEC = 3;
     private static final String DEFAULT_PARENT_PIN = "1234";
     private static final int DEFAULT_GRADE = 5;
     private static final String DEFAULT_EDITION = "人教版";
@@ -238,6 +241,34 @@ public class PrefManager {
 
     public void setUnlockCount(int count) {
         prefs.edit().putInt(KEY_UNLOCK_COUNT, count).apply();
+    }
+
+    // --- 答错后跳转方式（延时自动 / 任意操作）---
+    public static final String WRONG_ADVANCE_DELAY = "delay";
+    public static final String WRONG_ADVANCE_MANUAL = "manual";
+
+    public String getWrongAdvanceMode() {
+        return prefs.getString(KEY_WRONG_ADVANCE, WRONG_ADVANCE_DELAY);
+    }
+
+    public void setWrongAdvanceMode(String mode) {
+        prefs.edit().putString(KEY_WRONG_ADVANCE,
+                WRONG_ADVANCE_MANUAL.equals(mode) ? WRONG_ADVANCE_MANUAL : WRONG_ADVANCE_DELAY).apply();
+    }
+
+    /** true = 显示延时后自动下一题；false = 任意操作才下一题。 */
+    public boolean isWrongAdvanceDelay() {
+        return WRONG_ADVANCE_DELAY.equals(getWrongAdvanceMode());
+    }
+
+    /** 答错后延时秒数（1~60，默认 3）。 */
+    public int getWrongDelaySeconds() {
+        int v = prefs.getInt(KEY_WRONG_DELAY_SEC, DEFAULT_WRONG_DELAY_SEC);
+        return Math.min(60, Math.max(1, v));
+    }
+
+    public void setWrongDelaySeconds(int seconds) {
+        prefs.edit().putInt(KEY_WRONG_DELAY_SEC, Math.min(60, Math.max(1, seconds))).apply();
     }
 
     // --- Lock State ---

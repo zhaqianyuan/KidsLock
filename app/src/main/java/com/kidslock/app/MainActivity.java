@@ -36,6 +36,8 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout layoutSubjectScope;
     private Button btnModeToggle, btnGradeDown, btnGradeUp;
     private Button btnEnableChild, btnEnableParent, btnPracticeQuiz;
+    private Button btnAdvanceDelay, btnAdvanceManual, btnDelayMinus, btnDelayPlus;
+    private TextView tvDelaySeconds;
     private Button btnConfigOnline, btnToggleOnline;
 
     private final Runnable updateRunnable = new Runnable() {
@@ -104,6 +106,11 @@ public class MainActivity extends AppCompatActivity {
         tvOnline = findViewById(R.id.tvOnline);
         btnConfigOnline = findViewById(R.id.btnConfigOnline);
         btnToggleOnline = findViewById(R.id.btnToggleOnline);
+        btnAdvanceDelay = findViewById(R.id.btnAdvanceDelay);
+        btnAdvanceManual = findViewById(R.id.btnAdvanceManual);
+        btnDelayMinus = findViewById(R.id.btnDelayMinus);
+        btnDelayPlus = findViewById(R.id.btnDelayPlus);
+        tvDelaySeconds = findViewById(R.id.tvDelaySeconds);
     }
 
     private void setupListeners() {
@@ -161,6 +168,28 @@ public class MainActivity extends AppCompatActivity {
                 toast("解锁题数设为 " + count + " 题");
             });
         }
+
+        // 答错后跳转方式：延时自动 / 任意操作，秒数用 ± 按钮调整
+        btnAdvanceDelay.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            pref.setWrongAdvanceMode(PrefManager.WRONG_ADVANCE_DELAY);
+            updateStatus();
+        });
+        btnAdvanceManual.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            pref.setWrongAdvanceMode(PrefManager.WRONG_ADVANCE_MANUAL);
+            updateStatus();
+        });
+        btnDelayMinus.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            pref.setWrongDelaySeconds(pref.getWrongDelaySeconds() - 1);
+            updateStatus();
+        });
+        btnDelayPlus.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            pref.setWrongDelaySeconds(pref.getWrongDelaySeconds() + 1);
+            updateStatus();
+        });
 
         // 在线题库（NAS 后台）：仅家长模式可改
         btnConfigOnline.setOnClickListener(v -> {
@@ -392,6 +421,7 @@ public class MainActivity extends AppCompatActivity {
         // 间隔 / 题数
         tvInterval.setText("出题间隔（自由观看）：" + pref.getIntervalMinutes() + " 分钟");
         tvUnlockCount.setText("解锁题数：" + pref.getUnlockCount() + " 道连续答对");
+        updateWrongAdvanceUi(!child);
 
         // 状态
         if (pref.isLocked()) {
@@ -423,6 +453,21 @@ public class MainActivity extends AppCompatActivity {
                 tvOnline.setText("在线题库：关闭（使用内置题库）");
             }
         }
+    }
+
+    /** 答错后跳转方式 UI：家长模式可改；手动跳转时秒数不可调。 */
+    private void updateWrongAdvanceUi(boolean editable) {
+        boolean delay = pref.isWrongAdvanceDelay();
+        btnAdvanceDelay.setText((delay ? "✓ " : "○ ") + "延时跳转");
+        btnAdvanceManual.setText((!delay ? "✓ " : "○ ") + "任意操作跳转");
+        btnAdvanceDelay.setAlpha(delay ? 1f : 0.45f);
+        btnAdvanceManual.setAlpha(delay ? 0.45f : 1f);
+        btnAdvanceDelay.setEnabled(editable);
+        btnAdvanceManual.setEnabled(editable);
+        tvDelaySeconds.setText("延时 " + pref.getWrongDelaySeconds() + " 秒");
+        tvDelaySeconds.setAlpha(delay ? 1f : 0.4f);
+        btnDelayMinus.setEnabled(editable && delay);
+        btnDelayPlus.setEnabled(editable && delay);
     }
 
     // ==================== 出题范围（学科多选 + 每学科版本） ====================
