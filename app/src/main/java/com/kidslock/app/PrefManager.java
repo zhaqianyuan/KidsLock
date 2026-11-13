@@ -76,6 +76,10 @@ public class PrefManager {
         return MODE_CHILD.equals(getMode());
     }
 
+    public boolean isParentMode() {
+        return MODE_PARENT.equals(getMode());
+    }
+
     // --- Grade / Edition ---
     public int getGrade() {
         return prefs.getInt(KEY_GRADE, DEFAULT_GRADE);

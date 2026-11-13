@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -95,17 +96,28 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupListeners() {
-        // 模式切换
+        // 模式切换：孩子 → 家长 必须验证 PIN；家长 → 孩子 不需要 PIN
         btnModeToggle.setOnClickListener(v -> {
-            String next = pref.isChildMode() ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD;
-            pref.setMode(next);
-            updateStatus();
-            toast(next.equals(PrefManager.MODE_CHILD) ? "已切换到孩子模式" : "已切换到家长模式");
+            if (pref.isChildMode()) {
+                verifyParentPin("切换到家长模式（需验证PIN）", this::enterParentMode);
+            } else {
+                pref.setMode(PrefManager.MODE_CHILD);
+                updateStatus();
+                toast("已切换到孩子模式，配置变为只读");
+            }
         });
 
-        // 年级调整（1~9）
-        btnGradeDown.setOnClickListener(v -> { pref.setGrade(Math.max(1, pref.getGrade() - 1)); updateStatus(); });
-        btnGradeUp.setOnClickListener(v -> { pref.setGrade(Math.min(9, pref.getGrade() + 1)); updateStatus(); });
+        // 年级调整（1~9）：仅家长模式可改
+        btnGradeDown.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            pref.setGrade(Math.max(1, pref.getGrade() - 1));
+            updateStatus();
+        });
+        btnGradeUp.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            pref.setGrade(Math.min(9, pref.getGrade() + 1));
+            updateStatus();
+        });
 
         // 出题间隔
         int[] intButtons = {R.id.btnInt10, R.id.btnInt15, R.id.btnInt30, R.id.btnInt45,
@@ -114,6 +126,7 @@ public class MainActivity extends AppCompatActivity {
         for (int i = 0; i < intButtons.length; i++) {
             final int mins = intValues[i];
             findViewById(intButtons[i]).setOnClickListener(v -> {
+                if (!requireParentMode()) return;
                 pref.setIntervalMinutes(mins);
                 updateStatus();
                 toast("出题间隔设为 " + mins + " 分钟");
@@ -126,15 +139,20 @@ public class MainActivity extends AppCompatActivity {
         for (int i = 0; i < countButtons.length; i++) {
             final int count = countValues[i];
             findViewById(countButtons[i]).setOnClickListener(v -> {
+                if (!requireParentMode()) return;
                 pref.setUnlockCount(count);
                 updateStatus();
                 toast("解锁题数设为 " + count + " 题");
             });
         }
 
-        // 在线题库（NAS 后台）
-        btnConfigOnline.setOnClickListener(v -> showServerDialog());
+        // 在线题库（NAS 后台）：仅家长模式可改
+        btnConfigOnline.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            showServerDialog();
+        });
         btnToggleOnline.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
             if (pref.isOnline()) {
                 pref.setOnline(false);
                 toast("已关闭联网拉题，改用内置题库");
@@ -150,8 +168,11 @@ public class MainActivity extends AppCompatActivity {
             updateStatus();
         });
 
-        // PIN
-        findViewById(R.id.btnSetPin).setOnClickListener(v -> showPinDialog());
+        // PIN（仅家长模式可改）
+        findViewById(R.id.btnSetPin).setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            showPinDialog();
+        });
 
         // 开启孩子模式（立即锁屏）
         btnEnableChild.setOnClickListener(v -> {
@@ -165,16 +186,66 @@ public class MainActivity extends AppCompatActivity {
             startActivity(lockIntent);
         });
 
-        // 切换到家长模式（解锁）
+        // 切换到家长模式（解锁）：孩子 → 家长，必须验证 PIN
         btnEnableParent.setOnClickListener(v -> {
-            pref.setMode(PrefManager.MODE_PARENT);
-            pref.setLocked(false);
-            pref.setHomeAliasEnabled(this, false);
-            pref.stopTimer();
-            stopService(new Intent(this, LockService.class));
-            toast("已切换到家长模式，不再弹题");
-            updateStatus();
+            if (!pref.isChildMode()) {
+                updateStatus();
+                return;
+            }
+            verifyParentPin("家长模式解锁（需验证PIN）", this::enterParentMode);
         });
+    }
+
+    /** 孩子模式下配置只读：所有修改入口统一走这里拦截。 */
+    private boolean requireParentMode() {
+        if (pref.isParentMode()) return true;
+        toast("孩子模式下配置只读，请先切换到家长模式（需PIN）");
+        return false;
+    }
+
+    /**
+     * 弹出 PIN 校验框，校验通过后执行 onSuccess。
+     * 复用 PrefManager 的失败计数与锁定逻辑，防止暴力猜测。
+     */
+    private void verifyParentPin(String title, Runnable onSuccess) {
+        if (pref.isPinLocked()) {
+            long sec = Math.max(1, pref.getPinLockRemainingMillis() / 1000);
+            toast("尝试次数过多，请 " + sec + " 秒后再试");
+            return;
+        }
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle(title);
+        builder.setMessage("请输入 4 位家长 PIN 码");
+
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
+        builder.setView(input);
+
+        builder.setPositiveButton("确定", (dialog, which) -> {
+            String pin = input.getText().toString().trim();
+            if (pin.equals(pref.getParentPin())) {
+                pref.resetPinFailures();
+                onSuccess.run();
+            } else {
+                pref.recordPinFailure();
+                toast("PIN码错误");
+            }
+        });
+        builder.setNegativeButton("取消", null);
+        builder.show();
+    }
+
+    /** 进入家长模式：解除锁屏、停止计时与守护服务。 */
+    private void enterParentMode() {
+        pref.setMode(PrefManager.MODE_PARENT);
+        pref.setLocked(false);
+        pref.setHomeAliasEnabled(this, false);
+        pref.stopTimer();
+        stopService(new Intent(this, LockService.class));
+        toast("已切换到家长模式，不再弹题");
+        updateStatus();
     }
 
     private void showPinDialog() {
@@ -265,8 +336,27 @@ public class MainActivity extends AppCompatActivity {
     private void updateStatus() {
         // 模式
         boolean child = pref.isChildMode();
-        tvMode.setText("当前模式：" + (child ? "孩子模式（答题解锁）" : "家长模式（不弹题）"));
-        btnModeToggle.setText(child ? "切换到家长模式" : "切换到孩子模式");
+        tvMode.setText("当前模式：" + (child
+                ? "孩子模式（答题解锁）· 配置只读"
+                : "家长模式（不弹题）· 可修改配置"));
+        btnModeToggle.setText(child ? "切换到家长模式（需PIN）" : "切换到孩子模式");
+
+        // 配置项只在家长模式可改（禁用后遥控器也无法聚焦）
+        int[] configIds = {
+                R.id.btnGradeDown, R.id.btnGradeUp,
+                R.id.btnInt10, R.id.btnInt15, R.id.btnInt30, R.id.btnInt45,
+                R.id.btnInt60, R.id.btnInt90, R.id.btnInt120,
+                R.id.btnUnlock3, R.id.btnUnlock5, R.id.btnUnlock10,
+                R.id.btnSetPin, R.id.btnConfigOnline, R.id.btnToggleOnline
+        };
+        for (int id : configIds) {
+            View v = findViewById(id);
+            if (v == null) continue;
+            v.setEnabled(!child);
+            v.setAlpha(child ? 0.4f : 1f);
+        }
+        btnEnableParent.setEnabled(child);
+        btnEnableParent.setAlpha(child ? 1f : 0.4f);
 
         // 年级 / 科目
         int grade = pref.getGrade();
