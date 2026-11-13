@@ -5,6 +5,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -36,6 +38,8 @@ public class LockScreenActivity extends AppCompatActivity {
     public static final String EXTRA_PRACTICE = "com.kidslock.app.EXTRA_PRACTICE";
 
     private boolean practiceMode;
+    /** 答错后等待"任意操作"进入下一题（手动模式）。 */
+    private boolean waitingAdvance;
 
     private PrefManager pref;
     private QuestionBank bank;
@@ -173,6 +177,7 @@ public class LockScreenActivity extends AppCompatActivity {
     // ==================== 出题 ====================
 
     private void loadRound() {
+        waitingAdvance = false;
         // 在线模式：后台线程拉题（Android 6+ 禁止主线程网络）；失败自动回退内置题库
         if (pref.isOnline() && !pref.getServerUrl().isEmpty() && !pref.getChildId().isEmpty()) {
             final String serverUrl = pref.getServerUrl();
@@ -302,12 +307,43 @@ public class LockScreenActivity extends AppCompatActivity {
             if (current.explanation != null && !current.explanation.isEmpty()) {
                 fb += " " + current.explanation;
             }
+            if (pref.isWrongAdvanceDelay()) {
+                int sec = pref.getWrongDelaySeconds();
+                fb += "\n（" + sec + " 秒后自动进入下一题）";
+                handler.postDelayed(this::loadRound, sec * 1000L);
+            } else {
+                fb += "\n（按任意键或点击屏幕进入下一题）";
+                waitingAdvance = true;
+            }
             tvFeedback.setText(fb);
             tvFeedback.setTextColor(getResources().getColor(R.color.wrong_red));
             tvFeedback.setVisibility(View.VISIBLE);
-            // 重新开始本轮
-            handler.postDelayed(this::loadRound, 2600);
         }
+    }
+
+    /** 手动模式：任意操作进入下一题。 */
+    private void advanceWrongAnswer() {
+        if (!waitingAdvance) return;
+        waitingAdvance = false;
+        loadRound();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (waitingAdvance && event.getAction() == KeyEvent.ACTION_UP) {
+            advanceWrongAnswer();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (waitingAdvance && event.getAction() == MotionEvent.ACTION_UP) {
+            advanceWrongAnswer();
+            return true;
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     private void updateProgress() {
