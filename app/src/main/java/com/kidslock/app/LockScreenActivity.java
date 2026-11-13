@@ -502,6 +502,8 @@ public class LockScreenActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        // 答题界面离开前台：允许守护服务重新显示覆盖层
+        LockService.setLockScreenVisible(false);
         if (practiceMode) {
             // 离开答题界面（退出/返回桌面/答完）→ 计时继续
             resumeTimerForPractice();
@@ -514,6 +516,8 @@ public class LockScreenActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         handler.removeCallbacks(reLockRunnable);
+        // 答题界面在前台：收起并暂停覆盖层，避免挡在答题界面上面
+        LockService.setLockScreenVisible(true);
         // 主动答题期间暂停锁屏倒计时
         pauseTimerForPractice();
         hideSystemUI();
