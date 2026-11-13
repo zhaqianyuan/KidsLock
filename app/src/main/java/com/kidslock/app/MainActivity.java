@@ -213,10 +213,10 @@ public class MainActivity extends AppCompatActivity {
             updateStatus();
         });
 
-        // PIN（仅家长模式可改）
+        // PIN（仅家长模式可改）：先验证原 PIN，再设置新 PIN
         findViewById(R.id.btnSetPin).setOnClickListener(v -> {
             if (!requireParentMode()) return;
-            showPinDialog();
+            verifyParentPin("修改家长PIN：请先验证原PIN", this::showPinDialog);
         });
 
         // 主动答题：进入答题界面，答题期间暂停锁屏计时，退出后继续
