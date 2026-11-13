@@ -711,17 +711,36 @@ public class MainActivity extends AppCompatActivity {
 
     private void openBatteryOptimizationSettings() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        Intent direct = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:" + getPackageName()));
+        if (tryStart(direct)) return;
+        if (tryStart(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) return;
+        showBatteryAdbHelp();
+    }
+
+    /**
+     * 直接尝试打开系统页面：Android 11+ 的包可见性限制会让 resolveActivity 返回 null，
+     * 所以用「调用失败再降级」的方式判断有没有入口。
+     */
+    private boolean tryStart(Intent intent) {
         try {
-            Intent direct = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:" + getPackageName()));
-            startActivity(direct);
+            startActivity(intent);
+            return true;
         } catch (Exception e) {
-            try {
-                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            } catch (Exception e2) {
-                toast("无法打开电池优化设置，请在系统设置中手动允许后台运行");
-            }
+            return false;
         }
+    }
+
+    private void showBatteryAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("加入电池优化白名单")
+                .setMessage("电视系统里没有找到电池优化设置入口，可以在电脑上执行：\n\n"
+                        + "adb shell dumpsys deviceidle whitelist +com.kidslock.app\n\n"
+                        + "执行后回到本页，状态会变成「已忽略（后台更稳）」。\n\n"
+                        + "撤销：adb shell dumpsys deviceidle whitelist -com.kidslock.app\n"
+                        + "查看：adb shell dumpsys deviceidle whitelist | findstr kidslock")
+                .setPositiveButton("知道了", null)
+                .show();
     }
 
     private boolean hasNotificationPermission() {
@@ -735,19 +754,51 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            toast("当前系统无需通知权限");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (hasNotificationPermission()) {
+                toast("通知权限已开启");
+                return;
+            }
+            try {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+            } catch (Exception e) {
+                showNotificationAdbHelp();
+            }
             return;
         }
-        if (hasNotificationPermission()) {
-            toast("通知权限已开启");
+        // Android 8.0~12 没有运行时权限，只能尝试打开系统通知设置
+        if (tryStart(notificationSettingsIntent())) return;
+        if (tryStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getPackageName())))) {
+            toast("请在应用信息页中允许通知");
             return;
         }
-        try {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
-        } catch (Exception e) {
-            toast("请在系统设置中允许通知");
+        showNotificationAdbHelp();
+    }
+
+    private Intent notificationSettingsIntent() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
         }
+        Intent legacy = new Intent("android.settings.APP_NOTIFICATION_SETTINGS");
+        legacy.putExtra("app_package", getPackageName());
+        legacy.putExtra("app_uid", getApplicationInfo().uid);
+        return legacy;
+    }
+
+    private void showNotificationAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("开启通知权限")
+                .setMessage("电视系统里没有找到通知权限/通知设置入口，可以在电脑上执行：\n\n"
+                        + "Android 13+ 直接授权：\n"
+                        + "adb shell pm grant com.kidslock.app android.permission.POST_NOTIFICATIONS\n\n"
+                        + "仍然不行时用 appops 放行：\n"
+                        + "adb shell cmd appops set com.kidslock.app POST_NOTIFICATION allow\n\n"
+                        + "打开系统通知设置页（部分电视支持）：\n"
+                        + "adb shell am start -a android.settings.APP_NOTIFICATION_SETTINGS --es app_package com.kidslock.app")
+                .setPositiveButton("知道了", null)
+                .show();
     }
 
     @Override
@@ -756,19 +807,39 @@ public class MainActivity extends AppCompatActivity {
         if (requestCode == 100) {
             boolean granted = grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            toast(granted ? "通知权限已开启" : "未授予通知权限，前台服务通知将不可见");
+            if (granted) {
+                toast("通知权限已开启");
+            } else if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                // 系统没有权限弹窗，或用户选了「不再询问」：给出 adb 授权方式
+                showNotificationAdbHelp();
+            } else {
+                toast("未授予通知权限，前台服务通知将不可见");
+            }
             updateStatus();
         }
     }
 
     /** 应用信息页：多数电视的「自启动 / 后台运行」开关都在这里。 */
     private void openAppDetails() {
-        try {
-            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:" + getPackageName())));
-        } catch (Exception e) {
-            toast("无法打开应用信息页");
-        }
+        Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getPackageName()));
+        if (tryStart(details)) return;
+        showAppDetailsAdbHelp();
+    }
+
+    private void showAppDetailsAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("应用信息 / 自启动管理")
+                .setMessage("电视系统里没有找到「应用信息 / 自启动管理」入口，可以在电脑上执行：\n\n"
+                        + "# 打开应用详情页（部分系统支持）\n"
+                        + "adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.kidslock.app\n\n"
+                        + "# 确认应用是否处于 stopped（stopped 状态收不到开机广播）\n"
+                        + "adb shell dumpsys package com.kidslock.app | findstr /i stopped\n\n"
+                        + "# 观察开机广播是否到达应用（应看到 received: ...）\n"
+                        + "adb logcat -s BootReceiver:*\n\n"
+                        + "自启动开关通常在电视的「安全中心 / 电视管家 / 应用管理」里，需要手动找到并允许本应用自启动。")
+                .setPositiveButton("知道了", null)
+                .show();
     }
 
     private String formatTime(long millis) {

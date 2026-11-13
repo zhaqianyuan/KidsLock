@@ -184,6 +184,15 @@ kidslock/
 > 说明：应用被「强制停止」后系统不再投递开机广播、闹钟也会被清空，这是 Android 自身机制，任何应用都无法绕过。
 > 设备所有者（Device Owner）模式下系统允许后台启动界面，可以不用悬浮窗；普通安装则必须给悬浮窗或无障碍。
 
+### 系统没有设置入口时（按钮会弹出 adb 提示）
+
+- 电池优化白名单：`adb shell dumpsys deviceidle whitelist +com.kidslock.app`
+- 通知权限（Android 13+）：`adb shell pm grant com.kidslock.app android.permission.POST_NOTIFICATIONS`
+- 通知放行（appops 兜底）：`adb shell cmd appops set com.kidslock.app POST_NOTIFICATION allow`
+- 应用信息 / 自启动：`adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.kidslock.app`
+- 悬浮窗：`adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow`
+- 锁屏守护（无障碍）：`adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService` + `adb shell settings put secure accessibility_enabled 1`
+
 ## 注意事项
 
 - 安装后需给予「开机自启」「后台运行」权限；小米「安全中心」可能清理后台，请将本应用加入白名单。
