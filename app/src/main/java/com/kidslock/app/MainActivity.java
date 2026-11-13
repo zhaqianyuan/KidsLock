@@ -2,6 +2,8 @@ package com.kidslock.app;
 
 import android.app.AlertDialog;
 import android.app.admin.DevicePolicyManager;
+import android.net.Uri;
+import android.provider.Settings;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -44,6 +46,8 @@ public class MainActivity extends AppCompatActivity {
     private Button btnConfigOnline, btnToggleOnline;
     private Button btnUninstallBlock;
     private TextView tvUninstallStatus;
+    private Button btnAccessibilitySettings, btnOverlaySettings;
+    private TextView tvAccessibilityStatus, tvOverlayStatus;
     private Button btnEditMode;
     private TextView tvEditModeStatus;
     /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无修改自动退出。 */
@@ -135,6 +139,10 @@ public class MainActivity extends AppCompatActivity {
         tvEditModeStatus = findViewById(R.id.tvEditModeStatus);
         btnUninstallBlock = findViewById(R.id.btnUninstallBlock);
         tvUninstallStatus = findViewById(R.id.tvUninstallStatus);
+        btnAccessibilitySettings = findViewById(R.id.btnAccessibilitySettings);
+        btnOverlaySettings = findViewById(R.id.btnOverlaySettings);
+        tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus);
+        tvOverlayStatus = findViewById(R.id.tvOverlayStatus);
     }
 
     private void setupListeners() {
@@ -276,6 +284,35 @@ public class MainActivity extends AppCompatActivity {
             pref.setUninstallBlocked(next);
             toast(next ? "已开启防卸载：电视上无法卸载" : "已关闭卸载拦截（设备所有者仍在时仍需 adb 移除）");
             updateStatus();
+        });
+
+        // 防绕过权限：锁屏守护（无障碍）与悬浮窗
+        btnAccessibilitySettings.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            if (isAccessibilityEnabled()) {
+                toast("锁屏守护已开启");
+                return;
+            }
+            Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+            if (intent.resolveActivity(getPackageManager()) != null) {
+                startActivity(intent);
+            } else {
+                showAccessibilityAdbHelp();
+            }
+        });
+        btnOverlaySettings.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            if (isOverlayGranted()) {
+                toast("悬浮窗权限已开启");
+                return;
+            }
+            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            if (intent.resolveActivity(getPackageManager()) != null) {
+                startActivity(intent);
+            } else {
+                showOverlayAdbHelp();
+            }
         });
 
         // 主动答题：进入答题界面，答题期间暂停锁屏计时，退出后继续
@@ -432,6 +469,70 @@ public class MainActivity extends AppCompatActivity {
                         + "以后要卸载，先执行：\n"
                         + "adb shell dpm remove-active-admin com.kidslock.app/.KidsDeviceAdminReceiver\n"
                         + "再执行 adb uninstall com.kidslock.app")
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    // ==================== 防绕过权限（锁屏守护 / 悬浮窗） ====================
+
+    /** 无障碍「锁屏守护」是否已开启。 */
+    private boolean isAccessibilityEnabled() {
+        try {
+            String enabled = Settings.Secure.getString(getContentResolver(),
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (enabled == null) return false;
+            ComponentName cn = new ComponentName(this, GuardAccessibilityService.class);
+            String full = cn.flattenToString();
+            String shortForm = getPackageName() + "/." + GuardAccessibilityService.class.getSimpleName();
+            return enabled.contains(full) || enabled.contains(shortForm);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean isOverlayGranted() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
+    }
+
+    /** 防绕过权限的状态与开启按钮。 */
+    private void updatePermissionUi(boolean editable) {
+        boolean acc = isAccessibilityEnabled();
+        boolean overlay = isOverlayGranted();
+
+        tvAccessibilityStatus.setText("锁屏守护（无障碍）：" + (acc ? "已开启" : "未开启"));
+        tvAccessibilityStatus.setTextColor(getResources().getColor(
+                acc ? R.color.correct_green : R.color.text_secondary));
+        btnAccessibilitySettings.setText(acc ? "锁屏守护已开启" : "开启锁屏守护（无障碍）");
+        btnAccessibilitySettings.setEnabled(editable && !acc);
+        btnAccessibilitySettings.setAlpha(!editable ? 0.4f : (acc ? 0.6f : 1f));
+
+        tvOverlayStatus.setText("悬浮窗权限：" + (overlay ? "已开启" : "未开启"));
+        tvOverlayStatus.setTextColor(getResources().getColor(
+                overlay ? R.color.correct_green : R.color.text_secondary));
+        btnOverlaySettings.setText(overlay ? "悬浮窗权限已开启" : "开启悬浮窗权限");
+        btnOverlaySettings.setEnabled(editable && !overlay);
+        btnOverlaySettings.setAlpha(!editable ? 0.4f : (overlay ? 0.6f : 1f));
+    }
+
+    /** 电视设置没有无障碍入口时，用 adb 开启。 */
+    private void showAccessibilityAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("开启锁屏守护（无障碍）")
+                .setMessage("电视设置里没有找到无障碍入口，请在电脑上执行：\n\n"
+                        + "adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService\n\n"
+                        + "adb shell settings put secure accessibility_enabled 1\n\n"
+                        + "执行后回到本页，状态会显示「已开启」。")
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    /** 电视设置没有悬浮窗入口时，用 adb 开启。 */
+    private void showOverlayAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("开启悬浮窗权限")
+                .setMessage("电视设置里没有找到悬浮窗权限入口，请在电脑上执行：\n\n"
+                        + "adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow\n\n"
+                        + "执行后回到本页，状态会显示「已开启」。")
                 .setPositiveButton("知道了", null)
                 .show();
     }
@@ -611,6 +712,7 @@ public class MainActivity extends AppCompatActivity {
         updateWrongAdvanceUi(editable);
         updateEditModeUi(child);
         updateUninstallBlockUi(editable);
+        updatePermissionUi(editable);
 
         // 状态
         if (pref.isLocked()) {
