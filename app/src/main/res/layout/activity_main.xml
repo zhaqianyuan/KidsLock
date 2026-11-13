@@ -37,6 +37,20 @@
             android:textSize="@dimen/text_body"
             android:layout_marginBottom="@dimen/spacing_large" />
 
+        <!-- ===== 主动答题（当前状态下方、运行模式上方） ===== -->
+        <Button
+            android:id="@+id/btnPracticeQuiz"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="300dp"
+            android:text="主动答题（暂停计时）"
+            android:textSize="@dimen/text_button"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
+
         <!-- ===== 运行模式 ===== -->
         <TextView
             android:layout_width="wrap_content"
@@ -115,6 +129,15 @@
             android:layout_height="wrap_content"
             android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_body"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
+        <!-- 出题学科范围：每行 = 学科开关 + 版本选择（代码动态生成） -->
+        <LinearLayout
+            android:id="@+id/layoutSubjectScope"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
             android:layout_marginBottom="@dimen/spacing_medium" />
 
         <!-- ===== 出题设置 ===== -->
@@ -283,19 +306,6 @@
             android:textSize="@dimen/text_subtitle"
             android:layout_marginTop="@dimen/spacing_large"
             android:layout_marginBottom="@dimen/spacing_small" />
-
-        <Button
-            android:id="@+id/btnPracticeQuiz"
-            android:layout_width="wrap_content"
-            android:layout_height="@dimen/btn_height"
-            android:layout_margin="@dimen/btn_margin"
-            android:minWidth="300dp"
-            android:text="主动答题（暂停计时）"
-            android:textSize="@dimen/text_button"
-            android:background="@drawable/btn_settings_bg"
-            android:textColor="@color/btn_text"
-            android:focusable="true"
-            android:clickable="true" />
 
         <Button
             android:id="@+id/btnEnableChild"

@@ -17,7 +17,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -194,22 +196,59 @@ public class QuestionBank {
         return grade <= 6 ? new ArrayList<>(PRIMARY_SUBJECTS) : new ArrayList<>(JUNIOR_SUBJECTS);
     }
 
-    private List<Question> filter(int grade, List<String> subjects) {
+    /**
+     * 题目是否命中出题范围：学科多选 + 每学科版本。
+     * editions 为空或某学科没有条目 / 值为 "" 时表示"任意版本"。
+     */
+    public static boolean matchesScope(Question q, List<String> subjects, Map<String, String> editions) {
+        if (subjects != null && !subjects.contains(q.subject)) return false;
+        if (editions != null) {
+            String edition = editions.get(q.subject);
+            if (edition != null && !edition.isEmpty() && !edition.equals(q.edition)) return false;
+        }
+        return true;
+    }
+
+    /** 在线题目按同一套范围规则再筛一次（服务端只支持单版本过滤）。 */
+    public static List<Question> filterScope(List<Question> in, List<String> subjects,
+                                             Map<String, String> editions) {
+        List<Question> out = new ArrayList<>();
+        if (in == null) return out;
+        for (Question q : in) {
+            if (matchesScope(q, subjects, editions)) out.add(q);
+        }
+        return out;
+    }
+
+    /** 某学科题库里出现过的版本（去重、保持出现顺序）。 */
+    public List<String> editionsForSubject(String subject) {
+        LinkedHashSet<String> set = new LinkedHashSet<>();
+        for (Question q : all) {
+            if (subject != null && subject.equals(q.subject)
+                    && q.edition != null && !q.edition.isEmpty()) {
+                set.add(q.edition);
+            }
+        }
+        return new ArrayList<>(set);
+    }
+
+    private List<Question> filter(int grade, List<String> subjects, Map<String, String> editions) {
         List<Question> out = new ArrayList<>();
         for (Question q : all) {
             if (q.grade != grade) continue;
-            if (subjects != null && !subjects.contains(q.subject)) continue;
+            if (!matchesScope(q, subjects, editions)) continue;
             out.add(q);
         }
         return out;
     }
 
     /**
-     * 抽取一轮题目（默认 requiredCount 道），弱项优先。
+     * 抽取一轮题目（默认 count 道），弱项优先。
      * masteryJson: { "知识点": 掌握度0~1 }
      */
-    public List<Question> getRound(int grade, List<String> subjects, int count, String masteryJson) {
-        List<Question> pool = filter(grade, subjects);
+    public List<Question> getRound(int grade, List<String> subjects, Map<String, String> editions,
+                                   int count, String masteryJson) {
+        List<Question> pool = filter(grade, subjects, editions);
         if (pool.isEmpty()) return new ArrayList<>();
         JSONObject mastery = new JSONObject();
         try {

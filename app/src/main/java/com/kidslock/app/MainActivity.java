@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -32,6 +33,7 @@ public class MainActivity extends AppCompatActivity {
 
     private TextView tvStatus, tvRemaining, tvMode, tvGrade, tvSubjects, tvInterval, tvUnlockCount;
     private TextView tvOnline;
+    private LinearLayout layoutSubjectScope;
     private Button btnModeToggle, btnGradeDown, btnGradeUp;
     private Button btnEnableChild, btnEnableParent, btnPracticeQuiz;
     private Button btnConfigOnline, btnToggleOnline;
@@ -62,6 +64,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         initViews();
         setupListeners();
+        rebuildSubjectScope();
         updateStatus();
     }
 
@@ -89,6 +92,7 @@ public class MainActivity extends AppCompatActivity {
         tvMode = findViewById(R.id.tvMode);
         tvGrade = findViewById(R.id.tvGrade);
         tvSubjects = findViewById(R.id.tvSubjects);
+        layoutSubjectScope = findViewById(R.id.layoutSubjectScope);
         tvInterval = findViewById(R.id.tvInterval);
         tvUnlockCount = findViewById(R.id.tvUnlockCount);
         btnModeToggle = findViewById(R.id.btnModeToggle);
@@ -121,11 +125,13 @@ public class MainActivity extends AppCompatActivity {
         btnGradeDown.setOnClickListener(v -> {
             if (!requireParentMode()) return;
             pref.setGrade(Math.max(1, pref.getGrade() - 1));
+            rebuildSubjectScope();
             updateStatus();
         });
         btnGradeUp.setOnClickListener(v -> {
             if (!requireParentMode()) return;
             pref.setGrade(Math.min(9, pref.getGrade() + 1));
+            rebuildSubjectScope();
             updateStatus();
         });
 
@@ -328,7 +334,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void testServer(final String url, final String child) {
         final int grade = pref.getGrade();
-        final String edition = pref.getEdition();
+        final String edition = ""; // 连接测试不限定版本
         toast("测试连接中…");
         new Thread(() -> {
             List<QuestionBank.Question> r = QuestionBank.fetchRoundFromServer(url, child, grade, edition, 1);
@@ -375,11 +381,13 @@ public class MainActivity extends AppCompatActivity {
         btnEnableParent.setEnabled(child);
         btnEnableParent.setAlpha(child ? 1f : 0.4f);
 
-        // 年级 / 科目
+        // 年级 / 出题范围
         int grade = pref.getGrade();
-        tvGrade.setText("当前年级：" + gradeLabel(grade) + "（教材：" + pref.getEdition() + "）");
+        tvGrade.setText("当前年级：" + gradeLabel(grade));
         List<String> subs = bank.gradeSubjects(grade);
-        tvSubjects.setText("科目范围：" + join(subs, "、"));
+        List<String> selected = pref.getSelectedSubjects(subs);
+        tvSubjects.setText("出题学科：" + describeScope(selected));
+        setScopeEnabled(!child);
 
         // 间隔 / 题数
         tvInterval.setText("出题间隔（自由观看）：" + pref.getIntervalMinutes() + " 分钟");
@@ -415,6 +423,129 @@ public class MainActivity extends AppCompatActivity {
                 tvOnline.setText("在线题库：关闭（使用内置题库）");
             }
         }
+    }
+
+    // ==================== 出题范围（学科多选 + 每学科版本） ====================
+
+    /** 按当前年级重建学科范围：每行 = 学科开关（✓/○） + 版本选择。 */
+    private void rebuildSubjectScope() {
+        if (layoutSubjectScope == null) return;
+        layoutSubjectScope.removeAllViews();
+        final List<String> all = bank.gradeSubjects(pref.getGrade());
+        for (final String subject : all) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+
+            final Button btnSubject = makeScopeButton(150);
+            bindSubjectButton(btnSubject, subject);
+            btnSubject.setOnClickListener(v -> {
+                if (!requireParentMode()) return;
+                List<String> selected = pref.getSelectedSubjects(all);
+                if (selected.contains(subject) && selected.size() <= 1) {
+                    toast("至少保留一个学科");
+                    return;
+                }
+                pref.setSubjectSelected(subject, !selected.contains(subject), all);
+                bindSubjectButton(btnSubject, subject);
+                updateStatus();
+            });
+
+            final Button btnEdition = makeScopeButton(230);
+            bindEditionButton(btnEdition, subject);
+            btnEdition.setOnClickListener(v -> {
+                if (!requireParentMode()) return;
+                showEditionDialog(subject, btnEdition);
+            });
+
+            row.addView(btnSubject);
+            row.addView(btnEdition);
+            layoutSubjectScope.addView(row);
+        }
+        setScopeEnabled(pref.isParentMode());
+    }
+
+    private Button makeScopeButton(int minWidthDp) {
+        Button b = new Button(this);
+        b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
+        b.setTextColor(getResources().getColor(R.color.btn_text));
+        b.setBackgroundResource(R.drawable.btn_settings_bg);
+        b.setMinHeight(dp(56));
+        b.setMinWidth(dp(minWidthDp));
+        b.setFocusable(true);
+        b.setClickable(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = dp(4);
+        lp.rightMargin = dp(4);
+        lp.topMargin = dp(4);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void bindSubjectButton(Button b, String subject) {
+        boolean on = pref.isSubjectSelected(subject);
+        b.setText((on ? "✓ " : "○ ") + subject);
+        b.setAlpha(on ? 1f : 0.45f);
+    }
+
+    private void bindEditionButton(Button b, String subject) {
+        String edition = pref.getEditionForSubject(subject);
+        b.setText("版本：" + (edition.isEmpty() ? "任意" : edition));
+    }
+
+    /** 版本选择弹窗：任意版本 + 该学科题库中出现过的版本。 */
+    private void showEditionDialog(String subject, Button btnEdition) {
+        List<String> editions = bank.editionsForSubject(subject);
+        final String[] items = new String[editions.size() + 1];
+        items[0] = "任意版本";
+        for (int i = 0; i < editions.size(); i++) items[i + 1] = editions.get(i);
+
+        String current = pref.getEditionForSubject(subject);
+        int checked = 0;
+        for (int i = 0; i < editions.size(); i++) {
+            if (editions.get(i).equals(current)) {
+                checked = i + 1;
+                break;
+            }
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("「" + subject + "」出题版本")
+                .setSingleChoiceItems(items, checked, (dialog, which) -> {
+                    pref.setSubjectEdition(subject, which == 0 ? "" : items[which]);
+                    bindEditionButton(btnEdition, subject);
+                    updateStatus();
+                    dialog.dismiss();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 出题范围只读状态（孩子模式下禁用，遥控器无法聚焦）。 */
+    private void setScopeEnabled(boolean enabled) {
+        if (layoutSubjectScope == null) return;
+        for (int i = 0; i < layoutSubjectScope.getChildCount(); i++) {
+            View row = layoutSubjectScope.getChildAt(i);
+            if (!(row instanceof LinearLayout)) continue;
+            LinearLayout ll = (LinearLayout) row;
+            for (int j = 0; j < ll.getChildCount(); j++) {
+                ll.getChildAt(j).setEnabled(enabled);
+            }
+        }
+    }
+
+    /** 出题范围摘要：语文（任意版本）、英语（人教版PEP） */
+    private String describeScope(List<String> selected) {
+        if (selected == null || selected.isEmpty()) return "未选择（请至少勾选一科）";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < selected.size(); i++) {
+            if (i > 0) sb.append("、");
+            String edition = pref.getEditionForSubject(selected.get(i));
+            sb.append(selected.get(i))
+                    .append("（").append(edition.isEmpty() ? "任意版本" : edition).append("）");
+        }
+        return sb.toString();
     }
 
     private static String gradeLabel(int grade) {

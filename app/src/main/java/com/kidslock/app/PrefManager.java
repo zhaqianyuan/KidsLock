@@ -5,7 +5,13 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * SharedPreferences 封装：管理所有持久化设置和状态。
@@ -40,6 +46,8 @@ public class PrefManager {
     private static final String KEY_ONLINE = "online_enabled";
     private static final String KEY_SERVER_URL = "server_url";
     private static final String KEY_CHILD_ID = "child_id";
+    /** 出题范围：{"subjects":["语文",...],"editions":{"语文":"人教版","英语":""}}；"" = 任意版本 */
+    private static final String KEY_SUBJECT_SCOPE = "subject_scope";
 
     // Defaults
     private static final boolean DEFAULT_AUTO_START = true;
@@ -96,6 +104,93 @@ public class PrefManager {
 
     public void setEdition(String edition) {
         prefs.edit().putString(KEY_EDITION, edition).apply();
+    }
+
+    // --- 出题范围（学科多选 + 每学科版本）---
+
+    private JSONObject getSubjectScope() {
+        try {
+            return new JSONObject(prefs.getString(KEY_SUBJECT_SCOPE, "{}"));
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    /**
+     * 已选学科（按存储顺序）。未配置过时返回 allSubjects（默认全选）；
+     * 只保留当前年级确实存在的学科。
+     */
+    public List<String> getSelectedSubjects(List<String> allSubjects) {
+        List<String> out = new ArrayList<>();
+        JSONArray arr = getSubjectScope().optJSONArray("subjects");
+        if (arr == null || arr.length() == 0) {
+            out.addAll(allSubjects);
+            return out;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            String s = arr.optString(i, "");
+            if (!s.isEmpty() && !out.contains(s) && allSubjects.contains(s)) out.add(s);
+        }
+        return out;
+    }
+
+    public boolean isSubjectSelected(String subject) {
+        JSONArray arr = getSubjectScope().optJSONArray("subjects");
+        if (arr == null || arr.length() == 0) return true; // 默认全选
+        for (int i = 0; i < arr.length(); i++) {
+            if (subject.equals(arr.optString(i))) return true;
+        }
+        return false;
+    }
+
+    /** 勾选/取消某学科；至少保留一个。allSubjects 用于展开"默认全选"。 */
+    public void setSubjectSelected(String subject, boolean selected, List<String> allSubjects) {
+        List<String> cur = getSelectedSubjects(allSubjects);
+        if (selected) {
+            if (!cur.contains(subject)) cur.add(subject);
+        } else {
+            cur.remove(subject);
+        }
+        if (cur.isEmpty()) return;
+        JSONObject scope = getSubjectScope();
+        try {
+            JSONArray arr = new JSONArray();
+            for (String s : cur) arr.put(s);
+            scope.put("subjects", arr);
+            prefs.edit().putString(KEY_SUBJECT_SCOPE, scope.toString()).apply();
+        } catch (Exception ignore) {
+        }
+    }
+
+    /** 某学科的出题版本；"" 表示任意版本。 */
+    public String getEditionForSubject(String subject) {
+        JSONObject editions = getSubjectScope().optJSONObject("editions");
+        return editions == null ? "" : editions.optString(subject, "");
+    }
+
+    public void setSubjectEdition(String subject, String edition) {
+        JSONObject scope = getSubjectScope();
+        try {
+            JSONObject editions = scope.optJSONObject("editions");
+            if (editions == null) {
+                editions = new JSONObject();
+                scope.put("editions", editions);
+            }
+            if (edition == null || edition.isEmpty()) {
+                editions.remove(subject);
+            } else {
+                editions.put(subject, edition);
+            }
+            prefs.edit().putString(KEY_SUBJECT_SCOPE, scope.toString()).apply();
+        } catch (Exception ignore) {
+        }
+    }
+
+    /** 学科 -> 版本 映射（"" 表示任意），供题库筛选使用。 */
+    public Map<String, String> getEditionScope(List<String> subjects) {
+        Map<String, String> map = new HashMap<>();
+        for (String s : subjects) map.put(s, getEditionForSubject(s));
+        return map;
     }
 
     // --- 在线题库（NAS 后台）---

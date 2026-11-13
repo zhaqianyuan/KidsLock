@@ -17,7 +17,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 答题界面，两种模式共用一套布局：
@@ -174,22 +177,30 @@ public class LockScreenActivity extends AppCompatActivity {
         if (pref.isOnline() && !pref.getServerUrl().isEmpty() && !pref.getChildId().isEmpty()) {
             final String serverUrl = pref.getServerUrl();
             final String childId = pref.getChildId();
-            final String edition = pref.getEdition();
             final int grade = pref.getGrade();
+            final List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(grade));
+            final Map<String, String> editions = pref.getEditionScope(subjects);
+            // 服务端只支持单一 edition：各学科版本一致时下发，否则拉"任意版本"再由客户端筛
+            final String editionParam = commonEdition(editions);
+            final int fetchCount = Math.max(requiredCount, requiredCount * 4);
             tvStem.setText("正在加载题目…");
             tvProgress.setText("");
             for (Button b : optionButtons) b.setVisibility(View.GONE);
             new Thread(() -> {
-                final List<QuestionBank.Question> remote =
-                        QuestionBank.fetchRoundFromServer(serverUrl, childId, grade, edition, requiredCount);
+                final List<QuestionBank.Question> fetched =
+                        QuestionBank.fetchRoundFromServer(serverUrl, childId, grade, editionParam, fetchCount);
+                final List<QuestionBank.Question> filtered =
+                        fetched == null ? null : QuestionBank.filterScope(fetched, subjects, editions);
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    if (remote != null && !remote.isEmpty()) {
-                        round = remote;
+                    if (filtered != null && !filtered.isEmpty()) {
+                        round = filtered.size() > requiredCount
+                                ? new ArrayList<>(filtered.subList(0, requiredCount))
+                                : filtered;
                         roundIndex = 0;
                         loadCurrent();
                     } else {
-                        loadLocalRound(); // 网络失败 → 回退内置题库，保证离线可用
+                        loadLocalRound(); // 网络失败或范围内无题 → 回退内置题库
                     }
                 });
             }).start();
@@ -198,14 +209,28 @@ public class LockScreenActivity extends AppCompatActivity {
         }
     }
 
+    /** 各学科版本一致时返回该版本；否则返回 ""（任意版本，交给客户端筛选）。 */
+    private static String commonEdition(Map<String, String> editions) {
+        String common = null;
+        for (String ed : editions.values()) {
+            if (ed == null || ed.isEmpty()) return "";
+            if (common == null) common = ed;
+            else if (!common.equals(ed)) return "";
+        }
+        return common == null ? "" : common;
+    }
+
     /** 内置题库（离线）出题。 */
     private void loadLocalRound() {
         int grade = pref.getGrade();
-        List<String> subjects = bank.gradeSubjects(grade);
-        round = bank.getRound(grade, subjects, requiredCount, pref.getMasteryJson());
+        List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(grade));
+        round = bank.getRound(grade, subjects, pref.getEditionScope(subjects),
+                requiredCount, pref.getMasteryJson());
         if (round.isEmpty()) {
             // 题库为空（不该发生）：避免把孩子锁死，提示家长
-            tvStem.setText("暂无题目，请联系家长添加题库。");
+            tvStem.setText(subjects.isEmpty()
+                    ? "未选择出题学科，请家长在设置里勾选。"
+                    : "暂无题目，请联系家长添加题库。");
             tvProgress.setText("");
             for (Button b : optionButtons) b.setVisibility(View.GONE);
             return;
@@ -221,6 +246,12 @@ public class LockScreenActivity extends AppCompatActivity {
         tvStem.setText(current.stem);
         // 题干较长（如英语）时缩小字号，避免溢出
         tvStem.setTextSize(current.stem.length() > 16 ? 28 : 40);
+
+        // 选项较长时缩小字号，配合 wrap_content 高度避免文字显示不全
+        int maxLen = 0;
+        for (String o : currentOptions) maxLen = Math.max(maxLen, o == null ? 0 : o.length());
+        float optTextSize = maxLen > 18 ? 17f : (maxLen > 12 ? 19f : 22f);
+        for (Button b : optionButtons) b.setTextSize(optTextSize);
 
         for (int i = 0; i < optionButtons.length && i < currentOptions.size(); i++) {
             optionButtons[i].setVisibility(View.VISIBLE);
