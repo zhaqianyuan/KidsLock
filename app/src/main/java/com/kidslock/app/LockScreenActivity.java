@@ -74,6 +74,13 @@ public class LockScreenActivity extends AppCompatActivity {
         requiredCount = pref.getUnlockCount();
         practiceMode = getIntent().getBooleanExtra(EXTRA_PRACTICE, false);
 
+        // 家长模式不参与锁屏：防止模式切换竞态下残留的锁屏界面
+        if (!practiceMode && pref.isParentMode()) {
+            pref.setLocked(false);
+            finish();
+            return;
+        }
+
         getWindow().addFlags(
                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                         | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
@@ -221,6 +228,10 @@ public class LockScreenActivity extends AppCompatActivity {
             optionButtons[i].setBackgroundResource(R.drawable.btn_option_bg);
             optionButtons[i].setEnabled(true);
         }
+        // 判断题等只有 2 个选项时，隐藏多余的 3/4 号按钮，避免残留上一题的文字/高亮
+        for (int i = currentOptions.size(); i < optionButtons.length; i++) {
+            optionButtons[i].setVisibility(View.GONE);
+        }
         updateProgress();
         tvFeedback.setVisibility(View.GONE);
     }
@@ -249,7 +260,7 @@ public class LockScreenActivity extends AppCompatActivity {
         } else {
             pref.recordAnswer(current.knowledge, false);
             optionButtons[index].setBackgroundResource(R.drawable.btn_option_wrong);
-            for (int i = 0; i < currentOptions.size(); i++) {
+            for (int i = 0; i < currentOptions.size() && i < optionButtons.length; i++) {
                 if (currentOptions.get(i).equals(current.answer)) {
                     optionButtons[i].setBackgroundResource(R.drawable.btn_option_correct);
                     break;

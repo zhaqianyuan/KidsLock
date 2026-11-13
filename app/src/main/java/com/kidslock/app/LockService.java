@@ -67,6 +67,16 @@ public class LockService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(NOTIFICATION_ID, buildNotification());
 
+        // 家长模式不参与锁屏：清理可能残留的锁定/计时状态并退出
+        if (!pref.isChildMode()) {
+            Log.i(TAG, "Parent mode, service stopping");
+            pref.setLocked(false);
+            pref.stopTimer();
+            stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
         // 已锁屏 → 进入锁屏守护模式
         if (pref.isLocked()) {
             Log.i(TAG, "Device locked, starting lock watchdog");
@@ -129,6 +139,14 @@ public class LockService extends Service {
     }
 
     private void triggerLock() {
+        // 家长模式不参与锁屏：计时到期也不锁（防止切模式后被残留计时锁住）
+        if (!pref.isChildMode()) {
+            Log.i(TAG, "Parent mode, skip locking");
+            pref.stopTimer();
+            stopForeground(true);
+            stopSelf();
+            return;
+        }
         Log.i(TAG, "Triggering lock screen!");
         pref.setLocked(true);
         pref.setHomeAliasEnabled(this, true);

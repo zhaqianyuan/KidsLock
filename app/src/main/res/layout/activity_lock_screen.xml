@@ -55,6 +55,7 @@
 
             <Button
                 android:id="@+id/btnOption1"
+                android:textAllCaps="false"
                 style="@style/Widget.AppCompat.Button.Borderless"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/btn_height"
@@ -70,6 +71,7 @@
 
             <Button
                 android:id="@+id/btnOption2"
+                android:textAllCaps="false"
                 style="@style/Widget.AppCompat.Button.Borderless"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/btn_height"
@@ -83,6 +85,7 @@
 
             <Button
                 android:id="@+id/btnOption3"
+                android:textAllCaps="false"
                 style="@style/Widget.AppCompat.Button.Borderless"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/btn_height"
@@ -96,6 +99,7 @@
 
             <Button
                 android:id="@+id/btnOption4"
+                android:textAllCaps="false"
                 style="@style/Widget.AppCompat.Button.Borderless"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/btn_height"
