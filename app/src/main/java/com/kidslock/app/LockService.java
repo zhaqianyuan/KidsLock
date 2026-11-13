@@ -53,9 +53,27 @@ public class LockService extends Service {
     private WindowManager windowManager;
     private View overlayView;
 
+    /** 当前服务实例（同进程），用于锁屏界面主动收起覆盖层。 */
+    private static LockService sInstance;
+    /** 锁屏答题界面是否在前台：在前台时不再叠加覆盖层，避免挡住答题界面。 */
+    private static volatile boolean lockScreenVisible;
+
+    /**
+     * 由 LockScreenActivity 的 onResume/onPause 调用：标记答题界面是否在前台，
+     * 在前台时主动收起已显示的覆盖层。
+     */
+    public static void setLockScreenVisible(boolean visible) {
+        lockScreenVisible = visible;
+        if (visible) {
+            LockService service = sInstance;
+            if (service != null) service.hideOverlay();
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
+        sInstance = this;
         pref = new PrefManager(this);
         handler = new Handler(Looper.getMainLooper());
         windowManager = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
@@ -228,6 +246,10 @@ public class LockService extends Service {
      * 拦截孩子的所有触摸/按键操作，引导回到锁屏界面。
      */
     private void showOverlayIfPermitted() {
+        if (lockScreenVisible) {
+            // 答题界面在前台，不要用覆盖层盖住它
+            return;
+        }
         if (!canDrawOverlays()) {
             Log.d(TAG, "Overlay permission not granted, skip overlay");
             return;
@@ -255,6 +277,13 @@ public class LockService extends Service {
             params.dimAmount = 0.7f;
             windowManager.addView(overlayView, params);
             Log.i(TAG, "Overlay shown");
+            // 覆盖层只作兜底：短暂显示后自动打开答题界面，避免停在"电视已锁定"无法操作
+            final View shown = overlayView;
+            shown.postDelayed(() -> {
+                if (overlayView == shown && !lockScreenVisible) {
+                    startLockScreenActivity();
+                }
+            }, 400);
         } catch (Exception e) {
             Log.e(TAG, "Failed to show overlay", e);
         }
@@ -275,6 +304,8 @@ public class LockService extends Service {
      * 从悬浮窗点击/按键等用户交互场景启动锁屏 Activity。
      */
     private void startLockScreenActivity() {
+        // 拉起答题界面前先收起覆盖层，否则覆盖层会盖在答题界面上面
+        hideOverlay();
         Intent lockIntent = new Intent(this, LockScreenActivity.class);
         lockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         try {
@@ -399,6 +430,7 @@ public class LockService extends Service {
             handler.removeCallbacks(watchdogRunnable);
         }
         hideOverlay();
+        if (sInstance == this) sInstance = null;
         Log.i(TAG, "LockService destroyed");
         super.onDestroy();
     }
