@@ -240,9 +240,12 @@ public class MainActivity extends AppCompatActivity {
             updateStatus();
         });
 
-        // PIN（仅家长模式可改）：先验证原 PIN，再设置新 PIN
+        // PIN（家长模式即可修改）：先验证原 PIN，再设置新 PIN（不需要进入设置模式）
         findViewById(R.id.btnSetPin).setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!pref.isParentMode()) {
+                toast("请先切换到家长模式");
+                return;
+            }
             verifyParentPin("修改家长PIN：请先验证原PIN", this::showPinDialog);
         });
 
@@ -328,12 +331,14 @@ public class MainActivity extends AppCompatActivity {
     private void updateEditModeUi(boolean child) {
         if (child) {
             btnEditMode.setEnabled(false);
+            btnEditMode.setAlpha(0.4f);
             btnEditMode.setText("进入设置模式（需PIN）");
             tvEditModeStatus.setText("孩子模式：配置只读（切换家长模式后才能修改）");
             tvEditModeStatus.setTextColor(getResources().getColor(R.color.text_secondary));
             return;
         }
         btnEditMode.setEnabled(true);
+        btnEditMode.setAlpha(1f);
         if (editMode) {
             long remaining = Math.max(0, (editModeDeadline - System.currentTimeMillis() + 999) / 1000);
             btnEditMode.setText("退出设置模式");
@@ -398,7 +403,10 @@ public class MainActivity extends AppCompatActivity {
         builder.setView(input);
 
         builder.setPositiveButton("确定", (dialog, which) -> {
-            if (!requireParentMode()) return;
+            if (!pref.isParentMode()) {
+                toast("请先切换到家长模式");
+                return;
+            }
             String pin = input.getText().toString().trim();
             if (pin.length() == 4) {
                 pref.setParentPin(pin);
@@ -489,7 +497,7 @@ public class MainActivity extends AppCompatActivity {
                 R.id.btnInt10, R.id.btnInt15, R.id.btnInt30, R.id.btnInt45,
                 R.id.btnInt60, R.id.btnInt90, R.id.btnInt120,
                 R.id.btnUnlock3, R.id.btnUnlock5, R.id.btnUnlock10,
-                R.id.btnSetPin, R.id.btnConfigOnline, R.id.btnToggleOnline
+                R.id.btnConfigOnline, R.id.btnToggleOnline
         };
         for (int id : configIds) {
             View v = findViewById(id);
@@ -497,6 +505,10 @@ public class MainActivity extends AppCompatActivity {
             v.setEnabled(editable);
             v.setAlpha(editable ? 1f : 0.4f);
         }
+        // 家长 PIN：家长模式下即可修改（不需要进入设置模式）
+        View btnPin = findViewById(R.id.btnSetPin);
+        btnPin.setEnabled(!child);
+        btnPin.setAlpha(child ? 0.4f : 1f);
         btnEnableParent.setEnabled(child);
         btnEnableParent.setAlpha(child ? 1f : 0.4f);
 
@@ -546,19 +558,22 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** 答错后跳转方式 UI：家长模式可改；手动跳转时秒数不可调。 */
+    /** 答错后跳转方式 UI：进入设置模式后可改；手动跳转时秒数不可调。 */
     private void updateWrongAdvanceUi(boolean editable) {
         boolean delay = pref.isWrongAdvanceDelay();
         btnAdvanceDelay.setText((delay ? "✓ " : "○ ") + "延时跳转");
         btnAdvanceManual.setText((!delay ? "✓ " : "○ ") + "任意操作跳转");
-        btnAdvanceDelay.setAlpha(delay ? 1f : 0.45f);
-        btnAdvanceManual.setAlpha(delay ? 0.45f : 1f);
+        btnAdvanceDelay.setAlpha(editable ? (delay ? 1f : 0.45f) : 0.4f);
+        btnAdvanceManual.setAlpha(editable ? (delay ? 0.45f : 1f) : 0.4f);
         btnAdvanceDelay.setEnabled(editable);
         btnAdvanceManual.setEnabled(editable);
         tvDelaySeconds.setText("延时 " + pref.getWrongDelaySeconds() + " 秒");
-        tvDelaySeconds.setAlpha(delay ? 1f : 0.4f);
-        btnDelayMinus.setEnabled(editable && delay);
-        btnDelayPlus.setEnabled(editable && delay);
+        tvDelaySeconds.setAlpha(editable ? (delay ? 1f : 0.4f) : 0.4f);
+        boolean delayEditable = editable && delay;
+        btnDelayMinus.setEnabled(delayEditable);
+        btnDelayPlus.setEnabled(delayEditable);
+        btnDelayMinus.setAlpha(delayEditable ? 1f : 0.4f);
+        btnDelayPlus.setAlpha(delayEditable ? 1f : 0.4f);
     }
 
     // ==================== 出题范围（学科多选 + 每学科版本） ====================
@@ -598,7 +613,7 @@ public class MainActivity extends AppCompatActivity {
             row.addView(btnEdition);
             layoutSubjectScope.addView(row);
         }
-        setScopeEnabled(pref.isParentMode());
+        setScopeEnabled(pref.isParentMode() && editMode);
     }
 
     private Button makeScopeButton(int minWidthDp) {
@@ -659,15 +674,26 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-    /** 出题范围只读状态（孩子模式下禁用，遥控器无法聚焦）。 */
+    /** 出题范围可编辑状态：未进入设置模式时整块置灰。 */
     private void setScopeEnabled(boolean enabled) {
         if (layoutSubjectScope == null) return;
+        List<String> all = bank.gradeSubjects(pref.getGrade());
         for (int i = 0; i < layoutSubjectScope.getChildCount(); i++) {
             View row = layoutSubjectScope.getChildAt(i);
             if (!(row instanceof LinearLayout)) continue;
             LinearLayout ll = (LinearLayout) row;
+            String subject = i < all.size() ? all.get(i) : null;
             for (int j = 0; j < ll.getChildCount(); j++) {
-                ll.getChildAt(j).setEnabled(enabled);
+                View child = ll.getChildAt(j);
+                child.setEnabled(enabled);
+                if (!enabled) {
+                    child.setAlpha(0.4f);
+                } else if (j == 0 && subject != null) {
+                    // 学科开关：选中亮、未选中暗
+                    child.setAlpha(pref.isSubjectSelected(subject) ? 1f : 0.45f);
+                } else {
+                    child.setAlpha(1f);
+                }
             }
         }
     }
