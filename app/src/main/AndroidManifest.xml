@@ -91,6 +91,19 @@
             </intent-filter>
         </receiver>
 
+        <!-- 锁屏守护（无障碍）：锁屏时切到其他应用自动拉回答题界面 -->
+        <service
+            android:name=".GuardAccessibilityService"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/guard_accessibility" />
+        </service>
+
         <!-- Timer Service -->
         <service
             android:name=".LockService"
