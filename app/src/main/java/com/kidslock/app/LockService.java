@@ -332,6 +332,8 @@ public class LockService extends Service {
         String contentText;
         if (pref.isLocked()) {
             contentText = "电视已锁定，答对题目即可解锁";
+        } else if (pref.isTimerPaused()) {
+            contentText = "主动答题中，计时已暂停";
         } else if (pref.isTimerActive()) {
             long remaining = pref.getRemainingMillis();
             contentText = "自由观看中，剩余：" + formatTime(remaining) + " 后答题";

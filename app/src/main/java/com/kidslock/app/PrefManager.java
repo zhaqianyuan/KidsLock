@@ -29,6 +29,7 @@ public class PrefManager {
     private static final String KEY_IS_LOCKED = "is_locked";
     private static final String KEY_TIMER_ACTIVE = "timer_active";
     private static final String KEY_TIMER_END_TIME = "timer_end_time";
+    private static final String KEY_TIMER_PAUSE_AT = "timer_pause_at";
     private static final String KEY_PARENT_PIN = "parent_pin";
     private static final String KEY_PIN_FAIL_COUNT = "pin_fail_count";
     private static final String KEY_PIN_LOCK_UNTIL = "pin_lock_until";
@@ -74,6 +75,10 @@ public class PrefManager {
 
     public boolean isChildMode() {
         return MODE_CHILD.equals(getMode());
+    }
+
+    public boolean isParentMode() {
+        return MODE_PARENT.equals(getMode());
     }
 
     // --- Grade / Edition ---
@@ -168,8 +173,35 @@ public class PrefManager {
 
     public long getRemainingMillis() {
         long end = getTimerEndTime();
-        long now = System.currentTimeMillis();
+        // 主动答题期间冻结计时：以暂停时刻作为"当前时间"，剩余时长保持不变
+        long now = isTimerPaused() ? prefs.getLong(KEY_TIMER_PAUSE_AT, 0) : System.currentTimeMillis();
         return Math.max(0, end - now);
+    }
+
+    /**
+     * 暂停计时（用于"主动答题"）：记录暂停时刻，剩余时长冻结。
+     * 计时未激活或已暂停时无副作用。
+     */
+    public void pauseTimer() {
+        if (!isTimerActive() || isTimerPaused()) return;
+        prefs.edit().putLong(KEY_TIMER_PAUSE_AT, System.currentTimeMillis()).apply();
+    }
+
+    public boolean isTimerPaused() {
+        return prefs.getLong(KEY_TIMER_PAUSE_AT, 0) > 0;
+    }
+
+    /**
+     * 恢复计时：把暂停的时长补回结束时间，剩余时长与暂停前一致。
+     */
+    public void resumeTimer() {
+        long pauseAt = prefs.getLong(KEY_TIMER_PAUSE_AT, 0);
+        if (pauseAt <= 0) return;
+        long shiftedEnd = getTimerEndTime() + Math.max(0, System.currentTimeMillis() - pauseAt);
+        prefs.edit()
+                .putLong(KEY_TIMER_END_TIME, shiftedEnd)
+                .putLong(KEY_TIMER_PAUSE_AT, 0)
+                .apply();
     }
 
     // --- Parent PIN ---
@@ -210,18 +242,24 @@ public class PrefManager {
     // --- 自由窗口计时：复用原计时机制 ---
     public void startTimer(int minutes) {
         long endTime = System.currentTimeMillis() + (long) minutes * 60 * 1000;
-        setTimerActive(true);
-        setTimerEndTime(endTime);
-        setLocked(false);
+        prefs.edit()
+                .putLong(KEY_TIMER_END_TIME, endTime)
+                .putLong(KEY_TIMER_PAUSE_AT, 0)
+                .putBoolean(KEY_TIMER_ACTIVE, true)
+                .putBoolean(KEY_IS_LOCKED, false)
+                .apply();
     }
 
     public void stopTimer() {
-        setTimerActive(false);
-        setTimerEndTime(0);
+        prefs.edit()
+                .putBoolean(KEY_TIMER_ACTIVE, false)
+                .putLong(KEY_TIMER_END_TIME, 0)
+                .putLong(KEY_TIMER_PAUSE_AT, 0)
+                .apply();
     }
 
     public boolean isTimerExpired() {
-        return isTimerActive() && System.currentTimeMillis() >= getTimerEndTime();
+        return isTimerActive() && getRemainingMillis() <= 0;
     }
 
     // --- 知识点掌握度（进度模型） ---
