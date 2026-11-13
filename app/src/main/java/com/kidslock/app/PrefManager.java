@@ -4,6 +4,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.SystemClock;
 
 import org.json.JSONArray;
@@ -26,7 +27,9 @@ public class PrefManager {
     public static final String MODE_PARENT = "PARENT";
 
     private static final String PREF_NAME = "kids_lock_prefs";
+    private static final String DIRECT_BOOT_PREF = "kids_lock_directboot";
     private final SharedPreferences prefs;
+    private final Context appContext;
 
     // Keys
     private static final String KEY_AUTO_START = "auto_start";
@@ -44,6 +47,14 @@ public class PrefManager {
     private static final String KEY_LAST_HEARTBEAT = "last_heartbeat";
     /** 最近一次收到开机广播的时间（毫秒时间戳），用于设置页诊断。 */
     private static final String KEY_LAST_BOOT_AT = "last_boot_at";
+    /** 开机广播累计次数。 */
+    private static final String KEY_BOOT_COUNT = "boot_count";
+    /** 最近一次触发锁屏的时间与界面呈现方式（overlay/activity/notification）。 */
+    private static final String KEY_LAST_LOCK_AT = "last_lock_at";
+    private static final String KEY_LAST_LOCK_SURFACE = "last_lock_surface";
+    /** 开机自启测试：标记待验证时间 / 验证通过时间。 */
+    private static final String KEY_BOOT_TEST_PENDING_AT = "boot_test_pending_at";
+    private static final String KEY_BOOT_TEST_OK_AT = "boot_test_ok_at";
     private static final String KEY_PARENT_PIN = "parent_pin";
     private static final String KEY_PIN_FAIL_COUNT = "pin_fail_count";
     private static final String KEY_PIN_LOCK_UNTIL = "pin_lock_until";
@@ -72,7 +83,8 @@ public class PrefManager {
     private static final long PIN_LOCKOUT_MS = 30_000;
 
     public PrefManager(Context context) {
-        prefs = context.getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        appContext = context.getApplicationContext();
+        prefs = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
     }
 
     // --- Auto Start ---
@@ -387,6 +399,67 @@ public class PrefManager {
 
     public long getLastBootAt() {
         return prefs.getLong(KEY_LAST_BOOT_AT, 0);
+    }
+
+    public void incrementBootCount() {
+        prefs.edit().putInt(KEY_BOOT_COUNT, getBootCount() + 1).apply();
+    }
+
+    public int getBootCount() {
+        return prefs.getInt(KEY_BOOT_COUNT, 0);
+    }
+
+    /**
+     * 直接启动（LOCKED_BOOT_COMPLETED）次数。写在 device-protected 存储里，
+     * 这样即使设备用 FBE、解锁前拿不到普通 SharedPreferences 也能记录，
+     * 用来判断「开机广播到底有没有到达应用」。
+     */
+    public int getLockedBootCount() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return 0;
+        try {
+            Context dp = appContext.createDeviceProtectedStorageContext();
+            return dp.getSharedPreferences(DIRECT_BOOT_PREF, Context.MODE_PRIVATE)
+                    .getInt("locked_boot_count", 0);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    // --- 锁屏呈现方式（诊断） ---
+
+    public void setLastLockAt(long at) {
+        prefs.edit().putLong(KEY_LAST_LOCK_AT, at).apply();
+    }
+
+    public long getLastLockAt() {
+        return prefs.getLong(KEY_LAST_LOCK_AT, 0);
+    }
+
+    /** overlay = 悬浮窗覆盖；activity = 直接拉起答题页；notification = 只发了通知。 */
+    public void setLastLockSurface(String surface) {
+        prefs.edit().putString(KEY_LAST_LOCK_SURFACE, surface == null ? "" : surface).apply();
+    }
+
+    public String getLastLockSurface() {
+        return prefs.getString(KEY_LAST_LOCK_SURFACE, "");
+    }
+
+    // --- 开机自启测试 ---
+
+    public void setBootTestPendingAt(long at) {
+        prefs.edit().putLong(KEY_BOOT_TEST_PENDING_AT, at).apply();
+    }
+
+    public long getBootTestPendingAt() {
+        return prefs.getLong(KEY_BOOT_TEST_PENDING_AT, 0);
+    }
+
+    public void setBootTestOkAt(long at) {
+        prefs.edit().putLong(KEY_BOOT_TEST_OK_AT, at).apply();
+    }
+
+    public long getBootTestOkAt() {
+        return prefs.getLong(KEY_BOOT_TEST_OK_AT, 0);
     }
 
     // --- Parent PIN ---

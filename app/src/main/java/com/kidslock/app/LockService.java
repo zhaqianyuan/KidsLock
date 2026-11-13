@@ -58,6 +58,9 @@ public class LockService extends Service {
     private long lastHeartbeatWrite;
     private long lastAlertAt;
     private int tickCount;
+    /** 锁屏界面重试：开机/到点时若系统拦截后台启动，持续重试一段时间。 */
+    private int lockUiAttempts;
+    private static final int MAX_LOCK_UI_ATTEMPTS = 24;
 
     private WindowManager windowManager;
     private View overlayView;
@@ -73,9 +76,15 @@ public class LockService extends Service {
      */
     public static void setLockScreenVisible(boolean visible) {
         lockScreenVisible = visible;
+        LockService service = sInstance;
         if (visible) {
-            LockService service = sInstance;
-            if (service != null) service.hideOverlay();
+            if (service != null) {
+                service.hideOverlay();
+                if (service.pref != null && service.pref.isLocked()) {
+                    // 答题界面已经在前台：记录本次锁屏的实际呈现方式
+                    service.pref.setLastLockSurface("activity");
+                }
+            }
         }
     }
 
@@ -115,6 +124,7 @@ public class LockService extends Service {
             pref.setLocked(false);
             pref.stopTimer();
             stopLockAlert();
+            cancelLockUiRetries();
             releaseWakeLock();
             KeepAlive.cancelTimerExpiry(this);
             KeepAlive.cancelWatchdog(this);
@@ -139,8 +149,7 @@ public class LockService extends Service {
             Log.i(TAG, "Device locked, starting lock watchdog");
             KeepAlive.armWatchdog(this);
             startWatchdog();
-            showOverlayIfPermitted();
-            showLockAlertIfNeeded();
+            beginLockUi();
             return START_STICKY;
         }
 
@@ -225,6 +234,7 @@ public class LockService extends Service {
             Log.i(TAG, "Parent mode, skip locking");
             pref.stopTimer();
             stopLockAlert();
+            cancelLockUiRetries();
             releaseWakeLock();
             KeepAlive.cancelTimerExpiry(this);
             KeepAlive.cancelWatchdog(this);
@@ -241,10 +251,8 @@ public class LockService extends Service {
         KeepAlive.armWatchdog(this);
 
         // 尝试直接拉起锁屏界面；在 Android 10+ 上可能被系统阻止，
-        // 因此同时启动悬浮窗兜底。
-        startLockScreenActivity();
-        showOverlayIfPermitted();
-        showLockAlertIfNeeded();
+        // 因此同时启动悬浮窗/通知兜底，并在 2 分钟内持续重试。
+        beginLockUi();
 
         // 转为锁屏守护模式
         startWatchdog();
@@ -272,6 +280,7 @@ public class LockService extends Service {
                     Log.i(TAG, "Unlocked, watchdog stopping");
                     hideOverlay();
                     stopLockAlert();
+                    cancelLockUiRetries();
                     releaseWakeLock();
                     KeepAlive.cancelWatchdog(LockService.this);
                     stopForeground(true);
@@ -299,6 +308,73 @@ public class LockService extends Service {
             }
         };
         handler.post(watchdogRunnable);
+    }
+
+    // ==================== 锁屏界面呈现（含重试） ====================
+
+    /**
+     * 记录本次锁屏的呈现方式，并开始尝试显示锁屏界面。
+     * Android 10+ 无悬浮窗/无障碍/设备所有者时，后台 startActivity 会被系统拦截，
+     * 所以这里在几分钟内持续重试，并同时用常驻通知兜底。
+     */
+    private void beginLockUi() {
+        cancelLockUiRetries();
+        pref.setLastLockAt(System.currentTimeMillis());
+        String surface;
+        if (canDrawOverlays()) {
+            surface = "overlay";
+        } else if (isAccessibilityEnabled() || isDeviceOwner()) {
+            surface = "activity";
+        } else {
+            surface = "notification";
+        }
+        pref.setLastLockSurface(surface);
+        attemptLockUi();
+    }
+
+    private void attemptLockUi() {
+        if (!pref.isLocked() || !pref.isChildMode()) return;
+        if (lockScreenVisible) return;
+
+        if (canDrawOverlays()) {
+            // 有悬浮窗：覆盖层会在 400ms 后自动拉起答题界面，不需要反复 startActivity
+            showOverlayIfPermitted();
+            return;
+        }
+
+        // 无悬浮窗：无障碍/设备所有者可后台启动 Activity；否则会被系统拦截，
+        // 同时发一条常驻通知兜底，提示点开答题界面。
+        startLockScreenActivity();
+        showLockAlertIfNeeded();
+
+        if (lockUiAttempts < MAX_LOCK_UI_ATTEMPTS) {
+            lockUiAttempts++;
+            long delay = lockUiAttempts <= 6 ? 5_000L : 15_000L;
+            handler.postDelayed(lockUiRetryRunnable, delay);
+        }
+    }
+
+    private void cancelLockUiRetries() {
+        lockUiAttempts = 0;
+        if (handler != null) handler.removeCallbacks(lockUiRetryRunnable);
+    }
+
+    private final Runnable lockUiRetryRunnable = new Runnable() {
+        @Override
+        public void run() {
+            attemptLockUi();
+        }
+    };
+
+    /** 设备所有者（Device Owner）可以绕过 Android 10+ 的后台启动限制。 */
+    private boolean isDeviceOwner() {
+        try {
+            android.app.admin.DevicePolicyManager dpm =
+                    (android.app.admin.DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            return dpm != null && dpm.isDeviceOwnerApp(getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     // ==================== 悬浮窗覆盖层 ====================
@@ -403,6 +479,7 @@ public class LockService extends Service {
         pref.resetPinFailures();
         hideOverlay();
         stopLockAlert();
+        cancelLockUiRetries();
         releaseWakeLock();
         KeepAlive.cancelTimerExpiry(this);
         KeepAlive.cancelWatchdog(this);
@@ -488,7 +565,7 @@ public class LockService extends Service {
             return;
         }
         long now = System.currentTimeMillis();
-        if (now - lastAlertAt < 60_000L) return; // 最多每分钟提醒一次，避免刷屏
+        if (now - lastAlertAt < 20_000L) return; // 最多每 20 秒刷新一次，避免刷屏
         lastAlertAt = now;
         try {
             Intent openIntent = new Intent(this, LockScreenActivity.class);
@@ -500,10 +577,12 @@ public class LockService extends Service {
             Notification n = new NotificationCompat.Builder(this, CHANNEL_ALERT_ID)
                     .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
                     .setContentTitle("儿童锁屏：该答题了")
-                    .setContentText("答题后才能继续看电视（点此打开答题界面）")
+                    .setContentText("点此打开答题界面（未开启悬浮窗时无法自动弹出）")
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
-                    .setAutoCancel(true)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setOngoing(true)
+                    .setAutoCancel(false)
                     .setContentIntent(fullScreen)
                     .setFullScreenIntent(fullScreen, true)
                     .build();
@@ -590,6 +669,7 @@ public class LockService extends Service {
             handler.removeCallbacks(watchdogRunnable);
         }
         hideOverlay();
+        cancelLockUiRetries();
         releaseWakeLock();
         if (sInstance == this) sInstance = null;
         Log.i(TAG, "LockService destroyed");

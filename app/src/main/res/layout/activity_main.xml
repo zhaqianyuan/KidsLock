@@ -528,6 +528,26 @@
             android:gravity="center"
             android:layout_marginBottom="@dimen/spacing_small" />
 
+        <TextView
+            android:id="@+id/tvLockStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_body"
+            android:gravity="center"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
+        <TextView
+            android:id="@+id/tvBootHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="收不到开机广播？① 用遥控器「重启」或拔电源重启，不要只按待机；② 首次安装后先打开一次本应用再重启；③ 在电视「安全中心 / 应用管理」里允许本应用自启动"
+            android:textColor="@color/warning_orange"
+            android:textSize="@dimen/text_body"
+            android:gravity="center"
+            android:visibility="gone"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -587,6 +607,26 @@
                 android:layout_margin="@dimen/btn_margin"
                 android:minWidth="220dp"
                 android:text="开机自动锁屏：开"
+                android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg"
+                android:textColor="@color/btn_text"
+                android:focusable="true"
+                android:clickable="true" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="@dimen/spacing_medium">
+
+            <Button
+                android:id="@+id/btnBootTest"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin"
+                android:minWidth="320dp"
+                android:text="开机自启测试（标记后重启）"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg"
                 android:textColor="@color/btn_text"

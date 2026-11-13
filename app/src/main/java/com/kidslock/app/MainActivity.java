@@ -55,7 +55,8 @@ public class MainActivity extends AppCompatActivity {
     private Button btnAccessibilitySettings, btnOverlaySettings;
     private TextView tvAccessibilityStatus, tvOverlayStatus;
     private TextView tvBootStatus, tvHeartbeatStatus, tvBatteryStatus, tvNotifyStatus, tvSafetyWarning;
-    private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle;
+    private TextView tvLockStatus, tvBootHint;
+    private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle, btnBootTest;
     private Button btnEditMode;
     private TextView tvEditModeStatus;
     /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无修改自动退出。 */
@@ -162,10 +163,13 @@ public class MainActivity extends AppCompatActivity {
         tvBatteryStatus = findViewById(R.id.tvBatteryStatus);
         tvNotifyStatus = findViewById(R.id.tvNotifyStatus);
         tvSafetyWarning = findViewById(R.id.tvSafetyWarning);
+        tvLockStatus = findViewById(R.id.tvLockStatus);
+        tvBootHint = findViewById(R.id.tvBootHint);
         btnBatteryOptimization = findViewById(R.id.btnBatteryOptimization);
         btnNotificationPermission = findViewById(R.id.btnNotificationPermission);
         btnAppDetails = findViewById(R.id.btnAppDetails);
         btnAutoStartToggle = findViewById(R.id.btnAutoStartToggle);
+        btnBootTest = findViewById(R.id.btnBootTest);
     }
 
     private void setupListeners() {
@@ -346,6 +350,15 @@ public class MainActivity extends AppCompatActivity {
             if (!requireParentMode()) return;
             pref.setAutoStart(!pref.isAutoStart());
             toast("开机自动锁屏：" + (pref.isAutoStart() ? "已开启" : "已关闭"));
+            updateStatus();
+        });
+
+        // 开机自启测试：标记后重启，回来即可确认这次开机广播有没有收到
+        btnBootTest.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            pref.setBootTestOkAt(0);
+            pref.setBootTestPendingAt(System.currentTimeMillis());
+            toast("已标记。请用遥控器「重启」或拔电源重启，开机后回到本页查看结果");
             updateStatus();
         });
 
@@ -577,14 +590,43 @@ public class MainActivity extends AppCompatActivity {
     private void updateSelfCheckUi(boolean editable) {
         // 上次开机广播 / 开机自动锁屏开关
         long bootAt = pref.getLastBootAt();
+        int bootCount = pref.getBootCount();
+        int lockedBootCount = pref.getLockedBootCount();
         boolean autoStart = pref.isAutoStart();
-        if (bootAt > 0) {
-            tvBootStatus.setText("上次开机自启：已收到（" + formatTime(bootAt) + "）");
+        long testPending = pref.getBootTestPendingAt();
+        long testOk = pref.getBootTestOkAt();
+
+        StringBuilder bootText = new StringBuilder();
+        if (bootCount > 0) {
+            bootText.append("开机广播：已收到 ").append(bootCount).append(" 次 · 最近 ")
+                    .append(formatTime(bootAt));
             tvBootStatus.setTextColor(getResources().getColor(R.color.text_primary));
         } else {
-            tvBootStatus.setText("上次开机自启：尚未收到开机广播");
+            bootText.append("开机广播：尚未收到");
             tvBootStatus.setTextColor(getResources().getColor(R.color.warning_orange));
         }
+        if (lockedBootCount > 0) {
+            bootText.append(" · 直接启动 ").append(lockedBootCount).append(" 次");
+        }
+        if (testPending > 0) {
+            bootText.append("\n开机自启测试：等待重启验证（").append(formatTime(testPending)).append(" 标记）");
+        } else if (testOk > 0) {
+            bootText.append("\n开机自启测试：通过（").append(formatTime(testOk)).append("）");
+        }
+        tvBootStatus.setText(bootText.toString());
+
+        // 上次锁屏的呈现方式：overlay / activity / notification
+        long lockAt = pref.getLastLockAt();
+        if (lockAt > 0) {
+            tvLockStatus.setText("上次锁屏：" + formatTime(lockAt) + " · "
+                    + lockSurfaceLabel(pref.getLastLockSurface()));
+        } else {
+            tvLockStatus.setText("上次锁屏：无");
+        }
+        tvLockStatus.setTextColor(getResources().getColor(R.color.text_secondary));
+
+        // 一直收不到开机广播时给出排查步骤
+        tvBootHint.setVisibility(bootCount == 0 ? View.VISIBLE : View.GONE);
 
         // 服务心跳：只有孩子模式且锁屏/计时中才需要常驻
         long heartbeat = pref.getLastHeartbeat();
@@ -646,6 +688,15 @@ public class MainActivity extends AppCompatActivity {
         btnAutoStartToggle.setText("开机自动锁屏：" + (autoStart ? "开" : "关"));
         btnAutoStartToggle.setEnabled(editable);
         btnAutoStartToggle.setAlpha(editable ? 1f : 0.4f);
+        btnBootTest.setEnabled(editable);
+        btnBootTest.setAlpha(editable ? 1f : 0.4f);
+    }
+
+    private String lockSurfaceLabel(String surface) {
+        if ("overlay".equals(surface)) return "悬浮窗覆盖";
+        if ("activity".equals(surface)) return "直接拉起答题页";
+        if ("notification".equals(surface)) return "仅通知（需手动点开，建议开启悬浮窗）";
+        return "未知";
     }
 
     private boolean isIgnoringBatteryOptimizations() {
