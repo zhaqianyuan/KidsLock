@@ -227,7 +227,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * 弹出 PIN 校验框，校验通过后执行 onSuccess。
+     * 弹出 PIN 校验框（遥控器数字键盘，与锁屏页一致），校验通过后执行 onSuccess。
      * 复用 PrefManager 的失败计数与锁定逻辑，防止暴力猜测。
      */
     private void verifyParentPin(String title, Runnable onSuccess) {
@@ -237,27 +237,22 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle(title);
-        builder.setMessage("请输入 4 位家长 PIN 码");
-
-        final EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
-        builder.setView(input);
-
-        builder.setPositiveButton("确定", (dialog, which) -> {
-            String pin = input.getText().toString().trim();
+        PinKeypadDialog dialog = new PinKeypadDialog(this, title, pin -> {
+            if (pref.isPinLocked()) {
+                long sec = Math.max(1, pref.getPinLockRemainingMillis() / 1000);
+                toast("尝试次数过多，请 " + sec + " 秒后再试");
+                return true; // 关闭键盘
+            }
             if (pin.equals(pref.getParentPin())) {
                 pref.resetPinFailures();
                 onSuccess.run();
-            } else {
-                pref.recordPinFailure();
-                toast("PIN码错误");
+                return true;
             }
+            pref.recordPinFailure();
+            toast("PIN码错误");
+            return false;
         });
-        builder.setNegativeButton("取消", null);
-        builder.show();
+        dialog.show();
     }
 
     /** 进入家长模式：解除锁屏、停止计时与守护服务。 */
