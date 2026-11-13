@@ -277,6 +277,13 @@ public class LockService extends Service {
             params.dimAmount = 0.7f;
             windowManager.addView(overlayView, params);
             Log.i(TAG, "Overlay shown");
+            // 覆盖层只作兜底：短暂显示后自动打开答题界面，避免停在"电视已锁定"无法操作
+            final View shown = overlayView;
+            shown.postDelayed(() -> {
+                if (overlayView == shown && !lockScreenVisible) {
+                    startLockScreenActivity();
+                }
+            }, 400);
         } catch (Exception e) {
             Log.e(TAG, "Failed to show overlay", e);
         }
