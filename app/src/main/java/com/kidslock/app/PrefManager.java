@@ -40,6 +40,7 @@ public class PrefManager {
     private static final String KEY_PIN_FAIL_COUNT = "pin_fail_count";
     private static final String KEY_PIN_LOCK_UNTIL = "pin_lock_until";
     private static final String KEY_MODE = "mode";
+    private static final String KEY_UNINSTALL_BLOCK = "uninstall_block";
     private static final String KEY_GRADE = "grade";
     private static final String KEY_EDITION = "edition";
     private static final String KEY_MASTERY = "mastery_json";
@@ -90,6 +91,15 @@ public class PrefManager {
 
     public boolean isParentMode() {
         return MODE_PARENT.equals(getMode());
+    }
+
+    // --- 防卸载（仅设备所有者时可生效）---
+    public boolean isUninstallBlocked() {
+        return prefs.getBoolean(KEY_UNINSTALL_BLOCK, false);
+    }
+
+    public void setUninstallBlocked(boolean blocked) {
+        prefs.edit().putBoolean(KEY_UNINSTALL_BLOCK, blocked).apply();
     }
 
     // --- Grade / Edition ---

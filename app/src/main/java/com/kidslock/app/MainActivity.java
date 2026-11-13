@@ -1,6 +1,9 @@
 package com.kidslock.app;
 
 import android.app.AlertDialog;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Build;
@@ -38,6 +41,8 @@ public class MainActivity extends AppCompatActivity {
     private Button btnEnableChild, btnEnableParent, btnPracticeQuiz;
     private Button btnAdvanceDelay, btnAdvanceManual, btnDelayMinus, btnDelayPlus;
     private TextView tvDelaySeconds;
+    private Button btnUninstallBlock;
+    private TextView tvUninstallStatus;
     private Button btnConfigOnline, btnToggleOnline;
 
     private final Runnable updateRunnable = new Runnable() {
@@ -53,6 +58,11 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         pref = new PrefManager(this);
         bank = QuestionBank.loadFromAssets(this);
+
+        // 恢复防卸载策略（只有设备所有者 + 设置开启时才生效）
+        if (pref.isUninstallBlocked() && isDeviceOwner()) {
+            applyUninstallBlock(true);
+        }
 
         // 锁屏状态下禁止进入设置（防绕过）
         if (pref.isLocked()) {
@@ -111,6 +121,8 @@ public class MainActivity extends AppCompatActivity {
         btnDelayMinus = findViewById(R.id.btnDelayMinus);
         btnDelayPlus = findViewById(R.id.btnDelayPlus);
         tvDelaySeconds = findViewById(R.id.tvDelaySeconds);
+        btnUninstallBlock = findViewById(R.id.btnUninstallBlock);
+        tvUninstallStatus = findViewById(R.id.tvUninstallStatus);
     }
 
     private void setupListeners() {
@@ -217,6 +229,23 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btnSetPin).setOnClickListener(v -> {
             if (!requireParentMode()) return;
             showPinDialog();
+        });
+
+        // 防卸载（需设备所有者）
+        btnUninstallBlock.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            if (!isDeviceOwner()) {
+                showDeviceOwnerHelp();
+                return;
+            }
+            boolean next = !pref.isUninstallBlocked();
+            if (!applyUninstallBlock(next)) {
+                toast("设置失败，请确认设备所有者状态");
+                return;
+            }
+            pref.setUninstallBlocked(next);
+            toast(next ? "已开启防卸载：电视上无法卸载" : "已关闭卸载拦截（设备所有者仍在时仍需 adb 移除）");
+            updateStatus();
         });
 
         // 主动答题：进入答题界面，答题期间暂停锁屏计时，退出后继续
@@ -417,6 +446,7 @@ public class MainActivity extends AppCompatActivity {
         tvInterval.setText("出题间隔（自由观看）：" + pref.getIntervalMinutes() + " 分钟");
         tvUnlockCount.setText("解锁题数：" + pref.getUnlockCount() + " 道连续答对");
         updateWrongAdvanceUi(!child);
+        updateUninstallBlockUi(!child);
 
         // 状态
         if (pref.isLocked()) {
@@ -463,6 +493,61 @@ public class MainActivity extends AppCompatActivity {
         tvDelaySeconds.setAlpha(delay ? 1f : 0.4f);
         btnDelayMinus.setEnabled(editable && delay);
         btnDelayPlus.setEnabled(editable && delay);
+    }
+
+    // ==================== 防卸载（设备所有者） ====================
+
+    /** 是否为 Device Owner（只有 Device Owner 才能调用 setUninstallBlocked）。 */
+    private boolean isDeviceOwner() {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            return dpm != null && dpm.isDeviceOwnerApp(getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** 调用 DPM 设置/取消卸载拦截；非设备所有者返回 false。 */
+    private boolean applyUninstallBlock(boolean blocked) {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            if (dpm == null || !dpm.isDeviceOwnerApp(getPackageName())) return false;
+            ComponentName admin = new ComponentName(this, KidsDeviceAdminReceiver.class);
+            dpm.setUninstallBlocked(admin, getPackageName(), blocked);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** 防卸载 UI：家长模式可改；未授权设备所有者时点击给出操作指引。 */
+    private void updateUninstallBlockUi(boolean editable) {
+        boolean owner = isDeviceOwner();
+        boolean on = pref.isUninstallBlocked() && owner;
+        btnUninstallBlock.setText("禁止卸载：" + (on ? "开" : "关"));
+        btnUninstallBlock.setEnabled(editable);
+        if (owner) {
+            tvUninstallStatus.setText("设备所有者：已设置 · 电视上无法卸载（adb 卸载需先移除设备所有者）");
+            tvUninstallStatus.setTextColor(getResources().getColor(R.color.correct_green));
+        } else {
+            tvUninstallStatus.setText("设备所有者：未设置 · 需电脑执行一次 adb 命令后才能启用");
+            tvUninstallStatus.setTextColor(getResources().getColor(R.color.text_secondary));
+        }
+    }
+
+    /** 说明如何把本应用设为设备所有者，以及如何卸载。 */
+    private void showDeviceOwnerHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("启用防卸载需要「设备所有者」")
+                .setMessage("普通安装的应用无法阻止系统卸载。请在电脑上执行一次"
+                        + "（电视需未登录任何账号，已登录需恢复出厂设置后再执行）：\n\n"
+                        + "adb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver\n\n"
+                        + "设置成功后回到本页即可开启「禁止卸载」。\n\n"
+                        + "以后要卸载，先执行：\n"
+                        + "adb shell dpm remove-active-admin com.kidslock.app/.KidsDeviceAdminReceiver\n"
+                        + "再执行 adb uninstall com.kidslock.app")
+                .setPositiveButton("知道了", null)
+                .show();
     }
 
     // ==================== 出题范围（学科多选 + 每学科版本） ====================
