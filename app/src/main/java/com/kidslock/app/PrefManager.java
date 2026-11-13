@@ -4,6 +4,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.SystemClock;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -36,6 +37,13 @@ public class PrefManager {
     private static final String KEY_TIMER_ACTIVE = "timer_active";
     private static final String KEY_TIMER_END_TIME = "timer_end_time";
     private static final String KEY_TIMER_PAUSE_AT = "timer_pause_at";
+    /** 与 wall clock 并行的单调时钟基准：改系统时间不会延长观看时长。 */
+    private static final String KEY_TIMER_END_ELAPSED = "timer_end_elapsed";
+    private static final String KEY_TIMER_PAUSE_ELAPSED = "timer_pause_at_elapsed";
+    /** 后台服务心跳（毫秒时间戳），供看门狗判断服务是否已被系统清理。 */
+    private static final String KEY_LAST_HEARTBEAT = "last_heartbeat";
+    /** 最近一次收到开机广播的时间（毫秒时间戳），用于设置页诊断。 */
+    private static final String KEY_LAST_BOOT_AT = "last_boot_at";
     private static final String KEY_PARENT_PIN = "parent_pin";
     private static final String KEY_PIN_FAIL_COUNT = "pin_fail_count";
     private static final String KEY_PIN_LOCK_UNTIL = "pin_lock_until";
@@ -307,11 +315,23 @@ public class PrefManager {
         prefs.edit().putLong(KEY_TIMER_END_TIME, endTime).apply();
     }
 
+    /**
+     * 剩余观看时长：同时参考 wall clock 与单调时钟（elapsedRealtime），取较小值。
+     * 这样把系统时间往回调无法延长观看时长；单调时钟在待机/睡眠期间也会继续走，
+     * 电视待机醒来后能立即按真实流逝时间判断是否该锁屏。
+     */
     public long getRemainingMillis() {
-        long end = getTimerEndTime();
-        // 主动答题期间冻结计时：以暂停时刻作为"当前时间"，剩余时长保持不变
-        long now = isTimerPaused() ? prefs.getLong(KEY_TIMER_PAUSE_AT, 0) : System.currentTimeMillis();
-        return Math.max(0, end - now);
+        boolean paused = isTimerPaused();
+        long nowWall = paused ? prefs.getLong(KEY_TIMER_PAUSE_AT, 0) : System.currentTimeMillis();
+        long wallRemaining = Math.max(0, getTimerEndTime() - nowWall);
+
+        long endElapsed = prefs.getLong(KEY_TIMER_END_ELAPSED, 0);
+        if (endElapsed <= 0) return wallRemaining; // 旧数据没有单调时钟基准
+        long nowElapsed = paused
+                ? prefs.getLong(KEY_TIMER_PAUSE_ELAPSED, 0)
+                : SystemClock.elapsedRealtime();
+        long elapsedRemaining = Math.max(0, endElapsed - nowElapsed);
+        return Math.min(wallRemaining, elapsedRemaining);
     }
 
     /**
@@ -320,7 +340,10 @@ public class PrefManager {
      */
     public void pauseTimer() {
         if (!isTimerActive() || isTimerPaused()) return;
-        prefs.edit().putLong(KEY_TIMER_PAUSE_AT, System.currentTimeMillis()).apply();
+        prefs.edit()
+                .putLong(KEY_TIMER_PAUSE_AT, System.currentTimeMillis())
+                .putLong(KEY_TIMER_PAUSE_ELAPSED, SystemClock.elapsedRealtime())
+                .apply();
     }
 
     public boolean isTimerPaused() {
@@ -333,11 +356,37 @@ public class PrefManager {
     public void resumeTimer() {
         long pauseAt = prefs.getLong(KEY_TIMER_PAUSE_AT, 0);
         if (pauseAt <= 0) return;
-        long shiftedEnd = getTimerEndTime() + Math.max(0, System.currentTimeMillis() - pauseAt);
+        long deltaWall = Math.max(0, System.currentTimeMillis() - pauseAt);
+        long pauseElapsed = prefs.getLong(KEY_TIMER_PAUSE_ELAPSED, 0);
+        long deltaElapsed = pauseElapsed > 0
+                ? Math.max(0, SystemClock.elapsedRealtime() - pauseElapsed)
+                : deltaWall;
+        long endElapsed = prefs.getLong(KEY_TIMER_END_ELAPSED, 0);
         prefs.edit()
-                .putLong(KEY_TIMER_END_TIME, shiftedEnd)
+                .putLong(KEY_TIMER_END_TIME, getTimerEndTime() + deltaWall)
+                .putLong(KEY_TIMER_END_ELAPSED, endElapsed > 0 ? endElapsed + deltaElapsed : 0)
                 .putLong(KEY_TIMER_PAUSE_AT, 0)
+                .putLong(KEY_TIMER_PAUSE_ELAPSED, 0)
                 .apply();
+    }
+
+    // --- 保活心跳 / 开机记录 ---
+
+    /** 服务每次 tick 写入心跳，看门狗据此判断服务是否还活着。 */
+    public void setLastHeartbeat(long at) {
+        prefs.edit().putLong(KEY_LAST_HEARTBEAT, at).apply();
+    }
+
+    public long getLastHeartbeat() {
+        return prefs.getLong(KEY_LAST_HEARTBEAT, 0);
+    }
+
+    public void setLastBootAt(long at) {
+        prefs.edit().putLong(KEY_LAST_BOOT_AT, at).apply();
+    }
+
+    public long getLastBootAt() {
+        return prefs.getLong(KEY_LAST_BOOT_AT, 0);
     }
 
     // --- Parent PIN ---
@@ -375,12 +424,15 @@ public class PrefManager {
         prefs.edit().putInt(KEY_PIN_FAIL_COUNT, 0).putLong(KEY_PIN_LOCK_UNTIL, 0).apply();
     }
 
-    // --- 自由窗口计时：复用原计时机制 ---
+    // --- 自由窗口计时：复用原计时机制（wall clock + 单调时钟双基准） ---
     public void startTimer(int minutes) {
-        long endTime = System.currentTimeMillis() + (long) minutes * 60 * 1000;
+        long now = System.currentTimeMillis();
+        long duration = (long) minutes * 60 * 1000;
         prefs.edit()
-                .putLong(KEY_TIMER_END_TIME, endTime)
+                .putLong(KEY_TIMER_END_TIME, now + duration)
+                .putLong(KEY_TIMER_END_ELAPSED, SystemClock.elapsedRealtime() + duration)
                 .putLong(KEY_TIMER_PAUSE_AT, 0)
+                .putLong(KEY_TIMER_PAUSE_ELAPSED, 0)
                 .putBoolean(KEY_TIMER_ACTIVE, true)
                 .putBoolean(KEY_IS_LOCKED, false)
                 .apply();
@@ -390,12 +442,26 @@ public class PrefManager {
         prefs.edit()
                 .putBoolean(KEY_TIMER_ACTIVE, false)
                 .putLong(KEY_TIMER_END_TIME, 0)
+                .putLong(KEY_TIMER_END_ELAPSED, 0)
                 .putLong(KEY_TIMER_PAUSE_AT, 0)
+                .putLong(KEY_TIMER_PAUSE_ELAPSED, 0)
                 .apply();
     }
 
     public boolean isTimerExpired() {
         return isTimerActive() && getRemainingMillis() <= 0;
+    }
+
+    /**
+     * 重启后 elapsedRealtime 会归零，旧基准不再可比：用 wall clock 的剩余时长重建单调基准。
+     * 只在开机时调用，避免把「系统时间被改」误当成重启。
+     */
+    public void rebaseTimerElapsed() {
+        if (!isTimerActive() || isTimerPaused()) return;
+        long remaining = Math.max(0, getTimerEndTime() - System.currentTimeMillis());
+        prefs.edit()
+                .putLong(KEY_TIMER_END_ELAPSED, SystemClock.elapsedRealtime() + remaining)
+                .apply();
     }
 
     // --- 知识点掌握度（进度模型） ---

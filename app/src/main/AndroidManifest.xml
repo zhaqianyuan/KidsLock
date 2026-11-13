@@ -10,6 +10,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+    <!-- 计时到点闹钟：待机/被清理后也能准点锁屏 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 引导家长把应用加入电池优化白名单，降低后台被清理概率 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Android 13+：前台服务通知需要运行时权限 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 无悬浮窗权限时用全屏 Intent 通知兜底弹出答题界面 -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -66,17 +74,28 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Boot Receiver -->
+        <!-- Boot / Upgrade / Time Change Receiver -->
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
-            android:exported="true">
+            android:exported="false">
             <intent-filter android:priority="1000">
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="com.android.intent.action.BOOT_COMPLETED" />
+                <!-- 装完新版本后恢复锁屏/计时，不必等到下次开机 -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- 系统时间/时区变化后重新对齐计时 -->
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- 心跳看门狗：被系统/ROM 清理后自动拉起锁屏服务 -->
+        <receiver
+            android:name=".WatchdogReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
         <!-- 设备管理员：配合 Device Owner 实现「禁止卸载」 -->
         <receiver

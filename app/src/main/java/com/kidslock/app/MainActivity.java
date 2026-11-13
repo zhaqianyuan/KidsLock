@@ -1,8 +1,11 @@
 package com.kidslock.app;
 
+import android.Manifest;
 import android.app.AlertDialog;
 import android.app.admin.DevicePolicyManager;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.content.ComponentName;
 import android.content.Context;
@@ -23,7 +26,10 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 设置主界面（改造版）。
@@ -48,6 +54,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvUninstallStatus;
     private Button btnAccessibilitySettings, btnOverlaySettings;
     private TextView tvAccessibilityStatus, tvOverlayStatus;
+    private TextView tvBootStatus, tvHeartbeatStatus, tvBatteryStatus, tvNotifyStatus, tvSafetyWarning;
+    private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle;
     private Button btnEditMode;
     private TextView tvEditModeStatus;
     /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无修改自动退出。 */
@@ -92,11 +100,15 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // 兜底：主动答题正常退出会在 onPause 恢复计时；若进程重启等原因残留暂停状态，
-        // 回到设置页时补一次恢复，避免计时永久冻结。
-        if (pref.isChildMode() && pref.isTimerPaused() && !pref.isLocked()) {
-            pref.resumeTimer();
-            startLockService();
+        // 兜底：进程被系统/ROM 清理后，重新打开设置页也能把锁屏/计时服务拉起来；
+        // 主动答题异常退出残留的暂停状态也在这里恢复，避免计时永久冻结。
+        if (pref.isChildMode()) {
+            if (pref.isTimerPaused() && !pref.isLocked()) {
+                pref.resumeTimer();
+            }
+            if (pref.isLocked() || pref.isTimerActive()) {
+                startLockService();
+            }
         }
         handler.post(updateRunnable);
     }
@@ -143,6 +155,17 @@ public class MainActivity extends AppCompatActivity {
         btnOverlaySettings = findViewById(R.id.btnOverlaySettings);
         tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus);
         tvOverlayStatus = findViewById(R.id.tvOverlayStatus);
+
+        // 自启动与后台（诊断）
+        tvBootStatus = findViewById(R.id.tvBootStatus);
+        tvHeartbeatStatus = findViewById(R.id.tvHeartbeatStatus);
+        tvBatteryStatus = findViewById(R.id.tvBatteryStatus);
+        tvNotifyStatus = findViewById(R.id.tvNotifyStatus);
+        tvSafetyWarning = findViewById(R.id.tvSafetyWarning);
+        btnBatteryOptimization = findViewById(R.id.btnBatteryOptimization);
+        btnNotificationPermission = findViewById(R.id.btnNotificationPermission);
+        btnAppDetails = findViewById(R.id.btnAppDetails);
+        btnAutoStartToggle = findViewById(R.id.btnAutoStartToggle);
     }
 
     private void setupListeners() {
@@ -313,6 +336,17 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 showOverlayAdbHelp();
             }
+        });
+
+        // 自启动与后台：电池优化白名单 / 通知权限 / 应用信息 / 开机自动锁屏开关
+        btnBatteryOptimization.setOnClickListener(v -> openBatteryOptimizationSettings());
+        btnNotificationPermission.setOnClickListener(v -> requestNotificationPermission());
+        btnAppDetails.setOnClickListener(v -> openAppDetails());
+        btnAutoStartToggle.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            pref.setAutoStart(!pref.isAutoStart());
+            toast("开机自动锁屏：" + (pref.isAutoStart() ? "已开启" : "已关闭"));
+            updateStatus();
         });
 
         // 主动答题：进入答题界面，答题期间暂停锁屏计时，退出后继续
@@ -537,6 +571,164 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
+    // ==================== 自启动与后台（诊断） ====================
+
+    /** 开机自启、心跳、电池优化、通知权限、防绕过提示。 */
+    private void updateSelfCheckUi(boolean editable) {
+        // 上次开机广播 / 开机自动锁屏开关
+        long bootAt = pref.getLastBootAt();
+        boolean autoStart = pref.isAutoStart();
+        if (bootAt > 0) {
+            tvBootStatus.setText("上次开机自启：已收到（" + formatTime(bootAt) + "）");
+            tvBootStatus.setTextColor(getResources().getColor(R.color.text_primary));
+        } else {
+            tvBootStatus.setText("上次开机自启：尚未收到开机广播");
+            tvBootStatus.setTextColor(getResources().getColor(R.color.warning_orange));
+        }
+
+        // 服务心跳：只有孩子模式且锁屏/计时中才需要常驻
+        long heartbeat = pref.getLastHeartbeat();
+        boolean need = pref.isChildMode() && (pref.isLocked() || pref.isTimerActive());
+        boolean alive = heartbeat > 0 && System.currentTimeMillis() - heartbeat < 3 * 60 * 1000L;
+        if (!need) {
+            tvHeartbeatStatus.setText("后台服务：当前无需常驻（未锁屏、未计时）");
+            tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.text_secondary));
+        } else if (alive) {
+            tvHeartbeatStatus.setText("后台服务：运行中（" + formatTime(heartbeat) + " 有心跳）");
+            tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.correct_green));
+        } else {
+            tvHeartbeatStatus.setText("后台服务：可能已被系统清理"
+                    + (heartbeat > 0 ? "（最近心跳 " + formatTime(heartbeat) + "）" : ""));
+            tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.wrong_red));
+        }
+
+        // 电池优化白名单
+        boolean ignoringBattery = isIgnoringBatteryOptimizations();
+        tvBatteryStatus.setText(ignoringBattery
+                ? "电池优化：已忽略（后台更稳）"
+                : "电池优化：未忽略（可能被系统清理）");
+        tvBatteryStatus.setTextColor(getResources().getColor(
+                ignoringBattery ? R.color.correct_green : R.color.warning_orange));
+        btnBatteryOptimization.setText(ignoringBattery ? "电池优化：已忽略" : "加入电池优化白名单");
+        btnBatteryOptimization.setEnabled(editable && !ignoringBattery);
+        btnBatteryOptimization.setAlpha(!editable ? 0.4f : (ignoringBattery ? 0.6f : 1f));
+
+        // 通知权限（Android 13+）
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            boolean notify = hasNotificationPermission();
+            tvNotifyStatus.setVisibility(View.VISIBLE);
+            btnNotificationPermission.setVisibility(View.VISIBLE);
+            tvNotifyStatus.setText(notify
+                    ? "通知权限：已开启"
+                    : "通知权限：未开启（前台服务通知不可见）");
+            tvNotifyStatus.setTextColor(getResources().getColor(
+                    notify ? R.color.correct_green : R.color.warning_orange));
+            btnNotificationPermission.setText(notify ? "通知权限已开启" : "允许通知");
+            btnNotificationPermission.setEnabled(editable && !notify);
+            btnNotificationPermission.setAlpha(!editable ? 0.4f : (notify ? 0.6f : 1f));
+        } else {
+            tvNotifyStatus.setVisibility(View.GONE);
+            btnNotificationPermission.setVisibility(View.GONE);
+        }
+
+        // 防绕过能力提示：两项都没开时红色警告
+        boolean accessibility = isAccessibilityEnabled();
+        boolean overlay = isOverlayGranted();
+        if (!accessibility && !overlay) {
+            tvSafetyWarning.setVisibility(View.VISIBLE);
+        } else {
+            tvSafetyWarning.setVisibility(View.GONE);
+        }
+
+        // 应用信息页（厂商自启动管理的入口）+ 开机自动锁屏开关
+        btnAppDetails.setEnabled(editable);
+        btnAppDetails.setAlpha(editable ? 1f : 0.4f);
+        btnAutoStartToggle.setText("开机自动锁屏：" + (autoStart ? "开" : "关"));
+        btnAutoStartToggle.setEnabled(editable);
+        btnAutoStartToggle.setAlpha(editable ? 1f : 0.4f);
+    }
+
+    private boolean isIgnoringBatteryOptimizations() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void openBatteryOptimizationSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        try {
+            Intent direct = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(direct);
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (Exception e2) {
+                toast("无法打开电池优化设置，请在系统设置中手动允许后台运行");
+            }
+        }
+    }
+
+    private boolean hasNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true;
+        try {
+            return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    == PackageManager.PERMISSION_GRANTED;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            toast("当前系统无需通知权限");
+            return;
+        }
+        if (hasNotificationPermission()) {
+            toast("通知权限已开启");
+            return;
+        }
+        try {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+        } catch (Exception e) {
+            toast("请在系统设置中允许通知");
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 100) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            toast(granted ? "通知权限已开启" : "未授予通知权限，前台服务通知将不可见");
+            updateStatus();
+        }
+    }
+
+    /** 应用信息页：多数电视的「自启动 / 后台运行」开关都在这里。 */
+    private void openAppDetails() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            toast("无法打开应用信息页");
+        }
+    }
+
+    private String formatTime(long millis) {
+        if (millis <= 0) return "无";
+        try {
+            return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(millis));
+        } catch (Exception e) {
+            return "未知";
+        }
+    }
+
     /**
      * 弹出 PIN 校验框（遥控器数字键盘，与锁屏页一致），校验通过后执行 onSuccess。
      * 复用 PrefManager 的失败计数与锁定逻辑，防止暴力猜测。
@@ -666,13 +858,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startLockService() {
-        Intent serviceIntent = new Intent(this, LockService.class);
-        serviceIntent.putExtra("action", "start_timer");
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(serviceIntent);
-        } else {
-            startService(serviceIntent);
-        }
+        KeepAlive.startService(this, null);
     }
 
     private void updateStatus() {
@@ -720,6 +906,7 @@ public class MainActivity extends AppCompatActivity {
         updateEditModeUi(child);
         updateUninstallBlockUi(editable);
         updatePermissionUi(editable);
+        updateSelfCheckUi(editable);
 
         // 状态
         if (pref.isLocked()) {

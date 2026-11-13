@@ -1,20 +1,18 @@
 package com.kidslock.app;
 
-import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.PixelFormat;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
@@ -27,28 +25,39 @@ import android.widget.FrameLayout;
 
 import androidx.core.app.NotificationCompat;
 
-import java.util.List;
-
 /**
  * 前台服务，三种工作：
  * 1. 计时模式：每秒检查观看时长，到时间触发锁屏。
  * 2. 锁屏守护模式：检测锁屏状态，必要时拉起 LockScreenActivity。
  * 3. 悬浮窗覆盖层：锁屏时覆盖桌面，拦截孩子操作，引导回到锁屏界面。
  *
- * 悬浮窗是解决 Android 10+ 后台启动 Activity 受限的核心方案：
- * 孩子在桌面看到的不是普通桌面，而是一个半透明覆盖层，
- * 点击/遥控确定后会打开锁屏 Activity（带用户交互，系统不拦截）。
+ * 保活相关（v1.0.5）：
+ * - 计时期间持有 PARTIAL_WAKE_LOCK，避免电视待机时 Handler 不走表；
+ * - 同时在计时结束时安排 AlarmManager 闹钟，待机/被清理后也能准点锁屏；
+ * - 每 5 分钟安排一次心跳看门狗，服务被 ROM 清理后由 WatchdogReceiver 拉起；
+ * - 无法使用悬浮窗/无障碍时，用全屏 Intent 通知兜底把答题界面弹出来。
  */
 public class LockService extends Service {
 
     private static final String TAG = "LockService";
     private static final String CHANNEL_ID = "kids_lock_timer";
+    private static final String CHANNEL_ALERT_ID = "kids_lock_alert";
     private static final int NOTIFICATION_ID = 1001;
+    private static final int ALERT_NOTIFICATION_ID = 1002;
+
+    /** 心跳写入最小间隔，避免每秒都写 SharedPreferences。 */
+    private static final long HEARTBEAT_WRITE_INTERVAL_MS = 5_000L;
+    /** 锁屏守护轮询间隔（用自身可见性判断，不再依赖 getRunningTasks）。 */
+    private static final long WATCHDOG_TICK_MS = 2_000L;
 
     private PrefManager pref;
     private Handler handler;
     private Runnable tickRunnable;
     private Runnable watchdogRunnable;
+    private PowerManager.WakeLock wakeLock;
+    private long lastHeartbeatWrite;
+    private long lastAlertAt;
+    private int tickCount;
 
     private WindowManager windowManager;
     private View overlayView;
@@ -77,7 +86,7 @@ public class LockService extends Service {
         pref = new PrefManager(this);
         handler = new Handler(Looper.getMainLooper());
         windowManager = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
-        createNotificationChannel();
+        createNotificationChannels();
         Log.i(TAG, "LockService created");
     }
 
@@ -85,27 +94,63 @@ public class LockService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(NOTIFICATION_ID, buildNotification());
 
+        String action = intent == null ? null : intent.getAction();
+
+        // 家长临时解锁：停计时、收覆盖层、停服务
+        if (KeepAlive.ACTION_UNLOCK.equals(action)) {
+            Log.i(TAG, "ACTION_UNLOCK received");
+            unlockAndStop();
+            return START_NOT_STICKY;
+        }
+
+        // 孩子答对后进入自由观看：隐藏覆盖层，按当前状态继续计时
+        if (KeepAlive.ACTION_FREE_WINDOW.equals(action)) {
+            hideOverlay();
+            stopLockAlert();
+        }
+
         // 家长模式不参与锁屏：清理可能残留的锁定/计时状态并退出
         if (!pref.isChildMode()) {
             Log.i(TAG, "Parent mode, service stopping");
             pref.setLocked(false);
             pref.stopTimer();
+            stopLockAlert();
+            releaseWakeLock();
+            KeepAlive.cancelTimerExpiry(this);
+            KeepAlive.cancelWatchdog(this);
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
         }
 
+        touchHeartbeat(true);
+
+        // 计时到期闹钟：正常走向 triggerLock；家长答题暂停/已解锁时忽略
+        if (KeepAlive.ACTION_TIMER_EXPIRED.equals(action)
+                && !pref.isLocked() && pref.isTimerActive()
+                && !pref.isTimerPaused()) {
+            Log.i(TAG, "Timer expired alarm fired");
+            triggerLock();
+            return START_STICKY;
+        }
+
         // 已锁屏 → 进入锁屏守护模式
         if (pref.isLocked()) {
             Log.i(TAG, "Device locked, starting lock watchdog");
+            KeepAlive.armWatchdog(this);
             startWatchdog();
             showOverlayIfPermitted();
+            showLockAlertIfNeeded();
             return START_STICKY;
         }
 
         // 计时器未激活 → 停止服务
         if (!pref.isTimerActive()) {
             Log.i(TAG, "Timer not active, stopping service");
+            stopLockAlert();
+            KeepAlive.cancelTimerExpiry(this);
+            KeepAlive.cancelWatchdog(this);
+            releaseWakeLock();
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
@@ -134,6 +179,13 @@ public class LockService extends Service {
         if (tickRunnable != null) {
             handler.removeCallbacks(tickRunnable);
         }
+
+        touchHeartbeat(true);
+        acquireTimerWakeLock();
+        KeepAlive.armTimerExpiry(this, pref.getTimerEndTime());
+        KeepAlive.armWatchdog(this);
+        stopLockAlert();
+
         tickRunnable = new Runnable() {
             @Override
             public void run() {
@@ -141,11 +193,22 @@ public class LockService extends Service {
                     // 已被锁屏接管，切换为守护模式
                     startWatchdog();
                     showOverlayIfPermitted();
+                    showLockAlertIfNeeded();
                     return;
                 }
                 if (pref.isTimerExpired()) {
                     triggerLock();
                     return;
+                }
+                touchHeartbeat(false);
+                tickCount++;
+                // 每 30 秒按最新结束时间刷新一次到期闹钟（暂停/恢复后仍能准点）
+                if (tickCount % 30 == 0) {
+                    KeepAlive.armTimerExpiry(LockService.this, pref.getTimerEndTime());
+                }
+                // 每 5 分钟续一次唤醒锁，防止主动答题暂停时间过长导致锁超时
+                if (tickCount % 300 == 0) {
+                    acquireTimerWakeLock();
                 }
                 // 更新通知
                 updateNotification();
@@ -161,6 +224,10 @@ public class LockService extends Service {
         if (!pref.isChildMode()) {
             Log.i(TAG, "Parent mode, skip locking");
             pref.stopTimer();
+            stopLockAlert();
+            releaseWakeLock();
+            KeepAlive.cancelTimerExpiry(this);
+            KeepAlive.cancelWatchdog(this);
             stopForeground(true);
             stopSelf();
             return;
@@ -169,11 +236,15 @@ public class LockService extends Service {
         pref.setLocked(true);
         pref.setHomeAliasEnabled(this, true);
         pref.stopTimer();
+        releaseWakeLock();
+        KeepAlive.cancelTimerExpiry(this);
+        KeepAlive.armWatchdog(this);
 
         // 尝试直接拉起锁屏界面；在 Android 10+ 上可能被系统阻止，
         // 因此同时启动悬浮窗兜底。
         startLockScreenActivity();
         showOverlayIfPermitted();
+        showLockAlertIfNeeded();
 
         // 转为锁屏守护模式
         startWatchdog();
@@ -189,6 +260,10 @@ public class LockService extends Service {
         if (watchdogRunnable != null) {
             handler.removeCallbacks(watchdogRunnable);
         }
+        touchHeartbeat(true);
+        KeepAlive.cancelTimerExpiry(this);
+        KeepAlive.armWatchdog(this);
+
         watchdogRunnable = new Runnable() {
             @Override
             public void run() {
@@ -196,43 +271,34 @@ public class LockService extends Service {
                     // 已解锁，守护任务结束
                     Log.i(TAG, "Unlocked, watchdog stopping");
                     hideOverlay();
+                    stopLockAlert();
+                    releaseWakeLock();
+                    KeepAlive.cancelWatchdog(LockService.this);
                     stopForeground(true);
                     stopSelf();
                     return;
                 }
 
-                // 如果锁屏界面本身已经跑到前台，就不需要重复拉起，避免刷屏
-                if (!isLockScreenOnTop()) {
-                    // 只有悬浮窗权限没开、且锁屏不在前台时，才尝试直接 startActivity。
-                    // 否则靠悬浮窗拦截即可。
+                touchHeartbeat(false);
+
+                // 用自身记录的前台状态判断，替代已废弃且不可靠的 getRunningTasks()
+                if (!lockScreenVisible) {
+                    // 覆盖层和锁屏都不在前台：先尝试直接拉起（有覆盖层/无障碍时系统放行），
+                    // 无覆盖层权限时再补一条全屏 Intent 通知兜底。
                     if (!canDrawOverlays()) {
                         Log.i(TAG, "Lock screen not on top, trying direct pull");
                         startLockScreenActivity();
                     }
+                    showLockAlertIfNeeded();
                 }
 
                 // 悬浮窗应该一直显示，防止被桌面覆盖
                 showOverlayIfPermitted();
 
-                handler.postDelayed(this, 800);
+                handler.postDelayed(this, WATCHDOG_TICK_MS);
             }
         };
         handler.post(watchdogRunnable);
-    }
-
-    private boolean isLockScreenOnTop() {
-        try {
-            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-            if (am == null) return false;
-            List<ActivityManager.RunningTaskInfo> tasks = am.getRunningTasks(1);
-            if (tasks == null || tasks.isEmpty()) return false;
-            ComponentName top = tasks.get(0).topActivity;
-            if (top == null) return false;
-            return top.getClassName().contains("LockScreen");
-        } catch (Exception e) {
-            Log.e(TAG, "getRunningTasks failed", e);
-            return false;
-        }
     }
 
     // ==================== 悬浮窗覆盖层 ====================
@@ -319,9 +385,7 @@ public class LockService extends Service {
      * 解锁时由 LockScreenActivity 调用，彻底移除悬浮窗和停止服务（家长模式）。
      */
     public static void requestUnlock(Context context) {
-        Intent intent = new Intent(context, LockService.class);
-        intent.setAction("com.kidslock.app.ACTION_UNLOCK");
-        context.startService(intent);
+        KeepAlive.startService(context, KeepAlive.ACTION_UNLOCK);
     }
 
     /**
@@ -329,25 +393,7 @@ public class LockService extends Service {
      * 服务继续保持运行。
      */
     public static void requestFreeWindow(Context context) {
-        Intent intent = new Intent(context, LockService.class);
-        intent.setAction("com.kidslock.app.ACTION_FREE_WINDOW");
-        context.startService(intent);
-    }
-
-    @Override
-    public void onStart(Intent intent, int startId) {
-        super.onStart(intent, startId);
-        if (intent == null) return;
-        if ("com.kidslock.app.ACTION_UNLOCK".equals(intent.getAction())) {
-            unlockAndStop();
-        } else if ("com.kidslock.app.ACTION_FREE_WINDOW".equals(intent.getAction())) {
-            // 隐藏悬浮窗；非锁屏且计时活跃 → 进入自由窗口计时
-            hideOverlay();
-            if (!pref.isLocked() && pref.isTimerActive()) {
-                startTicking();
-            }
-            updateNotification();
-        }
+        KeepAlive.startService(context, KeepAlive.ACTION_FREE_WINDOW);
     }
 
     private void unlockAndStop() {
@@ -356,25 +402,38 @@ public class LockService extends Service {
         pref.stopTimer();
         pref.resetPinFailures();
         hideOverlay();
+        stopLockAlert();
+        releaseWakeLock();
+        KeepAlive.cancelTimerExpiry(this);
+        KeepAlive.cancelWatchdog(this);
         stopForeground(true);
         stopSelf();
     }
 
     // ==================== 通知 ====================
 
-    private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
-                    "儿童锁屏计时",
-                    NotificationManager.IMPORTANCE_LOW
-            );
-            channel.setDescription("观看时间计时通知");
-            NotificationManager nm = getSystemService(NotificationManager.class);
-            if (nm != null) {
-                nm.createNotificationChannel(channel);
-            }
-        }
+    private void createNotificationChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm == null) return;
+
+        NotificationChannel timer = new NotificationChannel(
+                CHANNEL_ID,
+                "儿童锁屏计时",
+                NotificationManager.IMPORTANCE_LOW
+        );
+        timer.setDescription("观看时间计时通知");
+        nm.createNotificationChannel(timer);
+
+        // 无法使用悬浮窗/无障碍时，用高优先级 + 全屏 Intent 兜底弹出答题界面
+        NotificationChannel alert = new NotificationChannel(
+                CHANNEL_ALERT_ID,
+                "儿童锁屏提醒",
+                NotificationManager.IMPORTANCE_HIGH
+        );
+        alert.setDescription("到点答题提醒（全屏弹出）");
+        alert.setShowBadge(false);
+        nm.createNotificationChannel(alert);
     }
 
     private Notification buildNotification() {
@@ -414,6 +473,107 @@ public class LockService extends Service {
         }
     }
 
+    /**
+     * 无法后台拉起界面（无悬浮窗、无障碍也未开启）时的兜底：
+     * 发一条高优先级全屏 Intent 通知，系统会直接弹出答题界面（部分 ROM 退化为横幅）。
+     */
+    private void showLockAlertIfNeeded() {
+        if (lockScreenVisible) {
+            stopLockAlert();
+            return;
+        }
+        if (canDrawOverlays() || isAccessibilityEnabled()) {
+            // 有悬浮窗或无障碍：由覆盖层/守护兜底，不需要额外通知
+            stopLockAlert();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastAlertAt < 60_000L) return; // 最多每分钟提醒一次，避免刷屏
+        lastAlertAt = now;
+        try {
+            Intent openIntent = new Intent(this, LockScreenActivity.class);
+            openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent fullScreen = PendingIntent.getActivity(
+                    this, 10, openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            Notification n = new NotificationCompat.Builder(this, CHANNEL_ALERT_ID)
+                    .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                    .setContentTitle("儿童锁屏：该答题了")
+                    .setContentText("答题后才能继续看电视（点此打开答题界面）")
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setAutoCancel(true)
+                    .setContentIntent(fullScreen)
+                    .setFullScreenIntent(fullScreen, true)
+                    .build();
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(ALERT_NOTIFICATION_ID, n);
+        } catch (Exception e) {
+            Log.w(TAG, "showLockAlert failed", e);
+        }
+    }
+
+    private void stopLockAlert() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(ALERT_NOTIFICATION_ID);
+        } catch (Exception ignore) {
+        }
+    }
+
+    private boolean isAccessibilityEnabled() {
+        try {
+            String enabled = Settings.Secure.getString(getContentResolver(),
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (enabled == null) return false;
+            return enabled.contains(getPackageName() + "/." + GuardAccessibilityService.class.getSimpleName())
+                    || enabled.contains(getPackageName() + "/" + GuardAccessibilityService.class.getName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // ==================== 心跳 / 唤醒锁 ====================
+
+    private void touchHeartbeat(boolean force) {
+        long now = System.currentTimeMillis();
+        if (force || now - lastHeartbeatWrite >= HEARTBEAT_WRITE_INTERVAL_MS) {
+            lastHeartbeatWrite = now;
+            pref.setLastHeartbeat(now);
+        }
+    }
+
+    /**
+     * 计时期间持有 PARTIAL_WAKE_LOCK：电视常供电，这样待机时 Handler 仍能走表，
+     * 配合到期闹钟形成双保险。超时自动释放，避免异常情况下长期占用。
+     */
+    private void acquireTimerWakeLock() {
+        try {
+            if (wakeLock == null) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm == null) return;
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kidslock:timer");
+                wakeLock.setReferenceCounted(false);
+            }
+            long timeout = Math.max(60_000L, pref.getRemainingMillis() + 120_000L);
+            wakeLock.acquire(timeout);
+            Log.i(TAG, "WakeLock acquired, timeout=" + timeout);
+        } catch (Exception e) {
+            Log.w(TAG, "acquire WakeLock failed", e);
+        }
+    }
+
+    private void releaseWakeLock() {
+        try {
+            if (wakeLock != null && wakeLock.isHeld()) {
+                wakeLock.release();
+                Log.i(TAG, "WakeLock released");
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
     private String formatTime(long millis) {
         long totalSeconds = millis / 1000;
         long minutes = totalSeconds / 60;
@@ -430,6 +590,7 @@ public class LockService extends Service {
             handler.removeCallbacks(watchdogRunnable);
         }
         hideOverlay();
+        releaseWakeLock();
         if (sInstance == this) sInstance = null;
         Log.i(TAG, "LockService destroyed");
         super.onDestroy();

@@ -3,49 +3,60 @@ package com.kidslock.app;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
 import android.util.Log;
 
 /**
- * 开机自启动接收器。
- * - 如果当前处于锁屏状态 → 直接弹锁屏界面
- * - 如果计时器正在运行 → 恢复计时（检查是否已超时）
- * - 如果启用了开机自启 → 启动计时服务
+ * 开机 / 升级 / 修改时间 接收器。
+ *
+ * 1. 开机：记录时间戳；孩子模式下恢复锁屏，开了「开机自动锁屏」则立即锁屏；
+ * 2. 升级（MY_PACKAGE_REPLACED）或修改系统时间：只做状态对齐，
+ *    避免装完新版本后服务一直不恢复、或改时间后计时错乱。
+ *
+ * 注意：Android 10+ 限制后台启动 Activity，这里的 startActivity 只是「尽力而为」，
+ * 真正兜底靠 LockService 的悬浮窗 / 全屏 Intent 通知。
  */
 public class BootReceiver extends BroadcastReceiver {
 
     private static final String TAG = "BootReceiver";
+    private static final String ACTION_QUICKBOOT = "android.intent.action.QUICKBOOT_POWERON";
+    private static final String ACTION_VENDOR_BOOT = "com.android.intent.action.BOOT_COMPLETED";
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        String action = intent.getAction();
-        Log.i(TAG, "Boot received: " + action);
+        String action = intent == null ? null : intent.getAction();
         if (action == null) return;
-
-        boolean isBoot = action.equals(Intent.ACTION_BOOT_COMPLETED)
-                || action.equals("android.intent.action.QUICKBOOT_POWERON")
-                || action.equals("com.android.intent.action.BOOT_COMPLETED");
-
-        if (!isBoot) return;
+        Log.i(TAG, "received: " + action);
 
         PrefManager pref = new PrefManager(context);
 
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action)
+                || ACTION_QUICKBOOT.equals(action)
+                || ACTION_VENDOR_BOOT.equals(action)) {
+            pref.setLastBootAt(System.currentTimeMillis());
+            handleBoot(context, pref);
+        } else if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
+                || Intent.ACTION_TIME_CHANGED.equals(action)
+                || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+            handleReconcile(context, pref);
+        }
+    }
+
+    private void handleBoot(Context context, PrefManager pref) {
         // 家长模式：不弹题，直接返回
         if (!pref.isChildMode()) {
             Log.i(TAG, "Parent mode, no lock on boot");
             return;
         }
 
+        // 重启后单调时钟归零，先按 wall clock 重建计时基准
+        pref.rebaseTimerElapsed();
+
         // 已经处于锁定状态 → 直接弹锁屏
         if (pref.isLocked()) {
-            Log.i(TAG, "Device was locked, showing lock screen");
+            Log.i(TAG, "Device was locked, restoring lock screen");
             pref.setHomeAliasEnabled(context, true);
-            startLockService(context);
-            Intent lockIntent = new Intent(context, LockScreenActivity.class);
-            lockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                    | Intent.FLAG_ACTIVITY_CLEAR_TASK
-                    | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
-            context.startActivity(lockIntent);
+            KeepAlive.startService(context, null);
+            openLockScreen(context);
             return;
         }
 
@@ -55,22 +66,41 @@ public class BootReceiver extends BroadcastReceiver {
             pref.setLocked(true);
             pref.setHomeAliasEnabled(context, true);
             pref.stopTimer();
-            startLockService(context);
+            KeepAlive.startService(context, null);
+            openLockScreen(context);
+        } else if (pref.isTimerActive()) {
+            // 没开「开机自动锁屏」但有未走完的计时：恢复计时服务
+            Log.i(TAG, "Resuming free-window timer after boot");
+            KeepAlive.startService(context, null);
+        }
+    }
+
+    /** 升级 / 改时间后对齐状态：该锁的恢复守护，该计时的恢复计时。 */
+    private void handleReconcile(Context context, PrefManager pref) {
+        if (!pref.isChildMode()) {
+            KeepAlive.cancelWatchdog(context);
+            KeepAlive.cancelTimerExpiry(context);
+            return;
+        }
+        if (pref.isLocked() || pref.isTimerActive()) {
+            Log.i(TAG, "Reconcile after upgrade/time change");
+            KeepAlive.startService(context, null);
+        }
+        if (pref.isLocked()) {
+            openLockScreen(context);
+        }
+    }
+
+    private void openLockScreen(Context context) {
+        try {
             Intent lockIntent = new Intent(context, LockScreenActivity.class);
             lockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_ACTIVITY_CLEAR_TASK
                     | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
             context.startActivity(lockIntent);
-        }
-    }
-
-    private void startLockService(Context context) {
-        Intent serviceIntent = new Intent(context, LockService.class);
-        serviceIntent.putExtra("action", "start_timer");
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.startForegroundService(serviceIntent);
-        } else {
-            context.startService(serviceIntent);
+        } catch (Exception e) {
+            // Android 10+ 无悬浮窗/无障碍时会被系统拦截，服务内的覆盖层/通知会兜底
+            Log.w(TAG, "start lock screen failed, service fallback will handle it", e);
         }
     }
 }
