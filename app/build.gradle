@@ -19,23 +19,27 @@ def hasEnvKs = envKsFile != null && !envKsFile.trim().isEmpty()
 // 发版时打 tag（如 v1.2.3 / v1.2），CI 自动生成：
 //   versionName = 1.2.3（tag 去掉前缀 v）
 //   versionCode = major*10000 + minor*100 + patch（v1.2.3 -> 10203）
-// 非 tag 构建（main 推送 / 手动运行 / 本地构建）回退默认 1.0.0 / 10000。
+// 普通构建（main 推送 / 手动运行）：使用「最近一次发版」的 tag（CI 通过 git describe 传入
+// APP_VERSION_TAG），版本号与最近一次发版保持一致；本地构建没有该变量时回退 1.0.0 / 10000。
 def refType = System.getenv("GITHUB_REF_TYPE") ?: ""
 def refName = System.getenv("GITHUB_REF_NAME") ?: ""
-def tagMatcher = (refType == "tag" && !refName.isEmpty())
-        ? (refName =~ /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:[-+].*)?$/)
-        : null
+def latestTag = System.getenv("APP_VERSION_TAG") ?: ""
+def versionTag = (refType == "tag" && !refName.isEmpty()) ? refName : latestTag
+def tagMatcher = versionTag.isEmpty()
+        ? null
+        : (versionTag =~ /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:[-+].*)?$/)
 def appVersionName = "1.0.0"
 def appVersionCode = 10000
 if (tagMatcher != null && tagMatcher.matches()) {
     def major = tagMatcher.group(1) as int
     def minor = tagMatcher.group(2) as int
     def patch = tagMatcher.group(3) != null ? (tagMatcher.group(3) as int) : 0
-    appVersionName = refName.startsWith("v") ? refName.substring(1) : refName
+    appVersionName = versionTag.startsWith("v") ? versionTag.substring(1) : versionTag
     appVersionCode = major * 10000 + minor * 100 + patch
-    println "==> 构建版本：${appVersionName} (versionCode ${appVersionCode})，来自 tag ${refName}"
+    println "==> 构建版本：${appVersionName} (versionCode ${appVersionCode})，来自 " +
+            (refType == "tag" ? "tag " : "最近一次发版 ") + versionTag
 } else {
-    println "==> 构建版本：${appVersionName} (versionCode ${appVersionCode})，非 tag 构建使用默认版本"
+    println "==> 构建版本：${appVersionName} (versionCode ${appVersionCode})，未找到版本 tag，使用默认版本"
 }
 
 android {

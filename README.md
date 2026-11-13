@@ -106,9 +106,9 @@ kidslock/
 - `versionCode` = `major*10000 + minor*100 + patch` → `v1.2.3` 得 `10203`
 - CI 自动构建签名 APK 并附到 Release 资源
 
-非 tag 构建（push main / 手动 Run workflow）固定使用默认版本 `1.0.0`（versionCode `10000`）。
+非 tag 构建（push main / 手动 Run workflow）自动使用**最近一次发版 tag** 的版本号（如最近发版是 `v1.0.1`，平时出包也是 `1.0.1` / `10001`）；仓库还没有任何 tag 时用默认 `1.0.0` / `10000`。
 
-> 提示：minor / patch 建议保持在 0–99，避免 versionCode 与更高版本冲突；电视上已装更高版本号正式包时，装 dev 包需先卸载。
+> 提示：minor / patch 建议保持在 0–99，避免 versionCode 与更高版本冲突。
 
 ## 注意事项
 
