@@ -522,7 +522,7 @@ public class MainActivity extends AppCompatActivity {
         box.addView(etUrl);
         box.addView(etChild);
 
-        new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("配置在线题库（NAS 后台）")
                 .setView(box)
                 .setPositiveButton("保存并测试", (d, w) -> {
@@ -540,7 +540,14 @@ public class MainActivity extends AppCompatActivity {
                     testServer(url, child);
                 })
                 .setNegativeButton("取消", null)
-                .show();
+                .create();
+
+        // 填写期间暂停设置模式倒计时，避免还没填完就超时退出
+        handler.removeCallbacks(editTimeoutRunnable);
+        dialog.setOnDismissListener(d -> {
+            if (editMode) resetEditTimeout();
+        });
+        dialog.show();
     }
 
     private void testServer(final String url, final String child) {
