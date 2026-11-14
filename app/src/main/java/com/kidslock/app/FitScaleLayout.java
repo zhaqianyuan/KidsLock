@@ -45,18 +45,24 @@ public class FitScaleLayout extends FrameLayout {
             View child = getChildAt(i);
             if (child.getVisibility() == GONE) continue;
 
-            // 宽度撑满屏幕，高度按内容自然测量（不受屏幕高度限制）
+            // match_parent 的子 View 撑满宽度；wrap_content 的按自然尺寸测量后再缩放
+            boolean fillWidth = child.getLayoutParams() != null
+                    && child.getLayoutParams().width == LayoutParams.MATCH_PARENT;
             child.measure(
-                    MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                    fillWidth
+                            ? MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
+                            : MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
                     MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
 
             int cw = child.getMeasuredWidth();
             int ch = child.getMeasuredHeight();
             if (cw <= 0 || ch <= 0) continue;
 
-            float sx = cw <= width ? 1f : width / (float) cw;
-            float scale = Math.min(1f, Math.min(sx,
-                    (height - pad * 2) / (float) ch));
+            float sx = fillWidth
+                    ? (cw <= width ? 1f : width / (float) cw)
+                    : (cw <= width - pad * 2 ? 1f : (width - pad * 2) / (float) cw);
+            float sy = ch <= height - pad * 2 ? 1f : (height - pad * 2) / (float) ch;
+            float scale = Math.min(1f, Math.min(sx, sy));
             child.setPivotX(cw / 2f);
             child.setPivotY(ch / 2f);
             child.setScaleX(scale);

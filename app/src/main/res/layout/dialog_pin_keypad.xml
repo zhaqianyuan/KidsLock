@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/pinKeypadRoot"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:gravity="center_horizontal"
-    android:background="@color/bg_surface"
-    android:padding="@dimen/spacing_large">
+<com.kidslock.app.FitScaleLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/pinKeypadRoot"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:background="@color/bg_surface"
+        android:padding="@dimen/spacing_large">
 
     <TextView
         android:id="@+id/tvPinKeypadTitle"
@@ -178,5 +182,6 @@
             android:focusable="true"
             android:clickable="true" />
     </LinearLayout>
+    </LinearLayout>
 
-</LinearLayout>
+</com.kidslock.app.FitScaleLayout>

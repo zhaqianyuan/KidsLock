@@ -3,11 +3,9 @@ package com.kidslock.app;
 import android.app.Dialog;
 import android.content.Context;
 import android.os.Bundle;
-import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.WindowManager;
 import android.widget.TextView;
 
 /**
@@ -42,6 +40,8 @@ public class PinKeypadDialog extends Dialog {
         Window window = getWindow();
         if (window != null) {
             window.setBackgroundDrawableResource(android.R.color.transparent);
+            // 全屏承载 FitScaleLayout：小屏时键盘整体缩放，不会被窗口裁掉
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         }
 
         TextView tvTitle = findViewById(R.id.tvPinKeypadTitle);
@@ -67,52 +67,6 @@ public class PinKeypadDialog extends Dialog {
         // 默认聚焦中间数字，遥控器方向键即可操作
         View focus = findViewById(R.id.btnKey5);
         if (focus != null) focus.requestFocus();
-    }
-
-    @Override
-    protected void onStart() {
-        super.onStart();
-        final View root = findViewById(R.id.pinKeypadRoot);
-        if (root != null) {
-            root.post(new Runnable() {
-                @Override
-                public void run() {
-                    scaleToScreen(root);
-                }
-            });
-        }
-    }
-
-    /** 小屏（手机）：整体等比缩小并同步缩小弹窗，避免数字键盘被裁掉。 */
-    private void scaleToScreen(View root) {
-        Window window = getWindow();
-        if (window == null) return;
-        DisplayMetrics dm = getContext().getResources().getDisplayMetrics();
-        int screenW = dm.widthPixels;
-        int screenH = dm.heightPixels;
-
-        root.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int vw = root.getMeasuredWidth();
-        int vh = root.getMeasuredHeight();
-        if (vw <= 0 || vh <= 0) return;
-
-        int pad = dp(16);
-        float scale = Math.min(1f, Math.min((screenW - pad) / (float) vw,
-                (screenH - pad) / (float) vh));
-        root.setPivotX(vw / 2f);
-        root.setPivotY(vh / 2f);
-        root.setScaleX(scale);
-        root.setScaleY(scale);
-
-        WindowManager.LayoutParams lp = window.getAttributes();
-        lp.width = (int) (vw * scale) + dp(4);
-        lp.height = (int) (vh * scale) + dp(4);
-        window.setAttributes(lp);
-    }
-
-    private int dp(int v) {
-        return (int) (v * getContext().getResources().getDisplayMetrics().density);
     }
 
     private void onDigit(int digit) {
