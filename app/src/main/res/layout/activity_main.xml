@@ -19,6 +19,14 @@
             android:textColor="@color/accent"
             android:textSize="@dimen/text_title"
             android:textStyle="bold"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
+        <TextView
+            android:id="@+id/tvVersion"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_body"
             android:layout_marginBottom="@dimen/spacing_medium" />
 
         <TextView
@@ -186,48 +194,35 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
+            android:gravity="center_vertical"
             android:layout_marginBottom="@dimen/spacing_medium">
 
-            <Button android:id="@+id/btnInt10"
+            <Button android:id="@+id/btnIntervalMinus10"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="70dp"
-                android:text="10分" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_margin" android:minWidth="100dp"
+                android:text="− 10"
+                android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
-            <Button android:id="@+id/btnInt15"
+            <Button android:id="@+id/btnIntervalMinus1"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="70dp"
-                android:text="15分" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
+                android:text="− 1"
+                android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
-            <Button android:id="@+id/btnInt30"
+            <Button android:id="@+id/btnIntervalPlus1"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="70dp"
-                android:text="30分" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
+                android:text="+ 1"
+                android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
-            <Button android:id="@+id/btnInt45"
+            <Button android:id="@+id/btnIntervalPlus10"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="70dp"
-                android:text="45分" android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
-            <Button android:id="@+id/btnInt60"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="70dp"
-                android:text="60分" android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
-            <Button android:id="@+id/btnInt90"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="70dp"
-                android:text="90分" android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
-            <Button android:id="@+id/btnInt120"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="70dp"
-                android:text="120分" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_margin" android:minWidth="100dp"
+                android:text="+ 10"
+                android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
         </LinearLayout>
@@ -654,6 +649,75 @@
                 android:clickable="true" />
         </LinearLayout>
 
+        <!-- ===== 应用列表筛选（桌面模式） ===== -->
+        <LinearLayout
+            android:id="@+id/layoutAppFilterSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="应用列表筛选（桌面模式）"
+                android:textColor="@color/highlight"
+                android:textSize="@dimen/text_subtitle"
+                android:layout_marginTop="@dimen/spacing_large"
+                android:layout_marginBottom="@dimen/spacing_small" />
+
+            <TextView
+                android:id="@+id/tvAppFilterStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_body"
+                android:gravity="center"
+                android:layout_marginBottom="@dimen/spacing_small" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="@dimen/spacing_small">
+
+                <Button
+                    android:id="@+id/btnAppFilterAll"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/btn_height"
+                    android:layout_margin="@dimen/btn_margin"
+                    android:minWidth="140dp"
+                    android:text="全选"
+                    android:textSize="@dimen/text_body"
+                    android:background="@drawable/btn_settings_bg"
+                    android:textColor="@color/btn_text"
+                    android:focusable="true"
+                    android:clickable="true" />
+
+                <Button
+                    android:id="@+id/btnAppFilterNone"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/btn_height"
+                    android:layout_margin="@dimen/btn_margin"
+                    android:minWidth="140dp"
+                    android:text="全不选"
+                    android:textSize="@dimen/text_body"
+                    android:background="@drawable/btn_settings_bg"
+                    android:textColor="@color/btn_text"
+                    android:focusable="true"
+                    android:clickable="true" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/layoutAppFilter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:layout_marginBottom="@dimen/spacing_medium" />
+        </LinearLayout>
+
         <!-- ===== 操作 ===== -->
         <TextView
             android:layout_width="wrap_content"
@@ -677,23 +741,10 @@
             android:focusable="true"
             android:clickable="true" />
 
-        <Button
-            android:id="@+id/btnEnableParent"
-            android:layout_width="wrap_content"
-            android:layout_height="@dimen/btn_height"
-            android:layout_margin="@dimen/btn_margin"
-            android:minWidth="300dp"
-            android:text="切换到家长模式（解锁，需PIN）"
-            android:textSize="@dimen/text_button"
-            android:background="@drawable/btn_settings_bg"
-            android:textColor="@color/btn_text"
-            android:focusable="true"
-            android:clickable="true" />
-
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="默认PIN码：1234，请尽快修改\n孩子模式 → 家长模式：需验证PIN；家长模式 → 孩子模式：无需PIN，立即开始计时\n只有家长模式可修改配置（孩子模式下配置只读）\n「主动答题」答题期间暂停计时，退出后计时继续"
+            android:text="默认PIN码：1234，请尽快修改\n孩子模式 → 家长模式：需验证PIN；家长模式 → 孩子模式：无需PIN\n孩子/家长模式都可以点「进入设置模式」验证PIN后修改配置（计时不中断）\n修改出题间隔后，若正在计时会按新间隔重新开始\n「主动答题」答题期间暂停计时，退出后计时继续"
             android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_body"
             android:gravity="center"

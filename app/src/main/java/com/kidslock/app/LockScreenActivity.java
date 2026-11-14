@@ -150,7 +150,8 @@ public class LockScreenActivity extends AppCompatActivity {
     /** 按模式刷新界面：锁屏模式显示「家长解锁」，主动答题模式显示「退出答题」。 */
     private void applyPracticeUi() {
         if (practiceMode) {
-            tvLockTitle.setText("主动答题");
+            boolean timing = pref.isChildMode() && pref.isTimerActive() && !pref.isTimerPaused();
+            tvLockTitle.setText(timing ? "主动答题（计时暂停）" : "主动答题");
             btnParentUnlock.setText("退出答题");
             btnParentUnlock.setOnClickListener(v -> exitPractice());
         } else {

@@ -4,6 +4,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.TextView;
 
@@ -39,6 +40,8 @@ public class PinKeypadDialog extends Dialog {
         Window window = getWindow();
         if (window != null) {
             window.setBackgroundDrawableResource(android.R.color.transparent);
+            // 全屏承载 FitScaleLayout：小屏时键盘整体缩放，不会被窗口裁掉
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         }
 
         TextView tvTitle = findViewById(R.id.tvPinKeypadTitle);
