@@ -139,13 +139,9 @@ public class MainActivity extends AppCompatActivity {
                 startLockService();
             }
         }
-        // 桌面模式：如果开启了但默认桌面不是本应用（例如用户又在系统设置里选了别的桌面），
-        // 自动关闭，避免本应用被其他桌面当作 launcher 隐藏、也避免每次开机弹「选择桌面应用」。
-        if (pref.isHomeModeEnabled() && !isOurHomeDefault()
-                && System.currentTimeMillis() - pref.getHomeModeEnabledAt() > 15_000L) {
-            pref.setHomeModeEnabled(false);
-            toast("未把「儿童锁屏」设为默认桌面，已自动关闭桌面模式");
-        }
+        // 桌面模式不在这里自动关闭：之前「发现默认桌面不是本应用就自动关闭」的逻辑
+        // 会在从设置返回桌面时偶发禁用 HOME 别名，导致系统弹「选择主界面应用」。
+        // 现在只提示状态，由用户手动开关。
         handler.post(updateRunnable);
     }
 
