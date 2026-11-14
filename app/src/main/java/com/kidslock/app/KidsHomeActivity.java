@@ -136,6 +136,10 @@ public class KidsHomeActivity extends AppCompatActivity {
             KeepAlive.startService(this, null);
         }
 
+        // 进程被系统强制停止后，桌面会重新拉起本 Activity：
+        // 这里补启 Web 服务与锁屏守护，避免网页打不开、到点不锁屏。
+        ensureServices();
+
         findViewById(R.id.btnHomePractice).setOnClickListener(v -> openPractice());
         findViewById(R.id.btnHomeSettings).setOnClickListener(v -> openSettings());
 
@@ -145,6 +149,40 @@ public class KidsHomeActivity extends AppCompatActivity {
         } else {
             buildAppList();
             handler.post(refreshRunnable);
+        }
+    }
+
+    /**
+     * 兜底恢复：系统强制停止/清理进程后，桌面重新启动时补启 Web 服务与锁屏守护；
+     * 如果自由观看时间已到，立即补一次锁屏，避免一直停留在桌面。
+     */
+    private void ensureServices() {
+        if (pref == null) return;
+        if (pref.isWebRemoteEnabled()) {
+            startWebService();
+        }
+        if (!pref.isChildMode()) return;
+        if (pref.isLocked()) {
+            KeepAlive.startService(this, null);
+        } else if (pref.isTimerActive()) {
+            if (pref.getRemainingMillis() <= 0) {
+                pref.setLocked(true);
+                pref.setHomeAliasEnabled(this, true);
+                pref.stopTimer();
+            }
+            KeepAlive.startService(this, null);
+        }
+    }
+
+    private void startWebService() {
+        try {
+            Intent intent = new Intent(this, WebRemoteService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent);
+            } else {
+                startService(intent);
+            }
+        } catch (Exception ignore) {
         }
     }
 
@@ -163,6 +201,7 @@ public class KidsHomeActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (!initialized) return;
+        ensureServices();
         if (pref.isLocked()) {
             // 不要立刻切换 Activity，等桌面稳定后再进答题页（见 lockLaunchRunnable）
             handler.removeCallbacks(lockLaunchRunnable);
