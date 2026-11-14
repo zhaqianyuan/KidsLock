@@ -57,6 +57,20 @@ public class KidsHomeActivity extends AppCompatActivity {
         }
     };
 
+    /**
+     * 锁屏时延迟一点再拉起答题界面。
+     * 开机时 Home 还没稳定就立刻切 Activity，部分电视 ROM 会认为桌面启动失败，
+     * 从而弹出「选择主界面应用」；延迟后 Home 已完全显示，切换更稳。
+     */
+    private final Runnable lockLaunchRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (pref != null && pref.isLocked() && !isFinishing()) {
+                openLockScreen();
+            }
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -88,7 +102,8 @@ public class KidsHomeActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (pref.isLocked()) {
-            openLockScreen();
+            // 不要立刻切换 Activity，等桌面稳定后再进答题页（见 lockLaunchRunnable）
+            handler.postDelayed(lockLaunchRunnable, 2000);
             return;
         }
         if (tiles.isEmpty()) {
@@ -103,6 +118,7 @@ public class KidsHomeActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         handler.removeCallbacks(refreshRunnable);
+        handler.removeCallbacks(lockLaunchRunnable);
     }
 
     private void openLockScreen() {
