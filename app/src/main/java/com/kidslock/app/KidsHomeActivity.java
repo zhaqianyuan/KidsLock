@@ -38,7 +38,7 @@ import java.util.Map;
  */
 public class KidsHomeActivity extends AppCompatActivity {
 
-    private static final int COLUMNS = 5;
+    private static final int COLUMNS = 6;
 
     private PrefManager pref;
     private ScrollView scrollApps;
@@ -180,7 +180,7 @@ public class KidsHomeActivity extends AppCompatActivity {
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER);
                 LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT);
                 rowLp.bottomMargin = dp(4);
                 rowsContainer.addView(row, rowLp);
@@ -202,12 +202,24 @@ public class KidsHomeActivity extends AppCompatActivity {
             });
 
             LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(
+                    0,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            int margin = dp(7);
+                    1f);
+            int margin = dp(6);
             tileLp.setMargins(margin, margin, margin, margin);
             row.addView(tile, tileLp);
             tiles.add(tile);
+        }
+
+        // 最后一行不足 6 个时补透明占位，保证每列宽度一致（否则会被拉宽）
+        if (row != null && !items.isEmpty()) {
+            int remainder = items.size() % COLUMNS;
+            if (remainder != 0) {
+                for (int k = 0; k < COLUMNS - remainder; k++) {
+                    View spacer = new View(this);
+                    row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+                }
+            }
         }
 
         updateEmptyState();

@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="160dp"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:gravity="center"
-    android:padding="10dp"
+    android:padding="12dp"
     android:background="@drawable/btn_settings_bg"
     android:focusable="true"
     android:clickable="true">
 
     <ImageView
         android:id="@+id/imgAppIcon"
-        android:layout_width="64dp"
-        android:layout_height="64dp"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
         android:scaleType="fitCenter"
         android:contentDescription="@null" />
 
@@ -20,11 +20,11 @@
         android:id="@+id/tvAppName"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="10dp"
         android:gravity="center"
         android:maxLines="1"
         android:ellipsize="end"
         android:textColor="@color/btn_text"
-        android:textSize="14sp" />
+        android:textSize="16sp" />
 
 </LinearLayout>
