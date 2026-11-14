@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.UserManager;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ImageView;
@@ -52,6 +53,13 @@ public class KidsHomeActivity extends AppCompatActivity {
     private TextView tvEmpty;
     /** 当前已渲染的格子，用于判断是否为空和首次聚焦。 */
     private final List<View> tiles = new ArrayList<>();
+    /** 当前显示的应用（已筛选、已排序），调整顺序时直接重排这份列表。 */
+    private List<HomeApp> displayedApps = new ArrayList<>();
+    /** 调整顺序模式：菜单键进入，方向键移动，OK/菜单确认。 */
+    private boolean adjustMode;
+    private String adjustingPkg;
+    private String focusedPkg;
+    private String pendingFocusPkg;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private final Runnable refreshRunnable = new Runnable() {
@@ -168,12 +176,109 @@ public class KidsHomeActivity extends AppCompatActivity {
         super.onPause();
         handler.removeCallbacks(refreshRunnable);
         handler.removeCallbacks(lockLaunchRunnable);
+        if (adjustMode) exitAdjust();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         handler.removeCallbacks(unlockPollRunnable);
+    }
+
+    // ==================== 调整应用顺序（菜单键） ====================
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int keyCode = event.getKeyCode();
+        if (adjustMode) {
+            if (keyCode == KeyEvent.KEYCODE_MENU) {
+                if (event.getAction() == KeyEvent.ACTION_UP) exitAdjust();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                    || keyCode == KeyEvent.KEYCODE_ENTER
+                    || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                if (event.getAction() == KeyEvent.ACTION_UP) exitAdjust();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_BACK) {
+                if (event.getAction() == KeyEvent.ACTION_UP) exitAdjust();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) moveAdjusting(-1);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) moveAdjusting(1);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) moveAdjusting(-COLUMNS);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) moveAdjusting(COLUMNS);
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
+
+        if (keyCode == KeyEvent.KEYCODE_MENU && event.getAction() == KeyEvent.ACTION_UP) {
+            View focus = getCurrentFocus();
+            if (focus != null && focus.getTag() instanceof String) {
+                startAdjust((String) focus.getTag());
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private void startAdjust(String pkg) {
+        if (pkg == null || pref == null || pref.isLocked()) return;
+        adjustMode = true;
+        adjustingPkg = pkg;
+        updateStatus();
+    }
+
+    private void exitAdjust() {
+        if (!adjustMode) return;
+        adjustMode = false;
+        adjustingPkg = null;
+        updateStatus();
+    }
+
+    private void moveAdjusting(int delta) {
+        if (adjustingPkg == null || displayedApps.isEmpty()) return;
+        List<String> order = new ArrayList<>(pref.getAppOrder());
+        for (HomeApp app : displayedApps) {
+            if (!order.contains(app.packageName)) order.add(app.packageName);
+        }
+        int index = order.indexOf(adjustingPkg);
+        if (index < 0) return;
+        int target = Math.max(0, Math.min(order.size() - 1, index + delta));
+        if (target == index) return;
+        order.remove(index);
+        order.add(target, adjustingPkg);
+        pref.setAppOrder(order);
+
+        final Map<String, Integer> orderIndex = new HashMap<>();
+        for (int i = 0; i < order.size(); i++) orderIndex.put(order.get(i), i);
+        Collections.sort(displayedApps, new Comparator<HomeApp>() {
+            @Override
+            public int compare(HomeApp a, HomeApp b) {
+                Integer ia = orderIndex.get(a.packageName);
+                Integer ib = orderIndex.get(b.packageName);
+                if (ia != null && ib != null) return ia - ib;
+                if (ia != null) return -1;
+                if (ib != null) return 1;
+                return a.label.compareToIgnoreCase(b.label);
+            }
+        });
+
+        pendingFocusPkg = adjustingPkg;
+        renderGrid(displayedApps);
+        updateStatus();
     }
 
     private void openLockScreen() {
@@ -194,6 +299,17 @@ public class KidsHomeActivity extends AppCompatActivity {
 
     private void updateStatus() {
         if (tvStatus == null) return;
+        if (adjustMode && adjustingPkg != null) {
+            String label = "";
+            for (HomeApp app : displayedApps) {
+                if (app.packageName.equals(adjustingPkg)) {
+                    label = app.label;
+                    break;
+                }
+            }
+            tvStatus.setText("调整位置：" + label + " · 方向键移动，OK/菜单键确认");
+            return;
+        }
         String text;
         if (pref.isLocked()) {
             text = "已锁屏";
@@ -247,6 +363,7 @@ public class KidsHomeActivity extends AppCompatActivity {
             }
         });
 
+        displayedApps = items;
         renderGrid(items);
     }
 
@@ -278,9 +395,17 @@ public class KidsHomeActivity extends AppCompatActivity {
                 icon.setImageDrawable(getPackageManager().getDefaultActivityIcon());
             }
             name.setText(app.label);
+            tile.setTag(app.packageName);
             tile.setOnClickListener(v -> openApp(app.packageName));
+            tile.setOnLongClickListener(v -> {
+                startAdjust(app.packageName);
+                return true;
+            });
             tile.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus) scrollTileIntoView(v);
+                if (hasFocus) {
+                    focusedPkg = app.packageName;
+                    scrollTileIntoView(v);
+                }
             });
 
             LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(
@@ -311,7 +436,17 @@ public class KidsHomeActivity extends AppCompatActivity {
             scrollApps.post(new Runnable() {
                 @Override
                 public void run() {
-                    first.requestFocus();
+                    View target = first;
+                    if (pendingFocusPkg != null) {
+                        for (View tile : tiles) {
+                            if (pendingFocusPkg.equals(tile.getTag())) {
+                                target = tile;
+                                break;
+                            }
+                        }
+                    }
+                    pendingFocusPkg = null;
+                    target.requestFocus();
                 }
             });
         }

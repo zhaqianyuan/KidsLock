@@ -79,13 +79,11 @@ public class MainActivity extends AppCompatActivity {
     // 桌面模式应用筛选
     private LinearLayout layoutAppFilterSection, layoutAppFilter;
     private TextView tvAppFilterStatus;
-    private Button btnAppFilterAll, btnAppFilterNone, btnAppFilterMoveLeft, btnAppFilterMoveRight;
+    private Button btnAppFilterAll, btnAppFilterNone;
     private final List<View> appFilterTiles = new ArrayList<>();
     private final List<String> appFilterPackages = new ArrayList<>();
     private final List<String> appFilterLabels = new ArrayList<>();
     private boolean appFilterBuilt;
-    /** 最近一次获得焦点的筛选格子（用于「左移/右移」调整顺序）。 */
-    private String lastFilterFocusedPkg;
     /** 应用筛选宫格每行数量。 */
     private static final int FILTER_COLUMNS = 10;
     /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无修改自动退出。 */
@@ -219,8 +217,6 @@ public class MainActivity extends AppCompatActivity {
         tvAppFilterStatus = findViewById(R.id.tvAppFilterStatus);
         btnAppFilterAll = findViewById(R.id.btnAppFilterAll);
         btnAppFilterNone = findViewById(R.id.btnAppFilterNone);
-        btnAppFilterMoveLeft = findViewById(R.id.btnAppFilterMoveLeft);
-        btnAppFilterMoveRight = findViewById(R.id.btnAppFilterMoveRight);
     }
 
     private void setupListeners() {
@@ -284,8 +280,6 @@ public class MainActivity extends AppCompatActivity {
             updateStatus();
             toast("已取消全部应用（桌面将不显示应用）");
         });
-        btnAppFilterMoveLeft.setOnClickListener(v -> moveApp(-1));
-        btnAppFilterMoveRight.setOnClickListener(v -> moveApp(1));
 
         // 解锁题数
         int[] countButtons = {R.id.btnUnlock3, R.id.btnUnlock5, R.id.btnUnlock10};
@@ -1180,9 +1174,6 @@ public class MainActivity extends AppCompatActivity {
             icon.setImageDrawable(info.loadIcon(pm));
             name.setText(label);
             tile.setTag(pkg);
-            tile.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus) lastFilterFocusedPkg = pkg;
-            });
             tile.setOnClickListener(v -> {
                 if (!requireEditMode()) return;
                 toggleAppFilter(pkg);
@@ -1271,51 +1262,6 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    /** 把当前聚焦的应用左移/右移一位，并保存自定义顺序。 */
-    private void moveApp(int delta) {
-        if (!requireEditMode()) return;
-        if (lastFilterFocusedPkg == null) {
-            toast("请先把焦点移到要调整的应用上，再点左移/右移");
-            return;
-        }
-        List<String> order = new ArrayList<>(pref.getAppOrder());
-        if (order.isEmpty()) order.addAll(appFilterPackages);
-        int index = order.indexOf(lastFilterFocusedPkg);
-        if (index < 0) {
-            toast("请重新聚焦要调整的应用");
-            return;
-        }
-        int target = index + delta;
-        if (target < 0 || target >= order.size()) {
-            toast(delta < 0 ? "已经在最前面" : "已经在最后面");
-            return;
-        }
-        Collections.swap(order, index, target);
-        pref.setAppOrder(order);
-
-        // 重新构建宫格，让新顺序立即生效
-        appFilterBuilt = false;
-        if (layoutAppFilter != null) layoutAppFilter.removeAllViews();
-        ensureAppFilterBuilt();
-        requestFilterFocus(lastFilterFocusedPkg);
-        updateStatus();
-    }
-
-    private void requestFilterFocus(final String pkg) {
-        if (layoutAppFilter == null) return;
-        layoutAppFilter.post(new Runnable() {
-            @Override
-            public void run() {
-                for (View tile : appFilterTiles) {
-                    if (pkg.equals(tile.getTag())) {
-                        tile.requestFocus();
-                        break;
-                    }
-                }
-            }
-        });
-    }
-
     /** 桌面模式应用筛选区的显示与可编辑状态。 */
     private void updateAppFilterUi(boolean editable) {
         if (layoutAppFilterSection == null) return;
@@ -1337,16 +1283,11 @@ public class MainActivity extends AppCompatActivity {
         btnAppFilterAll.setAlpha(editable ? 1f : 0.4f);
         btnAppFilterNone.setEnabled(editable);
         btnAppFilterNone.setAlpha(editable ? 1f : 0.4f);
-        btnAppFilterMoveLeft.setEnabled(editable);
-        btnAppFilterMoveLeft.setAlpha(editable ? 1f : 0.4f);
-        btnAppFilterMoveRight.setEnabled(editable);
-        btnAppFilterMoveRight.setAlpha(editable ? 1f : 0.4f);
 
         int total = appFilterPackages.size();
         int count = selected.size();
         tvAppFilterStatus.setText("应用列表筛选：已选 " + count + "/" + total
-                + (pref.isAppFilterConfigured() ? "" : "（默认全部显示）")
-                + "\n排序：把焦点移到应用上，再点「← 左移 / 右移 →」调整位置");
+                + (pref.isAppFilterConfigured() ? "" : "（默认全部显示）"));
     }
 
     /** 显示应用版本号（versionName + versionCode）。 */
