@@ -20,6 +20,11 @@ public class GuardAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         pref = new PrefManager(this);
+        // 无障碍服务被系统绑定：应用获得后台启动 Activity 的豁免。
+        // 如果此刻处于锁屏状态（例如开机后刚连上），立刻把答题界面拉起来。
+        if (pref.isLocked()) {
+            pullLockScreen();
+        }
     }
 
     @Override
@@ -33,6 +38,10 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (pkg == null || getPackageName().contentEquals(pkg)) return;
 
         // 锁屏中切到了别的应用：把答题界面拉回前台
+        pullLockScreen();
+    }
+
+    private void pullLockScreen() {
         Intent intent = new Intent(this, LockScreenActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP

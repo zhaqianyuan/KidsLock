@@ -1,13 +1,18 @@
 package com.kidslock.app;
 
+import android.Manifest;
 import android.app.AlertDialog;
 import android.app.admin.DevicePolicyManager;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -23,7 +28,10 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 设置主界面（改造版）。
@@ -48,6 +56,9 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvUninstallStatus;
     private Button btnAccessibilitySettings, btnOverlaySettings;
     private TextView tvAccessibilityStatus, tvOverlayStatus;
+    private TextView tvBootStatus, tvHeartbeatStatus, tvBatteryStatus, tvNotifyStatus, tvSafetyWarning;
+    private TextView tvLockStatus, tvBootHint;
+    private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
     private Button btnEditMode;
     private TextView tvEditModeStatus;
     /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无修改自动退出。 */
@@ -92,11 +103,22 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // 兜底：主动答题正常退出会在 onPause 恢复计时；若进程重启等原因残留暂停状态，
-        // 回到设置页时补一次恢复，避免计时永久冻结。
-        if (pref.isChildMode() && pref.isTimerPaused() && !pref.isLocked()) {
-            pref.resumeTimer();
-            startLockService();
+        // 兜底：进程被系统/ROM 清理后，重新打开设置页也能把锁屏/计时服务拉起来；
+        // 主动答题异常退出残留的暂停状态也在这里恢复，避免计时永久冻结。
+        if (pref.isChildMode()) {
+            if (pref.isTimerPaused() && !pref.isLocked()) {
+                pref.resumeTimer();
+            }
+            if (pref.isLocked() || pref.isTimerActive()) {
+                startLockService();
+            }
+        }
+        // 桌面模式：如果开启了但默认桌面不是本应用（例如用户又在系统设置里选了别的桌面），
+        // 自动关闭，避免本应用被其他桌面当作 launcher 隐藏、也避免每次开机弹「选择桌面应用」。
+        if (pref.isHomeModeEnabled() && !isOurHomeDefault()
+                && System.currentTimeMillis() - pref.getHomeModeEnabledAt() > 15_000L) {
+            pref.setHomeModeEnabled(false);
+            toast("未把「儿童锁屏」设为默认桌面，已自动关闭桌面模式");
         }
         handler.post(updateRunnable);
     }
@@ -143,6 +165,21 @@ public class MainActivity extends AppCompatActivity {
         btnOverlaySettings = findViewById(R.id.btnOverlaySettings);
         tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus);
         tvOverlayStatus = findViewById(R.id.tvOverlayStatus);
+
+        // 自启动与后台（诊断）
+        tvBootStatus = findViewById(R.id.tvBootStatus);
+        tvHeartbeatStatus = findViewById(R.id.tvHeartbeatStatus);
+        tvBatteryStatus = findViewById(R.id.tvBatteryStatus);
+        tvNotifyStatus = findViewById(R.id.tvNotifyStatus);
+        tvSafetyWarning = findViewById(R.id.tvSafetyWarning);
+        tvLockStatus = findViewById(R.id.tvLockStatus);
+        tvBootHint = findViewById(R.id.tvBootHint);
+        btnBatteryOptimization = findViewById(R.id.btnBatteryOptimization);
+        btnNotificationPermission = findViewById(R.id.btnNotificationPermission);
+        btnAppDetails = findViewById(R.id.btnAppDetails);
+        btnAutoStartToggle = findViewById(R.id.btnAutoStartToggle);
+        btnBootTest = findViewById(R.id.btnBootTest);
+        btnSetHome = findViewById(R.id.btnSetHome);
     }
 
     private void setupListeners() {
@@ -313,6 +350,44 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 showOverlayAdbHelp();
             }
+        });
+
+        // 自启动与后台：电池优化白名单 / 通知权限 / 应用信息 / 开机自动锁屏开关
+        btnBatteryOptimization.setOnClickListener(v -> openBatteryOptimizationSettings());
+        btnNotificationPermission.setOnClickListener(v -> requestNotificationPermission());
+        btnAppDetails.setOnClickListener(v -> openAppDetails());
+        btnAutoStartToggle.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            pref.setAutoStart(!pref.isAutoStart());
+            toast("开机自动锁屏：" + (pref.isAutoStart() ? "已开启" : "已关闭"));
+            updateStatus();
+        });
+
+        // 开机自启测试：标记后重启，回来即可确认这次开机广播有没有收到
+        btnBootTest.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            pref.setBootTestOkAt(0);
+            pref.setBootTestPendingAt(System.currentTimeMillis());
+            toast("已标记。请用遥控器「重启」或拔电源重启，开机后回到本页查看结果");
+            updateStatus();
+        });
+
+        // 可选兜底：桌面模式（把本应用注册成默认桌面候选，开机由系统直接启动）
+        btnSetHome.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            boolean enable = !pref.isHomeModeEnabled();
+            if (enable) {
+                pref.setHomeModeEnabled(true);
+                applyDeviceOwnerHome(true);
+                toast("已开启桌面模式：请在接下来的界面选择「儿童锁屏」作为桌面");
+                openHomeSettings();
+            } else {
+                pref.setHomeModeEnabled(false);
+                applyDeviceOwnerHome(false);
+                toast("已关闭桌面模式：请把默认桌面改回原桌面");
+                openHomeSettings();
+            }
+            updateStatus();
         });
 
         // 主动答题：进入答题界面，答题期间暂停锁屏计时，退出后继续
@@ -537,6 +612,345 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
+    // ==================== 自启动与后台（诊断） ====================
+
+    /** 开机自启、心跳、电池优化、通知权限、防绕过提示。 */
+    private void updateSelfCheckUi(boolean editable) {
+        // 上次开机广播 / 开机自动锁屏开关
+        long bootAt = pref.getLastBootAt();
+        int bootCount = pref.getBootCount();
+        int lockedBootCount = pref.getLockedBootCount();
+        boolean autoStart = pref.isAutoStart();
+        long testPending = pref.getBootTestPendingAt();
+        long testOk = pref.getBootTestOkAt();
+
+        StringBuilder bootText = new StringBuilder();
+        if (bootCount > 0) {
+            bootText.append("开机广播：已收到 ").append(bootCount).append(" 次 · 最近 ")
+                    .append(formatTime(bootAt));
+            tvBootStatus.setTextColor(getResources().getColor(R.color.text_primary));
+        } else {
+            bootText.append("开机广播：尚未收到");
+            tvBootStatus.setTextColor(getResources().getColor(R.color.warning_orange));
+        }
+        if (lockedBootCount > 0) {
+            bootText.append(" · 直接启动 ").append(lockedBootCount).append(" 次");
+        }
+        if (testPending > 0) {
+            bootText.append("\n开机自启测试：等待重启验证（").append(formatTime(testPending)).append(" 标记）");
+        } else if (testOk > 0) {
+            bootText.append("\n开机自启测试：通过（").append(formatTime(testOk)).append("）");
+        }
+        tvBootStatus.setText(bootText.toString());
+
+        // 上次锁屏：真实结果（成功显示的呈现方式 / 失败）
+        long lockAt = pref.getLastLockAt();
+        if (lockAt > 0) {
+            boolean shown = pref.isLastLockShown();
+            String label = shown
+                    ? lockSurfaceLabel(pref.getLastLockSurface())
+                    : "未显示（缺悬浮窗 / 无障碍，或系统拦截了后台启动）";
+            tvLockStatus.setText("上次锁屏：" + formatTime(lockAt) + " · " + label);
+        } else {
+            tvLockStatus.setText("上次锁屏：无");
+        }
+        tvLockStatus.setTextColor(getResources().getColor(
+                lockAt > 0 && !pref.isLastLockShown() ? R.color.warning_orange : R.color.text_secondary));
+
+        // 一直收不到开机广播时给出排查步骤
+        tvBootHint.setVisibility(bootCount == 0 ? View.VISIBLE : View.GONE);
+
+        // 服务心跳：只有孩子模式且锁屏/计时中才需要常驻
+        long heartbeat = pref.getLastHeartbeat();
+        boolean need = pref.isChildMode() && (pref.isLocked() || pref.isTimerActive());
+        boolean alive = heartbeat > 0 && System.currentTimeMillis() - heartbeat < 3 * 60 * 1000L;
+        if (!need) {
+            tvHeartbeatStatus.setText("后台服务：当前无需常驻（未锁屏、未计时）");
+            tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.text_secondary));
+        } else if (alive) {
+            tvHeartbeatStatus.setText("后台服务：运行中（" + formatTime(heartbeat) + " 有心跳）");
+            tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.correct_green));
+        } else {
+            tvHeartbeatStatus.setText("后台服务：可能已被系统清理"
+                    + (heartbeat > 0 ? "（最近心跳 " + formatTime(heartbeat) + "）" : ""));
+            tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.wrong_red));
+        }
+
+        // 电池优化白名单
+        boolean ignoringBattery = isIgnoringBatteryOptimizations();
+        tvBatteryStatus.setText(ignoringBattery
+                ? "电池优化：已忽略（后台更稳）"
+                : "电池优化：未忽略（可能被系统清理）");
+        tvBatteryStatus.setTextColor(getResources().getColor(
+                ignoringBattery ? R.color.correct_green : R.color.warning_orange));
+        btnBatteryOptimization.setText(ignoringBattery ? "电池优化：已忽略" : "加入电池优化白名单");
+        btnBatteryOptimization.setEnabled(editable && !ignoringBattery);
+        btnBatteryOptimization.setAlpha(!editable ? 0.4f : (ignoringBattery ? 0.6f : 1f));
+
+        // 通知权限（Android 13+）
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            boolean notify = hasNotificationPermission();
+            tvNotifyStatus.setVisibility(View.VISIBLE);
+            btnNotificationPermission.setVisibility(View.VISIBLE);
+            tvNotifyStatus.setText(notify
+                    ? "通知权限：已开启"
+                    : "通知权限：未开启（前台服务通知不可见）");
+            tvNotifyStatus.setTextColor(getResources().getColor(
+                    notify ? R.color.correct_green : R.color.warning_orange));
+            btnNotificationPermission.setText(notify ? "通知权限已开启" : "允许通知");
+            btnNotificationPermission.setEnabled(editable && !notify);
+            btnNotificationPermission.setAlpha(!editable ? 0.4f : (notify ? 0.6f : 1f));
+        } else {
+            tvNotifyStatus.setVisibility(View.GONE);
+            btnNotificationPermission.setVisibility(View.GONE);
+        }
+
+        // 防绕过能力提示：两项都没开时红色警告
+        boolean accessibility = isAccessibilityEnabled();
+        boolean overlay = isOverlayGranted();
+        if (!accessibility && !overlay) {
+            tvSafetyWarning.setVisibility(View.VISIBLE);
+        } else {
+            tvSafetyWarning.setVisibility(View.GONE);
+        }
+
+        // 应用信息页（厂商自启动管理的入口）+ 开机自动锁屏开关
+        btnAppDetails.setEnabled(editable);
+        btnAppDetails.setAlpha(editable ? 1f : 0.4f);
+        btnAutoStartToggle.setText("开机自动锁屏：" + (autoStart ? "开" : "关"));
+        btnAutoStartToggle.setEnabled(editable);
+        btnAutoStartToggle.setAlpha(editable ? 1f : 0.4f);
+        btnBootTest.setEnabled(editable);
+        btnBootTest.setAlpha(editable ? 1f : 0.4f);
+        btnSetHome.setEnabled(editable);
+        btnSetHome.setAlpha(editable ? 1f : 0.4f);
+
+        // 桌面模式：显示当前默认桌面是否本应用
+        boolean homeMode = pref.isHomeModeEnabled();
+        boolean homeDefault = isOurHomeDefault();
+        if (homeMode) {
+            btnSetHome.setText(homeDefault
+                    ? "桌面模式：开（默认桌面：本应用）"
+                    : "桌面模式：开（未设为默认，请先设置）");
+        } else {
+            btnSetHome.setText("桌面模式：关（设为默认电视桌面）");
+        }
+    }
+
+    /** 当前默认桌面是否为本应用（KidsHomeAlias）。 */
+    private boolean isOurHomeDefault() {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo info = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            return info != null && info.activityInfo != null
+                    && getPackageName().equals(info.activityInfo.packageName);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String lockSurfaceLabel(String surface) {
+        if ("overlay".equals(surface)) return "悬浮窗覆盖";
+        if ("activity".equals(surface)) return "直接拉起答题页";
+        if ("notification".equals(surface)) return "仅通知（需手动点开，建议开启悬浮窗）";
+        return "已显示";
+    }
+
+    /** 打开系统「默认桌面」设置；电视没有入口时给出 adb 命令。 */
+    private void openHomeSettings() {
+        if (tryStart(new Intent(Settings.ACTION_HOME_SETTINGS))) return;
+        showHomeAdbHelp();
+    }
+
+    /**
+     * 设备所有者：把本应用设为持久的默认桌面（HOME），系统不会再弹「选择主界面应用」，
+     * 覆盖安装/重启也不会丢。普通安装没有对应 API，只能引导用户手动选择。
+     */
+    private void applyDeviceOwnerHome(boolean enable) {
+        if (!isDeviceOwner()) return;
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            if (dpm == null) return;
+            ComponentName admin = new ComponentName(this, KidsDeviceAdminReceiver.class);
+            if (enable) {
+                IntentFilter filter = new IntentFilter(Intent.ACTION_MAIN);
+                filter.addCategory(Intent.CATEGORY_HOME);
+                filter.addCategory(Intent.CATEGORY_DEFAULT);
+                dpm.addPersistentPreferredActivity(admin, filter,
+                        new ComponentName(this, "com.kidslock.app.KidsHomeAlias"));
+            } else {
+                dpm.clearPackagePersistentPreferredActivities(admin, getPackageName());
+            }
+        } catch (Exception ignore) {
+            // 非设备所有者 / 系统不支持时忽略
+        }
+    }
+
+    private void showHomeAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("桌面模式：设为默认电视桌面")
+                .setMessage("桌面模式开启后（按钮显示「桌面模式：开」），可以在电脑上执行：\n\n"
+                        + "adb shell cmd package set-home-activity com.kidslock.app/.KidsHomeAlias\n\n"
+                        + "关闭桌面模式后，本应用会重新出现在电视的应用列表里。\n\n"
+                        + "恢复原桌面：电视「设置 → 应用 → 默认应用 → 桌面」里改回，或\n"
+                        + "adb shell cmd package set-home-activity <原桌面包名>/.<桌面Activity>\n\n"
+                        + "说明：桌面模式不是必须的；只有收不到开机广播、又不想开悬浮窗时才需要。")
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    private boolean isIgnoringBatteryOptimizations() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void openBatteryOptimizationSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        Intent direct = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:" + getPackageName()));
+        if (tryStart(direct)) return;
+        if (tryStart(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) return;
+        showBatteryAdbHelp();
+    }
+
+    /**
+     * 直接尝试打开系统页面：Android 11+ 的包可见性限制会让 resolveActivity 返回 null，
+     * 所以用「调用失败再降级」的方式判断有没有入口。
+     */
+    private boolean tryStart(Intent intent) {
+        try {
+            startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void showBatteryAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("加入电池优化白名单")
+                .setMessage("电视系统里没有找到电池优化设置入口，可以在电脑上执行：\n\n"
+                        + "adb shell dumpsys deviceidle whitelist +com.kidslock.app\n\n"
+                        + "执行后回到本页，状态会变成「已忽略（后台更稳）」。\n\n"
+                        + "撤销：adb shell dumpsys deviceidle whitelist -com.kidslock.app\n"
+                        + "查看：adb shell dumpsys deviceidle whitelist | findstr kidslock")
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    private boolean hasNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true;
+        try {
+            return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    == PackageManager.PERMISSION_GRANTED;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (hasNotificationPermission()) {
+                toast("通知权限已开启");
+                return;
+            }
+            try {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+            } catch (Exception e) {
+                showNotificationAdbHelp();
+            }
+            return;
+        }
+        // Android 8.0~12 没有运行时权限，只能尝试打开系统通知设置
+        if (tryStart(notificationSettingsIntent())) return;
+        if (tryStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getPackageName())))) {
+            toast("请在应用信息页中允许通知");
+            return;
+        }
+        showNotificationAdbHelp();
+    }
+
+    private Intent notificationSettingsIntent() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+        }
+        Intent legacy = new Intent("android.settings.APP_NOTIFICATION_SETTINGS");
+        legacy.putExtra("app_package", getPackageName());
+        legacy.putExtra("app_uid", getApplicationInfo().uid);
+        return legacy;
+    }
+
+    private void showNotificationAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("开启通知权限")
+                .setMessage("电视系统里没有找到通知权限/通知设置入口，可以在电脑上执行：\n\n"
+                        + "Android 13+ 直接授权：\n"
+                        + "adb shell pm grant com.kidslock.app android.permission.POST_NOTIFICATIONS\n\n"
+                        + "仍然不行时用 appops 放行：\n"
+                        + "adb shell cmd appops set com.kidslock.app POST_NOTIFICATION allow\n\n"
+                        + "打开系统通知设置页（部分电视支持）：\n"
+                        + "adb shell am start -a android.settings.APP_NOTIFICATION_SETTINGS --es app_package com.kidslock.app")
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 100) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted) {
+                toast("通知权限已开启");
+            } else if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                // 系统没有权限弹窗，或用户选了「不再询问」：给出 adb 授权方式
+                showNotificationAdbHelp();
+            } else {
+                toast("未授予通知权限，前台服务通知将不可见");
+            }
+            updateStatus();
+        }
+    }
+
+    /** 应用信息页：多数电视的「自启动 / 后台运行」开关都在这里。 */
+    private void openAppDetails() {
+        Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getPackageName()));
+        if (tryStart(details)) return;
+        showAppDetailsAdbHelp();
+    }
+
+    private void showAppDetailsAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("应用信息 / 自启动管理")
+                .setMessage("电视系统里没有找到「应用信息 / 自启动管理」入口，可以在电脑上执行：\n\n"
+                        + "# 打开应用详情页（部分系统支持）\n"
+                        + "adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.kidslock.app\n\n"
+                        + "# 确认应用是否处于 stopped（stopped 状态收不到开机广播）\n"
+                        + "adb shell dumpsys package com.kidslock.app | findstr /i stopped\n\n"
+                        + "# 观察开机广播是否到达应用（应看到 received: ...）\n"
+                        + "adb logcat -s BootReceiver:*\n\n"
+                        + "自启动开关通常在电视的「安全中心 / 电视管家 / 应用管理」里，需要手动找到并允许本应用自启动。")
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    private String formatTime(long millis) {
+        if (millis <= 0) return "无";
+        try {
+            return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(millis));
+        } catch (Exception e) {
+            return "未知";
+        }
+    }
+
     /**
      * 弹出 PIN 校验框（遥控器数字键盘，与锁屏页一致），校验通过后执行 onSuccess。
      * 复用 PrefManager 的失败计数与锁定逻辑，防止暴力猜测。
@@ -666,13 +1080,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startLockService() {
-        Intent serviceIntent = new Intent(this, LockService.class);
-        serviceIntent.putExtra("action", "start_timer");
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(serviceIntent);
-        } else {
-            startService(serviceIntent);
-        }
+        KeepAlive.startService(this, null);
     }
 
     private void updateStatus() {
@@ -720,6 +1128,7 @@ public class MainActivity extends AppCompatActivity {
         updateEditModeUi(child);
         updateUninstallBlockUi(editable);
         updatePermissionUi(editable);
+        updateSelfCheckUi(editable);
 
         // 状态
         if (pref.isLocked()) {

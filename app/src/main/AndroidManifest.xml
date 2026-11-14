@@ -10,6 +10,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+    <!-- 计时到点闹钟：待机/被清理后也能准点锁屏 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 引导家长把应用加入电池优化白名单，降低后台被清理概率 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Android 13+：前台服务通知需要运行时权限 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 无悬浮窗权限时用全屏 Intent 通知兜底弹出答题界面 -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -41,6 +49,40 @@
             </intent-filter>
         </activity>
 
+        <!-- 可选：把本应用设为电视默认桌面，开机由系统直接启动，不依赖开机广播 -->
+        <activity
+            android:name=".KidsHomeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.KidsLock" />
+
+        <!-- 直接启动入口：解锁前只显示「正在启动」，解锁后再进真正的桌面 -->
+        <activity
+            android:name=".HomeBootActivity"
+            android:exported="true"
+            android:directBootAware="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <!-- 桌面模式开关：只有开启后才把本应用注册成 HOME，避免系统反复弹「选择桌面应用」 -->
+        <activity-alias
+            android:name=".KidsHomeAlias"
+            android:targetActivity=".HomeBootActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:directBootAware="true"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher"
+            android:banner="@drawable/tv_banner">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Lock Screen Activity -->
         <activity
             android:name=".LockScreenActivity"
@@ -51,32 +93,34 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.KidsLock.FullScreen" />
 
-        <!-- HOME launcher alias (disabled by default, enabled when locked) -->
-        <activity-alias
-            android:name=".LockScreenHome"
-            android:targetActivity=".LockScreenActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:theme="@style/Theme.KidsLock.FullScreen">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity-alias>
+        <!-- 已移除 LockScreenHome 别名：
+             它会在锁屏/解锁时反复启用禁用，导致系统每次开机都弹「选择桌面应用」，
+             而且包内存在 HOME 组件时部分电视桌面会把本应用从应用列表里隐藏。 -->
 
-        <!-- Boot Receiver -->
+        <!-- Boot / Upgrade / Time Change Receiver -->
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
-            android:exported="true">
+            android:exported="false"
+            android:directBootAware="true">
             <intent-filter android:priority="1000">
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="com.android.intent.action.BOOT_COMPLETED" />
+                <!-- 装完新版本后恢复锁屏/计时，不必等到下次开机 -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- 系统时间/时区变化后重新对齐计时 -->
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- 心跳看门狗：被系统/ROM 清理后自动拉起锁屏服务 -->
+        <receiver
+            android:name=".WatchdogReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
         <!-- 设备管理员：配合 Device Owner 实现「禁止卸载」 -->
         <receiver

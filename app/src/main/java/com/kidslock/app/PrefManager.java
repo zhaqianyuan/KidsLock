@@ -4,6 +4,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.SystemClock;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -25,7 +27,9 @@ public class PrefManager {
     public static final String MODE_PARENT = "PARENT";
 
     private static final String PREF_NAME = "kids_lock_prefs";
+    private static final String DIRECT_BOOT_PREF = "kids_lock_directboot";
     private final SharedPreferences prefs;
+    private final Context appContext;
 
     // Keys
     private static final String KEY_AUTO_START = "auto_start";
@@ -36,6 +40,23 @@ public class PrefManager {
     private static final String KEY_TIMER_ACTIVE = "timer_active";
     private static final String KEY_TIMER_END_TIME = "timer_end_time";
     private static final String KEY_TIMER_PAUSE_AT = "timer_pause_at";
+    /** 与 wall clock 并行的单调时钟基准：改系统时间不会延长观看时长。 */
+    private static final String KEY_TIMER_END_ELAPSED = "timer_end_elapsed";
+    private static final String KEY_TIMER_PAUSE_ELAPSED = "timer_pause_at_elapsed";
+    /** 后台服务心跳（毫秒时间戳），供看门狗判断服务是否已被系统清理。 */
+    private static final String KEY_LAST_HEARTBEAT = "last_heartbeat";
+    /** 最近一次收到开机广播的时间（毫秒时间戳），用于设置页诊断。 */
+    private static final String KEY_LAST_BOOT_AT = "last_boot_at";
+    /** 开机广播累计次数。 */
+    private static final String KEY_BOOT_COUNT = "boot_count";
+    /** 最近一次触发锁屏的时间与界面呈现方式（overlay/activity/notification）。 */
+    private static final String KEY_LAST_LOCK_AT = "last_lock_at";
+    private static final String KEY_LAST_LOCK_SURFACE = "last_lock_surface";
+    /** 本次锁屏是否真的把界面显示出来了（用于区分「以为弹了」和「实际没弹」）。 */
+    private static final String KEY_LAST_LOCK_SHOWN = "last_lock_shown";
+    /** 开机自启测试：标记待验证时间 / 验证通过时间。 */
+    private static final String KEY_BOOT_TEST_PENDING_AT = "boot_test_pending_at";
+    private static final String KEY_BOOT_TEST_OK_AT = "boot_test_ok_at";
     private static final String KEY_PARENT_PIN = "parent_pin";
     private static final String KEY_PIN_FAIL_COUNT = "pin_fail_count";
     private static final String KEY_PIN_LOCK_UNTIL = "pin_lock_until";
@@ -64,7 +85,8 @@ public class PrefManager {
     private static final long PIN_LOCKOUT_MS = 30_000;
 
     public PrefManager(Context context) {
-        prefs = context.getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        appContext = context.getApplicationContext();
+        prefs = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
     }
 
     // --- Auto Start ---
@@ -307,11 +329,23 @@ public class PrefManager {
         prefs.edit().putLong(KEY_TIMER_END_TIME, endTime).apply();
     }
 
+    /**
+     * 剩余观看时长：同时参考 wall clock 与单调时钟（elapsedRealtime），取较小值。
+     * 这样把系统时间往回调无法延长观看时长；单调时钟在待机/睡眠期间也会继续走，
+     * 电视待机醒来后能立即按真实流逝时间判断是否该锁屏。
+     */
     public long getRemainingMillis() {
-        long end = getTimerEndTime();
-        // 主动答题期间冻结计时：以暂停时刻作为"当前时间"，剩余时长保持不变
-        long now = isTimerPaused() ? prefs.getLong(KEY_TIMER_PAUSE_AT, 0) : System.currentTimeMillis();
-        return Math.max(0, end - now);
+        boolean paused = isTimerPaused();
+        long nowWall = paused ? prefs.getLong(KEY_TIMER_PAUSE_AT, 0) : System.currentTimeMillis();
+        long wallRemaining = Math.max(0, getTimerEndTime() - nowWall);
+
+        long endElapsed = prefs.getLong(KEY_TIMER_END_ELAPSED, 0);
+        if (endElapsed <= 0) return wallRemaining; // 旧数据没有单调时钟基准
+        long nowElapsed = paused
+                ? prefs.getLong(KEY_TIMER_PAUSE_ELAPSED, 0)
+                : SystemClock.elapsedRealtime();
+        long elapsedRemaining = Math.max(0, endElapsed - nowElapsed);
+        return Math.min(wallRemaining, elapsedRemaining);
     }
 
     /**
@@ -320,7 +354,10 @@ public class PrefManager {
      */
     public void pauseTimer() {
         if (!isTimerActive() || isTimerPaused()) return;
-        prefs.edit().putLong(KEY_TIMER_PAUSE_AT, System.currentTimeMillis()).apply();
+        prefs.edit()
+                .putLong(KEY_TIMER_PAUSE_AT, System.currentTimeMillis())
+                .putLong(KEY_TIMER_PAUSE_ELAPSED, SystemClock.elapsedRealtime())
+                .apply();
     }
 
     public boolean isTimerPaused() {
@@ -333,11 +370,107 @@ public class PrefManager {
     public void resumeTimer() {
         long pauseAt = prefs.getLong(KEY_TIMER_PAUSE_AT, 0);
         if (pauseAt <= 0) return;
-        long shiftedEnd = getTimerEndTime() + Math.max(0, System.currentTimeMillis() - pauseAt);
+        long deltaWall = Math.max(0, System.currentTimeMillis() - pauseAt);
+        long pauseElapsed = prefs.getLong(KEY_TIMER_PAUSE_ELAPSED, 0);
+        long deltaElapsed = pauseElapsed > 0
+                ? Math.max(0, SystemClock.elapsedRealtime() - pauseElapsed)
+                : deltaWall;
+        long endElapsed = prefs.getLong(KEY_TIMER_END_ELAPSED, 0);
         prefs.edit()
-                .putLong(KEY_TIMER_END_TIME, shiftedEnd)
+                .putLong(KEY_TIMER_END_TIME, getTimerEndTime() + deltaWall)
+                .putLong(KEY_TIMER_END_ELAPSED, endElapsed > 0 ? endElapsed + deltaElapsed : 0)
                 .putLong(KEY_TIMER_PAUSE_AT, 0)
+                .putLong(KEY_TIMER_PAUSE_ELAPSED, 0)
                 .apply();
+    }
+
+    // --- 保活心跳 / 开机记录 ---
+
+    /** 服务每次 tick 写入心跳，看门狗据此判断服务是否还活着。 */
+    public void setLastHeartbeat(long at) {
+        prefs.edit().putLong(KEY_LAST_HEARTBEAT, at).apply();
+    }
+
+    public long getLastHeartbeat() {
+        return prefs.getLong(KEY_LAST_HEARTBEAT, 0);
+    }
+
+    public void setLastBootAt(long at) {
+        prefs.edit().putLong(KEY_LAST_BOOT_AT, at).apply();
+    }
+
+    public long getLastBootAt() {
+        return prefs.getLong(KEY_LAST_BOOT_AT, 0);
+    }
+
+    public void incrementBootCount() {
+        prefs.edit().putInt(KEY_BOOT_COUNT, getBootCount() + 1).apply();
+    }
+
+    public int getBootCount() {
+        return prefs.getInt(KEY_BOOT_COUNT, 0);
+    }
+
+    /**
+     * 直接启动（LOCKED_BOOT_COMPLETED）次数。写在 device-protected 存储里，
+     * 这样即使设备用 FBE、解锁前拿不到普通 SharedPreferences 也能记录，
+     * 用来判断「开机广播到底有没有到达应用」。
+     */
+    public int getLockedBootCount() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return 0;
+        try {
+            Context dp = appContext.createDeviceProtectedStorageContext();
+            return dp.getSharedPreferences(DIRECT_BOOT_PREF, Context.MODE_PRIVATE)
+                    .getInt("locked_boot_count", 0);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    // --- 锁屏呈现方式（诊断） ---
+
+    public void setLastLockAt(long at) {
+        prefs.edit().putLong(KEY_LAST_LOCK_AT, at).apply();
+    }
+
+    public long getLastLockAt() {
+        return prefs.getLong(KEY_LAST_LOCK_AT, 0);
+    }
+
+    /** overlay = 悬浮窗覆盖；activity = 直接拉起答题页；notification = 只发了通知。 */
+    public void setLastLockSurface(String surface) {
+        prefs.edit().putString(KEY_LAST_LOCK_SURFACE, surface == null ? "" : surface).apply();
+    }
+
+    public String getLastLockSurface() {
+        return prefs.getString(KEY_LAST_LOCK_SURFACE, "");
+    }
+
+    /** 锁屏界面是否真的显示出来了（false = 被系统拦截或只发了通知）。 */
+    public void setLastLockShown(boolean shown) {
+        prefs.edit().putBoolean(KEY_LAST_LOCK_SHOWN, shown).apply();
+    }
+
+    public boolean isLastLockShown() {
+        return prefs.getBoolean(KEY_LAST_LOCK_SHOWN, false);
+    }
+
+    // --- 开机自启测试 ---
+
+    public void setBootTestPendingAt(long at) {
+        prefs.edit().putLong(KEY_BOOT_TEST_PENDING_AT, at).apply();
+    }
+
+    public long getBootTestPendingAt() {
+        return prefs.getLong(KEY_BOOT_TEST_PENDING_AT, 0);
+    }
+
+    public void setBootTestOkAt(long at) {
+        prefs.edit().putLong(KEY_BOOT_TEST_OK_AT, at).apply();
+    }
+
+    public long getBootTestOkAt() {
+        return prefs.getLong(KEY_BOOT_TEST_OK_AT, 0);
     }
 
     // --- Parent PIN ---
@@ -375,12 +508,15 @@ public class PrefManager {
         prefs.edit().putInt(KEY_PIN_FAIL_COUNT, 0).putLong(KEY_PIN_LOCK_UNTIL, 0).apply();
     }
 
-    // --- 自由窗口计时：复用原计时机制 ---
+    // --- 自由窗口计时：复用原计时机制（wall clock + 单调时钟双基准） ---
     public void startTimer(int minutes) {
-        long endTime = System.currentTimeMillis() + (long) minutes * 60 * 1000;
+        long now = System.currentTimeMillis();
+        long duration = (long) minutes * 60 * 1000;
         prefs.edit()
-                .putLong(KEY_TIMER_END_TIME, endTime)
+                .putLong(KEY_TIMER_END_TIME, now + duration)
+                .putLong(KEY_TIMER_END_ELAPSED, SystemClock.elapsedRealtime() + duration)
                 .putLong(KEY_TIMER_PAUSE_AT, 0)
+                .putLong(KEY_TIMER_PAUSE_ELAPSED, 0)
                 .putBoolean(KEY_TIMER_ACTIVE, true)
                 .putBoolean(KEY_IS_LOCKED, false)
                 .apply();
@@ -390,12 +526,26 @@ public class PrefManager {
         prefs.edit()
                 .putBoolean(KEY_TIMER_ACTIVE, false)
                 .putLong(KEY_TIMER_END_TIME, 0)
+                .putLong(KEY_TIMER_END_ELAPSED, 0)
                 .putLong(KEY_TIMER_PAUSE_AT, 0)
+                .putLong(KEY_TIMER_PAUSE_ELAPSED, 0)
                 .apply();
     }
 
     public boolean isTimerExpired() {
         return isTimerActive() && getRemainingMillis() <= 0;
+    }
+
+    /**
+     * 重启后 elapsedRealtime 会归零，旧基准不再可比：用 wall clock 的剩余时长重建单调基准。
+     * 只在开机时调用，避免把「系统时间被改」误当成重启。
+     */
+    public void rebaseTimerElapsed() {
+        if (!isTimerActive() || isTimerPaused()) return;
+        long remaining = Math.max(0, getTimerEndTime() - System.currentTimeMillis());
+        prefs.edit()
+                .putLong(KEY_TIMER_END_ELAPSED, SystemClock.elapsedRealtime() + remaining)
+                .apply();
     }
 
     // --- 知识点掌握度（进度模型） ---
@@ -425,16 +575,49 @@ public class PrefManager {
     }
 
     /**
-     * 启用/禁用 HOME launcher alias。
-     * 锁屏时启用，让按 HOME 键回到锁屏界面。
-     * 解锁时禁用，让按 HOME 键回到正常电视桌面。
+     * 旧版通过启用 HOME 别名（LockScreenHome）来拦截 HOME 键。
+     * 该别名会在锁屏/解锁时反复启用、禁用，导致系统每次开机都弹「选择桌面应用」，
+     * 而且包内存在 HOME 组件时部分电视桌面会把本应用从应用列表里隐藏。
+     * v5 起已移除该别名，保留空实现兼容旧调用。
      */
     public void setHomeAliasEnabled(Context context, boolean enabled) {
-        ComponentName alias = new ComponentName(context, "com.kidslock.app.LockScreenHome");
-        PackageManager pm = context.getPackageManager();
-        int state = enabled
-                ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-        pm.setComponentEnabledSetting(alias, state, PackageManager.DONT_KILL_APP);
+        // no-op：不再动态切换 HOME 组件
+    }
+
+    // --- 桌面模式（KidsHomeAlias，默认关闭） ---
+
+    private static final String HOME_ALIAS = "com.kidslock.app.KidsHomeAlias";
+    private static final String KEY_HOME_MODE_ENABLED_AT = "home_mode_enabled_at";
+
+    /** 桌面模式是否已开启（KidsHomeAlias 组件是否启用）。 */
+    public boolean isHomeModeEnabled() {
+        try {
+            int state = appContext.getPackageManager().getComponentEnabledSetting(
+                    new ComponentName(appContext, HOME_ALIAS));
+            return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** 启用/禁用桌面模式：启用后才把 KidsHomeAlias 注册成 HOME 候选。 */
+    public void setHomeModeEnabled(boolean enabled) {
+        try {
+            appContext.getPackageManager().setComponentEnabledSetting(
+                    new ComponentName(appContext, HOME_ALIAS),
+                    enabled ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                            : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP);
+            if (enabled) setHomeModeEnabledAt(System.currentTimeMillis());
+        } catch (Exception ignore) {
+        }
+    }
+
+    public void setHomeModeEnabledAt(long at) {
+        prefs.edit().putLong(KEY_HOME_MODE_ENABLED_AT, at).apply();
+    }
+
+    public long getHomeModeEnabledAt() {
+        return prefs.getLong(KEY_HOME_MODE_ENABLED_AT, 0);
     }
 }

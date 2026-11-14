@@ -20,6 +20,7 @@
 - **模式保护**：**孩子模式 → 家长模式必须验证家长 PIN**；**家长模式 → 孩子模式无需 PIN**。家长模式下配置**默认只读**，需在设置页点「进入设置模式」再验证一次 PIN 才能修改；设置模式 **30 秒无修改自动退出**（离开设置页也立即退出）。修改家长 PIN 是例外：家长模式下验证原 PIN 即可，不需要进入设置模式。
 - **防卸载（可选）**：把应用设为「设备所有者」后，可在设置模式开启「禁止卸载」，电视上无法卸载，只能用 adb 处理（见下文）。
 - **防绕过权限（可选）**：设置页可查看/开启「锁屏守护（无障碍）」与「悬浮窗权限」，电视设置没有入口时可弹出 adb 命令（见下文）。
+- **桌面模式（可选，默认关闭）**：设为默认桌面后开机由系统直接启动，不依赖开机广播、也不需要悬浮窗；未锁屏时以「图标 + 名称」宫格展示电视应用。
 - **防绕过**：全屏悬浮锁屏 + 拦截 HOME / 返回键 + 重启持久化（关机再开仍锁）。
 
 ## 安装方法
@@ -68,17 +69,26 @@ adb install app-universal-debug.apk
 kidslock/
 ├─ .github/workflows/build.yml    # GitHub Actions 自动构建 APK
 ├─ app/src/main/
-│  ├─ AndroidManifest.xml         # 清单（含 INTERNET 权限）
+│  ├─ AndroidManifest.xml         # 清单（权限 / 开机接收器 / 桌面模式别名）
 │  ├─ java/com/kidslock/app/
-│  │  ├─ MainActivity.java        # 设置界面（模式/年级/教材/间隔/题数）
-│  │  ├─ LockScreenActivity.java  # 通用答题卡（科目+题干+选项+参考答案）
-│  │  ├─ LockService.java         # 自由窗口循环（通关→计时→再锁）
-│  │  ├─ BootReceiver.java        # 开机自启（孩子模式即锁）
-│  │  ├─ QuestionBank.java        # 通用题库（替代原 CharacterBank）
-│  │  └─ PrefManager.java         # 模式/年级/教材/间隔/掌握度持久化
-│  ├─ assets/questions.json       # 内置题库（人教版5年级语数英，24题）
-│  └─ res/layout/                 # 布局（锁屏页加科目标签/题干区；设置页重写）
-└─ （构建产物）app-universal-debug.apk
+│  │  ├─ MainActivity.java        # 设置界面 + 自启动/保活诊断
+│  │  ├─ LockScreenActivity.java  # 答题锁屏
+│  │  ├─ LockService.java         # 前台服务（计时/锁屏守护/悬浮窗/心跳）
+│  │  ├─ KeepAlive.java           # 保活工具（看门狗/到期闹钟/安全启动服务）
+│  │  ├─ WatchdogReceiver.java    # 心跳看门狗（被系统清理后自动拉起服务）
+│  │  ├─ BootReceiver.java        # 开机/升级/改时间接收器
+│  │  ├─ KidsHomeActivity.java    # 可选桌面模式（图标宫格 + 锁屏入口）
+│  │  ├─ GuardAccessibilityService.java  # 锁屏守护（无障碍）
+│  │  ├─ KidsDeviceAdminReceiver.java    # 设备管理员（防卸载）
+│  │  ├─ PinKeypadDialog.java     # 遥控器 PIN 键盘
+│  │  ├─ QuestionBank.java        # 题库（内置 + 在线拉取）
+│  │  └─ PrefManager.java         # 设置/状态持久化（含心跳、开机记录）
+│  ├─ assets/questions.json       # 内置题库（人教版 5 年级语数英）
+│  └─ res/
+│     ├─ layout/                  # 设置页 / 锁屏页 / 桌面宫格（activity_kids_home、item_home_app）
+│     ├─ drawable/                # 按钮与宫格高亮样式
+│     └─ xml/                     # 无障碍服务、设备管理员配置
+└─ server/                        # 可选 NAS 题库后台（Python）
 ```
 
 ## 技术参数
@@ -149,6 +159,74 @@ kidslock/
   ```
 
 执行后回到设置页，状态会变为「已开启」。
+
+## 自启动与后台保活（v1.0.5 新增）
+
+设置页新增「自启动与后台（诊断）」区域，可直接看到：
+
+- **开机广播**：累计收到次数、最近一次时间、`LOCKED_BOOT_COMPLETED`（直接启动）次数；
+- **开机自启测试**：点一次后重启，回来即可确认「这次开机广播到底有没有收到」；
+- **后台服务**：锁屏/计时期间服务的心跳时间，用于判断是否被系统或电视 ROM 清理；
+- **上次锁屏**：触发时间 + 真实结果（悬浮窗覆盖 / 直接拉起答题页 / 未显示及原因）；
+- **电池优化**：是否已加入白名单，未加入时可一键申请；
+- **通知权限**（Android 13+）：前台服务通知是否可见；
+- **应用信息 / 自启动管理**：跳到系统应用详情页，多数电视的「自启动」「后台运行」开关在这里；
+- **开机自动锁屏**：可单独关闭（关闭后开机只恢复计时，不立即锁屏）。
+
+后台保障机制：
+
+- 计时期间持有 `PARTIAL_WAKE_LOCK`，电视待机时计时不再停走；
+- 计时结束同时安排 `AlarmManager` 闹钟兜底，待机或进程被杀也能准点锁屏；
+- 每 5 分钟一次心跳看门狗（`WatchdogReceiver`），服务被系统清理后自动拉起；
+- 安装新版本（`MY_PACKAGE_REPLACED`）或系统时间/时区变化后自动恢复锁屏/计时；
+- 计时改为 wall clock + `elapsedRealtime` 双基准，把系统时间往回调不会延长观看时长；
+- 开机/到点后若后台启动被系统拦截，会在几分钟内持续重试拉起答题页，并用常驻通知兜底；
+- 无障碍服务连上时（`onServiceConnected`）若处于锁屏状态，会立即把答题界面拉回前台。
+
+### 开机自启的硬性条件（电视盒子实测）
+
+1. **必须是真正重启**：用遥控器「重启」或拔电源，按遥控器「关机」多半只是待机，不会发开机广播；
+2. **首次安装后先手动打开一次本应用**：处于 stopped 状态的应用收不到开机广播；
+3. **悬浮窗权限（强推荐）或锁屏守护（无障碍）**：Android 10+ 不允许普通应用后台启动界面，
+   没有这两项之一时，开机只会恢复计时状态，不会自动弹出答题界面（诊断区会显示「上次锁屏：未显示」）；
+   收不到开机广播或不想给悬浮窗时，可用「桌面模式」兜底（见下）。
+4. 电视厂商的「自启动 / 后台运行」白名单（如有）需要额外放行。
+
+> 说明：应用被「强制停止」后系统不再投递开机广播、闹钟也会被清空，这是 Android 自身机制，任何应用都无法绕过。
+> 设备所有者（Device Owner）模式下系统允许后台启动界面，可以不用悬浮窗；普通安装则必须给悬浮窗或无障碍。
+
+### 系统没有设置入口时（按钮会弹出 adb 提示）
+
+- 电池优化白名单：`adb shell dumpsys deviceidle whitelist +com.kidslock.app`
+- 通知权限（Android 13+）：`adb shell pm grant com.kidslock.app android.permission.POST_NOTIFICATIONS`
+- 通知放行（appops 兜底）：`adb shell cmd appops set com.kidslock.app POST_NOTIFICATION allow`
+- 应用信息 / 自启动：`adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.kidslock.app`
+- 悬浮窗：`adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow`
+- 锁屏守护（无障碍）：`adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService` + `adb shell settings put secure accessibility_enabled 1`
+
+### 桌面模式（开机自启兜底，默认关闭，推荐给收不到开机广播的盒子）
+
+部分电视盒子会拦截第三方应用的 `BOOT_COMPLETED`（实测斐讯 T1），此时可以：
+
+1. 设置模式 → 点「桌面模式：关（设为默认电视桌面）」把它打开；
+   - 只有打开后，本应用才会注册成桌面候选（`KidsHomeAlias`），默认状态不会干扰系统桌面选择；
+2. 在系统的默认桌面设置里选择「儿童锁屏」；没有入口时在电脑执行：
+   `adb shell cmd package set-home-activity com.kidslock.app/.KidsHomeAlias`
+3. 之后开机时系统会直接启动本应用桌面：
+   - 孩子模式 + 开机自动锁屏 → 立即进入答题锁屏；
+   - 未锁屏时显示应用列表，可正常打开电视应用；
+   - **不依赖开机广播，也不需要悬浮窗权限**（桌面本身在前台，拉起答题页不受后台启动限制）。
+4. 退出桌面模式：设置页把「桌面模式」关掉，再到系统里把默认桌面改回原桌面。
+   关闭后本应用会重新出现在电视的应用列表里（声明为 HOME 的应用会被部分桌面隐藏）。
+
+> 说明：桌面模式开启后若 15 秒内没有把「儿童锁屏」设为默认桌面（例如又选了别的桌面），
+> 应用会自动关闭桌面模式，避免每次开机弹「选择桌面应用」。
+> 旧版本动态启用/禁用 `LockScreenHome` 别名的逻辑已移除，它正是反复弹选择框的原因。
+>
+> **覆盖安装新版本后若又弹「选择主界面应用」**：部分系统会清除已选的默认桌面。
+> 设置页会显示「桌面模式：开（未设为默认，请先设置）」，重新选一次即可；
+> 升级时检测到默认桌面丢失会自动关闭桌面模式，避免开机一直弹框。
+> 设备所有者模式下应用会设置持久化默认桌面，不会再询问。
 
 ## 注意事项
 
