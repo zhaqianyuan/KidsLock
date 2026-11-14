@@ -40,6 +40,14 @@ public class BootReceiver extends BroadcastReceiver {
             return;
         }
 
+        // 用户还没解锁时读不到 credential 加密的 SharedPreferences，
+        // 直接返回，等解锁后由桌面/服务处理，避免 receiver 崩溃。
+        if (isUserLocked(context)) {
+            recordLockedBoot(context);
+            Log.i(TAG, "user locked, defer handling: " + action);
+            return;
+        }
+
         PrefManager pref = new PrefManager(context);
 
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)
@@ -82,8 +90,19 @@ public class BootReceiver extends BroadcastReceiver {
         }
     }
 
-    private void recordLockedBoot(Context context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
+    /** 设备是否还没解锁（FBE）。解锁前 credential 加密存储不可用。 */
+    private boolean isUserLocked(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false;
+        try {
+            android.os.UserManager um =
+                    (android.os.UserManager) context.getSystemService(Context.USER_SERVICE);
+            return um != null && !um.isUserUnlocked();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void recordLockedBoot(Context context) {        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
         try {
             Context dp = context.createDeviceProtectedStorageContext();
             SharedPreferences sp = dp.getSharedPreferences(DIRECT_BOOT_PREF, Context.MODE_PRIVATE);

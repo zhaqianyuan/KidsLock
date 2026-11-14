@@ -1,12 +1,15 @@
 package com.kidslock.app;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.UserManager;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ImageView;
@@ -41,6 +44,7 @@ public class KidsHomeActivity extends AppCompatActivity {
     private static final int COLUMNS = 6;
 
     private PrefManager pref;
+    private boolean initialized;
     private ScrollView scrollApps;
     private LinearLayout rowsContainer;
     private TextView tvStatus;
@@ -74,13 +78,40 @@ public class KidsHomeActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        pref = new PrefManager(this);
         setContentView(R.layout.activity_kids_home);
 
         scrollApps = findViewById(R.id.scrollHomeApps);
         rowsContainer = findViewById(R.id.layoutHomeRows);
         tvStatus = findViewById(R.id.tvHomeStatus);
         tvEmpty = findViewById(R.id.tvHomeEmpty);
+
+        if (isUserLocked()) {
+            // 设备刚开机、用户还没解锁（FBE）：此时读不到 credential 加密的 SharedPreferences。
+            // 先显示「正在启动」，解锁后再初始化；否则 Activity 崩溃会被系统当成桌面不可用，
+            // 从而弹「选择主界面应用」。
+            tvStatus.setText("正在启动…");
+            handler.postDelayed(unlockPollRunnable, 500);
+            return;
+        }
+        initAfterUnlock();
+    }
+
+    /** 解锁前每 500ms 检查一次，解锁后初始化桌面。 */
+    private final Runnable unlockPollRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isUserLocked()) {
+                initAfterUnlock();
+            } else {
+                handler.postDelayed(this, 500);
+            }
+        }
+    };
+
+    private void initAfterUnlock() {
+        if (initialized) return;
+        initialized = true;
+        pref = new PrefManager(this);
 
         // 桌面随开机启动时，用 wall clock 重建单调时钟基准（没有开机广播也能对齐）
         pref.rebaseTimerElapsed();
@@ -96,13 +127,34 @@ public class KidsHomeActivity extends AppCompatActivity {
 
         findViewById(R.id.btnHomeSettings).setOnClickListener(v -> openSettings());
         findViewById(R.id.btnHomeRefresh).setOnClickListener(v -> buildAppList());
+
+        if (pref.isLocked()) {
+            handler.removeCallbacks(lockLaunchRunnable);
+            handler.postDelayed(lockLaunchRunnable, 2000);
+        } else {
+            buildAppList();
+            handler.post(refreshRunnable);
+        }
+    }
+
+    /** 设备是否还没解锁（FBE）。 */
+    private boolean isUserLocked() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false;
+        try {
+            UserManager um = (UserManager) getSystemService(Context.USER_SERVICE);
+            return um != null && !um.isUserUnlocked();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (!initialized) return;
         if (pref.isLocked()) {
             // 不要立刻切换 Activity，等桌面稳定后再进答题页（见 lockLaunchRunnable）
+            handler.removeCallbacks(lockLaunchRunnable);
             handler.postDelayed(lockLaunchRunnable, 2000);
             return;
         }
@@ -119,6 +171,12 @@ public class KidsHomeActivity extends AppCompatActivity {
         super.onPause();
         handler.removeCallbacks(refreshRunnable);
         handler.removeCallbacks(lockLaunchRunnable);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        handler.removeCallbacks(unlockPollRunnable);
     }
 
     private void openLockScreen() {

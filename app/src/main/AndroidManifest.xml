@@ -58,12 +58,21 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.KidsLock" />
 
+        <!-- 直接启动入口：解锁前只显示「正在启动」，解锁后再进真正的桌面 -->
+        <activity
+            android:name=".HomeBootActivity"
+            android:exported="true"
+            android:directBootAware="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
         <!-- 桌面模式开关：只有开启后才把本应用注册成 HOME，避免系统反复弹「选择桌面应用」 -->
         <activity-alias
             android:name=".KidsHomeAlias"
-            android:targetActivity=".KidsHomeActivity"
+            android:targetActivity=".HomeBootActivity"
             android:enabled="false"
             android:exported="true"
+            android:directBootAware="true"
             android:label="@string/app_name"
             android:icon="@mipmap/ic_launcher"
             android:banner="@drawable/tv_banner">
