@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.AlertDialog;
 import android.app.admin.DevicePolicyManager;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.PowerManager;
 import android.provider.Settings;
@@ -110,6 +111,13 @@ public class MainActivity extends AppCompatActivity {
             if (pref.isLocked() || pref.isTimerActive()) {
                 startLockService();
             }
+        }
+        // 桌面模式：如果开启了但默认桌面不是本应用（例如用户又在系统设置里选了别的桌面），
+        // 自动关闭，避免本应用被其他桌面当作 launcher 隐藏、也避免每次开机弹「选择桌面应用」。
+        if (pref.isHomeModeEnabled() && !isOurHomeDefault()
+                && System.currentTimeMillis() - pref.getHomeModeEnabledAt() > 15_000L) {
+            pref.setHomeModeEnabled(false);
+            toast("未把「儿童锁屏」设为默认桌面，已自动关闭桌面模式");
         }
         handler.post(updateRunnable);
     }
@@ -363,10 +371,20 @@ public class MainActivity extends AppCompatActivity {
             updateStatus();
         });
 
-        // 可选兜底：把本应用设为电视默认桌面，开机由系统直接启动，不依赖开机广播
+        // 可选兜底：桌面模式（把本应用注册成默认桌面候选，开机由系统直接启动）
         btnSetHome.setOnClickListener(v -> {
             if (!requireParentMode()) return;
-            openHomeSettings();
+            boolean enable = !pref.isHomeModeEnabled();
+            if (enable) {
+                pref.setHomeModeEnabled(true);
+                toast("已开启桌面模式：请在接下来的界面选择「儿童锁屏」作为桌面");
+                openHomeSettings();
+            } else {
+                pref.setHomeModeEnabled(false);
+                toast("已关闭桌面模式：请把默认桌面改回原桌面");
+                openHomeSettings();
+            }
+            updateStatus();
         });
 
         // 主动答题：进入答题界面，答题期间暂停锁屏计时，退出后继续
@@ -703,6 +721,29 @@ public class MainActivity extends AppCompatActivity {
         btnBootTest.setAlpha(editable ? 1f : 0.4f);
         btnSetHome.setEnabled(editable);
         btnSetHome.setAlpha(editable ? 1f : 0.4f);
+
+        // 桌面模式：显示当前默认桌面是否本应用
+        boolean homeMode = pref.isHomeModeEnabled();
+        boolean homeDefault = isOurHomeDefault();
+        if (homeMode) {
+            btnSetHome.setText(homeDefault
+                    ? "桌面模式：开（默认桌面：本应用）"
+                    : "桌面模式：开（未设为默认，请先设置）");
+        } else {
+            btnSetHome.setText("桌面模式：关（设为默认电视桌面）");
+        }
+    }
+
+    /** 当前默认桌面是否为本应用（KidsHomeAlias）。 */
+    private boolean isOurHomeDefault() {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo info = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            return info != null && info.activityInfo != null
+                    && getPackageName().equals(info.activityInfo.packageName);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private String lockSurfaceLabel(String surface) {
@@ -720,14 +761,13 @@ public class MainActivity extends AppCompatActivity {
 
     private void showHomeAdbHelp() {
         new AlertDialog.Builder(this)
-                .setTitle("设为默认电视桌面（开机自启兜底）")
-                .setMessage("把本应用设为默认桌面后，开机时系统会直接启动它：\n"
-                        + "不需要开机广播（部分电视会拦截），也不需要悬浮窗权限。\n\n"
-                        + "电视系统里没有默认桌面设置入口时，可以在电脑上执行：\n\n"
-                        + "adb shell cmd package set-home-activity com.kidslock.app/.KidsHomeActivity\n\n"
-                        + "恢复原桌面：在电视「设置 → 应用 → 默认应用 → 桌面」里改回，或\n"
+                .setTitle("桌面模式：设为默认电视桌面")
+                .setMessage("桌面模式开启后（按钮显示「桌面模式：开」），可以在电脑上执行：\n\n"
+                        + "adb shell cmd package set-home-activity com.kidslock.app/.KidsHomeAlias\n\n"
+                        + "关闭桌面模式后，本应用会重新出现在电视的应用列表里。\n\n"
+                        + "恢复原桌面：电视「设置 → 应用 → 默认应用 → 桌面」里改回，或\n"
                         + "adb shell cmd package set-home-activity <原桌面包名>/.<桌面Activity>\n\n"
-                        + "注意：设为默认桌面后，桌面会显示本应用提供的应用列表。")
+                        + "说明：桌面模式不是必须的；只有收不到开机广播、又不想开悬浮窗时才需要。")
                 .setPositiveButton("知道了", null)
                 .show();
     }

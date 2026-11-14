@@ -575,16 +575,49 @@ public class PrefManager {
     }
 
     /**
-     * 启用/禁用 HOME launcher alias。
-     * 锁屏时启用，让按 HOME 键回到锁屏界面。
-     * 解锁时禁用，让按 HOME 键回到正常电视桌面。
+     * 旧版通过启用 HOME 别名（LockScreenHome）来拦截 HOME 键。
+     * 该别名会在锁屏/解锁时反复启用、禁用，导致系统每次开机都弹「选择桌面应用」，
+     * 而且包内存在 HOME 组件时部分电视桌面会把本应用从应用列表里隐藏。
+     * v5 起已移除该别名，保留空实现兼容旧调用。
      */
     public void setHomeAliasEnabled(Context context, boolean enabled) {
-        ComponentName alias = new ComponentName(context, "com.kidslock.app.LockScreenHome");
-        PackageManager pm = context.getPackageManager();
-        int state = enabled
-                ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-        pm.setComponentEnabledSetting(alias, state, PackageManager.DONT_KILL_APP);
+        // no-op：不再动态切换 HOME 组件
+    }
+
+    // --- 桌面模式（KidsHomeAlias，默认关闭） ---
+
+    private static final String HOME_ALIAS = "com.kidslock.app.KidsHomeAlias";
+    private static final String KEY_HOME_MODE_ENABLED_AT = "home_mode_enabled_at";
+
+    /** 桌面模式是否已开启（KidsHomeAlias 组件是否启用）。 */
+    public boolean isHomeModeEnabled() {
+        try {
+            int state = appContext.getPackageManager().getComponentEnabledSetting(
+                    new ComponentName(appContext, HOME_ALIAS));
+            return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** 启用/禁用桌面模式：启用后才把 KidsHomeAlias 注册成 HOME 候选。 */
+    public void setHomeModeEnabled(boolean enabled) {
+        try {
+            appContext.getPackageManager().setComponentEnabledSetting(
+                    new ComponentName(appContext, HOME_ALIAS),
+                    enabled ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                            : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP);
+            if (enabled) setHomeModeEnabledAt(System.currentTimeMillis());
+        } catch (Exception ignore) {
+        }
+    }
+
+    public void setHomeModeEnabledAt(long at) {
+        prefs.edit().putLong(KEY_HOME_MODE_ENABLED_AT, at).apply();
+    }
+
+    public long getHomeModeEnabledAt() {
+        return prefs.getLong(KEY_HOME_MODE_ENABLED_AT, 0);
     }
 }

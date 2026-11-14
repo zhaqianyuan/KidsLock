@@ -194,17 +194,24 @@ kidslock/
 - 悬浮窗：`adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow`
 - 锁屏守护（无障碍）：`adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService` + `adb shell settings put secure accessibility_enabled 1`
 
-### 桌面模式（开机自启兜底，推荐给收不到开机广播的盒子）
+### 桌面模式（开机自启兜底，默认关闭，推荐给收不到开机广播的盒子）
 
 部分电视盒子会拦截第三方应用的 `BOOT_COMPLETED`（实测斐讯 T1），此时可以：
 
-1. 设置模式 → 「设为默认电视桌面」→ 在系统里选择「儿童锁屏」作为桌面；
-   或在电脑执行：`adb shell cmd package set-home-activity com.kidslock.app/.KidsHomeActivity`
-2. 之后开机时系统会直接启动本应用桌面：
+1. 设置模式 → 点「桌面模式：关（设为默认电视桌面）」把它打开；
+   - 只有打开后，本应用才会注册成桌面候选（`KidsHomeAlias`），默认状态不会干扰系统桌面选择；
+2. 在系统的默认桌面设置里选择「儿童锁屏」；没有入口时在电脑执行：
+   `adb shell cmd package set-home-activity com.kidslock.app/.KidsHomeAlias`
+3. 之后开机时系统会直接启动本应用桌面：
    - 孩子模式 + 开机自动锁屏 → 立即进入答题锁屏；
    - 未锁屏时显示应用列表，可正常打开电视应用；
    - **不依赖开机广播，也不需要悬浮窗权限**（桌面本身在前台，拉起答题页不受后台启动限制）。
-3. 恢复原桌面：电视「设置 → 应用 → 默认应用 → 桌面」里改回，或用 adb 设回原桌面组件。
+4. 退出桌面模式：设置页把「桌面模式」关掉，再到系统里把默认桌面改回原桌面。
+   关闭后本应用会重新出现在电视的应用列表里（声明为 HOME 的应用会被部分桌面隐藏）。
+
+> 说明：桌面模式开启后若 15 秒内没有把「儿童锁屏」设为默认桌面（例如又选了别的桌面），
+> 应用会自动关闭桌面模式，避免每次开机弹「选择桌面应用」。
+> 旧版本动态启用/禁用 `LockScreenHome` 别名的逻辑已移除，它正是反复弹选择框的原因。
 
 ## 注意事项
 

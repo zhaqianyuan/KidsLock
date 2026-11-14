@@ -52,17 +52,27 @@
         <!-- 可选：把本应用设为电视默认桌面，开机由系统直接启动，不依赖开机广播 -->
         <activity
             android:name=".KidsHomeActivity"
-            android:exported="true"
+            android:exported="false"
             android:launchMode="singleTask"
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|keyboardHidden"
-            android:theme="@style/Theme.KidsLock">
+            android:theme="@style/Theme.KidsLock" />
+
+        <!-- 桌面模式开关：只有开启后才把本应用注册成 HOME，避免系统反复弹「选择桌面应用」 -->
+        <activity-alias
+            android:name=".KidsHomeAlias"
+            android:targetActivity=".KidsHomeActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher"
+            android:banner="@drawable/tv_banner">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <!-- Lock Screen Activity -->
         <activity
@@ -74,20 +84,9 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.KidsLock.FullScreen" />
 
-        <!-- HOME launcher alias (disabled by default, enabled when locked) -->
-        <activity-alias
-            android:name=".LockScreenHome"
-            android:targetActivity=".LockScreenActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:theme="@style/Theme.KidsLock.FullScreen">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity-alias>
+        <!-- 已移除 LockScreenHome 别名：
+             它会在锁屏/解锁时反复启用禁用，导致系统每次开机都弹「选择桌面应用」，
+             而且包内存在 HOME 组件时部分电视桌面会把本应用从应用列表里隐藏。 -->
 
         <!-- Boot / Upgrade / Time Change Receiver -->
         <receiver
