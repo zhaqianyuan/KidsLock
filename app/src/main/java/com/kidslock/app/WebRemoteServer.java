@@ -303,6 +303,7 @@ public class WebRemoteServer {
                 + ".err{background:#e63946;padding:10px;border-radius:8px;margin:12px 0}"
                 + ".hint{color:#778da9;font-size:14px;line-height:1.6}"
                 + ".card{background:#1b263b;padding:12px;border-radius:10px;margin:12px 0;line-height:1.8}"
+                + ".btn-refresh{width:auto;padding:8px 18px;font-size:15px;margin:4px 0 0;background:#415a77;color:#fff;border:0;border-radius:8px}"
                 + "</style></head><body>";
     }
 
@@ -343,6 +344,7 @@ public class WebRemoteServer {
             sb.append("<div>当前状态：待命（未计时）</div>");
         }
         sb.append("</div>");
+        sb.append("<button type=button class=btn-refresh onclick=\"location.reload()\">刷新页面</button>");
 
         // 自启动与后台（诊断）：上次锁屏信息
         sb.append("<div class=card><b>自启动与后台（诊断）</b>");
@@ -418,7 +420,7 @@ public class WebRemoteServer {
         sb.append("<p class=hint><a href=/logout style=color:#778da9>退出登录</a></p>");
         sb.append("<script>(function(){var el=document.getElementById('countdown');if(!el)return;"
                 + "var remain=parseInt(el.getAttribute('data-remain')||'0',10);if(!remain)return;"
-                + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);return;}"
+                + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);setTimeout(function(){location.reload();},1200);return;}"
                 + "var m=Math.floor(remain/60),s=remain%60;el.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;},1000);})();</script>");
         sb.append("</body></html>");
         return sb.toString();
