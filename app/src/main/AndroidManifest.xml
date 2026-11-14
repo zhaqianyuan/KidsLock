@@ -122,6 +122,17 @@
             android:enabled="true"
             android:exported="false" />
 
+        <!-- Web 远程管理：局域网内通过浏览器设置 -->
+        <service
+            android:name=".WebRemoteService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Web remote management for parental settings" />
+        </service>
+
         <!-- 设备管理员：配合 Device Owner 实现「禁止卸载」 -->
         <receiver
             android:name=".KidsDeviceAdminReceiver"

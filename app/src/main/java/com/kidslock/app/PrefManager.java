@@ -78,6 +78,10 @@ public class PrefManager {
     private static final String KEY_APP_FILTER = "app_filter";
     /** 桌面模式应用顺序：JSON 数组存包名（自定义排序，未列出的排后面）。 */
     private static final String KEY_APP_ORDER = "app_order";
+    /** Web 远程管理：默认关闭，默认端口 8080。 */
+    private static final String KEY_WEB_REMOTE_ENABLED = "web_remote_enabled";
+    private static final String KEY_WEB_REMOTE_PORT = "web_remote_port";
+    private static final int DEFAULT_WEB_PORT = 8080;
 
     // Defaults
     private static final boolean DEFAULT_AUTO_START = true;
@@ -332,6 +336,25 @@ public class PrefManager {
             }
         }
         prefs.edit().putString(KEY_APP_ORDER, arr.toString()).apply();
+    }
+
+    // --- Web 远程管理 ---
+
+    public boolean isWebRemoteEnabled() {
+        return prefs.getBoolean(KEY_WEB_REMOTE_ENABLED, false);
+    }
+
+    public void setWebRemoteEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_WEB_REMOTE_ENABLED, enabled).apply();
+    }
+
+    public int getWebPort() {
+        int port = prefs.getInt(KEY_WEB_REMOTE_PORT, DEFAULT_WEB_PORT);
+        return Math.min(65535, Math.max(1024, port));
+    }
+
+    public void setWebPort(int port) {
+        prefs.edit().putInt(KEY_WEB_REMOTE_PORT, Math.min(65535, Math.max(1024, port))).apply();
     }
 
     // --- Unlock Question Count ---
