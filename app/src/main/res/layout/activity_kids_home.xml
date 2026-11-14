@@ -31,12 +31,25 @@
         android:layout_marginBottom="@dimen/spacing_medium">
 
         <Button
+            android:id="@+id/btnHomePractice"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="200dp"
+            android:text="主动答题"
+            android:textSize="@dimen/text_body"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
+
+        <Button
             android:id="@+id/btnHomeSettings"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/btn_height"
             android:layout_margin="@dimen/btn_margin"
             android:minWidth="240dp"
-            android:text="家长设置（需PIN）"
+            android:text="家长设置"
             android:textSize="@dimen/text_body"
             android:background="@drawable/btn_settings_bg"
             android:textColor="@color/btn_text"

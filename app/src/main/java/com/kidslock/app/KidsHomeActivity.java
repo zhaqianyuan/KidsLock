@@ -136,6 +136,7 @@ public class KidsHomeActivity extends AppCompatActivity {
             KeepAlive.startService(this, null);
         }
 
+        findViewById(R.id.btnHomePractice).setOnClickListener(v -> openPractice());
         findViewById(R.id.btnHomeSettings).setOnClickListener(v -> openSettings());
 
         if (pref.isLocked()) {
@@ -300,6 +301,21 @@ public class KidsHomeActivity extends AppCompatActivity {
     private void openSettings() {
         try {
             startActivity(new Intent(this, MainActivity.class));
+        } catch (Exception ignore) {
+        }
+    }
+
+    /** 主动答题：进入答题界面练习，答题期间暂停锁屏计时。 */
+    private void openPractice() {
+        if (pref == null) return;
+        if (pref.isLocked()) {
+            openLockScreen();
+            return;
+        }
+        try {
+            Intent intent = new Intent(this, LockScreenActivity.class);
+            intent.putExtra(LockScreenActivity.EXTRA_PRACTICE, true);
+            startActivity(intent);
         } catch (Exception ignore) {
         }
     }
