@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.util.Log;
 
@@ -52,10 +54,31 @@ public class BootReceiver extends BroadcastReceiver {
                 pref.setBootTestPendingAt(0);
             }
             handleBoot(context, pref);
-        } else if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
-                || Intent.ACTION_TIME_CHANGED.equals(action)
+        } else if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            // 覆盖安装新版本时，系统可能会清除「默认桌面」的选择。
+            // 若桌面模式还开着但已经不是默认桌面，下次开机就会弹「选择主界面应用」，
+            // 这里直接关掉桌面模式（只留原桌面），用户重新开启并选择即可。
+            if (pref.isHomeModeEnabled() && !isDefaultHome(context)) {
+                pref.setHomeModeEnabled(false);
+                Log.i(TAG, "default home lost after upgrade, desktop mode disabled");
+            }
+            handleReconcile(context, pref);
+        } else if (Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
             handleReconcile(context, pref);
+        }
+    }
+
+    /** 当前默认桌面是否为本应用。 */
+    private boolean isDefaultHome(Context context) {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo info = context.getPackageManager()
+                    .resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            return info != null && info.activityInfo != null
+                    && context.getPackageName().equals(info.activityInfo.packageName);
+        } catch (Exception e) {
+            return false;
         }
     }
 

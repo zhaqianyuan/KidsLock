@@ -12,6 +12,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -377,10 +378,12 @@ public class MainActivity extends AppCompatActivity {
             boolean enable = !pref.isHomeModeEnabled();
             if (enable) {
                 pref.setHomeModeEnabled(true);
+                applyDeviceOwnerHome(true);
                 toast("已开启桌面模式：请在接下来的界面选择「儿童锁屏」作为桌面");
                 openHomeSettings();
             } else {
                 pref.setHomeModeEnabled(false);
+                applyDeviceOwnerHome(false);
                 toast("已关闭桌面模式：请把默认桌面改回原桌面");
                 openHomeSettings();
             }
@@ -757,6 +760,30 @@ public class MainActivity extends AppCompatActivity {
     private void openHomeSettings() {
         if (tryStart(new Intent(Settings.ACTION_HOME_SETTINGS))) return;
         showHomeAdbHelp();
+    }
+
+    /**
+     * 设备所有者：把本应用设为持久的默认桌面（HOME），系统不会再弹「选择主界面应用」，
+     * 覆盖安装/重启也不会丢。普通安装没有对应 API，只能引导用户手动选择。
+     */
+    private void applyDeviceOwnerHome(boolean enable) {
+        if (!isDeviceOwner()) return;
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            if (dpm == null) return;
+            ComponentName admin = new ComponentName(this, KidsDeviceAdminReceiver.class);
+            if (enable) {
+                IntentFilter filter = new IntentFilter(Intent.ACTION_MAIN);
+                filter.addCategory(Intent.CATEGORY_HOME);
+                filter.addCategory(Intent.CATEGORY_DEFAULT);
+                dpm.addPersistentPreferredActivity(admin, filter,
+                        new ComponentName(this, "com.kidslock.app.KidsHomeAlias"));
+            } else {
+                dpm.clearPackagePersistentPreferredActivities(admin, getPackageName());
+            }
+        } catch (Exception ignore) {
+            // 非设备所有者 / 系统不支持时忽略
+        }
     }
 
     private void showHomeAdbHelp() {
