@@ -2,6 +2,7 @@ package com.kidslock.app;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
@@ -15,7 +16,9 @@ import java.net.Socket;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -299,6 +302,7 @@ public class WebRemoteServer {
                 + ".msg{background:#2a9d5c;padding:10px;border-radius:8px;margin:12px 0}"
                 + ".err{background:#e63946;padding:10px;border-radius:8px;margin:12px 0}"
                 + ".hint{color:#778da9;font-size:14px;line-height:1.6}"
+                + ".card{background:#1b263b;padding:12px;border-radius:10px;margin:12px 0;line-height:1.8}"
                 + "</style></head><body>";
     }
 
@@ -322,6 +326,35 @@ public class WebRemoteServer {
         if (msg != null && !msg.isEmpty()) {
             sb.append("<div class=msg>").append(esc(msg)).append("</div>");
         }
+        // 状态卡片：版本 / 当前模式 / 当前状态与倒计时
+        sb.append("<div class=card>");
+        sb.append("<div>版本：").append(esc(versionText())).append("</div>");
+        sb.append("<div>当前模式：").append(pref.isChildMode() ? "孩子模式" : "家长模式").append("</div>");
+        if (pref.isLocked()) {
+            sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
+        } else if (pref.isTimerPaused()) {
+            sb.append("<div>当前状态：主动答题中（计时暂停）</div>");
+        } else if (pref.isTimerActive()) {
+            long remain = Math.max(0, pref.getRemainingMillis() / 1000);
+            String text = String.format(Locale.CHINA, "%02d:%02d", remain / 60, remain % 60);
+            sb.append("<div>当前状态：自由观看中，距下次答题 <span id=countdown data-remain=")
+                    .append(remain).append(">").append(text).append("</span></div>");
+        } else {
+            sb.append("<div>当前状态：待命（未计时）</div>");
+        }
+        sb.append("</div>");
+
+        // 自启动与后台（诊断）：上次锁屏信息
+        sb.append("<div class=card><b>自启动与后台（诊断）</b>");
+        long lockAt = pref.getLastLockAt();
+        if (lockAt <= 0) {
+            sb.append("<div>上次锁屏：无</div>");
+        } else {
+            sb.append("<div>上次锁屏：").append(esc(formatTime(lockAt)))
+                    .append(" · ").append(esc(lockSurfaceLabel())).append("</div>");
+        }
+        sb.append("</div>");
+
         sb.append("<form method=post action=/save>");
 
         sb.append("<h2>运行模式</h2><div class=row>");
@@ -383,6 +416,10 @@ public class WebRemoteServer {
         sb.append("<button type=submit>保存设置</button>");
         sb.append("</form>");
         sb.append("<p class=hint><a href=/logout style=color:#778da9>退出登录</a></p>");
+        sb.append("<script>(function(){var el=document.getElementById('countdown');if(!el)return;"
+                + "var remain=parseInt(el.getAttribute('data-remain')||'0',10);if(!remain)return;"
+                + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);return;}"
+                + "var m=Math.floor(remain/60),s=remain%60;el.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;},1000);})();</script>");
         sb.append("</body></html>");
         return sb.toString();
     }
@@ -390,6 +427,35 @@ public class WebRemoteServer {
     private String radio(String name, String value, String label, boolean checked) {
         return "<label><input type=radio name=" + name + " value=" + value
                 + (checked ? " checked" : "") + "> " + esc(label) + "</label>";
+    }
+
+    private String versionText() {
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            String name = info.versionName == null ? "" : info.versionName;
+            if (!name.startsWith("v")) name = "v" + name;
+            return name;
+        } catch (Exception e) {
+            return "未知";
+        }
+    }
+
+    private static String formatTime(long time) {
+        if (time <= 0) return "无";
+        try {
+            return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(time));
+        } catch (Exception e) {
+            return "未知";
+        }
+    }
+
+    /** 与 App 设置页「上次锁屏」一致的结果描述。 */
+    private String lockSurfaceLabel() {
+        if (!pref.isLastLockShown()) return "未显示（缺悬浮窗或无障碍）";
+        String surface = pref.getLastLockSurface();
+        if ("overlay".equals(surface)) return "悬浮窗覆盖";
+        if ("activity".equals(surface)) return "直接拉起答题页";
+        return "已显示";
     }
 
     private static String gradeLabel(int grade) {
