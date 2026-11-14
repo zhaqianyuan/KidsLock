@@ -1,81 +1,90 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
     android:background="@color/settings_bg"
-    android:fillViewport="true">
+    android:padding="@dimen/tv_margin_h"
+    android:gravity="center_horizontal">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="儿童锁屏 · 电视桌面"
+        android:textColor="@color/accent"
+        android:textSize="@dimen/text_title"
+        android:textStyle="bold"
+        android:layout_marginBottom="@dimen/spacing_small" />
+
+    <TextView
+        android:id="@+id/tvHomeStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="@color/highlight"
+        android:textSize="@dimen/text_body"
+        android:layout_marginBottom="@dimen/spacing_medium" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="@dimen/tv_margin_h"
-        android:gravity="center_horizontal">
+        android:orientation="horizontal"
+        android:layout_marginBottom="@dimen/spacing_medium">
 
-        <TextView
+        <Button
+            android:id="@+id/btnHomeSettings"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="儿童锁屏 · 电视桌面"
-            android:textColor="@color/accent"
-            android:textSize="@dimen/text_title"
-            android:textStyle="bold"
-            android:layout_marginBottom="@dimen/spacing_small" />
-
-        <TextView
-            android:id="@+id/tvHomeStatus"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/highlight"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="240dp"
+            android:text="家长设置（需PIN）"
             android:textSize="@dimen/text_body"
-            android:layout_marginBottom="@dimen/spacing_medium" />
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
 
-        <LinearLayout
+        <Button
+            android:id="@+id/btnHomeRefresh"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="@dimen/spacing_medium">
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="160dp"
+            android:text="刷新应用"
+            android:textSize="@dimen/text_body"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
+    </LinearLayout>
 
-            <Button
-                android:id="@+id/btnHomeSettings"
-                android:layout_width="wrap_content"
-                android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin"
-                android:minWidth="240dp"
-                android:text="家长设置（需PIN）"
-                android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg"
-                android:textColor="@color/btn_text"
-                android:focusable="true"
-                android:clickable="true" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-            <Button
-                android:id="@+id/btnHomeRefresh"
-                android:layout_width="wrap_content"
-                android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin"
-                android:minWidth="160dp"
-                android:text="刷新应用"
-                android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg"
-                android:textColor="@color/btn_text"
-                android:focusable="true"
-                android:clickable="true" />
-        </LinearLayout>
+        <GridView
+            android:id="@+id/gridHomeApps"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:numColumns="5"
+            android:horizontalSpacing="14dp"
+            android:verticalSpacing="14dp"
+            android:padding="8dp"
+            android:clipToPadding="false"
+            android:stretchMode="columnWidth"
+            android:gravity="center"
+            android:listSelector="@android:color/transparent"
+            android:scrollbars="none" />
 
         <TextView
+            android:id="@+id/tvHomeEmpty"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="应用列表"
-            android:textColor="@color/highlight"
-            android:textSize="@dimen/text_subtitle"
-            android:layout_marginBottom="@dimen/spacing_small" />
+            android:layout_gravity="center"
+            android:text="没有找到可启动的电视应用"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_body"
+            android:visibility="gone" />
+    </FrameLayout>
 
-        <LinearLayout
-            android:id="@+id/layoutHomeApps"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="center_horizontal" />
-
-    </LinearLayout>
-</ScrollView>
+</LinearLayout>

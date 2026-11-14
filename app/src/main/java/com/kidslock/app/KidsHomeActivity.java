@@ -1,13 +1,19 @@
 package com.kidslock.app;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.widget.Button;
-import android.widget.LinearLayout;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.GridView;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -15,7 +21,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 可选的「电视桌面」。
@@ -24,14 +32,16 @@ import java.util.List;
  * BOOT_COMPLETED 广播（部分电视盒子会拦截），也不需要悬浮窗权限（桌面本身就是前台界面，
  * 拉起答题界面不会被后台启动限制拦截）。
  *
- * 未锁屏时显示已安装应用列表，孩子可以正常打开电视应用；
+ * 未锁屏时以「图标 + 名称」宫格显示已安装的电视应用；
  * 孩子模式 + 开机自动锁屏时，进入这里会立即进入答题锁屏。
  */
 public class KidsHomeActivity extends AppCompatActivity {
 
     private PrefManager pref;
-    private LinearLayout appList;
+    private GridView gridApps;
     private TextView tvStatus;
+    private TextView tvEmpty;
+    private HomeAppAdapter adapter;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private final Runnable refreshRunnable = new Runnable() {
@@ -48,8 +58,9 @@ public class KidsHomeActivity extends AppCompatActivity {
         pref = new PrefManager(this);
         setContentView(R.layout.activity_kids_home);
 
-        appList = findViewById(R.id.layoutHomeApps);
+        gridApps = findViewById(R.id.gridHomeApps);
         tvStatus = findViewById(R.id.tvHomeStatus);
+        tvEmpty = findViewById(R.id.tvHomeEmpty);
 
         // 桌面随开机启动时，用 wall clock 重建单调时钟基准（没有开机广播也能对齐）
         pref.rebaseTimerElapsed();
@@ -59,7 +70,6 @@ public class KidsHomeActivity extends AppCompatActivity {
         if (pref.isChildMode() && pref.isAutoStart()
                 && !pref.isLocked() && !pref.isTimerActive()) {
             pref.setLocked(true);
-            pref.setHomeAliasEnabled(this, true);
             pref.stopTimer();
             KeepAlive.startService(this, null);
         }
@@ -75,7 +85,11 @@ public class KidsHomeActivity extends AppCompatActivity {
             openLockScreen();
             return;
         }
-        buildAppList();
+        if (adapter == null) {
+            buildAppList();
+        } else {
+            updateEmptyState();
+        }
         handler.post(refreshRunnable);
     }
 
@@ -118,51 +132,59 @@ public class KidsHomeActivity extends AppCompatActivity {
         tvStatus.setText(text);
     }
 
+    // ==================== 应用宫格 ====================
+
     private void buildAppList() {
-        if (appList == null) return;
-        appList.removeAllViews();
+        if (gridApps == null) return;
 
-        List<ResolveInfo> apps = queryApps(Intent.CATEGORY_LEANBACK_LAUNCHER);
-        if (apps.isEmpty()) {
-            apps = queryApps(Intent.CATEGORY_LAUNCHER);
+        PackageManager pm = getPackageManager();
+        // 合并 LEANBACK + LAUNCHER 两类入口，同一应用只保留一个
+        Map<String, ResolveInfo> unique = new LinkedHashMap<>();
+        addAll(unique, queryApps(Intent.CATEGORY_LEANBACK_LAUNCHER));
+        addAll(unique, queryApps(Intent.CATEGORY_LAUNCHER));
+
+        List<HomeApp> items = new ArrayList<>();
+        for (ResolveInfo info : unique.values()) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            if (pkg.equals(getPackageName())) continue;
+            CharSequence label = info.loadLabel(pm);
+            Drawable icon = info.loadIcon(pm);
+            items.add(new HomeApp(pkg, label == null ? pkg : label.toString(), icon));
         }
-
-        final PackageManager pm = getPackageManager();
-        List<ResolveInfo> sorted = new ArrayList<>(apps);
-        Collections.sort(sorted, new Comparator<ResolveInfo>() {
+        Collections.sort(items, new Comparator<HomeApp>() {
             @Override
-            public int compare(ResolveInfo a, ResolveInfo b) {
-                return String.valueOf(a.loadLabel(pm)).compareToIgnoreCase(String.valueOf(b.loadLabel(pm)));
+            public int compare(HomeApp a, HomeApp b) {
+                return a.label.compareToIgnoreCase(b.label);
             }
         });
 
-        for (ResolveInfo info : sorted) {
-            final String pkg = info.activityInfo.packageName;
-            if (pkg.equals(getPackageName())) continue;
-            Button button = new Button(this);
-            button.setText(info.loadLabel(pm));
-            button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
-            button.setBackgroundResource(R.drawable.btn_settings_bg);
-            button.setTextColor(getResources().getColor(R.color.btn_text));
-            button.setFocusable(true);
-            button.setClickable(true);
-            button.setMinHeight(dp(56));
-            button.setOnClickListener(v -> openApp(pkg));
-
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = dp(6);
-            appList.addView(button, lp);
+        adapter = new HomeAppAdapter(this, items);
+        gridApps.setAdapter(adapter);
+        updateEmptyState();
+        if (!items.isEmpty()) {
+            gridApps.post(new Runnable() {
+                @Override
+                public void run() {
+                    gridApps.requestFocus();
+                }
+            });
         }
+    }
 
-        if (appList.getChildCount() == 0) {
-            TextView empty = new TextView(this);
-            empty.setText("没有找到可启动的电视应用");
-            empty.setTextColor(getResources().getColor(R.color.text_secondary));
-            empty.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
-            appList.addView(empty);
+    private void addAll(Map<String, ResolveInfo> target, List<ResolveInfo> list) {
+        for (ResolveInfo info : list) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            if (!target.containsKey(pkg)) target.put(pkg, info);
         }
+    }
+
+    private void updateEmptyState() {
+        if (tvEmpty == null) return;
+        boolean empty = adapter == null || adapter.getCount() == 0;
+        tvEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
+        gridApps.setVisibility(empty ? View.GONE : View.VISIBLE);
     }
 
     private List<ResolveInfo> queryApps(String category) {
@@ -196,5 +218,64 @@ public class KidsHomeActivity extends AppCompatActivity {
 
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density);
+    }
+
+    /** 一个桌面图标项。 */
+    private static class HomeApp {
+        final String packageName;
+        final String label;
+        final Drawable icon;
+
+        HomeApp(String packageName, String label, Drawable icon) {
+            this.packageName = packageName;
+            this.label = label;
+            this.icon = icon;
+        }
+    }
+
+    /** 图标 + 名称宫格适配器（遥控器方向键移动焦点，确认键打开应用）。 */
+    private class HomeAppAdapter extends BaseAdapter {
+
+        private final LayoutInflater inflater;
+        private final List<HomeApp> items;
+
+        HomeAppAdapter(Context context, List<HomeApp> items) {
+            this.inflater = LayoutInflater.from(context);
+            this.items = items;
+        }
+
+        @Override
+        public int getCount() {
+            return items.size();
+        }
+
+        @Override
+        public HomeApp getItem(int position) {
+            return items.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            View view = convertView;
+            if (view == null) {
+                view = inflater.inflate(R.layout.item_home_app, parent, false);
+            }
+            HomeApp app = items.get(position);
+            ImageView icon = view.findViewById(R.id.imgAppIcon);
+            TextView name = view.findViewById(R.id.tvAppName);
+            if (app.icon != null) {
+                icon.setImageDrawable(app.icon);
+            } else {
+                icon.setImageDrawable(getPackageManager().getDefaultActivityIcon());
+            }
+            name.setText(app.label);
+            view.setOnClickListener(v -> openApp(app.packageName));
+            return view;
+        }
     }
 }
