@@ -29,9 +29,16 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 设置主界面（改造版）。
@@ -48,7 +55,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvOnline;
     private LinearLayout layoutSubjectScope;
     private Button btnModeToggle, btnGradeDown, btnGradeUp;
-    private Button btnEnableChild, btnEnableParent, btnPracticeQuiz;
+    private Button btnEnableChild, btnPracticeQuiz;
     private Button btnAdvanceDelay, btnAdvanceManual, btnDelayMinus, btnDelayPlus;
     private TextView tvDelaySeconds;
     private Button btnConfigOnline, btnToggleOnline;
@@ -61,6 +68,17 @@ public class MainActivity extends AppCompatActivity {
     private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
     private Button btnEditMode;
     private TextView tvEditModeStatus;
+
+    // 出题间隔步进按钮
+    private Button btnIntervalMinus10, btnIntervalMinus1, btnIntervalPlus1, btnIntervalPlus10;
+    // 桌面模式应用筛选
+    private LinearLayout layoutAppFilterSection, layoutAppFilter;
+    private TextView tvAppFilterStatus;
+    private Button btnAppFilterAll, btnAppFilterNone;
+    private final List<Button> appFilterButtons = new ArrayList<>();
+    private final List<String> appFilterPackages = new ArrayList<>();
+    private final List<String> appFilterLabels = new ArrayList<>();
+    private boolean appFilterBuilt;
     /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无修改自动退出。 */
     private boolean editMode;
     private long editModeDeadline;
@@ -147,7 +165,6 @@ public class MainActivity extends AppCompatActivity {
         btnGradeDown = findViewById(R.id.btnGradeDown);
         btnGradeUp = findViewById(R.id.btnGradeUp);
         btnEnableChild = findViewById(R.id.btnEnableChild);
-        btnEnableParent = findViewById(R.id.btnEnableParent);
         btnPracticeQuiz = findViewById(R.id.btnPracticeQuiz);
         tvOnline = findViewById(R.id.tvOnline);
         btnConfigOnline = findViewById(R.id.btnConfigOnline);
@@ -180,6 +197,17 @@ public class MainActivity extends AppCompatActivity {
         btnAutoStartToggle = findViewById(R.id.btnAutoStartToggle);
         btnBootTest = findViewById(R.id.btnBootTest);
         btnSetHome = findViewById(R.id.btnSetHome);
+
+        btnIntervalMinus10 = findViewById(R.id.btnIntervalMinus10);
+        btnIntervalMinus1 = findViewById(R.id.btnIntervalMinus1);
+        btnIntervalPlus1 = findViewById(R.id.btnIntervalPlus1);
+        btnIntervalPlus10 = findViewById(R.id.btnIntervalPlus10);
+
+        layoutAppFilterSection = findViewById(R.id.layoutAppFilterSection);
+        layoutAppFilter = findViewById(R.id.layoutAppFilter);
+        tvAppFilterStatus = findViewById(R.id.tvAppFilterStatus);
+        btnAppFilterAll = findViewById(R.id.btnAppFilterAll);
+        btnAppFilterNone = findViewById(R.id.btnAppFilterNone);
     }
 
     private void setupListeners() {
@@ -198,15 +226,11 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // 设置模式：家长模式默认只读，再次验证 PIN 后进入，30 秒无修改自动退出
+        // 设置模式：孩子/家长模式都可以验证 PIN 后进入，计时不中断
         btnEditMode.setOnClickListener(v -> {
             if (editMode) {
                 exitEditMode();
                 toast("已退出设置模式");
-                return;
-            }
-            if (!pref.isParentMode()) {
-                toast("请先切换到家长模式");
                 return;
             }
             verifyParentPin("进入设置模式：请验证PIN", this::enterEditMode);
@@ -214,31 +238,39 @@ public class MainActivity extends AppCompatActivity {
 
         // 年级调整（1~9）：仅家长模式可改
         btnGradeDown.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             pref.setGrade(Math.max(1, pref.getGrade() - 1));
             rebuildSubjectScope();
             updateStatus();
         });
         btnGradeUp.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             pref.setGrade(Math.min(9, pref.getGrade() + 1));
             rebuildSubjectScope();
             updateStatus();
         });
 
-        // 出题间隔
-        int[] intButtons = {R.id.btnInt10, R.id.btnInt15, R.id.btnInt30, R.id.btnInt45,
-                R.id.btnInt60, R.id.btnInt90, R.id.btnInt120};
-        int[] intValues = {10, 15,30,45,60,90,120};
-        for (int i = 0; i < intButtons.length; i++) {
-            final int mins = intValues[i];
-            findViewById(intButtons[i]).setOnClickListener(v -> {
-                if (!requireParentMode()) return;
-                pref.setIntervalMinutes(mins);
-                updateStatus();
-                toast("出题间隔设为 " + mins + " 分钟");
-            });
-        }
+        // 出题间隔：1~120 分钟，±1 / ±10 步进调节
+        btnIntervalMinus10.setOnClickListener(v -> changeInterval(-10));
+        btnIntervalMinus1.setOnClickListener(v -> changeInterval(-1));
+        btnIntervalPlus1.setOnClickListener(v -> changeInterval(1));
+        btnIntervalPlus10.setOnClickListener(v -> changeInterval(10));
+
+        // 桌面应用筛选：全选 / 全不选
+        btnAppFilterAll.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            pref.setAppFilter(new HashSet<>(appFilterPackages));
+            refreshAppFilterButtons();
+            updateStatus();
+            toast("已全选应用");
+        });
+        btnAppFilterNone.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            pref.setAppFilter(new HashSet<String>());
+            refreshAppFilterButtons();
+            updateStatus();
+            toast("已取消全部应用（桌面将不显示应用）");
+        });
 
         // 解锁题数
         int[] countButtons = {R.id.btnUnlock3, R.id.btnUnlock5, R.id.btnUnlock10};
@@ -246,7 +278,7 @@ public class MainActivity extends AppCompatActivity {
         for (int i = 0; i < countButtons.length; i++) {
             final int count = countValues[i];
             findViewById(countButtons[i]).setOnClickListener(v -> {
-                if (!requireParentMode()) return;
+                if (!requireEditMode()) return;
                 pref.setUnlockCount(count);
                 updateStatus();
                 toast("解锁题数设为 " + count + " 题");
@@ -255,33 +287,33 @@ public class MainActivity extends AppCompatActivity {
 
         // 答错后跳转方式：延时自动 / 任意操作，秒数用 ± 按钮调整
         btnAdvanceDelay.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             pref.setWrongAdvanceMode(PrefManager.WRONG_ADVANCE_DELAY);
             updateStatus();
         });
         btnAdvanceManual.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             pref.setWrongAdvanceMode(PrefManager.WRONG_ADVANCE_MANUAL);
             updateStatus();
         });
         btnDelayMinus.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             pref.setWrongDelaySeconds(pref.getWrongDelaySeconds() - 1);
             updateStatus();
         });
         btnDelayPlus.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             pref.setWrongDelaySeconds(pref.getWrongDelaySeconds() + 1);
             updateStatus();
         });
 
         // 在线题库（NAS 后台）：仅家长模式可改
         btnConfigOnline.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             showServerDialog();
         });
         btnToggleOnline.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             if (pref.isOnline()) {
                 pref.setOnline(false);
                 toast("已关闭联网拉题，改用内置题库");
@@ -308,7 +340,7 @@ public class MainActivity extends AppCompatActivity {
 
         // 防卸载（需设备所有者；仅在设置模式可操作）
         btnUninstallBlock.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             if (!isDeviceOwner()) {
                 showDeviceOwnerHelp();
                 return;
@@ -325,7 +357,7 @@ public class MainActivity extends AppCompatActivity {
 
         // 防绕过权限：锁屏守护（无障碍）与悬浮窗
         btnAccessibilitySettings.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             if (isAccessibilityEnabled()) {
                 toast("锁屏守护已开启");
                 return;
@@ -338,7 +370,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         btnOverlaySettings.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             if (isOverlayGranted()) {
                 toast("悬浮窗权限已开启");
                 return;
@@ -357,7 +389,7 @@ public class MainActivity extends AppCompatActivity {
         btnNotificationPermission.setOnClickListener(v -> requestNotificationPermission());
         btnAppDetails.setOnClickListener(v -> openAppDetails());
         btnAutoStartToggle.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             pref.setAutoStart(!pref.isAutoStart());
             toast("开机自动锁屏：" + (pref.isAutoStart() ? "已开启" : "已关闭"));
             updateStatus();
@@ -365,7 +397,7 @@ public class MainActivity extends AppCompatActivity {
 
         // 开机自启测试：标记后重启，回来即可确认这次开机广播有没有收到
         btnBootTest.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             pref.setBootTestOkAt(0);
             pref.setBootTestPendingAt(System.currentTimeMillis());
             toast("已标记。请用遥控器「重启」或拔电源重启，开机后回到本页查看结果");
@@ -374,16 +406,18 @@ public class MainActivity extends AppCompatActivity {
 
         // 可选兜底：桌面模式（把本应用注册成默认桌面候选，开机由系统直接启动）
         btnSetHome.setOnClickListener(v -> {
-            if (!requireParentMode()) return;
+            if (!requireEditMode()) return;
             boolean enable = !pref.isHomeModeEnabled();
             if (enable) {
                 pref.setHomeModeEnabled(true);
                 applyDeviceOwnerHome(true);
+                appFilterBuilt = false;
                 toast("已开启桌面模式：请在接下来的界面选择「儿童锁屏」作为桌面");
                 openHomeSettings();
             } else {
                 pref.setHomeModeEnabled(false);
                 applyDeviceOwnerHome(false);
+                appFilterBuilt = false;
                 toast("已关闭桌面模式：请把默认桌面改回原桌面");
                 openHomeSettings();
             }
@@ -409,24 +443,12 @@ public class MainActivity extends AppCompatActivity {
             startActivity(lockIntent);
         });
 
-        // 切换到家长模式（解锁）：孩子 → 家长，必须验证 PIN
-        btnEnableParent.setOnClickListener(v -> {
-            if (!pref.isChildMode()) {
-                updateStatus();
-                return;
-            }
-            verifyParentPin("家长模式解锁（需验证PIN）", this::enterParentMode);
-        });
     }
 
-    /** 配置只读校验：必须是家长模式，且已通过 PIN 进入设置模式（未超时）。 */
-    private boolean requireParentMode() {
-        if (!pref.isParentMode()) {
-            toast("孩子模式下配置只读，请先切换到家长模式（需PIN）");
-            return false;
-        }
+    /** 设置模式校验：验证过 PIN 且在 30 秒有效期内（孩子/家长模式都可以）。 */
+    private boolean requireEditMode() {
         if (!editMode) {
-            toast("配置只读：请先验证 PIN 进入设置模式");
+            toast("配置只读：请先点「进入设置模式」并验证 PIN");
             return false;
         }
         resetEditTimeout();
@@ -438,7 +460,7 @@ public class MainActivity extends AppCompatActivity {
     private void enterEditMode() {
         editMode = true;
         resetEditTimeout();
-        toast("已进入设置模式（30 秒无修改自动退出）");
+        toast("已进入设置模式（30 秒无修改自动退出，锁屏计时继续）");
         updateStatus();
     }
 
@@ -470,24 +492,18 @@ public class MainActivity extends AppCompatActivity {
 
     /** 设置模式状态与按钮文案。 */
     private void updateEditModeUi(boolean child) {
-        if (child) {
-            btnEditMode.setEnabled(false);
-            btnEditMode.setAlpha(0.4f);
-            btnEditMode.setText("进入设置模式（需PIN）");
-            tvEditModeStatus.setText("孩子模式：配置只读（切换家长模式后才能修改）");
-            tvEditModeStatus.setTextColor(getResources().getColor(R.color.text_secondary));
-            return;
-        }
         btnEditMode.setEnabled(true);
         btnEditMode.setAlpha(1f);
         if (editMode) {
             long remaining = Math.max(0, (editModeDeadline - System.currentTimeMillis() + 999) / 1000);
             btnEditMode.setText("退出设置模式");
-            tvEditModeStatus.setText("设置模式：剩余 " + remaining + " 秒（无修改自动退出）");
+            tvEditModeStatus.setText("设置模式：剩余 " + remaining + " 秒（修改立即生效，锁屏计时继续）");
             tvEditModeStatus.setTextColor(getResources().getColor(R.color.correct_green));
         } else {
             btnEditMode.setText("进入设置模式（需PIN）");
-            tvEditModeStatus.setText("家长模式：配置只读 · 验证 PIN 后可修改");
+            tvEditModeStatus.setText(child
+                    ? "孩子模式：配置只读 · 验证 PIN 后可修改（计时继续）"
+                    : "家长模式：配置只读 · 验证 PIN 后可修改");
             tvEditModeStatus.setTextColor(getResources().getColor(R.color.text_secondary));
         }
     }
@@ -1041,7 +1057,7 @@ public class MainActivity extends AppCompatActivity {
                 .setTitle("配置在线题库（NAS 后台）")
                 .setView(box)
                 .setPositiveButton("保存并测试", (d, w) -> {
-                    if (!requireParentMode()) return;
+                    if (!requireEditMode()) return;
                     String url = etUrl.getText().toString().trim();
                     String child = etChild.getText().toString().trim();
                     if (url.isEmpty() || child.isEmpty()) {
@@ -1083,20 +1099,157 @@ public class MainActivity extends AppCompatActivity {
         KeepAlive.startService(this, null);
     }
 
+    /** 调整出题间隔（1~120 分钟）；孩子模式计时中则按新间隔重新开始计时。 */
+    private void changeInterval(int delta) {
+        if (!requireEditMode()) return;
+        int oldValue = pref.getIntervalMinutes();
+        int newValue = Math.min(120, Math.max(1, oldValue + delta));
+        if (newValue == oldValue) {
+            toast("出题间隔已是 " + newValue + " 分钟（范围 1~120）");
+            return;
+        }
+        pref.setIntervalMinutes(newValue);
+        boolean restarted = false;
+        if (pref.isChildMode() && !pref.isLocked()
+                && (pref.isTimerActive() || pref.isTimerPaused())) {
+            pref.startTimer(newValue);
+            startLockService();
+            restarted = true;
+        }
+        updateStatus();
+        toast("出题间隔 " + newValue + " 分钟" + (restarted ? "，计时已重新开始" : ""));
+    }
+
+    // ==================== 桌面模式：应用列表筛选 ====================
+
+    /** 按当前已安装应用构建筛选列表（只在桌面模式开启时显示）。 */
+    private void ensureAppFilterBuilt() {
+        if (appFilterBuilt || layoutAppFilter == null) return;
+        appFilterBuilt = true;
+        appFilterButtons.clear();
+        appFilterPackages.clear();
+        appFilterLabels.clear();
+        layoutAppFilter.removeAllViews();
+
+        final PackageManager pm = getPackageManager();
+        Map<String, ResolveInfo> unique = new LinkedHashMap<>();
+        addLauncherApps(unique, Intent.CATEGORY_LEANBACK_LAUNCHER);
+        addLauncherApps(unique, Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> list = new ArrayList<>(unique.values());
+        Collections.sort(list, new Comparator<ResolveInfo>() {
+            @Override
+            public int compare(ResolveInfo a, ResolveInfo b) {
+                return String.valueOf(a.loadLabel(pm)).compareToIgnoreCase(String.valueOf(b.loadLabel(pm)));
+            }
+        });
+
+        for (ResolveInfo info : list) {
+            if (info.activityInfo == null) continue;
+            final String pkg = info.activityInfo.packageName;
+            if (pkg.equals(getPackageName())) continue;
+            String label = String.valueOf(info.loadLabel(pm));
+            if (label.isEmpty()) label = pkg;
+
+            Button button = new Button(this);
+            button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+            button.setBackgroundResource(R.drawable.btn_settings_bg);
+            button.setTextColor(getResources().getColor(R.color.btn_text));
+            button.setFocusable(true);
+            button.setClickable(true);
+            button.setMinHeight(dp(52));
+            button.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                toggleAppFilter(pkg);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+            layoutAppFilter.addView(button, lp);
+            appFilterButtons.add(button);
+            appFilterPackages.add(pkg);
+            appFilterLabels.add(label);
+        }
+        refreshAppFilterButtons();
+    }
+
+    private void addLauncherApps(Map<String, ResolveInfo> target, String category) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(category);
+            for (ResolveInfo info : getPackageManager().queryIntentActivities(intent, 0)) {
+                if (info.activityInfo == null) continue;
+                String pkg = info.activityInfo.packageName;
+                if (!target.containsKey(pkg)) target.put(pkg, info);
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
+    private Set<String> currentAppSelection() {
+        return pref.isAppFilterConfigured()
+                ? pref.getAppFilter()
+                : new HashSet<>(appFilterPackages);
+    }
+
+    private void toggleAppFilter(String pkg) {
+        Set<String> selected = currentAppSelection();
+        if (selected.contains(pkg)) {
+            selected.remove(pkg);
+        } else {
+            selected.add(pkg);
+        }
+        pref.setAppFilter(selected);
+        refreshAppFilterButtons();
+        updateStatus();
+    }
+
+    private void refreshAppFilterButtons() {
+        Set<String> selected = currentAppSelection();
+        for (int i = 0; i < appFilterButtons.size() && i < appFilterPackages.size(); i++) {
+            boolean on = selected.contains(appFilterPackages.get(i));
+            appFilterButtons.get(i).setText((on ? "✓ " : "○ ") + appFilterLabels.get(i));
+        }
+    }
+
+    /** 桌面模式应用筛选区的显示与可编辑状态。 */
+    private void updateAppFilterUi(boolean editable) {
+        if (layoutAppFilterSection == null) return;
+        boolean homeMode = pref.isHomeModeEnabled();
+        layoutAppFilterSection.setVisibility(homeMode ? View.VISIBLE : View.GONE);
+        if (!homeMode) return;
+
+        ensureAppFilterBuilt();
+        Set<String> selected = currentAppSelection();
+        for (int i = 0; i < appFilterButtons.size(); i++) {
+            Button b = appFilterButtons.get(i);
+            b.setEnabled(editable);
+            boolean on = i < appFilterPackages.size() && selected.contains(appFilterPackages.get(i));
+            b.setAlpha(editable ? (on ? 1f : 0.45f) : 0.4f);
+        }
+        btnAppFilterAll.setEnabled(editable);
+        btnAppFilterAll.setAlpha(editable ? 1f : 0.4f);
+        btnAppFilterNone.setEnabled(editable);
+        btnAppFilterNone.setAlpha(editable ? 1f : 0.4f);
+
+        int total = appFilterPackages.size();
+        int count = selected.size();
+        tvAppFilterStatus.setText("应用列表筛选：已选 " + count + "/" + total
+                + (pref.isAppFilterConfigured() ? "" : "（默认全部显示）"));
+    }
+
     private void updateStatus() {
         // 模式
         boolean child = pref.isChildMode();
         tvMode.setText("当前模式：" + (child
-                ? "孩子模式（答题解锁）· 配置只读"
+                ? "孩子模式（答题解锁）"
                 : (editMode ? "家长模式（不弹题）· 设置模式" : "家长模式（不弹题）· 配置只读")));
         btnModeToggle.setText(child ? "切换到家长模式（需PIN）" : "切换到孩子模式");
 
-        // 配置项只在设置模式可改（家长模式 + 验证 PIN + 未超时）
-        boolean editable = pref.isParentMode() && editMode;
+        // 配置项只在「设置模式」（验证 PIN 且未超时）可改，孩子/家长模式都可以进
+        boolean editable = editMode;
         int[] configIds = {
                 R.id.btnGradeDown, R.id.btnGradeUp,
-                R.id.btnInt10, R.id.btnInt15, R.id.btnInt30, R.id.btnInt45,
-                R.id.btnInt60, R.id.btnInt90, R.id.btnInt120,
+                R.id.btnIntervalMinus10, R.id.btnIntervalMinus1,
+                R.id.btnIntervalPlus1, R.id.btnIntervalPlus10,
                 R.id.btnUnlock3, R.id.btnUnlock5, R.id.btnUnlock10,
                 R.id.btnConfigOnline, R.id.btnToggleOnline
         };
@@ -1110,8 +1263,6 @@ public class MainActivity extends AppCompatActivity {
         View btnPin = findViewById(R.id.btnSetPin);
         btnPin.setEnabled(!child);
         btnPin.setAlpha(child ? 0.4f : 1f);
-        btnEnableParent.setEnabled(child);
-        btnEnableParent.setAlpha(child ? 1f : 0.4f);
 
         // 年级 / 出题范围
         int grade = pref.getGrade();
@@ -1122,13 +1273,15 @@ public class MainActivity extends AppCompatActivity {
         setScopeEnabled(editable);
 
         // 间隔 / 题数
-        tvInterval.setText("出题间隔（自由观看）：" + pref.getIntervalMinutes() + " 分钟");
+        tvInterval.setText("出题间隔（自由观看）：" + pref.getIntervalMinutes()
+                + " 分钟（范围 1~120）");
         tvUnlockCount.setText("解锁题数：" + pref.getUnlockCount() + " 道连续答对");
         updateWrongAdvanceUi(editable);
         updateEditModeUi(child);
         updateUninstallBlockUi(editable);
         updatePermissionUi(editable);
         updateSelfCheckUi(editable);
+        updateAppFilterUi(editable);
 
         // 状态
         if (pref.isLocked()) {
@@ -1195,7 +1348,7 @@ public class MainActivity extends AppCompatActivity {
             final Button btnSubject = makeScopeButton(150);
             bindSubjectButton(btnSubject, subject);
             btnSubject.setOnClickListener(v -> {
-                if (!requireParentMode()) return;
+                if (!requireEditMode()) return;
                 List<String> selected = pref.getSelectedSubjects(all);
                 if (selected.contains(subject) && selected.size() <= 1) {
                     toast("至少保留一个学科");
@@ -1209,7 +1362,7 @@ public class MainActivity extends AppCompatActivity {
             final Button btnEdition = makeScopeButton(230);
             bindEditionButton(btnEdition, subject);
             btnEdition.setOnClickListener(v -> {
-                if (!requireParentMode()) return;
+                if (!requireEditMode()) return;
                 showEditionDialog(subject, btnEdition);
             });
 
@@ -1217,7 +1370,7 @@ public class MainActivity extends AppCompatActivity {
             row.addView(btnEdition);
             layoutSubjectScope.addView(row);
         }
-        setScopeEnabled(pref.isParentMode() && editMode);
+        setScopeEnabled(editMode);
     }
 
     private Button makeScopeButton(int minWidthDp) {
@@ -1268,7 +1421,7 @@ public class MainActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("「" + subject + "」出题版本")
                 .setSingleChoiceItems(items, checked, (dialog, which) -> {
-                    if (!requireParentMode()) return;
+                    if (!requireEditMode()) return;
                     pref.setSubjectEdition(subject, which == 0 ? "" : items[which]);
                     bindEditionButton(btnEdition, subject);
                     updateStatus();

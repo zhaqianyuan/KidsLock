@@ -12,8 +12,10 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * SharedPreferences 封装：管理所有持久化设置和状态。
@@ -72,6 +74,8 @@ public class PrefManager {
     private static final String KEY_WRONG_DELAY_SEC = "wrong_delay_sec";
     /** 出题范围：{"subjects":["语文",...],"editions":{"语文":"人教版","英语":""}}；"" = 任意版本 */
     private static final String KEY_SUBJECT_SCOPE = "subject_scope";
+    /** 桌面模式应用列表筛选：JSON 数组存包名；不存在表示「未配置 = 全部显示」。 */
+    private static final String KEY_APP_FILTER = "app_filter";
 
     // Defaults
     private static final boolean DEFAULT_AUTO_START = true;
@@ -257,13 +261,50 @@ public class PrefManager {
     }
 
     // --- Interval (自由观看窗口，分钟) ---
+    /** 出题间隔：分钟，范围 1~120。 */
     public int getIntervalMinutes() {
         int v = prefs.getInt(KEY_INTERVAL_MIN, DEFAULT_INTERVAL_MIN);
-        return v > 0 ? v : DEFAULT_INTERVAL_MIN;
+        return Math.min(120, Math.max(1, v));
     }
 
     public void setIntervalMinutes(int minutes) {
-        prefs.edit().putInt(KEY_INTERVAL_MIN, minutes).apply();
+        prefs.edit().putInt(KEY_INTERVAL_MIN, Math.min(120, Math.max(1, minutes))).apply();
+    }
+
+    // --- 桌面模式：应用列表筛选 ---
+
+    /** 是否已经配置过筛选（没配置过 = 桌面显示全部应用）。 */
+    public boolean isAppFilterConfigured() {
+        return prefs.contains(KEY_APP_FILTER);
+    }
+
+    public Set<String> getAppFilter() {
+        Set<String> out = new HashSet<>();
+        try {
+            JSONArray arr = new JSONArray(prefs.getString(KEY_APP_FILTER, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                String p = arr.optString(i, "");
+                if (!p.isEmpty()) out.add(p);
+            }
+        } catch (Exception ignore) {
+        }
+        return out;
+    }
+
+    public void setAppFilter(Set<String> packages) {
+        JSONArray arr = new JSONArray();
+        if (packages != null) {
+            for (String p : packages) {
+                if (p != null && !p.isEmpty()) arr.put(p);
+            }
+        }
+        prefs.edit().putString(KEY_APP_FILTER, arr.toString()).apply();
+    }
+
+    /** 桌面模式下该应用是否显示；未配置筛选时默认全部显示。 */
+    public boolean isAppVisible(String pkg) {
+        if (!isAppFilterConfigured()) return true;
+        return getAppFilter().contains(pkg);
     }
 
     // --- Unlock Question Count ---

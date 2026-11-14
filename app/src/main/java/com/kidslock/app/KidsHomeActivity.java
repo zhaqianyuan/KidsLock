@@ -228,6 +228,8 @@ public class KidsHomeActivity extends AppCompatActivity {
             if (info.activityInfo == null) continue;
             String pkg = info.activityInfo.packageName;
             if (pkg.equals(getPackageName())) continue;
+            // 设置里配置了应用列表筛选时，只显示被选中的应用
+            if (!pref.isAppVisible(pkg)) continue;
             CharSequence label = info.loadLabel(pm);
             Drawable icon = info.loadIcon(pm);
             items.add(new HomeApp(pkg, label == null ? pkg : label.toString(), icon));
