@@ -19,6 +19,14 @@
             android:textColor="@color/accent"
             android:textSize="@dimen/text_title"
             android:textStyle="bold"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
+        <TextView
+            android:id="@+id/tvVersion"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_body"
             android:layout_marginBottom="@dimen/spacing_medium" />
 
         <TextView
@@ -644,7 +652,7 @@
         <!-- ===== 应用列表筛选（桌面模式） ===== -->
         <LinearLayout
             android:id="@+id/layoutAppFilterSection"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:gravity="center_horizontal"
@@ -703,7 +711,7 @@
 
             <LinearLayout
                 android:id="@+id/layoutAppFilter"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:gravity="center_horizontal"

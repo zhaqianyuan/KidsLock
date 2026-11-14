@@ -126,7 +126,6 @@ public class KidsHomeActivity extends AppCompatActivity {
         }
 
         findViewById(R.id.btnHomeSettings).setOnClickListener(v -> openSettings());
-        findViewById(R.id.btnHomeRefresh).setOnClickListener(v -> buildAppList());
 
         if (pref.isLocked()) {
             handler.removeCallbacks(lockLaunchRunnable);
@@ -158,11 +157,8 @@ public class KidsHomeActivity extends AppCompatActivity {
             handler.postDelayed(lockLaunchRunnable, 2000);
             return;
         }
-        if (tiles.isEmpty()) {
-            buildAppList();
-        } else {
-            updateEmptyState();
-        }
+        // 每次回到桌面都重建列表：设置里改了「应用列表筛选」后无需手动刷新
+        buildAppList();
         handler.post(refreshRunnable);
     }
 

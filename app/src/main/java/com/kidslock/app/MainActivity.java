@@ -3,6 +3,7 @@ package com.kidslock.app;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.app.admin.DevicePolicyManager;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
@@ -19,9 +20,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -52,6 +55,7 @@ public class MainActivity extends AppCompatActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private TextView tvStatus, tvRemaining, tvMode, tvGrade, tvSubjects, tvInterval, tvUnlockCount;
+    private TextView tvVersion;
     private TextView tvOnline;
     private LinearLayout layoutSubjectScope;
     private Button btnModeToggle, btnGradeDown, btnGradeUp;
@@ -75,10 +79,12 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout layoutAppFilterSection, layoutAppFilter;
     private TextView tvAppFilterStatus;
     private Button btnAppFilterAll, btnAppFilterNone;
-    private final List<Button> appFilterButtons = new ArrayList<>();
+    private final List<View> appFilterTiles = new ArrayList<>();
     private final List<String> appFilterPackages = new ArrayList<>();
     private final List<String> appFilterLabels = new ArrayList<>();
     private boolean appFilterBuilt;
+    /** 应用筛选宫格每行数量。 */
+    private static final int FILTER_COLUMNS = 10;
     /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无修改自动退出。 */
     private boolean editMode;
     private long editModeDeadline;
@@ -113,6 +119,7 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_main);
         initViews();
+        showVersion();
         setupListeners();
         rebuildSubjectScope();
         updateStatus();
@@ -154,6 +161,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void initViews() {
         tvStatus = findViewById(R.id.tvStatus);
+        tvVersion = findViewById(R.id.tvVersion);
         tvRemaining = findViewById(R.id.tvRemaining);
         tvMode = findViewById(R.id.tvMode);
         tvGrade = findViewById(R.id.tvGrade);
@@ -260,14 +268,14 @@ public class MainActivity extends AppCompatActivity {
         btnAppFilterAll.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             pref.setAppFilter(new HashSet<>(appFilterPackages));
-            refreshAppFilterButtons();
+            refreshAppFilterTiles();
             updateStatus();
             toast("已全选应用");
         });
         btnAppFilterNone.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             pref.setAppFilter(new HashSet<String>());
-            refreshAppFilterButtons();
+            refreshAppFilterTiles();
             updateStatus();
             toast("已取消全部应用（桌面将不显示应用）");
         });
@@ -1122,11 +1130,11 @@ public class MainActivity extends AppCompatActivity {
 
     // ==================== 桌面模式：应用列表筛选 ====================
 
-    /** 按当前已安装应用构建筛选列表（只在桌面模式开启时显示）。 */
+    /** 按当前已安装应用构建筛选宫格（每行 10 个，撑满屏幕宽度）。 */
     private void ensureAppFilterBuilt() {
         if (appFilterBuilt || layoutAppFilter == null) return;
         appFilterBuilt = true;
-        appFilterButtons.clear();
+        appFilterTiles.clear();
         appFilterPackages.clear();
         appFilterLabels.clear();
         layoutAppFilter.removeAllViews();
@@ -1143,6 +1151,9 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        LayoutInflater inflater = LayoutInflater.from(this);
+        LinearLayout row = null;
+        int column = 0;
         for (ResolveInfo info : list) {
             if (info.activityInfo == null) continue;
             final String pkg = info.activityInfo.packageName;
@@ -1150,26 +1161,49 @@ public class MainActivity extends AppCompatActivity {
             String label = String.valueOf(info.loadLabel(pm));
             if (label.isEmpty()) label = pkg;
 
-            Button button = new Button(this);
-            button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
-            button.setBackgroundResource(R.drawable.btn_settings_bg);
-            button.setTextColor(getResources().getColor(R.color.btn_text));
-            button.setFocusable(true);
-            button.setClickable(true);
-            button.setMinHeight(dp(52));
-            button.setOnClickListener(v -> {
+            if (column == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER);
+                LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+                rowLp.bottomMargin = dp(4);
+                layoutAppFilter.addView(row, rowLp);
+            }
+
+            View tile = inflater.inflate(R.layout.item_app_filter, row, false);
+            ImageView icon = tile.findViewById(R.id.imgFilterIcon);
+            TextView name = tile.findViewById(R.id.tvFilterName);
+            icon.setImageDrawable(info.loadIcon(pm));
+            name.setText(label);
+            tile.setOnClickListener(v -> {
                 if (!requireEditMode()) return;
                 toggleAppFilter(pkg);
             });
+
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(dp(4), dp(4), dp(4), dp(4));
-            layoutAppFilter.addView(button, lp);
-            appFilterButtons.add(button);
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            int margin = dp(3);
+            lp.setMargins(margin, margin, margin, margin);
+            row.addView(tile, lp);
+
+            appFilterTiles.add(tile);
             appFilterPackages.add(pkg);
             appFilterLabels.add(label);
+
+            column++;
+            if (column == FILTER_COLUMNS) column = 0;
         }
-        refreshAppFilterButtons();
+
+        // 最后一行不足 10 个时补占位，保持列宽一致
+        if (row != null && column != 0) {
+            for (int k = column; k < FILTER_COLUMNS; k++) {
+                View spacer = new View(this);
+                row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+        }
+        refreshAppFilterTiles();
     }
 
     private void addLauncherApps(Map<String, ResolveInfo> target, String category) {
@@ -1198,15 +1232,16 @@ public class MainActivity extends AppCompatActivity {
             selected.add(pkg);
         }
         pref.setAppFilter(selected);
-        refreshAppFilterButtons();
+        refreshAppFilterTiles();
         updateStatus();
     }
 
-    private void refreshAppFilterButtons() {
+    private void refreshAppFilterTiles() {
         Set<String> selected = currentAppSelection();
-        for (int i = 0; i < appFilterButtons.size() && i < appFilterPackages.size(); i++) {
+        for (int i = 0; i < appFilterTiles.size(); i++) {
             boolean on = selected.contains(appFilterPackages.get(i));
-            appFilterButtons.get(i).setText((on ? "✓ " : "○ ") + appFilterLabels.get(i));
+            TextView check = appFilterTiles.get(i).findViewById(R.id.tvFilterCheck);
+            if (check != null) check.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
         }
     }
 
@@ -1219,11 +1254,13 @@ public class MainActivity extends AppCompatActivity {
 
         ensureAppFilterBuilt();
         Set<String> selected = currentAppSelection();
-        for (int i = 0; i < appFilterButtons.size(); i++) {
-            Button b = appFilterButtons.get(i);
-            b.setEnabled(editable);
+        for (int i = 0; i < appFilterTiles.size(); i++) {
+            View tile = appFilterTiles.get(i);
+            tile.setEnabled(editable);
             boolean on = i < appFilterPackages.size() && selected.contains(appFilterPackages.get(i));
-            b.setAlpha(editable ? (on ? 1f : 0.45f) : 0.4f);
+            tile.setAlpha(editable ? (on ? 1f : 0.45f) : 0.4f);
+            TextView check = tile.findViewById(R.id.tvFilterCheck);
+            if (check != null) check.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
         }
         btnAppFilterAll.setEnabled(editable);
         btnAppFilterAll.setAlpha(editable ? 1f : 0.4f);
@@ -1234,6 +1271,17 @@ public class MainActivity extends AppCompatActivity {
         int count = selected.size();
         tvAppFilterStatus.setText("应用列表筛选：已选 " + count + "/" + total
                 + (pref.isAppFilterConfigured() ? "" : "（默认全部显示）"));
+    }
+
+    /** 显示应用版本号（versionName + versionCode）。 */
+    private void showVersion() {
+        if (tvVersion == null) return;
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            tvVersion.setText("版本：" + info.versionName + "（" + info.versionCode + "）");
+        } catch (Exception e) {
+            tvVersion.setText("版本：未知");
+        }
     }
 
     private void updateStatus() {
