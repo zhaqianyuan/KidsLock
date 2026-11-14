@@ -22,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -230,9 +231,18 @@ public class KidsHomeActivity extends AppCompatActivity {
             Drawable icon = info.loadIcon(pm);
             items.add(new HomeApp(pkg, label == null ? pkg : label.toString(), icon));
         }
+        // 按设置里保存的自定义顺序排列；未列出的按名称排在后面
+        final Map<String, Integer> orderIndex = new HashMap<>();
+        List<String> order = pref.getAppOrder();
+        for (int i = 0; i < order.size(); i++) orderIndex.put(order.get(i), i);
         Collections.sort(items, new Comparator<HomeApp>() {
             @Override
             public int compare(HomeApp a, HomeApp b) {
+                Integer ia = orderIndex.get(a.packageName);
+                Integer ib = orderIndex.get(b.packageName);
+                if (ia != null && ib != null) return ia - ib;
+                if (ia != null) return -1;
+                if (ib != null) return 1;
                 return a.label.compareToIgnoreCase(b.label);
             }
         });

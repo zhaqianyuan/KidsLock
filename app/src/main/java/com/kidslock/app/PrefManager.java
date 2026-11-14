@@ -76,6 +76,8 @@ public class PrefManager {
     private static final String KEY_SUBJECT_SCOPE = "subject_scope";
     /** 桌面模式应用列表筛选：JSON 数组存包名；不存在表示「未配置 = 全部显示」。 */
     private static final String KEY_APP_FILTER = "app_filter";
+    /** 桌面模式应用顺序：JSON 数组存包名（自定义排序，未列出的排后面）。 */
+    private static final String KEY_APP_ORDER = "app_order";
 
     // Defaults
     private static final boolean DEFAULT_AUTO_START = true;
@@ -305,6 +307,31 @@ public class PrefManager {
     public boolean isAppVisible(String pkg) {
         if (!isAppFilterConfigured()) return true;
         return getAppFilter().contains(pkg);
+    }
+
+    // --- 桌面模式：应用顺序 ---
+
+    public List<String> getAppOrder() {
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(prefs.getString(KEY_APP_ORDER, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                String p = arr.optString(i, "");
+                if (!p.isEmpty() && !out.contains(p)) out.add(p);
+            }
+        } catch (Exception ignore) {
+        }
+        return out;
+    }
+
+    public void setAppOrder(List<String> order) {
+        JSONArray arr = new JSONArray();
+        if (order != null) {
+            for (String p : order) {
+                if (p != null && !p.isEmpty()) arr.put(p);
+            }
+        }
+        prefs.edit().putString(KEY_APP_ORDER, arr.toString()).apply();
     }
 
     // --- Unlock Question Count ---
