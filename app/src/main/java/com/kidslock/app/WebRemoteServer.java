@@ -40,6 +40,8 @@ public class WebRemoteServer {
     private final PrefManager pref;
     private final QuestionBank bank;
     private final Map<String, Long> sessions = new HashMap<>();
+    /** 一次性提示消息（session token -> msg），刷新页面后不再重复显示。 */
+    private final Map<String, String> flashMessages = new HashMap<>();
 
     private ServerSocket serverSocket;
     private Thread acceptThread;
@@ -161,6 +163,9 @@ public class WebRemoteServer {
                     synchronized (sessions) {
                         sessions.remove(session);
                     }
+                    synchronized (flashMessages) {
+                        flashMessages.remove(session);
+                    }
                 }
                 redirect(out, "/");
                 return;
@@ -172,9 +177,11 @@ public class WebRemoteServer {
                 }
                 if (pref.isLocked()) {
                     remoteUnlock();
-                    redirect(out, "/dashboard?msg=" + urlEncode("已远程解锁，进入自由观看"));
+                    setFlash(session, "已远程解锁，进入自由观看");
+                    redirect(out, "/dashboard");
                 } else {
-                    redirect(out, "/dashboard?msg=" + urlEncode("当前未锁屏，无需解锁"));
+                    setFlash(session, "当前未锁屏，无需解锁");
+                    redirect(out, "/dashboard");
                 }
                 return;
             }
@@ -184,7 +191,7 @@ public class WebRemoteServer {
                     return;
                 }
                 int grade = clamp(parseInt(value(params, "grade"), pref.getGrade()), 1, 9);
-                writeHtml(out, 200, "OK", dashboardPage(grade, value(params, "msg")));
+                writeHtml(out, 200, "OK", dashboardPage(grade, takeFlash(session)));
                 return;
             }
             if ("/save".equals(path) && "POST".equals(method)) {
@@ -193,7 +200,8 @@ public class WebRemoteServer {
                     return;
                 }
                 applySettings(params);
-                redirect(out, "/dashboard?msg=" + urlEncode("已保存，设置立即生效"));
+                setFlash(session, "已保存，设置立即生效");
+                redirect(out, "/dashboard");
                 return;
             }
             if ("/favicon.ico".equals(path)) {
@@ -224,6 +232,23 @@ public class WebRemoteServer {
         } else {
             pref.recordPinFailure();
             writeHtml(out, 200, "OK", loginPage("PIN 错误"));
+        }
+    }
+
+    /** 设置一次性提示，仅下一次页面渲染显示。 */
+    private void setFlash(String token, String message) {
+        if (token == null) return;
+        synchronized (flashMessages) {
+            flashMessages.put(token, message);
+        }
+    }
+
+    /** 取出并清除一次性提示。 */
+    private String takeFlash(String token) {
+        if (token == null) return "";
+        synchronized (flashMessages) {
+            String msg = flashMessages.remove(token);
+            return msg == null ? "" : msg;
         }
     }
 
