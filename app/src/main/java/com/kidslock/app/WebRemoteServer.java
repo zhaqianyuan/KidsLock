@@ -420,7 +420,7 @@ public class WebRemoteServer {
         sb.append("<p class=hint><a href=/logout style=color:#778da9>退出登录</a></p>");
         sb.append("<script>(function(){var el=document.getElementById('countdown');if(!el)return;"
                 + "var remain=parseInt(el.getAttribute('data-remain')||'0',10);if(!remain)return;"
-                + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);setTimeout(function(){location.reload();},1200);return;}"
+                + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);return;}"
                 + "var m=Math.floor(remain/60),s=remain%60;el.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;},1000);})();</script>");
         sb.append("</body></html>");
         return sb.toString();
