@@ -165,6 +165,19 @@ public class WebRemoteServer {
                 redirect(out, "/");
                 return;
             }
+            if ("/unlock".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                if (pref.isLocked()) {
+                    remoteUnlock();
+                    redirect(out, "/dashboard?msg=" + urlEncode("已远程解锁，进入自由观看"));
+                } else {
+                    redirect(out, "/dashboard?msg=" + urlEncode("当前未锁屏，无需解锁"));
+                }
+                return;
+            }
             if ("/dashboard".equals(path) && "GET".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
@@ -239,6 +252,24 @@ public class WebRemoteServer {
 
     // ==================== 设置保存 ====================
 
+    /** 远程家长解锁：与锁屏页家长 PIN 解锁一致，进入自由观看并关闭锁屏页。 */
+    private void remoteUnlock() {
+        pref.setLocked(false);
+        pref.setHomeAliasEnabled(context, false);
+        pref.resetPinFailures();
+        pref.startTimer(pref.getIntervalMinutes());
+        try {
+            LockService.requestFreeWindow(context);
+        } catch (Exception ignore) {
+        }
+        try {
+            Intent intent = new Intent(LockScreenActivity.ACTION_REMOTE_UNLOCK);
+            intent.setPackage(context.getPackageName());
+            context.sendBroadcast(intent);
+        } catch (Exception ignore) {
+        }
+    }
+
     private void applySettings(Map<String, String> p) {
         int grade = clamp(parseInt(value(p, "grade"), pref.getGrade()), 1, 9);
         int interval = clamp(parseInt(value(p, "interval"), pref.getIntervalMinutes()), 1, 120);
@@ -304,6 +335,7 @@ public class WebRemoteServer {
                 + ".hint{color:#778da9;font-size:14px;line-height:1.6}"
                 + ".card{background:#1b263b;padding:12px;border-radius:10px;margin:12px 0;line-height:1.8}"
                 + ".btn-refresh{width:auto;padding:8px 18px;font-size:15px;margin:4px 0 0;background:#415a77;color:#fff;border:0;border-radius:8px}"
+                + ".btn-unlock{width:auto;padding:10px 20px;font-size:16px;margin:6px 0;background:#2a9d5c;color:#fff;border:0;border-radius:8px}"
                 + "</style></head><body>";
     }
 
@@ -345,6 +377,10 @@ public class WebRemoteServer {
         }
         sb.append("</div>");
         sb.append("<button type=button class=btn-refresh onclick=\"location.reload()\">刷新页面</button>");
+        if (pref.isLocked()) {
+            sb.append("<form method=post action=/unlock style=\"margin:10px 0\">"
+                    + "<button type=submit class=btn-unlock>远程家长解锁</button></form>");
+        }
 
         // 自启动与后台（诊断）：上次锁屏信息
         sb.append("<div class=card><b>自启动与后台（诊断）</b>");
