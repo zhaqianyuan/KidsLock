@@ -61,6 +61,12 @@ public class KidsHomeActivity extends AppCompatActivity {
         gridApps = findViewById(R.id.gridHomeApps);
         tvStatus = findViewById(R.id.tvHomeStatus);
         tvEmpty = findViewById(R.id.tvHomeEmpty);
+        // 焦点由 GridView 自己持有：方向键移动选中项、自动滚动，确认键打开应用
+        gridApps.setOnItemClickListener((parent, view, position, id) -> {
+            if (adapter != null && position >= 0 && position < adapter.getCount()) {
+                openApp(adapter.getItem(position).packageName);
+            }
+        });
 
         // 桌面随开机启动时，用 wall clock 重建单调时钟基准（没有开机广播也能对齐）
         pref.rebaseTimerElapsed();
@@ -274,7 +280,6 @@ public class KidsHomeActivity extends AppCompatActivity {
                 icon.setImageDrawable(getPackageManager().getDefaultActivityIcon());
             }
             name.setText(app.label);
-            view.setOnClickListener(v -> openApp(app.packageName));
             return view;
         }
     }

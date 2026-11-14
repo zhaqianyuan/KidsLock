@@ -5,9 +5,9 @@
     android:orientation="vertical"
     android:gravity="center"
     android:padding="10dp"
-    android:background="@drawable/btn_settings_bg"
-    android:focusable="true"
-    android:clickable="true">
+    android:background="@drawable/home_tile_bg"
+    android:focusable="false"
+    android:clickable="false">
 
     <ImageView
         android:id="@+id/imgAppIcon"

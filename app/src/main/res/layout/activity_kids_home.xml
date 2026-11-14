@@ -73,7 +73,9 @@
             android:clipToPadding="false"
             android:stretchMode="columnWidth"
             android:gravity="center"
-            android:listSelector="@android:color/transparent"
+            android:focusable="true"
+            android:drawSelectorOnTop="true"
+            android:listSelector="@drawable/home_item_selector"
             android:scrollbars="none" />
 
         <TextView
