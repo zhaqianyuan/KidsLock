@@ -3,7 +3,14 @@ name: Build TV Quiz Lock APK
 on:
   push:
     branches: [main, master]
-    paths-ignore: ['**/*.md']
+    # 只改文档 / 后端 / 仓库辅助文件时不需要重新打 APK
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'server/**'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.editorconfig'
     tags: ['v*']
   workflow_dispatch:
   release:
