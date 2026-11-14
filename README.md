@@ -20,6 +20,7 @@
 - **模式保护**：**孩子模式 → 家长模式必须验证家长 PIN**；**家长模式 → 孩子模式无需 PIN**。家长模式下配置**默认只读**，需在设置页点「进入设置模式」再验证一次 PIN 才能修改；设置模式 **30 秒无修改自动退出**（离开设置页也立即退出）。修改家长 PIN 是例外：家长模式下验证原 PIN 即可，不需要进入设置模式。
 - **防卸载（可选）**：把应用设为「设备所有者」后，可在设置模式开启「禁止卸载」，电视上无法卸载，只能用 adb 处理（见下文）。
 - **防绕过权限（可选）**：设置页可查看/开启「锁屏守护（无障碍）」与「悬浮窗权限」，电视设置没有入口时可弹出 adb 命令（见下文）。
+- **桌面模式（可选，默认关闭）**：设为默认桌面后开机由系统直接启动，不依赖开机广播、也不需要悬浮窗；未锁屏时以「图标 + 名称」宫格展示电视应用。
 - **防绕过**：全屏悬浮锁屏 + 拦截 HOME / 返回键 + 重启持久化（关机再开仍锁）。
 
 ## 安装方法
@@ -68,17 +69,26 @@ adb install app-universal-debug.apk
 kidslock/
 ├─ .github/workflows/build.yml    # GitHub Actions 自动构建 APK
 ├─ app/src/main/
-│  ├─ AndroidManifest.xml         # 清单（含 INTERNET 权限）
+│  ├─ AndroidManifest.xml         # 清单（权限 / 开机接收器 / 桌面模式别名）
 │  ├─ java/com/kidslock/app/
-│  │  ├─ MainActivity.java        # 设置界面（模式/年级/教材/间隔/题数）
-│  │  ├─ LockScreenActivity.java  # 通用答题卡（科目+题干+选项+参考答案）
-│  │  ├─ LockService.java         # 自由窗口循环（通关→计时→再锁）
-│  │  ├─ BootReceiver.java        # 开机自启（孩子模式即锁）
-│  │  ├─ QuestionBank.java        # 通用题库（替代原 CharacterBank）
-│  │  └─ PrefManager.java         # 模式/年级/教材/间隔/掌握度持久化
-│  ├─ assets/questions.json       # 内置题库（人教版5年级语数英，24题）
-│  └─ res/layout/                 # 布局（锁屏页加科目标签/题干区；设置页重写）
-└─ （构建产物）app-universal-debug.apk
+│  │  ├─ MainActivity.java        # 设置界面 + 自启动/保活诊断
+│  │  ├─ LockScreenActivity.java  # 答题锁屏
+│  │  ├─ LockService.java         # 前台服务（计时/锁屏守护/悬浮窗/心跳）
+│  │  ├─ KeepAlive.java           # 保活工具（看门狗/到期闹钟/安全启动服务）
+│  │  ├─ WatchdogReceiver.java    # 心跳看门狗（被系统清理后自动拉起服务）
+│  │  ├─ BootReceiver.java        # 开机/升级/改时间接收器
+│  │  ├─ KidsHomeActivity.java    # 可选桌面模式（图标宫格 + 锁屏入口）
+│  │  ├─ GuardAccessibilityService.java  # 锁屏守护（无障碍）
+│  │  ├─ KidsDeviceAdminReceiver.java    # 设备管理员（防卸载）
+│  │  ├─ PinKeypadDialog.java     # 遥控器 PIN 键盘
+│  │  ├─ QuestionBank.java        # 题库（内置 + 在线拉取）
+│  │  └─ PrefManager.java         # 设置/状态持久化（含心跳、开机记录）
+│  ├─ assets/questions.json       # 内置题库（人教版 5 年级语数英）
+│  └─ res/
+│     ├─ layout/                  # 设置页 / 锁屏页 / 桌面宫格（activity_kids_home、item_home_app）
+│     ├─ drawable/                # 按钮与宫格高亮样式
+│     └─ xml/                     # 无障碍服务、设备管理员配置
+└─ server/                        # 可选 NAS 题库后台（Python）
 ```
 
 ## 技术参数

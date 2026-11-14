@@ -62,21 +62,23 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <GridView
-            android:id="@+id/gridHomeApps"
+        <ScrollView
+            android:id="@+id/scrollHomeApps"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:numColumns="5"
-            android:horizontalSpacing="14dp"
-            android:verticalSpacing="14dp"
             android:padding="8dp"
             android:clipToPadding="false"
-            android:stretchMode="columnWidth"
-            android:gravity="center"
-            android:focusable="true"
-            android:drawSelectorOnTop="true"
-            android:listSelector="@drawable/home_item_selector"
-            android:scrollbars="none" />
+            android:focusable="false"
+            android:fillViewport="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/layoutHomeRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal" />
+        </ScrollView>
 
         <TextView
             android:id="@+id/tvHomeEmpty"
