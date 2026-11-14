@@ -56,7 +56,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvAccessibilityStatus, tvOverlayStatus;
     private TextView tvBootStatus, tvHeartbeatStatus, tvBatteryStatus, tvNotifyStatus, tvSafetyWarning;
     private TextView tvLockStatus, tvBootHint;
-    private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle, btnBootTest;
+    private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
     private Button btnEditMode;
     private TextView tvEditModeStatus;
     /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无修改自动退出。 */
@@ -170,6 +170,7 @@ public class MainActivity extends AppCompatActivity {
         btnAppDetails = findViewById(R.id.btnAppDetails);
         btnAutoStartToggle = findViewById(R.id.btnAutoStartToggle);
         btnBootTest = findViewById(R.id.btnBootTest);
+        btnSetHome = findViewById(R.id.btnSetHome);
     }
 
     private void setupListeners() {
@@ -360,6 +361,12 @@ public class MainActivity extends AppCompatActivity {
             pref.setBootTestPendingAt(System.currentTimeMillis());
             toast("已标记。请用遥控器「重启」或拔电源重启，开机后回到本页查看结果");
             updateStatus();
+        });
+
+        // 可选兜底：把本应用设为电视默认桌面，开机由系统直接启动，不依赖开机广播
+        btnSetHome.setOnClickListener(v -> {
+            if (!requireParentMode()) return;
+            openHomeSettings();
         });
 
         // 主动答题：进入答题界面，答题期间暂停锁屏计时，退出后继续
@@ -615,15 +622,19 @@ public class MainActivity extends AppCompatActivity {
         }
         tvBootStatus.setText(bootText.toString());
 
-        // 上次锁屏的呈现方式：overlay / activity / notification
+        // 上次锁屏：真实结果（成功显示的呈现方式 / 失败）
         long lockAt = pref.getLastLockAt();
         if (lockAt > 0) {
-            tvLockStatus.setText("上次锁屏：" + formatTime(lockAt) + " · "
-                    + lockSurfaceLabel(pref.getLastLockSurface()));
+            boolean shown = pref.isLastLockShown();
+            String label = shown
+                    ? lockSurfaceLabel(pref.getLastLockSurface())
+                    : "未显示（缺悬浮窗 / 无障碍，或系统拦截了后台启动）";
+            tvLockStatus.setText("上次锁屏：" + formatTime(lockAt) + " · " + label);
         } else {
             tvLockStatus.setText("上次锁屏：无");
         }
-        tvLockStatus.setTextColor(getResources().getColor(R.color.text_secondary));
+        tvLockStatus.setTextColor(getResources().getColor(
+                lockAt > 0 && !pref.isLastLockShown() ? R.color.warning_orange : R.color.text_secondary));
 
         // 一直收不到开机广播时给出排查步骤
         tvBootHint.setVisibility(bootCount == 0 ? View.VISIBLE : View.GONE);
@@ -690,13 +701,35 @@ public class MainActivity extends AppCompatActivity {
         btnAutoStartToggle.setAlpha(editable ? 1f : 0.4f);
         btnBootTest.setEnabled(editable);
         btnBootTest.setAlpha(editable ? 1f : 0.4f);
+        btnSetHome.setEnabled(editable);
+        btnSetHome.setAlpha(editable ? 1f : 0.4f);
     }
 
     private String lockSurfaceLabel(String surface) {
         if ("overlay".equals(surface)) return "悬浮窗覆盖";
         if ("activity".equals(surface)) return "直接拉起答题页";
         if ("notification".equals(surface)) return "仅通知（需手动点开，建议开启悬浮窗）";
-        return "未知";
+        return "已显示";
+    }
+
+    /** 打开系统「默认桌面」设置；电视没有入口时给出 adb 命令。 */
+    private void openHomeSettings() {
+        if (tryStart(new Intent(Settings.ACTION_HOME_SETTINGS))) return;
+        showHomeAdbHelp();
+    }
+
+    private void showHomeAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("设为默认电视桌面（开机自启兜底）")
+                .setMessage("把本应用设为默认桌面后，开机时系统会直接启动它：\n"
+                        + "不需要开机广播（部分电视会拦截），也不需要悬浮窗权限。\n\n"
+                        + "电视系统里没有默认桌面设置入口时，可以在电脑上执行：\n\n"
+                        + "adb shell cmd package set-home-activity com.kidslock.app/.KidsHomeActivity\n\n"
+                        + "恢复原桌面：在电视「设置 → 应用 → 默认应用 → 桌面」里改回，或\n"
+                        + "adb shell cmd package set-home-activity <原桌面包名>/.<桌面Activity>\n\n"
+                        + "注意：设为默认桌面后，桌面会显示本应用提供的应用列表。")
+                .setPositiveButton("知道了", null)
+                .show();
     }
 
     private boolean isIgnoringBatteryOptimizations() {

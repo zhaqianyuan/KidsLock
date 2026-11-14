@@ -81,8 +81,13 @@ public class LockService extends Service {
             if (service != null) {
                 service.hideOverlay();
                 if (service.pref != null && service.pref.isLocked()) {
-                    // 答题界面已经在前台：记录本次锁屏的实际呈现方式
-                    service.pref.setLastLockSurface("activity");
+                    if (!"overlay".equals(service.pref.getLastLockSurface())) {
+                        service.pref.setLastLockSurface("activity");
+                    }
+                    // 只有在重试窗口内真的显示出来，才算「锁屏成功」
+                    if (service.lockUiAttempts < MAX_LOCK_UI_ATTEMPTS) {
+                        service.pref.setLastLockShown(true);
+                    }
                 }
             }
         }
@@ -320,15 +325,8 @@ public class LockService extends Service {
     private void beginLockUi() {
         cancelLockUiRetries();
         pref.setLastLockAt(System.currentTimeMillis());
-        String surface;
-        if (canDrawOverlays()) {
-            surface = "overlay";
-        } else if (isAccessibilityEnabled() || isDeviceOwner()) {
-            surface = "activity";
-        } else {
-            surface = "notification";
-        }
-        pref.setLastLockSurface(surface);
+        pref.setLastLockSurface("");
+        pref.setLastLockShown(false);
         attemptLockUi();
     }
 
@@ -351,6 +349,9 @@ public class LockService extends Service {
             lockUiAttempts++;
             long delay = lockUiAttempts <= 6 ? 5_000L : 15_000L;
             handler.postDelayed(lockUiRetryRunnable, delay);
+        } else {
+            // 重试窗口用尽仍未显示：标记失败，设置页会提示需要悬浮窗/无障碍
+            pref.setLastLockShown(false);
         }
     }
 
@@ -418,6 +419,8 @@ public class LockService extends Service {
             params.gravity = Gravity.TOP | Gravity.START;
             params.dimAmount = 0.7f;
             windowManager.addView(overlayView, params);
+            pref.setLastLockSurface("overlay");
+            pref.setLastLockShown(true);
             Log.i(TAG, "Overlay shown");
             // 覆盖层只作兜底：短暂显示后自动打开答题界面，避免停在"电视已锁定"无法操作
             final View shown = overlayView;

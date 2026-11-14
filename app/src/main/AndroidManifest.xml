@@ -49,6 +49,21 @@
             </intent-filter>
         </activity>
 
+        <!-- 可选：把本应用设为电视默认桌面，开机由系统直接启动，不依赖开机广播 -->
+        <activity
+            android:name=".KidsHomeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.KidsLock">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- Lock Screen Activity -->
         <activity
             android:name=".LockScreenActivity"

@@ -52,6 +52,8 @@ public class PrefManager {
     /** 最近一次触发锁屏的时间与界面呈现方式（overlay/activity/notification）。 */
     private static final String KEY_LAST_LOCK_AT = "last_lock_at";
     private static final String KEY_LAST_LOCK_SURFACE = "last_lock_surface";
+    /** 本次锁屏是否真的把界面显示出来了（用于区分「以为弹了」和「实际没弹」）。 */
+    private static final String KEY_LAST_LOCK_SHOWN = "last_lock_shown";
     /** 开机自启测试：标记待验证时间 / 验证通过时间。 */
     private static final String KEY_BOOT_TEST_PENDING_AT = "boot_test_pending_at";
     private static final String KEY_BOOT_TEST_OK_AT = "boot_test_ok_at";
@@ -442,6 +444,15 @@ public class PrefManager {
 
     public String getLastLockSurface() {
         return prefs.getString(KEY_LAST_LOCK_SURFACE, "");
+    }
+
+    /** 锁屏界面是否真的显示出来了（false = 被系统拦截或只发了通知）。 */
+    public void setLastLockShown(boolean shown) {
+        prefs.edit().putBoolean(KEY_LAST_LOCK_SHOWN, shown).apply();
+    }
+
+    public boolean isLastLockShown() {
+        return prefs.getBoolean(KEY_LAST_LOCK_SHOWN, false);
     }
 
     // --- 开机自启测试 ---
