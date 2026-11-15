@@ -73,6 +73,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvLockStatus, tvBootHint;
     private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
     private TextView tvHomeStatus;
+    private TextView tvDailyLimitStatus, tvDailyHours, tvDailyMinutes, tvDailyStats, tvDailyWatch;
+    private Button btnDailyLimitToggle, btnDailyHourMinus, btnDailyHourPlus, btnDailyMinMinus, btnDailyMinPlus;
     private Button btnReleaseOwner;
     private TextView tvWebStatus;
     private Button btnWebToggle, btnWebPort;
@@ -212,6 +214,16 @@ public class MainActivity extends AppCompatActivity {
         btnBootTest = findViewById(R.id.btnBootTest);
         btnSetHome = findViewById(R.id.btnSetHome);
         tvHomeStatus = findViewById(R.id.tvHomeStatus);
+        tvDailyLimitStatus = findViewById(R.id.tvDailyLimitStatus);
+        tvDailyHours = findViewById(R.id.tvDailyHours);
+        tvDailyMinutes = findViewById(R.id.tvDailyMinutes);
+        tvDailyStats = findViewById(R.id.tvDailyStats);
+        tvDailyWatch = findViewById(R.id.tvDailyWatch);
+        btnDailyLimitToggle = findViewById(R.id.btnDailyLimitToggle);
+        btnDailyHourMinus = findViewById(R.id.btnDailyHourMinus);
+        btnDailyHourPlus = findViewById(R.id.btnDailyHourPlus);
+        btnDailyMinMinus = findViewById(R.id.btnDailyMinMinus);
+        btnDailyMinPlus = findViewById(R.id.btnDailyMinPlus);
         tvWebStatus = findViewById(R.id.tvWebStatus);
         btnWebToggle = findViewById(R.id.btnWebToggle);
         btnWebPort = findViewById(R.id.btnWebPort);
@@ -273,6 +285,26 @@ public class MainActivity extends AppCompatActivity {
         btnIntervalMinus1.setOnClickListener(v -> changeInterval(-1));
         btnIntervalPlus1.setOnClickListener(v -> changeInterval(1));
         btnIntervalPlus10.setOnClickListener(v -> changeInterval(10));
+
+        // 每日自由观看总时长限制：1 分钟 ~ 23 小时 59 分，0:00 等效关闭
+        btnDailyLimitToggle.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            if (pref.isDailyLimitEnabled()) {
+                pref.setDailyLimitEnabled(false);
+                toast("每日总时长限制已关闭");
+            } else {
+                if (pref.getDailyLimitMinutes() <= 0) {
+                    pref.setDailyLimitMinutes(60);
+                }
+                pref.setDailyLimitEnabled(true);
+                toast("每日总时长限制已开启");
+            }
+            updateStatus();
+        });
+        btnDailyHourMinus.setOnClickListener(v -> changeDailyLimitMinutes(-60));
+        btnDailyHourPlus.setOnClickListener(v -> changeDailyLimitMinutes(60));
+        btnDailyMinMinus.setOnClickListener(v -> changeDailyLimitMinutes(-1));
+        btnDailyMinPlus.setOnClickListener(v -> changeDailyLimitMinutes(1));
 
         // 桌面应用筛选：全选 / 全不选
         btnAppFilterAll.setOnClickListener(v -> {
@@ -1323,9 +1355,73 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** 调整出题间隔（1~120 分钟）；孩子模式计时中则按新间隔重新开始计时。 */
-    private void changeInterval(int delta) {
+    /** 每日总时长：按分钟增减（0~1439，0=关闭）。 */
+    private void changeDailyLimitMinutes(int delta) {
         if (!requireEditMode()) return;
+        int total = Math.max(0, Math.min(1439, pref.getDailyLimitMinutes() + delta));
+        pref.setDailyLimitMinutes(total);
+        if (total == 0) {
+            pref.setDailyLimitEnabled(false);
+            toast("时长设为 0 小时 0 分，等效关闭每日限制");
+        }
+        updateStatus();
+    }
+
+    private void updateDailyLimitUi(boolean editable) {
+        if (tvDailyLimitStatus == null) return;
+        int total = pref.getDailyLimitMinutes();
+        int hours = total / 60;
+        int minutes = total % 60;
+        boolean on = pref.isDailyLimitEnabled();
+
+        tvDailyHours.setText(hours + " 小时");
+        tvDailyMinutes.setText(String.format(Locale.CHINA, "%02d 分", minutes));
+        btnDailyLimitToggle.setText("每日总时长限制：" + (on ? "开" : "关"));
+        btnDailyLimitToggle.setEnabled(editable);
+        btnDailyLimitToggle.setAlpha(editable ? 1f : 0.4f);
+        int[] ids = {R.id.btnDailyHourMinus, R.id.btnDailyHourPlus,
+                R.id.btnDailyMinMinus, R.id.btnDailyMinPlus};
+        for (int id : ids) {
+            View v = findViewById(id);
+            if (v != null) {
+                v.setEnabled(editable);
+                v.setAlpha(editable ? 1f : 0.4f);
+            }
+        }
+
+        if (on) {
+            String watched = formatDuration(pref.getDailyWatchSeconds());
+            if (pref.isDailyLimitReached()) {
+                tvDailyLimitStatus.setText("今日已达上限（" + hours + "小时" + minutes + "分），锁屏答题中");
+                tvDailyLimitStatus.setTextColor(getResources().getColor(R.color.wrong_red));
+            } else {
+                tvDailyLimitStatus.setText("今日已自由观看 " + watched + " / 上限 "
+                        + hours + "小时" + minutes + "分");
+                tvDailyLimitStatus.setTextColor(getResources().getColor(R.color.correct_green));
+            }
+        } else {
+            tvDailyLimitStatus.setText("未启用（0 小时 0 分 = 关闭）");
+            tvDailyLimitStatus.setTextColor(getResources().getColor(R.color.text_secondary));
+        }
+
+        if (tvDailyStats != null) {
+            tvDailyStats.setText("今日答题：共 " + pref.getDailyAnswered() + " 题 · 对 "
+                    + pref.getDailyCorrectCount() + " · 错 " + pref.getDailyWrongCount());
+        }
+        if (tvDailyWatch != null) {
+            tvDailyWatch.setText("今日孩子模式自由观看：" + formatDuration(pref.getDailyWatchSeconds()));
+        }
+    }
+
+    private String formatDuration(long seconds) {
+        long total = Math.max(0, seconds);
+        long hours = total / 3600;
+        long minutes = (total % 3600) / 60;
+        return hours + "小时" + minutes + "分";
+    }
+
+    /** 调整出题间隔（1~120 分钟）；孩子模式计时中则按新间隔重新开始计时。 */
+    private void changeInterval(int delta) {        if (!requireEditMode()) return;
         int oldValue = pref.getIntervalMinutes();
         int newValue = Math.min(120, Math.max(1, oldValue + delta));
         if (newValue == oldValue) {
@@ -1564,6 +1660,7 @@ public class MainActivity extends AppCompatActivity {
         updatePermissionUi(editable);
         updateSelfCheckUi(editable);
         updateWebUi(editable);
+        updateDailyLimitUi(editable);
         updateAppFilterUi(editable);
 
         // 状态

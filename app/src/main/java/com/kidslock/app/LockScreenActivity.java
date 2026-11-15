@@ -176,7 +176,13 @@ public class LockScreenActivity extends AppCompatActivity {
             btnParentUnlock.setText("退出答题");
             btnParentUnlock.setOnClickListener(v -> exitPractice());
         } else {
-            tvLockTitle.setText(R.string.screen_locked);
+            if (pref.isDailyLimitReached()) {
+                int total = pref.getDailyLimitMinutes();
+                tvLockTitle.setText("屏幕已锁定（今日观看已经超"
+                        + (total / 60) + "小时" + (total % 60) + "分）");
+            } else {
+                tvLockTitle.setText(R.string.screen_locked);
+            }
             btnParentUnlock.setText(R.string.parent_unlock);
             btnParentUnlock.setOnClickListener(v -> showPinPad());
         }
@@ -376,6 +382,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 记录一次答题结果，用于本轮结束后回传后台。 */
     private void recordResult(String knowledge, boolean correct) {
+        pref.recordAnswer(correct);
         try {
             JSONObject r = new JSONObject();
             r.put("knowledge", knowledge == null ? "" : knowledge);
@@ -402,9 +409,16 @@ public class LockScreenActivity extends AppCompatActivity {
     private void onRoundComplete() {
         if (practiceMode) {
             exitPractice();
-        } else {
-            unlockChild();
+            return;
         }
+        // 今日自由观看已用完：答完本轮也不解锁，继续下一轮，直到家长解锁或第二天
+        if (pref.isDailyLimitReached()) {
+            Toast.makeText(this, "今日自由观看时间已用完，继续答题；家长解锁可停止",
+                    Toast.LENGTH_LONG).show();
+            loadRound();
+            return;
+        }
+        unlockChild();
     }
 
     /** 主动答题：退出答题（无需 PIN）；onPause 会恢复计时。 */
@@ -426,6 +440,8 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 家长 PIN 解锁：临时放行（保持孩子模式，进入自由窗口，到点再锁）。 */
     private void unlockParent() {
+        // 家长解锁：重新计算当天已自由观看时间
+        pref.resetDailyWatch();
         unlockChild();
     }
 
@@ -469,7 +485,7 @@ public class LockScreenActivity extends AppCompatActivity {
             pref.resetPinFailures();
             // PIN 仅临时放行：保持孩子模式，进入自由窗口，到点再次锁屏。
             // 永久"不弹题"请在设置中切换到家长模式。
-            unlockChild();
+            unlockParent();
         } else {
             pref.recordPinFailure();
             Toast.makeText(this, "PIN码错误", Toast.LENGTH_SHORT).show();

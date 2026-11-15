@@ -10,10 +10,13 @@ import android.os.SystemClock;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -78,6 +81,15 @@ public class PrefManager {
     private static final String KEY_APP_FILTER = "app_filter";
     /** 桌面模式应用顺序：JSON 数组存包名（自定义排序，未列出的排后面）。 */
     private static final String KEY_APP_ORDER = "app_order";
+
+    /** 每日自由观看总时长限制（0 分钟 = 关闭）。 */
+    private static final String KEY_DAILY_LIMIT_ENABLED = "daily_limit_enabled";
+    private static final String KEY_DAILY_LIMIT_MINUTES = "daily_limit_minutes";
+    private static final String KEY_DAILY_DATE = "daily_date";
+    private static final String KEY_DAILY_WATCH_SECONDS = "daily_watch_seconds";
+    private static final String KEY_DAILY_ANSWERED = "daily_answered";
+    private static final String KEY_DAILY_CORRECT = "daily_correct";
+    private static final String KEY_DAILY_WRONG = "daily_wrong";
     /** Web 远程管理：默认关闭，默认端口 8080。 */
     private static final String KEY_WEB_REMOTE_ENABLED = "web_remote_enabled";
     private static final String KEY_WEB_REMOTE_PORT = "web_remote_port";
@@ -336,6 +348,111 @@ public class PrefManager {
             }
         }
         prefs.edit().putString(KEY_APP_ORDER, arr.toString()).apply();
+    }
+
+    // --- 每日自由观看限制与统计 ---
+
+    /** 日期变化时清零当天观看时长与答题统计。 */
+    private void ensureDailyReset() {
+        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        if (!today.equals(prefs.getString(KEY_DAILY_DATE, ""))) {
+            prefs.edit()
+                    .putString(KEY_DAILY_DATE, today)
+                    .putLong(KEY_DAILY_WATCH_SECONDS, 0)
+                    .putInt(KEY_DAILY_ANSWERED, 0)
+                    .putInt(KEY_DAILY_CORRECT, 0)
+                    .putInt(KEY_DAILY_WRONG, 0)
+                    .apply();
+        }
+    }
+
+    /** 是否启用每日总时长限制（0 分钟视为关闭）。 */
+    public boolean isDailyLimitEnabled() {
+        ensureDailyReset();
+        return prefs.getBoolean(KEY_DAILY_LIMIT_ENABLED, false) && getDailyLimitMinutes() > 0;
+    }
+
+    public void setDailyLimitEnabled(boolean enabled) {
+        ensureDailyReset();
+        if (enabled && getDailyLimitMinutes() <= 0) {
+            prefs.edit().putBoolean(KEY_DAILY_LIMIT_ENABLED, false).apply();
+            return;
+        }
+        SharedPreferences.Editor editor = prefs.edit()
+                .putBoolean(KEY_DAILY_LIMIT_ENABLED, enabled);
+        if (enabled && getDailyLimitMinutes() * 60L < getDailyWatchSeconds()) {
+            // 启用时新限制小于今日已看时间：重新计算当天已看时间
+            editor.putLong(KEY_DAILY_WATCH_SECONDS, 0);
+        }
+        editor.apply();
+    }
+
+    /** 每日限制分钟数：0~1439（0 = 关闭）。 */
+    public int getDailyLimitMinutes() {
+        return Math.min(1439, Math.max(0, prefs.getInt(KEY_DAILY_LIMIT_MINUTES, 0)));
+    }
+
+    public void setDailyLimitMinutes(int minutes) {
+        ensureDailyReset();
+        int value = Math.min(1439, Math.max(0, minutes));
+        SharedPreferences.Editor editor = prefs.edit().putInt(KEY_DAILY_LIMIT_MINUTES, value);
+        if (value == 0) {
+            editor.putBoolean(KEY_DAILY_LIMIT_ENABLED, false);
+        } else if (value * 60L < getDailyWatchSeconds()) {
+            // 新限制小于今日已看时间：重新计算当天已看时间
+            editor.putLong(KEY_DAILY_WATCH_SECONDS, 0);
+        }
+        editor.apply();
+    }
+
+    public long getDailyWatchSeconds() {
+        ensureDailyReset();
+        return Math.max(0L, prefs.getLong(KEY_DAILY_WATCH_SECONDS, 0L));
+    }
+
+    public void addDailyWatchSeconds(long seconds) {
+        if (seconds <= 0) return;
+        ensureDailyReset();
+        prefs.edit().putLong(KEY_DAILY_WATCH_SECONDS,
+                getDailyWatchSeconds() + seconds).apply();
+    }
+
+    public void resetDailyWatch() {
+        ensureDailyReset();
+        prefs.edit().putLong(KEY_DAILY_WATCH_SECONDS, 0L).apply();
+    }
+
+    /** 今日是否已达自由观看上限。 */
+    public boolean isDailyLimitReached() {
+        return isDailyLimitEnabled()
+                && getDailyWatchSeconds() >= getDailyLimitMinutes() * 60L;
+    }
+
+    public void recordAnswer(boolean correct) {
+        ensureDailyReset();
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.putInt(KEY_DAILY_ANSWERED, getDailyAnswered() + 1);
+        if (correct) {
+            editor.putInt(KEY_DAILY_CORRECT, getDailyCorrectCount() + 1);
+        } else {
+            editor.putInt(KEY_DAILY_WRONG, getDailyWrongCount() + 1);
+        }
+        editor.apply();
+    }
+
+    public int getDailyAnswered() {
+        ensureDailyReset();
+        return prefs.getInt(KEY_DAILY_ANSWERED, 0);
+    }
+
+    public int getDailyCorrectCount() {
+        ensureDailyReset();
+        return prefs.getInt(KEY_DAILY_CORRECT, 0);
+    }
+
+    public int getDailyWrongCount() {
+        ensureDailyReset();
+        return prefs.getInt(KEY_DAILY_WRONG, 0);
     }
 
     // --- Web 远程管理 ---

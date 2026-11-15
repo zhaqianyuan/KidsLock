@@ -282,6 +282,7 @@ public class WebRemoteServer {
         pref.setLocked(false);
         pref.setHomeAliasEnabled(context, false);
         pref.resetPinFailures();
+        pref.resetDailyWatch();
         pref.startTimer(pref.getIntervalMinutes());
         try {
             LockService.requestFreeWindow(context);
@@ -303,6 +304,13 @@ public class WebRemoteServer {
         boolean online = p.containsKey("online");
         boolean parent = "parent".equals(value(p, "mode"));
         boolean manual = "manual".equals(value(p, "wrong"));
+        boolean dailyOn = p.containsKey("daily_on");
+        int dailyHour = clamp(parseInt(value(p, "daily_hour"), 0), 0, 23);
+        int dailyMin = clamp(parseInt(value(p, "daily_min"), 0), 0, 59);
+        int dailyTotal = dailyHour * 60 + dailyMin;
+
+        pref.setDailyLimitMinutes(dailyTotal);
+        pref.setDailyLimitEnabled(dailyOn && dailyTotal > 0);
 
         pref.setGrade(grade);
         pref.setIntervalMinutes(interval);
@@ -389,7 +397,13 @@ public class WebRemoteServer {
         sb.append("<div>版本：").append(esc(versionText())).append("</div>");
         sb.append("<div>当前模式：").append(pref.isChildMode() ? "孩子模式" : "家长模式").append("</div>");
         if (pref.isLocked()) {
-            sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
+            if (pref.isDailyLimitReached()) {
+                int total = pref.getDailyLimitMinutes();
+                sb.append("<div>当前状态：已锁屏（今日观看已经超")
+                        .append(total / 60).append("小时").append(total % 60).append("分）</div>");
+            } else {
+                sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
+            }
         } else if (pref.isTimerPaused()) {
             sb.append("<div>当前状态：主动答题中（计时暂停）</div>");
         } else if (pref.isTimerActive()) {
@@ -406,6 +420,15 @@ public class WebRemoteServer {
             sb.append("<form method=post action=/unlock style=\"margin:10px 0\">"
                     + "<button type=submit class=btn-unlock>远程家长解锁</button></form>");
         }
+
+        // 今日统计
+        sb.append("<div class=card><b>今日统计</b>");
+        sb.append("<div>答题：共 ").append(pref.getDailyAnswered())
+                .append(" 题 · 对 ").append(pref.getDailyCorrectCount())
+                .append(" · 错 ").append(pref.getDailyWrongCount()).append("</div>");
+        sb.append("<div>孩子模式自由观看：")
+                .append(esc(formatDuration(pref.getDailyWatchSeconds()))).append("</div>");
+        sb.append("</div>");
 
         // 自启动与后台（诊断）：上次锁屏信息
         sb.append("<div class=card><b>自启动与后台（诊断）</b>");
@@ -461,6 +484,19 @@ public class WebRemoteServer {
         sb.append("<label>解锁题数（1~20）<input type=number name=unlock min=1 max=20 value=")
                 .append(pref.getUnlockCount()).append("></label>");
 
+        sb.append("<h2>每日自由观看总时长</h2>");
+        sb.append("<label><input type=checkbox name=daily_on value=1")
+                .append(pref.isDailyLimitEnabled() ? " checked" : "")
+                .append("> 启用每日总时长限制（0:00 = 关闭）</label>");
+        sb.append("<div class=row><label>小时（0-23）<input type=number name=daily_hour min=0 max=23 value=")
+                .append(pref.getDailyLimitMinutes() / 60).append("></label>");
+        sb.append("<label>分钟（0-59）<input type=number name=daily_min min=0 max=59 value=")
+                .append(pref.getDailyLimitMinutes() % 60).append("></label></div>");
+        sb.append("<p class=hint>今日已自由观看：")
+                .append(esc(formatDuration(pref.getDailyWatchSeconds())))
+                .append(pref.isDailyLimitReached() ? "（已达上限）" : "")
+                .append("</p>");
+
         sb.append("<h2>答错后跳转方式</h2><div class=row>");
         sb.append(radio("wrong", "delay", "延时自动跳转", pref.isWrongAdvanceDelay()));
         sb.append(radio("wrong", "manual", "任意操作跳转", !pref.isWrongAdvanceDelay()));
@@ -503,8 +539,12 @@ public class WebRemoteServer {
         }
     }
 
-    private static String formatTime(long time) {
-        if (time <= 0) return "无";
+    private static String formatDuration(long seconds) {
+        long total = Math.max(0, seconds);
+        return (total / 3600) + "小时" + ((total % 3600) / 60) + "分";
+    }
+
+    private static String formatTime(long time) {        if (time <= 0) return "无";
         try {
             return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(time));
         } catch (Exception e) {
