@@ -72,6 +72,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvBootStatus, tvHeartbeatStatus, tvBatteryStatus, tvNotifyStatus, tvSafetyWarning;
     private TextView tvLockStatus, tvBootHint;
     private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
+    private TextView tvHomeStatus;
+    private Button btnReleaseOwner;
     private TextView tvWebStatus;
     private Button btnWebToggle, btnWebPort;
     private Button btnEditMode;
@@ -189,6 +191,7 @@ public class MainActivity extends AppCompatActivity {
         tvEditModeStatus = findViewById(R.id.tvEditModeStatus);
         btnUninstallBlock = findViewById(R.id.btnUninstallBlock);
         tvUninstallStatus = findViewById(R.id.tvUninstallStatus);
+        btnReleaseOwner = findViewById(R.id.btnReleaseOwner);
         btnAccessibilitySettings = findViewById(R.id.btnAccessibilitySettings);
         btnOverlaySettings = findViewById(R.id.btnOverlaySettings);
         tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus);
@@ -208,6 +211,7 @@ public class MainActivity extends AppCompatActivity {
         btnAutoStartToggle = findViewById(R.id.btnAutoStartToggle);
         btnBootTest = findViewById(R.id.btnBootTest);
         btnSetHome = findViewById(R.id.btnSetHome);
+        tvHomeStatus = findViewById(R.id.tvHomeStatus);
         tvWebStatus = findViewById(R.id.tvWebStatus);
         btnWebToggle = findViewById(R.id.btnWebToggle);
         btnWebPort = findViewById(R.id.btnWebPort);
@@ -369,6 +373,25 @@ public class MainActivity extends AppCompatActivity {
             updateStatus();
         });
 
+        // 解除设备所有者：恢复普通安装（便于启用桌面模式/卸载）
+        btnReleaseOwner.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            if (!isDeviceOwner()) {
+                toast("当前不是设备所有者");
+                return;
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("解除设备所有者？")
+                    .setMessage("解除后：\n"
+                            + "• 防卸载失效，电视上可正常卸载\n"
+                            + "• 桌面模式可重新启用\n"
+                            + "• 再次设置设备所有者需要电脑 adb，且可能要求电视无账号或恢复出厂\n\n"
+                            + "确定解除？")
+                    .setPositiveButton("解除", (d, w) -> releaseDeviceOwner())
+                    .setNegativeButton("取消", null)
+                    .show();
+        });
+
         // 防绕过权限：锁屏守护（无障碍）与悬浮窗
         btnAccessibilitySettings.setOnClickListener(v -> {
             if (!requireEditMode()) return;
@@ -454,16 +477,16 @@ public class MainActivity extends AppCompatActivity {
                 pref.setHomeModeEnabled(true);
                 applyDeviceOwnerHome(true);
                 appFilterBuilt = false;
-                toast("已开启桌面模式：请在接下来的界面选择「儿童锁屏」作为桌面");
-                openHomeSettings();
+                updateStatus();
+                // 等组件启用生效后校验本机是否真的把本应用列为 HOME 候选
+                handler.postDelayed(this::verifyHomeModeEnabled, 1000);
             } else {
                 pref.setHomeModeEnabled(false);
                 applyDeviceOwnerHome(false);
                 appFilterBuilt = false;
                 toast("已关闭桌面模式：请把默认桌面改回原桌面");
-                openHomeSettings();
+                updateStatus();
             }
-            updateStatus();
         });
 
         // 主动答题：进入答题界面，答题期间暂停锁屏计时，退出后继续
@@ -562,6 +585,27 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /** 解除设备所有者：恢复普通安装（防卸载失效，桌面模式可重新启用）。 */
+    private void releaseDeviceOwner() {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            if (dpm == null || !dpm.isDeviceOwnerApp(getPackageName())) {
+                toast("当前不是设备所有者");
+                return;
+            }
+            dpm.clearDeviceOwnerApp(getPackageName());
+            try {
+                dpm.removeActiveAdmin(new ComponentName(this, KidsDeviceAdminReceiver.class));
+            } catch (Exception ignore) {
+            }
+            pref.setUninstallBlocked(false);
+            toast("已解除设备所有者，可重新启用桌面模式或用普通方式卸载");
+        } catch (Exception e) {
+            toast("解除失败：" + e.getMessage());
+        }
+        updateStatus();
+    }
+
     /** 调用 DPM 设置/取消卸载拦截；非设备所有者返回 false。 */
     private boolean applyUninstallBlock(boolean blocked) {
         try {
@@ -588,6 +632,11 @@ public class MainActivity extends AppCompatActivity {
         } else {
             tvUninstallStatus.setText("设备所有者：未设置 · 需电脑执行一次 adb 命令后才能启用");
             tvUninstallStatus.setTextColor(getResources().getColor(R.color.text_secondary));
+        }
+        if (btnReleaseOwner != null) {
+            btnReleaseOwner.setVisibility(owner ? View.VISIBLE : View.GONE);
+            btnReleaseOwner.setEnabled(editable && owner);
+            btnReleaseOwner.setAlpha(editable && owner ? 1f : 0.4f);
         }
     }
 
@@ -786,6 +835,7 @@ public class MainActivity extends AppCompatActivity {
         // 桌面模式：显示当前默认桌面是否本应用
         boolean homeMode = pref.isHomeModeEnabled();
         boolean homeDefault = isOurHomeDefault();
+        boolean homeCandidate = isOurHomeCandidate();
         if (homeMode) {
             btnSetHome.setText(homeDefault
                     ? "桌面模式：开（默认桌面：本应用）"
@@ -793,6 +843,53 @@ public class MainActivity extends AppCompatActivity {
         } else {
             btnSetHome.setText("桌面模式：关（设为默认电视桌面）");
         }
+        if (tvHomeStatus != null) {
+            String text = "HOME 候选：" + (homeCandidate ? "本应用" : "仅系统桌面");
+            if (homeMode && !homeCandidate) {
+                text += "（本机不支持第三方桌面）";
+            }
+            tvHomeStatus.setText(text);
+            tvHomeStatus.setTextColor(getResources().getColor(
+                    homeCandidate ? R.color.correct_green : R.color.text_secondary));
+        }
+    }
+
+    /** 本应用是否出现在系统 HOME 候选列表中（不要求已是默认桌面）。 */
+    private boolean isOurHomeCandidate() {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            List<ResolveInfo> list = getPackageManager().queryIntentActivities(
+                    home, PackageManager.MATCH_DEFAULT_ONLY);
+            for (ResolveInfo info : list) {
+                if (info.activityInfo != null
+                        && getPackageName().equals(info.activityInfo.packageName)) {
+                    return true;
+                }
+            }
+        } catch (Exception ignore) {
+        }
+        return false;
+    }
+
+    /** 开启桌面模式后的校验：本机不支持第三方桌面时自动回滚。 */
+    private void verifyHomeModeEnabled() {
+        if (!pref.isHomeModeEnabled()) return;
+        if (isOurHomeCandidate()) {
+            updateStatus();
+            if (isDeviceOwner() && isOurHomeDefault()) {
+                toast("桌面模式已开启（默认桌面：本应用）");
+            } else {
+                toast("已开启桌面模式：请在接下来的界面选择「儿童锁屏」作为桌面");
+                openHomeSettings();
+            }
+            return;
+        }
+        // 例如斐讯 T1：ROM 过滤第三方 HOME，组件启用了也不会进入候选列表
+        pref.setHomeModeEnabled(false);
+        applyDeviceOwnerHome(false);
+        appFilterBuilt = false;
+        updateStatus();
+        toast("本机系统不支持第三方桌面，已自动关闭桌面模式");
     }
 
     /** 当前默认桌面是否为本应用（KidsHomeAlias）。 */
