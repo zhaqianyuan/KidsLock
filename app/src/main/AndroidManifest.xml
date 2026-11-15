@@ -64,7 +64,14 @@
             android:exported="true"
             android:directBootAware="true"
             android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <!-- 测试：用真实 Activity 作为 HOME 候选，验证 T1 是否只是不认 activity-alias -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <!-- 桌面模式开关：只有开启后才把本应用注册成 HOME，避免系统反复弹「选择桌面应用」 -->
         <activity-alias
