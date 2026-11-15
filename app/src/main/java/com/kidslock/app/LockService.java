@@ -58,6 +58,8 @@ public class LockService extends Service {
     private long lastHeartbeatWrite;
     private long lastAlertAt;
     private int tickCount;
+    /** 上次统计每日自由观看时长的时间点。 */
+    private long lastWatchTickAt;
     /** 锁屏界面重试：开机/到点时若系统拦截后台启动，持续重试一段时间。 */
     private int lockUiAttempts;
     private static final int MAX_LOCK_UI_ATTEMPTS = 24;
@@ -196,6 +198,7 @@ public class LockService extends Service {
 
         touchHeartbeat(true);
         acquireTimerWakeLock();
+        lastWatchTickAt = System.currentTimeMillis();
         KeepAlive.armTimerExpiry(this, pref.getTimerEndTime());
         KeepAlive.armWatchdog(this);
         stopLockAlert();
@@ -211,6 +214,21 @@ public class LockService extends Service {
                     return;
                 }
                 if (pref.isTimerExpired()) {
+                    triggerLock();
+                    return;
+                }
+                // 每日自由观看总时长统计（主动答题暂停期间不计）
+                long now = System.currentTimeMillis();
+                if (pref.isChildMode() && !pref.isTimerPaused()) {
+                    long deltaSec = (now - lastWatchTickAt) / 1000;
+                    if (deltaSec > 0) {
+                        pref.addDailyWatchSeconds(deltaSec);
+                    }
+                }
+                lastWatchTickAt = now;
+                // 达到每日上限：立即锁屏答题
+                if (pref.isChildMode() && pref.isDailyLimitReached()) {
+                    Log.i(TAG, "Daily free watch limit reached, locking");
                     triggerLock();
                     return;
                 }

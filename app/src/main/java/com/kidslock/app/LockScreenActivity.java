@@ -376,6 +376,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 记录一次答题结果，用于本轮结束后回传后台。 */
     private void recordResult(String knowledge, boolean correct) {
+        pref.recordAnswer(correct);
         try {
             JSONObject r = new JSONObject();
             r.put("knowledge", knowledge == null ? "" : knowledge);
@@ -402,9 +403,16 @@ public class LockScreenActivity extends AppCompatActivity {
     private void onRoundComplete() {
         if (practiceMode) {
             exitPractice();
-        } else {
-            unlockChild();
+            return;
         }
+        // 今日自由观看已用完：答完本轮也不解锁，继续下一轮，直到家长解锁或第二天
+        if (pref.isDailyLimitReached()) {
+            Toast.makeText(this, "今日自由观看时间已用完，继续答题；家长解锁可停止",
+                    Toast.LENGTH_LONG).show();
+            loadRound();
+            return;
+        }
+        unlockChild();
     }
 
     /** 主动答题：退出答题（无需 PIN）；onPause 会恢复计时。 */
@@ -426,6 +434,8 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 家长 PIN 解锁：临时放行（保持孩子模式，进入自由窗口，到点再锁）。 */
     private void unlockParent() {
+        // 家长解锁：重新计算当天已自由观看时间
+        pref.resetDailyWatch();
         unlockChild();
     }
 

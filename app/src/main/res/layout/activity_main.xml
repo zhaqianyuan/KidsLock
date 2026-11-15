@@ -261,6 +261,104 @@
                 android:focusable="true" android:clickable="true" />
         </LinearLayout>
 
+        <!-- ===== 每日自由观看总时长限制 ===== -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="每日自由观看总时长"
+            android:textColor="@color/highlight"
+            android:textSize="@dimen/text_subtitle"
+            android:layout_marginTop="@dimen/spacing_large"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
+        <TextView
+            android:id="@+id/tvDailyLimitStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_body"
+            android:gravity="center"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
+        <Button
+            android:id="@+id/btnDailyLimitToggle"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="300dp"
+            android:text="每日总时长限制：关"
+            android:textSize="@dimen/text_body"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="@dimen/spacing_small">
+
+            <Button android:id="@+id/btnDailyHourMinus"
+                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
+                android:text="− 小时" android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                android:focusable="true" android:clickable="true" />
+
+            <TextView android:id="@+id/tvDailyHours"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="0 小时" android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_body" android:minWidth="90dp"
+                android:gravity="center" />
+
+            <Button android:id="@+id/btnDailyHourPlus"
+                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
+                android:text="+ 小时" android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                android:focusable="true" android:clickable="true" />
+
+            <Button android:id="@+id/btnDailyMinMinus"
+                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
+                android:text="− 分" android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                android:focusable="true" android:clickable="true" />
+
+            <TextView android:id="@+id/tvDailyMinutes"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="00 分" android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_body" android:minWidth="70dp"
+                android:gravity="center" />
+
+            <Button android:id="@+id/btnDailyMinPlus"
+                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
+                android:text="+ 分" android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                android:focusable="true" android:clickable="true" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvDailyStats"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/text_body"
+            android:gravity="center"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
+        <TextView
+            android:id="@+id/tvDailyWatch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_body"
+            android:gravity="center"
+            android:layout_marginBottom="@dimen/spacing_medium" />
+
         <!-- ===== 答错后跳转方式 ===== -->
         <TextView
             android:layout_width="wrap_content"
