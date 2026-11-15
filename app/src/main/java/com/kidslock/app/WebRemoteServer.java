@@ -1,0 +1,629 @@
+package com.kidslock.app;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.util.Log;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.UnsupportedEncodingException;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 内嵌的极简 HTTP 服务：局域网内用电脑/手机浏览器远程设置儿童锁屏。
+ *
+ * 安全：所有页面都需要家长 PIN 登录（会话 30 分钟），只适合可信家庭局域网。
+ */
+public class WebRemoteServer {
+
+    private static final String TAG = "WebRemote";
+    private static final long SESSION_MS = 30 * 60 * 1000L;
+
+    private final Context context;
+    private final int port;
+    private final PrefManager pref;
+    private final QuestionBank bank;
+    private final Map<String, Long> sessions = new HashMap<>();
+    /** 一次性提示消息（session token -> msg），刷新页面后不再重复显示。 */
+    private final Map<String, String> flashMessages = new HashMap<>();
+
+    private ServerSocket serverSocket;
+    private Thread acceptThread;
+    private volatile boolean running;
+
+    public WebRemoteServer(Context context, int port) {
+        this.context = context.getApplicationContext();
+        this.port = port;
+        this.pref = new PrefManager(this.context);
+        this.bank = QuestionBank.loadFromAssets(this.context);
+    }
+
+    public int getPort() {
+        return port;
+    }
+
+    public void start() throws IOException {
+        ServerSocket socket = new ServerSocket();
+        socket.setReuseAddress(true);
+        socket.bind(new InetSocketAddress(port));
+        serverSocket = socket;
+        running = true;
+        acceptThread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                acceptLoop();
+            }
+        }, "kidslock-web");
+        acceptThread.start();
+    }
+
+    public void stop() {
+        running = false;
+        try {
+            if (serverSocket != null) serverSocket.close();
+        } catch (Exception ignore) {
+        }
+        serverSocket = null;
+    }
+
+    private void acceptLoop() {
+        while (running) {
+            try {
+                Socket socket = serverSocket.accept();
+                socket.setSoTimeout(10000);
+                final Socket client = socket;
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        handle(client);
+                    }
+                }, "kidslock-web-conn").start();
+            } catch (Exception e) {
+                if (running) {
+                    try {
+                        Thread.sleep(200);
+                    } catch (InterruptedException ignore) {
+                    }
+                }
+            }
+        }
+    }
+
+    // ==================== HTTP ====================
+
+    private void handle(Socket socket) {
+        try (Socket s = socket) {
+            InputStream in = s.getInputStream();
+            OutputStream out = s.getOutputStream();
+
+            String requestLine = readLine(in);
+            if (requestLine == null) return;
+            String[] parts = requestLine.split(" ");
+            if (parts.length < 2) return;
+            String method = parts[0].toUpperCase(Locale.US);
+            String target = parts[1];
+
+            Map<String, String> headers = readHeaders(in);
+            Map<String, String> params = new HashMap<>();
+
+            String path = target;
+            int queryIndex = target.indexOf('?');
+            if (queryIndex >= 0) {
+                path = target.substring(0, queryIndex);
+                params.putAll(parseForm(target.substring(queryIndex + 1)));
+            }
+
+            int contentLength = 0;
+            try {
+                contentLength = Integer.parseInt(value(headers, "content-length"));
+            } catch (Exception ignore) {
+            }
+            if (contentLength > 0 && contentLength < 500000) {
+                byte[] buffer = new byte[contentLength];
+                int filled = 0;
+                while (filled < contentLength) {
+                    int read = in.read(buffer, filled, contentLength - filled);
+                    if (read < 0) break;
+                    filled += read;
+                }
+                if ("POST".equals(method)) {
+                    params.putAll(parseForm(new String(buffer, 0, filled, StandardCharsets.UTF_8)));
+                }
+            }
+
+            String session = sessionToken(headers);
+
+            if ("/".equals(path) && "GET".equals(method)) {
+                if (session != null) redirect(out, "/dashboard");
+                else writeHtml(out, 200, "OK", loginPage(""));
+                return;
+            }
+            if ("/login".equals(path) && "POST".equals(method)) {
+                handleLogin(out, params);
+                return;
+            }
+            if ("/logout".equals(path)) {
+                if (session != null) {
+                    synchronized (sessions) {
+                        sessions.remove(session);
+                    }
+                    synchronized (flashMessages) {
+                        flashMessages.remove(session);
+                    }
+                }
+                redirect(out, "/");
+                return;
+            }
+            if ("/unlock".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                if (pref.isLocked()) {
+                    remoteUnlock();
+                    setFlash(session, "已远程解锁，进入自由观看");
+                    redirect(out, "/dashboard");
+                } else {
+                    setFlash(session, "当前未锁屏，无需解锁");
+                    redirect(out, "/dashboard");
+                }
+                return;
+            }
+            if ("/dashboard".equals(path) && "GET".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                int grade = clamp(parseInt(value(params, "grade"), pref.getGrade()), 1, 9);
+                writeHtml(out, 200, "OK", dashboardPage(grade, takeFlash(session)));
+                return;
+            }
+            if ("/save".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                applySettings(params);
+                setFlash(session, "已保存，设置立即生效");
+                redirect(out, "/dashboard");
+                return;
+            }
+            if ("/favicon.ico".equals(path)) {
+                writeHtml(out, 404, "Not Found", "");
+                return;
+            }
+            writeHtml(out, 404, "Not Found", "<html><body>404</body></html>");
+        } catch (Exception e) {
+            Log.w(TAG, "handle failed", e);
+        }
+    }
+
+    private void handleLogin(OutputStream out, Map<String, String> params) throws IOException {
+        String pin = value(params, "pin").trim();
+        if (pref.isPinLocked()) {
+            long sec = Math.max(1, pref.getPinLockRemainingMillis() / 1000);
+            writeHtml(out, 200, "OK", loginPage("尝试次数过多，请 " + sec + " 秒后重试"));
+            return;
+        }
+        if (pin.equals(pref.getParentPin())) {
+            pref.resetPinFailures();
+            String token = UUID.randomUUID().toString().replace("-", "");
+            synchronized (sessions) {
+                sessions.put(token, System.currentTimeMillis() + SESSION_MS);
+            }
+            String cookie = "Set-Cookie: KIDSWEB=" + token + "; Path=/; HttpOnly; Max-Age=1800\r\n";
+            writeHtml(out, 302, "Found", "", cookie + "Location: /dashboard\r\n");
+        } else {
+            pref.recordPinFailure();
+            writeHtml(out, 200, "OK", loginPage("PIN 错误"));
+        }
+    }
+
+    /** 设置一次性提示，仅下一次页面渲染显示。 */
+    private void setFlash(String token, String message) {
+        if (token == null) return;
+        synchronized (flashMessages) {
+            flashMessages.put(token, message);
+        }
+    }
+
+    /** 取出并清除一次性提示。 */
+    private String takeFlash(String token) {
+        if (token == null) return "";
+        synchronized (flashMessages) {
+            String msg = flashMessages.remove(token);
+            return msg == null ? "" : msg;
+        }
+    }
+
+    private String sessionToken(Map<String, String> headers) {
+        String cookie = value(headers, "cookie");
+        if (cookie.isEmpty()) return null;
+        String token = null;
+        for (String part : cookie.split(";")) {
+            String item = part.trim();
+            if (item.startsWith("KIDSWEB=")) {
+                token = item.substring("KIDSWEB=".length());
+                break;
+            }
+        }
+        if (token == null) return null;
+        synchronized (sessions) {
+            Long expire = sessions.get(token);
+            if (expire != null && expire > System.currentTimeMillis()) {
+                sessions.put(token, System.currentTimeMillis() + SESSION_MS);
+                return token;
+            }
+            sessions.remove(token);
+        }
+        return null;
+    }
+
+    // ==================== 设置保存 ====================
+
+    /** 远程家长解锁：与锁屏页家长 PIN 解锁一致，进入自由观看并关闭锁屏页。 */
+    private void remoteUnlock() {
+        pref.setLocked(false);
+        pref.setHomeAliasEnabled(context, false);
+        pref.resetPinFailures();
+        pref.startTimer(pref.getIntervalMinutes());
+        try {
+            LockService.requestFreeWindow(context);
+        } catch (Exception ignore) {
+        }
+        try {
+            Intent intent = new Intent(LockScreenActivity.ACTION_REMOTE_UNLOCK);
+            intent.setPackage(context.getPackageName());
+            context.sendBroadcast(intent);
+        } catch (Exception ignore) {
+        }
+    }
+
+    private void applySettings(Map<String, String> p) {
+        int grade = clamp(parseInt(value(p, "grade"), pref.getGrade()), 1, 9);
+        int interval = clamp(parseInt(value(p, "interval"), pref.getIntervalMinutes()), 1, 120);
+        int unlock = clamp(parseInt(value(p, "unlock"), pref.getUnlockCount()), 1, 20);
+        int wrongSec = clamp(parseInt(value(p, "wrong_sec"), pref.getWrongDelaySeconds()), 1, 60);
+        boolean online = p.containsKey("online");
+        boolean parent = "parent".equals(value(p, "mode"));
+        boolean manual = "manual".equals(value(p, "wrong"));
+
+        pref.setGrade(grade);
+        pref.setIntervalMinutes(interval);
+        pref.setUnlockCount(unlock);
+        pref.setWrongAdvanceMode(manual ? PrefManager.WRONG_ADVANCE_MANUAL : PrefManager.WRONG_ADVANCE_DELAY);
+        pref.setWrongDelaySeconds(wrongSec);
+        pref.setOnline(online);
+        pref.setServerUrl(value(p, "server_url").trim());
+        pref.setChildId(value(p, "child_id").trim());
+
+        List<String> subjects = bank.gradeSubjects(grade);
+        List<String> chosen = new ArrayList<>();
+        for (int i = 0; i < subjects.size(); i++) {
+            if (p.containsKey("sub" + i)) chosen.add(subjects.get(i));
+        }
+        if (chosen.isEmpty() && !subjects.isEmpty()) chosen.add(subjects.get(0));
+        for (int i = 0; i < subjects.size(); i++) {
+            String subject = subjects.get(i);
+            pref.setSubjectSelected(subject, chosen.contains(subject), subjects);
+            pref.setSubjectEdition(subject, value(p, "ed" + i));
+        }
+
+        pref.setMode(parent ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD);
+        if (pref.isChildMode()) {
+            pref.setLocked(false);
+            pref.setHomeAliasEnabled(context, false);
+            pref.startTimer(interval);
+            KeepAlive.startService(context, null);
+        } else {
+            pref.setLocked(false);
+            pref.setHomeAliasEnabled(context, false);
+            pref.stopTimer();
+            try {
+                context.stopService(new Intent(context, LockService.class));
+            } catch (Exception ignore) {
+            }
+        }
+    }
+
+    // ==================== 页面 ====================
+
+    private String pageHead(String title) {
+        return "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                + "<title>" + esc(title) + "</title><style>"
+                + "body{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:#0d1b2a;color:#e0e1dd;margin:0;padding:16px;max-width:720px;margin:0 auto}"
+                + "h1{font-size:20px}h2{font-size:16px;color:#778da9;margin:22px 0 8px}"
+                + "label{display:block;margin:10px 0}"
+                + "input[type=number],input[type=text],input[type=password],select{width:100%;padding:10px;border-radius:8px;border:1px solid #415a77;background:#1b263b;color:#e0e1dd;font-size:16px;box-sizing:border-box}"
+                + ".row{display:flex;gap:12px;flex-wrap:wrap}.row label{margin:0}"
+                + ".subject{display:flex;gap:8px;align-items:center;margin:8px 0}.subject select{flex:1}"
+                + "button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px;border:0;background:#415a77;color:#fff}"
+                + ".msg{background:#2a9d5c;padding:10px;border-radius:8px;margin:12px 0}"
+                + ".err{background:#e63946;padding:10px;border-radius:8px;margin:12px 0}"
+                + ".hint{color:#778da9;font-size:14px;line-height:1.6}"
+                + ".card{background:#1b263b;padding:12px;border-radius:10px;margin:12px 0;line-height:1.8}"
+                + ".btn-refresh{width:auto;padding:8px 18px;font-size:15px;margin:4px 0 0;background:#415a77;color:#fff;border:0;border-radius:8px}"
+                + ".btn-unlock{width:auto;padding:10px 20px;font-size:16px;margin:6px 0;background:#2a9d5c;color:#fff;border:0;border-radius:8px}"
+                + "</style></head><body>";
+    }
+
+    private String loginPage(String error) {
+        StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · Web 远程设置"));
+        sb.append("<h1>儿童锁屏 · Web 远程设置</h1>");
+        sb.append("<p class=hint>请输入家长 PIN 登录。默认 PIN 为 1234，建议在电视设置中修改。</p>");
+        if (error != null && !error.isEmpty()) {
+            sb.append("<div class=err>").append(esc(error)).append("</div>");
+        }
+        sb.append("<form method=post action=/login>");
+        sb.append("<label>家长 PIN<input type=password name=pin inputmode=numeric maxlength=4 autofocus></label>");
+        sb.append("<button type=submit>登录</button></form>");
+        sb.append("</body></html>");
+        return sb.toString();
+    }
+
+    private String dashboardPage(int grade, String msg) {
+        StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · Web 远程设置"));
+        sb.append("<h1>儿童锁屏 · Web 远程设置</h1>");
+        if (msg != null && !msg.isEmpty()) {
+            sb.append("<div class=msg>").append(esc(msg)).append("</div>");
+        }
+        // 状态卡片：版本 / 当前模式 / 当前状态与倒计时
+        sb.append("<div class=card>");
+        sb.append("<div>版本：").append(esc(versionText())).append("</div>");
+        sb.append("<div>当前模式：").append(pref.isChildMode() ? "孩子模式" : "家长模式").append("</div>");
+        if (pref.isLocked()) {
+            sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
+        } else if (pref.isTimerPaused()) {
+            sb.append("<div>当前状态：主动答题中（计时暂停）</div>");
+        } else if (pref.isTimerActive()) {
+            long remain = Math.max(0, pref.getRemainingMillis() / 1000);
+            String text = String.format(Locale.CHINA, "%02d:%02d", remain / 60, remain % 60);
+            sb.append("<div>当前状态：自由观看中，距下次答题 <span id=countdown data-remain=")
+                    .append(remain).append(">").append(text).append("</span></div>");
+        } else {
+            sb.append("<div>当前状态：待命（未计时）</div>");
+        }
+        sb.append("</div>");
+        sb.append("<button type=button class=btn-refresh onclick=\"location.reload()\">刷新页面</button>");
+        if (pref.isLocked()) {
+            sb.append("<form method=post action=/unlock style=\"margin:10px 0\">"
+                    + "<button type=submit class=btn-unlock>远程家长解锁</button></form>");
+        }
+
+        // 自启动与后台（诊断）：上次锁屏信息
+        sb.append("<div class=card><b>自启动与后台（诊断）</b>");
+        long lockAt = pref.getLastLockAt();
+        if (lockAt <= 0) {
+            sb.append("<div>上次锁屏：无</div>");
+        } else {
+            sb.append("<div>上次锁屏：").append(esc(formatTime(lockAt)))
+                    .append(" · ").append(esc(lockSurfaceLabel())).append("</div>");
+        }
+        sb.append("</div>");
+
+        sb.append("<form method=post action=/save>");
+
+        sb.append("<h2>运行模式</h2><div class=row>");
+        sb.append(radio("mode", "child", "孩子模式（答题解锁）", pref.isChildMode()));
+        sb.append(radio("mode", "parent", "家长模式（不弹题）", pref.isParentMode()));
+        sb.append("</div>");
+
+        sb.append("<h2>出题年级</h2>");
+        sb.append("<select name=grade onchange=\"location='/dashboard?grade='+this.value\">");
+        for (int g = 1; g <= 9; g++) {
+            sb.append("<option value=").append(g).append(g == grade ? " selected" : "").append(">")
+                    .append(gradeLabel(g)).append("</option>");
+        }
+        sb.append("</select>");
+
+        List<String> subjects = bank.gradeSubjects(grade);
+        List<String> selected = pref.getSelectedSubjects(subjects);
+        sb.append("<h2>出题学科与教材版本</h2>");
+        if (subjects.isEmpty()) {
+            sb.append("<p class=hint>该年级暂无内置学科题库。</p>");
+        }
+        for (int i = 0; i < subjects.size(); i++) {
+            String subject = subjects.get(i);
+            boolean on = selected.contains(subject);
+            String edition = pref.getEditionForSubject(subject);
+            sb.append("<div class=subject><label><input type=checkbox name=sub").append(i)
+                    .append(" value=1").append(on ? " checked" : "").append("> ")
+                    .append(esc(subject)).append("</label>");
+            sb.append("<select name=ed").append(i).append("><option value=\"\">任意版本</option>");
+            for (String ed : bank.editionsForSubject(subject)) {
+                sb.append("<option value=\"").append(esc(ed)).append("\"")
+                        .append(ed.equals(edition) ? " selected" : "").append(">")
+                        .append(esc(ed)).append("</option>");
+            }
+            sb.append("</select></div>");
+        }
+
+        sb.append("<h2>出题间隔与解锁题数</h2>");
+        sb.append("<label>出题间隔（分钟，1~120）<input type=number name=interval min=1 max=120 value=")
+                .append(pref.getIntervalMinutes()).append("></label>");
+        sb.append("<label>解锁题数（1~20）<input type=number name=unlock min=1 max=20 value=")
+                .append(pref.getUnlockCount()).append("></label>");
+
+        sb.append("<h2>答错后跳转方式</h2><div class=row>");
+        sb.append(radio("wrong", "delay", "延时自动跳转", pref.isWrongAdvanceDelay()));
+        sb.append(radio("wrong", "manual", "任意操作跳转", !pref.isWrongAdvanceDelay()));
+        sb.append("</div>");
+        sb.append("<label>延时秒数（1~60）<input type=number name=wrong_sec min=1 max=60 value=")
+                .append(pref.getWrongDelaySeconds()).append("></label>");
+
+        sb.append("<h2>在线题库（可选）</h2>");
+        sb.append("<label><input type=checkbox name=online value=1")
+                .append(pref.isOnline() ? " checked" : "").append("> 启用在线题库</label>");
+        sb.append("<label>服务器地址<input type=text name=server_url value=\"")
+                .append(esc(pref.getServerUrl())).append("\" placeholder=\"http://192.168.1.10:8000\"></label>");
+        sb.append("<label>孩子ID<input type=text name=child_id value=\"")
+                .append(esc(pref.getChildId())).append("\"></label>");
+
+        sb.append("<button type=submit>保存设置</button>");
+        sb.append("</form>");
+        sb.append("<p class=hint><a href=/logout style=color:#778da9>退出登录</a></p>");
+        sb.append("<script>(function(){var el=document.getElementById('countdown');if(!el)return;"
+                + "var remain=parseInt(el.getAttribute('data-remain')||'0',10);if(!remain)return;"
+                + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);return;}"
+                + "var m=Math.floor(remain/60),s=remain%60;el.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;},1000);})();</script>");
+        sb.append("</body></html>");
+        return sb.toString();
+    }
+
+    private String radio(String name, String value, String label, boolean checked) {
+        return "<label><input type=radio name=" + name + " value=" + value
+                + (checked ? " checked" : "") + "> " + esc(label) + "</label>";
+    }
+
+    private String versionText() {
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            String name = info.versionName == null ? "" : info.versionName;
+            if (!name.startsWith("v")) name = "v" + name;
+            return name;
+        } catch (Exception e) {
+            return "未知";
+        }
+    }
+
+    private static String formatTime(long time) {
+        if (time <= 0) return "无";
+        try {
+            return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(time));
+        } catch (Exception e) {
+            return "未知";
+        }
+    }
+
+    /** 与 App 设置页「上次锁屏」一致的结果描述。 */
+    private String lockSurfaceLabel() {
+        if (!pref.isLastLockShown()) return "未显示（缺悬浮窗或无障碍）";
+        String surface = pref.getLastLockSurface();
+        if ("overlay".equals(surface)) return "悬浮窗覆盖";
+        if ("activity".equals(surface)) return "直接拉起答题页";
+        return "已显示";
+    }
+
+    private static String gradeLabel(int grade) {
+        if (grade <= 6) return "小学" + grade + "年级";
+        switch (grade) {
+            case 7: return "初一";
+            case 8: return "初二";
+            case 9: return "初三";
+            default: return grade + "年级";
+        }
+    }
+
+    // ==================== 工具 ====================
+
+    private void writeHtml(OutputStream out, int code, String reason, String html) throws IOException {
+        writeHtml(out, code, reason, html, "");
+    }
+
+    private void writeHtml(OutputStream out, int code, String reason, String html, String extraHeaders) throws IOException {
+        byte[] body = html.getBytes(StandardCharsets.UTF_8);
+        String head = "HTTP/1.1 " + code + " " + reason + "\r\n"
+                + "Content-Type: text/html; charset=utf-8\r\n"
+                + "Content-Length: " + body.length + "\r\n"
+                + "Connection: close\r\n"
+                + "Cache-Control: no-store\r\n"
+                + extraHeaders
+                + "\r\n";
+        out.write(head.getBytes(StandardCharsets.UTF_8));
+        out.write(body);
+        out.flush();
+    }
+
+    private void redirect(OutputStream out, String location) throws IOException {
+        writeHtml(out, 302, "Found", "", "Location: " + location + "\r\n");
+    }
+
+    private static String readLine(InputStream in) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        int b;
+        while ((b = in.read()) != -1) {
+            if (b == '\n') break;
+            if (b != '\r') buffer.write(b);
+            if (buffer.size() > 8192) break;
+        }
+        if (b == -1 && buffer.size() == 0) return null;
+        return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private static Map<String, String> readHeaders(InputStream in) throws IOException {
+        Map<String, String> headers = new HashMap<>();
+        String line;
+        while ((line = readLine(in)) != null && !line.isEmpty()) {
+            int colon = line.indexOf(':');
+            if (colon > 0) {
+                headers.put(line.substring(0, colon).trim().toLowerCase(Locale.US),
+                        line.substring(colon + 1).trim());
+            }
+        }
+        return headers;
+    }
+
+    private static Map<String, String> parseForm(String raw) {
+        Map<String, String> map = new HashMap<>();
+        if (raw == null || raw.isEmpty()) return map;
+        for (String pair : raw.split("&")) {
+            if (pair.isEmpty()) continue;
+            int eq = pair.indexOf('=');
+            String key = eq >= 0 ? pair.substring(0, eq) : pair;
+            String value = eq >= 0 ? pair.substring(eq + 1) : "";
+            try {
+                map.put(URLDecoder.decode(key, "UTF-8"), URLDecoder.decode(value, "UTF-8"));
+            } catch (UnsupportedEncodingException ignore) {
+            }
+        }
+        return map;
+    }
+
+    private static String urlEncode(String value) {
+        try {
+            return URLEncoder.encode(value, "UTF-8");
+        } catch (UnsupportedEncodingException e) {
+            return "";
+        }
+    }
+
+    private static String value(Map<String, String> map, String key) {
+        String v = map.get(key);
+        return v == null ? "" : v;
+    }
+
+    private static int parseInt(String text, int fallback) {
+        try {
+            return Integer.parseInt(text.trim());
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.min(max, Math.max(min, value));
+    }
+
+    private static String esc(String text) {
+        if (text == null) return "";
+        return text.replace("&", "&amp;").replace("<", "&lt;")
+                .replace(">", "&gt;").replace("\"", "&quot;");
+    }
+}

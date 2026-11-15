@@ -117,6 +117,11 @@ public class BootReceiver extends BroadcastReceiver {
     }
 
     private void handleBoot(Context context, PrefManager pref) {
+        // 开机恢复 Web 远程管理（家长/孩子模式都要可用）
+        if (pref.isWebRemoteEnabled()) {
+            startWebService(context);
+        }
+
         // 家长模式：不弹题，直接返回
         if (!pref.isChildMode()) {
             Log.i(TAG, "Parent mode, no lock on boot");
@@ -152,6 +157,9 @@ public class BootReceiver extends BroadcastReceiver {
 
     /** 升级 / 改时间后对齐状态：该锁的恢复守护，该计时的恢复计时。 */
     private void handleReconcile(Context context, PrefManager pref) {
+        if (pref.isWebRemoteEnabled()) {
+            startWebService(context);
+        }
         if (!pref.isChildMode()) {
             KeepAlive.cancelWatchdog(context);
             KeepAlive.cancelTimerExpiry(context);
@@ -163,6 +171,19 @@ public class BootReceiver extends BroadcastReceiver {
         }
         if (pref.isLocked()) {
             openLockScreen(context);
+        }
+    }
+
+    private void startWebService(Context context) {
+        try {
+            Intent intent = new Intent(context, WebRemoteService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent);
+            } else {
+                context.startService(intent);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "start web service failed", e);
         }
     }
 

@@ -31,6 +31,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.net.ServerSocket;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -71,6 +72,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvBootStatus, tvHeartbeatStatus, tvBatteryStatus, tvNotifyStatus, tvSafetyWarning;
     private TextView tvLockStatus, tvBootHint;
     private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
+    private TextView tvWebStatus;
+    private Button btnWebToggle, btnWebPort;
     private Button btnEditMode;
     private TextView tvEditModeStatus;
 
@@ -142,6 +145,9 @@ public class MainActivity extends AppCompatActivity {
         // 桌面模式不在这里自动关闭：之前「发现默认桌面不是本应用就自动关闭」的逻辑
         // 会在从设置返回桌面时偶发禁用 HOME 别名，导致系统弹「选择主界面应用」。
         // 现在只提示状态，由用户手动开关。
+        if (pref.isWebRemoteEnabled()) {
+            startWebService();
+        }
         handler.post(updateRunnable);
     }
 
@@ -202,6 +208,9 @@ public class MainActivity extends AppCompatActivity {
         btnAutoStartToggle = findViewById(R.id.btnAutoStartToggle);
         btnBootTest = findViewById(R.id.btnBootTest);
         btnSetHome = findViewById(R.id.btnSetHome);
+        tvWebStatus = findViewById(R.id.tvWebStatus);
+        btnWebToggle = findViewById(R.id.btnWebToggle);
+        btnWebPort = findViewById(R.id.btnWebPort);
 
         btnIntervalMinus10 = findViewById(R.id.btnIntervalMinus10);
         btnIntervalMinus1 = findViewById(R.id.btnIntervalMinus1);
@@ -407,6 +416,34 @@ public class MainActivity extends AppCompatActivity {
             pref.setBootTestPendingAt(System.currentTimeMillis());
             toast("已标记。请用遥控器「重启」或拔电源重启，开机后回到本页查看结果");
             updateStatus();
+        });
+
+        // Web 远程管理：默认关闭，开启前检查端口占用
+        btnWebToggle.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            boolean enable = !pref.isWebRemoteEnabled();
+            if (enable) {
+                int port = pref.getWebPort();
+                if (!isPortAvailable(port)) {
+                    toast("端口 " + port + " 已被占用，请先修改端口");
+                    return;
+                }
+                pref.setWebRemoteEnabled(true);
+                startWebService();
+                toast("Web 远程管理已开启");
+            } else {
+                pref.setWebRemoteEnabled(false);
+                try {
+                    stopService(new Intent(this, WebRemoteService.class));
+                } catch (Exception ignore) {
+                }
+                toast("Web 远程管理已关闭");
+            }
+            updateStatus();
+        });
+        btnWebPort.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            showWebPortDialog();
         });
 
         // 可选兜底：桌面模式（把本应用注册成默认桌面候选，开机由系统直接启动）
@@ -1104,6 +1141,91 @@ public class MainActivity extends AppCompatActivity {
         KeepAlive.startService(this, null);
     }
 
+    // ==================== Web 远程管理 ====================
+
+    private void startWebService() {
+        try {
+            Intent intent = new Intent(this, WebRemoteService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent);
+            } else {
+                startService(intent);
+            }
+        } catch (Exception e) {
+            toast("启动 Web 远程管理服务失败");
+        }
+    }
+
+    /** 端口是否可用（能被本机绑定）。 */
+    private boolean isPortAvailable(int port) {
+        ServerSocket socket = null;
+        try {
+            socket = new ServerSocket(port);
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            try {
+                if (socket != null) socket.close();
+            } catch (Exception ignore) {
+            }
+        }
+    }
+
+    private void showWebPortDialog() {
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setText(String.valueOf(pref.getWebPort()));
+        new AlertDialog.Builder(this)
+                .setTitle("Web 远程管理端口（1024–65535）")
+                .setView(input)
+                .setPositiveButton("保存", (d, w) -> {
+                    int port;
+                    try {
+                        port = Integer.parseInt(input.getText().toString().trim());
+                    } catch (Exception e) {
+                        toast("端口格式不正确");
+                        return;
+                    }
+                    if (port < 1024 || port > 65535) {
+                        toast("端口范围 1024–65535");
+                        return;
+                    }
+                    if (port != pref.getWebPort() && !isPortAvailable(port)) {
+                        toast("端口 " + port + " 已被占用");
+                        return;
+                    }
+                    pref.setWebPort(port);
+                    if (pref.isWebRemoteEnabled()) {
+                        startWebService();
+                    }
+                    updateStatus();
+                    toast("端口已设为 " + port);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void updateWebUi(boolean editable) {
+        if (tvWebStatus == null) return;
+        boolean on = pref.isWebRemoteEnabled();
+        btnWebToggle.setText("Web 远程管理：" + (on ? "开" : "关"));
+        btnWebToggle.setEnabled(editable);
+        btnWebToggle.setAlpha(editable ? 1f : 0.4f);
+        btnWebPort.setText("端口：" + pref.getWebPort());
+        btnWebPort.setEnabled(editable);
+        btnWebPort.setAlpha(editable ? 1f : 0.4f);
+
+        if (on) {
+            tvWebStatus.setText("访问地址：" + NetUtils.webUrl(pref.getWebPort())
+                    + "\n电脑/手机浏览器打开上面的地址，输入家长 PIN 登录（仅限可信局域网）");
+            tvWebStatus.setTextColor(getResources().getColor(R.color.correct_green));
+        } else {
+            tvWebStatus.setText("Web 远程管理未开启（默认关闭）");
+            tvWebStatus.setTextColor(getResources().getColor(R.color.text_secondary));
+        }
+    }
+
     /** 调整出题间隔（1~120 分钟）；孩子模式计时中则按新间隔重新开始计时。 */
     private void changeInterval(int delta) {
         if (!requireEditMode()) return;
@@ -1344,6 +1466,7 @@ public class MainActivity extends AppCompatActivity {
         updateUninstallBlockUi(editable);
         updatePermissionUi(editable);
         updateSelfCheckUi(editable);
+        updateWebUi(editable);
         updateAppFilterUi(editable);
 
         // 状态

@@ -1,6 +1,9 @@
 package com.kidslock.app;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -36,6 +39,17 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 主动答题模式标记：从设置页进入时带上，true 表示不参与锁屏解锁。 */
     public static final String EXTRA_PRACTICE = "com.kidslock.app.EXTRA_PRACTICE";
+
+    /** Web 远程管理解锁后广播，用于关闭锁屏页。 */
+    public static final String ACTION_REMOTE_UNLOCK = "com.kidslock.app.action.REMOTE_UNLOCK";
+
+    private final BroadcastReceiver remoteUnlockReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (practiceMode) return;
+            finishAffinity();
+        }
+    };
 
     private boolean practiceMode;
     /** 答错后等待"任意操作"进入下一题（手动模式）。 */
@@ -95,6 +109,13 @@ public class LockScreenActivity extends AppCompatActivity {
                         | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
         );
         hideSystemUI();
+
+        IntentFilter unlockFilter = new IntentFilter(ACTION_REMOTE_UNLOCK);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(remoteUnlockReceiver, unlockFilter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(remoteUnlockReceiver, unlockFilter);
+        }
 
         initViews();
         applyPracticeUi();
@@ -533,6 +554,15 @@ public class LockScreenActivity extends AppCompatActivity {
     @Override
     public void onUserLeaveHint() {
         super.onUserLeaveHint();
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            unregisterReceiver(remoteUnlockReceiver);
+        } catch (Exception ignore) {
+        }
+        super.onDestroy();
     }
 
     private void hideSystemUI() {
