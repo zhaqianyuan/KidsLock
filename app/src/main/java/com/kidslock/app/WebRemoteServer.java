@@ -397,7 +397,13 @@ public class WebRemoteServer {
         sb.append("<div>版本：").append(esc(versionText())).append("</div>");
         sb.append("<div>当前模式：").append(pref.isChildMode() ? "孩子模式" : "家长模式").append("</div>");
         if (pref.isLocked()) {
-            sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
+            if (pref.isDailyLimitReached()) {
+                int total = pref.getDailyLimitMinutes();
+                sb.append("<div>当前状态：已锁屏（今日观看已经超")
+                        .append(total / 60).append("小时").append(total % 60).append("分）</div>");
+            } else {
+                sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
+            }
         } else if (pref.isTimerPaused()) {
             sb.append("<div>当前状态：主动答题中（计时暂停）</div>");
         } else if (pref.isTimerActive()) {
