@@ -498,6 +498,7 @@ public class LockService extends Service {
         pref.setHomeAliasEnabled(this, false);
         pref.stopTimer();
         pref.resetPinFailures();
+        pref.resetDailyWatch();
         hideOverlay();
         stopLockAlert();
         cancelLockUiRetries();

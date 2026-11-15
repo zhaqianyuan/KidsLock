@@ -176,7 +176,13 @@ public class LockScreenActivity extends AppCompatActivity {
             btnParentUnlock.setText("退出答题");
             btnParentUnlock.setOnClickListener(v -> exitPractice());
         } else {
-            tvLockTitle.setText(R.string.screen_locked);
+            if (pref.isDailyLimitReached()) {
+                int total = pref.getDailyLimitMinutes();
+                tvLockTitle.setText("屏幕已锁定（今日观看已经超"
+                        + (total / 60) + "小时" + (total % 60) + "分）");
+            } else {
+                tvLockTitle.setText(R.string.screen_locked);
+            }
             btnParentUnlock.setText(R.string.parent_unlock);
             btnParentUnlock.setOnClickListener(v -> showPinPad());
         }
@@ -479,7 +485,7 @@ public class LockScreenActivity extends AppCompatActivity {
             pref.resetPinFailures();
             // PIN 仅临时放行：保持孩子模式，进入自由窗口，到点再次锁屏。
             // 永久"不弹题"请在设置中切换到家长模式。
-            unlockChild();
+            unlockParent();
         } else {
             pref.recordPinFailure();
             Toast.makeText(this, "PIN码错误", Toast.LENGTH_SHORT).show();

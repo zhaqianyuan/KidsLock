@@ -43,6 +43,24 @@
             android:layout_height="wrap_content"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_body"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
+        <TextView
+            android:id="@+id/tvDailyStats"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/text_body"
+            android:gravity="center"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
+        <TextView
+            android:id="@+id/tvDailyWatch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_body"
+            android:gravity="center"
             android:layout_marginBottom="@dimen/spacing_large" />
 
         <!-- ===== 主动答题（当前状态下方、运行模式上方） ===== -->
@@ -340,24 +358,6 @@
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/tvDailyStats"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/text_body"
-            android:gravity="center"
-            android:layout_marginBottom="@dimen/spacing_small" />
-
-        <TextView
-            android:id="@+id/tvDailyWatch"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_body"
-            android:gravity="center"
-            android:layout_marginBottom="@dimen/spacing_medium" />
 
         <!-- ===== 答错后跳转方式 ===== -->
         <TextView

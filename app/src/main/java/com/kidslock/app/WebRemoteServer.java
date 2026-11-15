@@ -282,6 +282,7 @@ public class WebRemoteServer {
         pref.setLocked(false);
         pref.setHomeAliasEnabled(context, false);
         pref.resetPinFailures();
+        pref.resetDailyWatch();
         pref.startTimer(pref.getIntervalMinutes());
         try {
             LockService.requestFreeWindow(context);
