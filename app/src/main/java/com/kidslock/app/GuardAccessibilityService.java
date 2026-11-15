@@ -2,11 +2,20 @@ package com.kidslock.app;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
+import android.os.Build;
+import android.os.SystemClock;
+import android.os.UserManager;
+import android.provider.Settings;
+import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 
 /**
  * 锁屏守护（无障碍）：锁屏状态下，一旦检测到前台切到其他应用（桌面、设置等），
- * 立即把答题界面拉回前台，作为悬浮窗之外的又一道防绕过措施。
+ * 立即把答题界面拉回前台，作为悬浮窗之外的另一道防绕过措施。
+ *
+ * 同时作为“开机自启”的兜底入口：T1 等收不到 BOOT_COMPLETED 的设备，
+ * 系统绑定无障碍服务时在 onServiceConnected 里补启 Web/锁屏服务，
+ * 并在开启「开机自动锁屏」时复刻 BootReceiver 的锁定逻辑。
  *
  * 需在系统里开启无障碍服务；电视设置没有入口时可用 adb：
  *   adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
@@ -14,17 +23,97 @@ import android.view.accessibility.AccessibilityEvent;
  */
 public class GuardAccessibilityService extends AccessibilityService {
 
+    private static final String TAG = "GuardAccessibility";
+    private static final long BOOT_WINDOW_MS = 10 * 60 * 1000L;
+
     private PrefManager pref;
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
-        pref = new PrefManager(this);
-        // 无障碍服务被系统绑定：应用获得后台启动 Activity 的豁免。
-        // 如果此刻处于锁屏状态（例如开机后刚连上），立刻把答题界面拉起来。
-        if (pref.isLocked()) {
-            pullLockScreen();
+        try {
+            // FBE 设备在用户解锁前读不到 credential encrypted 的 SharedPreferences
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                UserManager um = (UserManager) getSystemService(USER_SERVICE);
+                if (um != null && !um.isUserUnlocked()) {
+                    Log.i(TAG, "User not unlocked yet, skip boot init");
+                    return;
+                }
+            }
+            pref = new PrefManager(this);
+
+            // 重启后 elapsedRealtime 归零，先按 wall clock 重建计时基准
+            if (pref.isChildMode()) {
+                pref.rebaseTimerElapsed();
+                maybeAutoLockOnBoot();
+            }
+
+            startBackgroundServices();
+
+            if (pref.isLocked()) {
+                pullLockScreen();
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "onServiceConnected init failed", e);
         }
+    }
+
+    /**
+     * 复刻 BootReceiver 的「开机自动锁屏」：
+     * 孩子模式 + 开机自动锁屏开启 + 当前未锁屏、未计时。
+     * 用 BOOT_COUNT 保证每次开机只执行一次，避免无障碍服务重绑时反复锁屏。
+     */
+    private void maybeAutoLockOnBoot() {
+        if (!pref.isChildMode() || !pref.isAutoStart() || pref.isLocked()) {
+            return;
+        }
+
+        int bootCount = currentBootCount();
+        if (bootCount > 0) {
+            if (bootCount == pref.getLastAutostartBootCount()) return;
+            pref.setLastAutostartBootCount(bootCount);
+        } else {
+            // 无 BOOT_COUNT（API < 24）时，只在开机后 10 分钟内兜底执行
+            if (SystemClock.elapsedRealtime() > BOOT_WINDOW_MS) return;
+        }
+
+        Log.i(TAG, "Accessibility boot auto start: locking");
+        pref.setLocked(true);
+        pref.setHomeAliasEnabled(this, true);
+        pref.stopTimer();
+        KeepAlive.startService(this, null);
+    }
+
+    /** 补启 Web 远程服务与锁屏守护；两个服务内部会按开关/状态自行决定是否常驻。 */
+    private void startBackgroundServices() {
+        if (pref.isWebRemoteEnabled()) {
+            try {
+                Intent intent = new Intent(this, WebRemoteService.class);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(intent);
+                } else {
+                    startService(intent);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "start WebRemoteService failed", e);
+            }
+        }
+        try {
+            KeepAlive.startService(this, null);
+        } catch (Exception e) {
+            Log.w(TAG, "start LockService failed", e);
+        }
+    }
+
+    private int currentBootCount() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                return Settings.Global.getInt(getContentResolver(),
+                        Settings.Global.BOOT_COUNT, -1);
+            } catch (Exception ignore) {
+            }
+        }
+        return -1;
     }
 
     @Override

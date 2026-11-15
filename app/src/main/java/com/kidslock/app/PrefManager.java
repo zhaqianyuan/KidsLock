@@ -90,6 +90,8 @@ public class PrefManager {
     private static final String KEY_DAILY_ANSWERED = "daily_answered";
     private static final String KEY_DAILY_CORRECT = "daily_correct";
     private static final String KEY_DAILY_WRONG = "daily_wrong";
+    /** 上次执行「开机自动锁屏」的 boot count，避免无障碍服务重绑时重复锁屏。 */
+    private static final String KEY_LAST_AUTOSTART_BOOT = "last_autostart_boot_count";
     /** Web 远程管理：默认关闭，默认端口 8080。 */
     private static final String KEY_WEB_REMOTE_ENABLED = "web_remote_enabled";
     private static final String KEY_WEB_REMOTE_PORT = "web_remote_port";
@@ -453,6 +455,14 @@ public class PrefManager {
     public int getDailyWrongCount() {
         ensureDailyReset();
         return prefs.getInt(KEY_DAILY_WRONG, 0);
+    }
+
+    public int getLastAutostartBootCount() {
+        return prefs.getInt(KEY_LAST_AUTOSTART_BOOT, -1);
+    }
+
+    public void setLastAutostartBootCount(int bootCount) {
+        prefs.edit().putInt(KEY_LAST_AUTOSTART_BOOT, bootCount).apply();
     }
 
     // --- Web 远程管理 ---
