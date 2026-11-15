@@ -411,6 +411,20 @@
             android:focusable="true"
             android:clickable="true" />
 
+        <Button
+            android:id="@+id/btnReleaseOwner"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="300dp"
+            android:text="解除设备所有者（恢复普通安装）"
+            android:textSize="@dimen/text_button"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true"
+            android:visibility="gone" />
+
         <!-- ===== 防绕过权限 ===== -->
         <TextView
             android:layout_width="wrap_content"
@@ -648,6 +662,15 @@
                 android:focusable="true"
                 android:clickable="true" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvHomeStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_body"
+            android:gravity="center"
+            android:layout_marginBottom="@dimen/spacing_medium" />
 
         <!-- ===== Web 远程管理（可选） ===== -->
         <TextView
