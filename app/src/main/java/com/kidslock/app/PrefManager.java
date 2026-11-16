@@ -262,6 +262,40 @@ public class PrefManager {
         return map;
     }
 
+    /**
+     * 年级切换后规范化学科/版本：
+     * - 已选学科只保留新年级存在的；若为空则默认全选新年级学科
+     * - 版本不在新年级列表中的清空为“任意版本”
+     * - 删除不在新年级/未选学科上的版本记录
+     */
+    public void normalizeScopeForGrade(List<String> allSubjects,
+                                       Map<String, List<String>> validEditions) {
+        if (allSubjects == null || allSubjects.isEmpty()) return;
+        List<String> selected = getSelectedSubjects(allSubjects);
+        if (selected.isEmpty()) selected = new ArrayList<>(allSubjects);
+        try {
+            JSONObject scope = getSubjectScope();
+            JSONArray arr = new JSONArray();
+            for (String s : selected) arr.put(s);
+            scope.put("subjects", arr);
+
+            JSONObject kept = new JSONObject();
+            JSONObject editions = scope.optJSONObject("editions");
+            if (editions != null) {
+                for (String subject : selected) {
+                    String edition = editions.optString(subject, "");
+                    List<String> valid = validEditions == null ? null : validEditions.get(subject);
+                    if (!edition.isEmpty() && valid != null && valid.contains(edition)) {
+                        kept.put(subject, edition);
+                    }
+                }
+            }
+            scope.put("editions", kept);
+            prefs.edit().putString(KEY_SUBJECT_SCOPE, scope.toString()).apply();
+        } catch (Exception ignore) {
+        }
+    }
+
     // --- 在线题库（NAS 后台）---
     /** 是否启用联网拉题（关闭则用内置题库）。 */
     public boolean isOnline() {

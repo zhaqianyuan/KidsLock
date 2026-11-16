@@ -24,8 +24,10 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 答题界面，两种模式共用一套布局：
@@ -210,13 +212,14 @@ public class LockScreenActivity extends AppCompatActivity {
 
     private void loadRound() {
         waitingAdvance = false;
+        submitPendingRoundResults();
         // 在线模式：后台线程拉题（Android 6+ 禁止主线程网络）；失败自动回退内置题库
         if (pref.isOnline() && !pref.getServerUrl().isEmpty() && !pref.getChildId().isEmpty()) {
             final String serverUrl = pref.getServerUrl();
             final String childId = pref.getChildId();
             final int grade = pref.getGrade();
             final List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(grade));
-            final Map<String, String> editions = pref.getEditionScope(subjects);
+            final Map<String, String> editions = currentEditionScope(grade, subjects);
             // 服务端只支持单一 edition：各学科版本一致时下发，否则拉"任意版本"再由客户端筛
             final String editionParam = commonEdition(editions);
             final int fetchCount = Math.max(requiredCount, requiredCount * 4);
@@ -224,26 +227,69 @@ public class LockScreenActivity extends AppCompatActivity {
             tvProgress.setText("");
             for (Button b : optionButtons) b.setVisibility(View.GONE);
             new Thread(() -> {
-                final List<QuestionBank.Question> fetched =
-                        QuestionBank.fetchRoundFromServer(serverUrl, childId, grade, editionParam, fetchCount);
-                final List<QuestionBank.Question> filtered =
-                        fetched == null ? null : QuestionBank.filterScope(fetched, subjects, editions);
+                List<QuestionBank.Question> fetched = QuestionBank.fetchRoundFromServer(
+                        serverUrl, childId, grade, editionParam, fetchCount, subjects);
+                List<QuestionBank.Question> result = new ArrayList<>();
+                Set<String> ids = new HashSet<>();
+                if (fetched != null) {
+                    // 严格范围：年级 + 学科 + 版本
+                    appendScope(result, ids, fetched, grade, subjects, editions);
+                    // 题量不足：用同年级同学科任意版本补位
+                    if (result.size() < requiredCount) {
+                        appendScope(result, ids, fetched, grade, subjects, null);
+                    }
+                    // 仍不足且首轮是严格版本：放宽版本再补拉一次
+                    if (result.size() < requiredCount && !editionParam.isEmpty()) {
+                        int need = requiredCount - result.size();
+                        List<QuestionBank.Question> retry = QuestionBank.fetchRoundFromServer(
+                                serverUrl, childId, grade, "", Math.max(requiredCount, need * 3), subjects);
+                        if (retry != null) {
+                            appendScope(result, ids, retry, grade, subjects, null);
+                        }
+                    }
+                }
+                final List<QuestionBank.Question> finalResult = result;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    if (filtered != null && !filtered.isEmpty()) {
-                        round = filtered.size() > requiredCount
-                                ? new ArrayList<>(filtered.subList(0, requiredCount))
-                                : filtered;
+                    if (!finalResult.isEmpty()) {
+                        round = finalResult.size() > requiredCount
+                                ? new ArrayList<>(finalResult.subList(0, requiredCount))
+                                : finalResult;
                         roundIndex = 0;
                         loadCurrent();
                     } else {
-                        loadLocalRound(); // 网络失败或范围内无题 → 回退内置题库
+                        loadLocalRound(); // 网络失败或放宽版本后仍无题 → 回退内置题库
                     }
                 });
             }).start();
         } else {
             loadLocalRound();
         }
+    }
+
+    private static void appendScope(List<QuestionBank.Question> out, Set<String> ids,
+                                    List<QuestionBank.Question> in, int grade,
+                                    List<String> subjects, Map<String, String> editions) {
+        for (QuestionBank.Question q : QuestionBank.filterScope(in, grade, subjects, editions)) {
+            String key = q.id == null ? "" : q.id;
+            if (key.isEmpty()) {
+                key = (q.subject == null ? "" : q.subject) + "|" + (q.stem == null ? "" : q.stem);
+            }
+            if (ids.add(key)) out.add(q);
+        }
+    }
+
+    /** 校验版本是否属于当前年级该学科；无效版本按“任意版本”处理。 */
+    private Map<String, String> currentEditionScope(int grade, List<String> subjects) {
+        Map<String, String> raw = pref.getEditionScope(subjects);
+        Map<String, String> out = new HashMap<>();
+        for (String subject : subjects) {
+            String edition = raw.get(subject);
+            boolean valid = edition != null && !edition.isEmpty()
+                    && bank.editionsForSubject(grade, subject).contains(edition);
+            out.put(subject, valid ? edition : "");
+        }
+        return out;
     }
 
     /** 各学科版本一致时返回该版本；否则返回 ""（任意版本，交给客户端筛选）。 */
@@ -261,7 +307,7 @@ public class LockScreenActivity extends AppCompatActivity {
     private void loadLocalRound() {
         int grade = pref.getGrade();
         List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(grade));
-        round = bank.getRound(grade, subjects, pref.getEditionScope(subjects),
+        round = bank.getRound(grade, subjects, currentEditionScope(grade, subjects),
                 requiredCount, pref.getMasteryJson());
         if (round.isEmpty()) {
             // 题库为空（不该发生）：避免把孩子锁死，提示家长
@@ -404,7 +450,7 @@ public class LockScreenActivity extends AppCompatActivity {
         pref.setLocked(false);
         pref.setHomeAliasEnabled(this, false);
         pref.resetPinFailures();
-        submitIfOnline();
+        submitPendingRoundResults();
         pref.startTimer(pref.getIntervalMinutes()); // 启动自由窗口计时
         LockService.requestFreeWindow(this);        // 隐藏悬浮窗，继续守护（到点再锁）
         finishAffinity();
@@ -429,18 +475,24 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 主动答题：退出答题（无需 PIN）；onPause 会恢复计时。 */
     private void exitPractice() {
-        submitIfOnline();
+        submitPendingRoundResults();
         Toast.makeText(this, "退出答题，计时继续", Toast.LENGTH_SHORT).show();
         finish();
     }
 
     /** 在线模式：把本轮答题结果回传后台更新掌握度（后台线程，静默失败）。 */
-    private void submitIfOnline() {
-        if (!pref.isOnline() || pref.getServerUrl().isEmpty() || pref.getChildId().isEmpty()) return;
+    /** 本轮结束：快照并清空本轮结果，在线时后台提交（失败不影响答题）。 */
+    private void submitPendingRoundResults() {
         if (resultsJson.length() == 0) return;
+        final String payload = resultsJson.toString();
+        while (resultsJson.length() > 0) {
+            resultsJson.remove(resultsJson.length() - 1);
+        }
+        if (!pref.isOnline() || pref.getServerUrl().isEmpty() || pref.getChildId().isEmpty()) {
+            return;
+        }
         final String serverUrl = pref.getServerUrl();
         final String childId = pref.getChildId();
-        final String payload = resultsJson.toString();
         new Thread(() -> QuestionBank.submitResults(serverUrl, childId, payload)).start();
     }
 

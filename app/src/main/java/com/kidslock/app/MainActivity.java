@@ -271,13 +271,17 @@ public class MainActivity extends AppCompatActivity {
         // 年级调整（1~9）：仅家长模式可改
         btnGradeDown.setOnClickListener(v -> {
             if (!requireEditMode()) return;
-            pref.setGrade(Math.max(1, pref.getGrade() - 1));
+            int grade = Math.max(1, pref.getGrade() - 1);
+            pref.setGrade(grade);
+            normalizeScopeForGrade(grade);
             rebuildSubjectScope();
             updateStatus();
         });
         btnGradeUp.setOnClickListener(v -> {
             if (!requireEditMode()) return;
-            pref.setGrade(Math.min(9, pref.getGrade() + 1));
+            int grade = Math.min(9, pref.getGrade() + 1);
+            pref.setGrade(grade);
+            normalizeScopeForGrade(grade);
             rebuildSubjectScope();
             updateStatus();
         });
@@ -1726,9 +1730,18 @@ public class MainActivity extends AppCompatActivity {
 
     // ==================== 出题范围（学科多选 + 每学科版本） ====================
 
+    /** 年级切换：清理不在新年级的学科/版本，空选择默认全选。 */
+    private void normalizeScopeForGrade(int grade) {
+        List<String> all = bank.gradeSubjects(grade);
+        Map<String, List<String>> validEditions = new HashMap<>();
+        for (String subject : all) {
+            validEditions.put(subject, bank.editionsForSubject(grade, subject));
+        }
+        pref.normalizeScopeForGrade(all, validEditions);
+    }
+
     /** 按当前年级重建学科范围：每行 = 学科开关（✓/○） + 版本选择。 */
-    private void rebuildSubjectScope() {
-        if (layoutSubjectScope == null) return;
+    private void rebuildSubjectScope() {        if (layoutSubjectScope == null) return;
         layoutSubjectScope.removeAllViews();
         final List<String> all = bank.gradeSubjects(pref.getGrade());
         for (final String subject : all) {
@@ -1790,6 +1803,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void bindEditionButton(Button b, String subject) {
         String edition = pref.getEditionForSubject(subject);
+        if (!edition.isEmpty() && !bank.editionsForSubject(pref.getGrade(), subject).contains(edition)) {
+            edition = "";
+        }
         b.setText("版本：" + (edition.isEmpty() ? "任意" : edition));
     }
 

@@ -298,6 +298,16 @@ public class WebRemoteServer {
         }
     }
 
+    /** 年级切换后清空不在新年级列表中的学科/版本。 */
+    private void normalizeScopeForGrade(int grade) {
+        List<String> all = bank.gradeSubjects(grade);
+        Map<String, List<String>> validEditions = new HashMap<>();
+        for (String subject : all) {
+            validEditions.put(subject, bank.editionsForSubject(grade, subject));
+        }
+        pref.normalizeScopeForGrade(all, validEditions);
+    }
+
     private void applySettings(Map<String, String> p) {
         int grade = clamp(parseInt(value(p, "grade"), pref.getGrade()), 1, 9);
         int interval = clamp(parseInt(value(p, "interval"), pref.getIntervalMinutes()), 1, 120);
@@ -315,6 +325,7 @@ public class WebRemoteServer {
         pref.setDailyLimitEnabled(dailyOn && dailyTotal > 0);
 
         pref.setGrade(grade);
+        normalizeScopeForGrade(grade);
         pref.setIntervalMinutes(interval);
         pref.setUnlockCount(unlock);
         pref.setWrongAdvanceMode(manual ? PrefManager.WRONG_ADVANCE_MANUAL : PrefManager.WRONG_ADVANCE_DELAY);
@@ -482,11 +493,15 @@ public class WebRemoteServer {
             String subject = subjects.get(i);
             boolean on = selected.contains(subject);
             String edition = pref.getEditionForSubject(subject);
+            List<String> editionList = bank.editionsForSubject(grade, subject);
+            if (!edition.isEmpty() && !editionList.contains(edition)) {
+                edition = "";
+            }
             sb.append("<div class=subject><label><input type=checkbox name=sub").append(i)
                     .append(" value=1").append(on ? " checked" : "").append("> ")
                     .append(esc(subject)).append("</label>");
             sb.append("<select name=ed").append(i).append("><option value=\"\">任意版本</option>");
-            for (String ed : bank.editionsForSubject(grade, subject)) {
+            for (String ed : editionList) {
                 sb.append("<option value=\"").append(esc(ed)).append("\"")
                         .append(ed.equals(edition) ? " selected" : "").append(">")
                         .append(esc(ed)).append("</option>");

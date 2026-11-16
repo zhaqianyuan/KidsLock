@@ -1562,16 +1562,33 @@ class H(BaseHTTPRequestHandler):
             return self._send_binary(200, blob, "application/json; charset=utf-8", "questions.json")
 
         if p == "/api/next":
-            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            q = parse_qs(u.query)
+            def _first(name, default=""):
+                vals = q.get(name)
+                return vals[0] if vals else default
             try:
-                child, count = q.get("child_id", ""), max(1, int(q.get("count", 3)))
-                grade, edition = int(q.get("grade", 0)), q.get("edition", "")
+                child = _first("child_id", "")
+                count = max(1, int(_first("count", "3")))
+                grade = int(_first("grade", "0"))
+                edition = _first("edition", "")
             except ValueError:
                 return self._send_json(400, {"error": "bad params"})
+            subjects = set()
+            for key in ("subjects", "subject"):
+                for raw in q.get(key, []):
+                    for s in raw.split(","):
+                        s = s.strip()
+                        if s: subjects.add(s)
             with BANK_LOCK:
                 snapshot = list(QUESTIONS)
-            pool = [x for x in snapshot if x.get("grade") == grade
-                    and (not edition or x.get("edition", edition) == edition)] or snapshot
+            # 严格按 年级 + 学科 + 版本 过滤；空结果不再回退整个题库
+            pool = [x for x in snapshot if x.get("grade") == grade]
+            if subjects:
+                pool = [x for x in pool if x.get("subject") in subjects]
+            if edition:
+                pool = [x for x in pool if x.get("edition", edition) == edition]
+            if not pool:
+                return self._send_json(200, {"questions": []})
             m = mastery.get(child, {})
             pool = sorted(pool, key=lambda x: (m.get(x.get("knowledge", ""), 0.5), random.random()))
             # 选择题选项乱序（判断题保持原样）
