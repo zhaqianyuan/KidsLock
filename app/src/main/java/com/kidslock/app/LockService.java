@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.Handler;
@@ -60,6 +62,9 @@ public class LockService extends Service {
     private int tickCount;
     /** 上次统计每日自由观看时长的时间点。 */
     private long lastWatchTickAt;
+    /** 当前默认桌面包名缓存，用于排除桌面停留时间。 */
+    private String homePackage = "";
+    private long homePackageCheckedAt;
     /** 锁屏界面重试：开机/到点时若系统拦截后台启动，持续重试一段时间。 */
     private int lockUiAttempts;
     private static final int MAX_LOCK_UI_ATTEMPTS = 24;
@@ -217,9 +222,9 @@ public class LockService extends Service {
                     triggerLock();
                     return;
                 }
-                // 每日自由观看总时长统计（主动答题暂停期间不计）
+                // 每日自由观看总时长统计（桌面/设置页/待机/主动答题暂停均不计）
                 long now = System.currentTimeMillis();
-                if (pref.isChildMode() && !pref.isTimerPaused()) {
+                if (shouldCountDailyWatch()) {
                     long deltaSec = (now - lastWatchTickAt) / 1000;
                     if (deltaSec > 0) {
                         pref.addDailyWatchSeconds(deltaSec);
@@ -249,6 +254,49 @@ public class LockService extends Service {
             }
         };
         handler.post(tickRunnable);
+    }
+
+    /** 是否应把当前这一秒计入每日自由观看时长。 */
+    private boolean shouldCountDailyWatch() {
+        if (!pref.isChildMode() || pref.isTimerPaused()) return false;
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null && !pm.isInteractive()) return false; // 待机/息屏不计
+        } catch (Exception ignore) {
+        }
+        if (isSettingsForeground()) return false;
+        if (isForegroundHome()) return false;
+        return true;
+    }
+
+    private boolean isSettingsForeground() {
+        if (!pref.isSettingsVisible()) return false;
+        String fg = pref.getForegroundPackage();
+        if (fg == null || fg.isEmpty()) return true; // 无无障碍时信任 Activity 生命周期标志
+        if (!getPackageName().equals(fg)) return false;
+        String cls = pref.getForegroundClass();
+        return cls == null || cls.isEmpty() || cls.endsWith("MainActivity");
+    }
+
+    /** 前台是否为当前系统默认桌面（桌面模式开启时可能是本应用）。 */
+    private boolean isForegroundHome() {
+        String fg = pref.getForegroundPackage();
+        if (fg == null || fg.isEmpty()) return false;
+        long now = System.currentTimeMillis();
+        if (homePackage.isEmpty() || now - homePackageCheckedAt > 10000) {
+            homePackageCheckedAt = now;
+            homePackage = "";
+            try {
+                Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+                ResolveInfo ri = getPackageManager().resolveActivity(
+                        home, PackageManager.MATCH_DEFAULT_ONLY);
+                if (ri != null && ri.activityInfo != null) {
+                    homePackage = ri.activityInfo.packageName;
+                }
+            } catch (Exception ignore) {
+            }
+        }
+        return !homePackage.isEmpty() && homePackage.equals(fg);
     }
 
     private void triggerLock() {

@@ -86,10 +86,20 @@ public class PrefManager {
     private static final String KEY_DAILY_LIMIT_ENABLED = "daily_limit_enabled";
     private static final String KEY_DAILY_LIMIT_MINUTES = "daily_limit_minutes";
     private static final String KEY_DAILY_DATE = "daily_date";
+    /** 用于每日限制判断的已用秒数；家长解锁会清零。 */
     private static final String KEY_DAILY_WATCH_SECONDS = "daily_watch_seconds";
+    /** 今日实际自由观看总秒数；只在次日清零，家长解锁不清零。 */
+    private static final String KEY_DAILY_TOTAL_SECONDS = "daily_total_seconds";
+    private static final String KEY_DAILY_LOCK_ROUNDS = "daily_lock_rounds";
+    private static final String KEY_DAILY_PRACTICE_ROUNDS = "daily_practice_rounds";
     private static final String KEY_DAILY_ANSWERED = "daily_answered";
     private static final String KEY_DAILY_CORRECT = "daily_correct";
     private static final String KEY_DAILY_WRONG = "daily_wrong";
+    /** 当前前台应用（无障碍服务写入），用于排除桌面时间。 */
+    private static final String KEY_FOREGROUND_PACKAGE = "foreground_package";
+    private static final String KEY_FOREGROUND_CLASS = "foreground_class";
+    /** 设置页是否在前台，用于排除设置页时间。 */
+    private static final String KEY_SETTINGS_VISIBLE = "settings_visible";
     /** 上次执行「开机自动锁屏」的 boot count，避免无障碍服务重绑时重复锁屏。 */
     private static final String KEY_LAST_AUTOSTART_BOOT = "last_autostart_boot_count";
     /** Web 远程管理：默认关闭，默认端口 8080。 */
@@ -354,17 +364,28 @@ public class PrefManager {
 
     // --- 每日自由观看限制与统计 ---
 
-    /** 日期变化时清零当天观看时长与答题统计。 */
+    /** 日期变化时清零当天观看时长、轮数与答题统计。 */
     private void ensureDailyReset() {
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         if (!today.equals(prefs.getString(KEY_DAILY_DATE, ""))) {
             prefs.edit()
                     .putString(KEY_DAILY_DATE, today)
                     .putLong(KEY_DAILY_WATCH_SECONDS, 0)
+                    .putLong(KEY_DAILY_TOTAL_SECONDS, 0)
+                    .putInt(KEY_DAILY_LOCK_ROUNDS, 0)
+                    .putInt(KEY_DAILY_PRACTICE_ROUNDS, 0)
                     .putInt(KEY_DAILY_ANSWERED, 0)
                     .putInt(KEY_DAILY_CORRECT, 0)
                     .putInt(KEY_DAILY_WRONG, 0)
                     .apply();
+        }
+    }
+
+    /** 老数据没有 daily_total_seconds 时，用已用时长初始化，避免升级后总时长丢失。 */
+    private void ensureDailyTotalInitialized() {
+        if (!prefs.contains(KEY_DAILY_TOTAL_SECONDS)) {
+            prefs.edit().putLong(KEY_DAILY_TOTAL_SECONDS,
+                    Math.max(0L, prefs.getLong(KEY_DAILY_WATCH_SECONDS, 0L))).apply();
         }
     }
 
@@ -382,8 +403,8 @@ public class PrefManager {
         }
         SharedPreferences.Editor editor = prefs.edit()
                 .putBoolean(KEY_DAILY_LIMIT_ENABLED, enabled);
-        if (enabled && getDailyLimitMinutes() * 60L < getDailyWatchSeconds()) {
-            // 启用时新限制小于今日已看时间：重新计算当天已看时间
+        if (enabled && getDailyLimitMinutes() * 60L < getDailyUsedSeconds()) {
+            // 启用时新限制小于今日已用时间：重新计算限制用量
             editor.putLong(KEY_DAILY_WATCH_SECONDS, 0);
         }
         editor.apply();
@@ -400,25 +421,48 @@ public class PrefManager {
         SharedPreferences.Editor editor = prefs.edit().putInt(KEY_DAILY_LIMIT_MINUTES, value);
         if (value == 0) {
             editor.putBoolean(KEY_DAILY_LIMIT_ENABLED, false);
-        } else if (value * 60L < getDailyWatchSeconds()) {
-            // 新限制小于今日已看时间：重新计算当天已看时间
+        } else if (value * 60L < getDailyUsedSeconds()) {
+            // 新限制小于今日已用时间：重新计算限制用量（总时长不回退）
             editor.putLong(KEY_DAILY_WATCH_SECONDS, 0);
         }
         editor.apply();
     }
 
-    public long getDailyWatchSeconds() {
+    /** 限制已用秒数（家长解锁会清零）。 */
+    public long getDailyUsedSeconds() {
         ensureDailyReset();
         return Math.max(0L, prefs.getLong(KEY_DAILY_WATCH_SECONDS, 0L));
+    }
+
+    /** 今日实际观看总秒数（只在次日清零）。 */
+    public long getDailyTotalSeconds() {
+        ensureDailyReset();
+        ensureDailyTotalInitialized();
+        return Math.max(0L, prefs.getLong(KEY_DAILY_TOTAL_SECONDS, 0L));
+    }
+
+    /** 今日可观看剩余秒数（限制未启用时为 0）。 */
+    public long getDailyRemainingSeconds() {
+        if (!isDailyLimitEnabled()) return 0L;
+        return Math.max(0L, getDailyLimitMinutes() * 60L - getDailyUsedSeconds());
+    }
+
+    /** 兼容旧调用：返回限制已用秒数。 */
+    public long getDailyWatchSeconds() {
+        return getDailyUsedSeconds();
     }
 
     public void addDailyWatchSeconds(long seconds) {
         if (seconds <= 0) return;
         ensureDailyReset();
-        prefs.edit().putLong(KEY_DAILY_WATCH_SECONDS,
-                getDailyWatchSeconds() + seconds).apply();
+        ensureDailyTotalInitialized();
+        prefs.edit()
+                .putLong(KEY_DAILY_WATCH_SECONDS, getDailyUsedSeconds() + seconds)
+                .putLong(KEY_DAILY_TOTAL_SECONDS, getDailyTotalSeconds() + seconds)
+                .apply();
     }
 
+    /** 家长解锁：只清零限制用量，保留今日已观看总时长。 */
     public void resetDailyWatch() {
         ensureDailyReset();
         prefs.edit().putLong(KEY_DAILY_WATCH_SECONDS, 0L).apply();
@@ -427,7 +471,27 @@ public class PrefManager {
     /** 今日是否已达自由观看上限。 */
     public boolean isDailyLimitReached() {
         return isDailyLimitEnabled()
-                && getDailyWatchSeconds() >= getDailyLimitMinutes() * 60L;
+                && getDailyUsedSeconds() >= getDailyLimitMinutes() * 60L;
+    }
+
+    /** 答题轮数：active/practice 分开统计；答错重开也算一轮（方案 A）。 */
+    public void recordRound(boolean practice) {
+        ensureDailyReset();
+        if (practice) {
+            prefs.edit().putInt(KEY_DAILY_PRACTICE_ROUNDS, getDailyPracticeRounds() + 1).apply();
+        } else {
+            prefs.edit().putInt(KEY_DAILY_LOCK_ROUNDS, getDailyLockRounds() + 1).apply();
+        }
+    }
+
+    public int getDailyLockRounds() {
+        ensureDailyReset();
+        return prefs.getInt(KEY_DAILY_LOCK_ROUNDS, 0);
+    }
+
+    public int getDailyPracticeRounds() {
+        ensureDailyReset();
+        return prefs.getInt(KEY_DAILY_PRACTICE_ROUNDS, 0);
     }
 
     public void recordAnswer(boolean correct) {
@@ -455,6 +519,37 @@ public class PrefManager {
     public int getDailyWrongCount() {
         ensureDailyReset();
         return prefs.getInt(KEY_DAILY_WRONG, 0);
+    }
+
+    // --- 前台应用 / 设置页可见状态（用于每日时长排除） ---
+
+    public void setForegroundApp(String packageName, String className) {
+        String pkg = packageName == null ? "" : packageName;
+        String cls = className == null ? "" : className;
+        if (pkg.equals(prefs.getString(KEY_FOREGROUND_PACKAGE, ""))
+                && cls.equals(prefs.getString(KEY_FOREGROUND_CLASS, ""))) {
+            return;
+        }
+        prefs.edit()
+                .putString(KEY_FOREGROUND_PACKAGE, pkg)
+                .putString(KEY_FOREGROUND_CLASS, cls)
+                .apply();
+    }
+
+    public String getForegroundPackage() {
+        return prefs.getString(KEY_FOREGROUND_PACKAGE, "");
+    }
+
+    public String getForegroundClass() {
+        return prefs.getString(KEY_FOREGROUND_CLASS, "");
+    }
+
+    public void setSettingsVisible(boolean visible) {
+        prefs.edit().putBoolean(KEY_SETTINGS_VISIBLE, visible).apply();
+    }
+
+    public boolean isSettingsVisible() {
+        return prefs.getBoolean(KEY_SETTINGS_VISIBLE, false);
     }
 
     public int getLastAutostartBootCount() {

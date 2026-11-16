@@ -121,6 +121,13 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (event == null) return;
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         if (pref == null) pref = new PrefManager(this);
+
+        // 记录前台应用，供 LockService 排除桌面/设置页时间
+        CharSequence fgPkg = event.getPackageName();
+        CharSequence fgCls = event.getClassName();
+        pref.setForegroundApp(fgPkg == null ? null : fgPkg.toString(),
+                fgCls == null ? null : fgCls.toString());
+
         if (!pref.isLocked()) return;
 
         CharSequence pkg = event.getPackageName();
