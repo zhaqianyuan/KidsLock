@@ -1570,7 +1570,7 @@ class H(BaseHTTPRequestHandler):
                 child = _first("child_id", "")
                 count = max(1, int(_first("count", "3")))
                 grade = int(_first("grade", "0"))
-                edition = _first("edition", "")
+                edition_raw = _first("edition", "")
             except ValueError:
                 return self._send_json(400, {"error": "bad params"})
             subjects = []
@@ -1587,9 +1587,26 @@ class H(BaseHTTPRequestHandler):
             # 严格按 年级 + 学科 + 版本 过滤；空结果不再回退整个题库
             pool = [x for x in snapshot if x.get("grade") == grade]
             if subjects:
-                pool = [x for x in pool if x.get("subject") in subjects]
-            if edition:
-                pool = [x for x in pool if x.get("edition", edition) == edition]
+                subject_set = set(subjects)
+                pool = [x for x in pool if x.get("subject") in subject_set]
+                # subjects 存在时，edition 支持逗号分隔、与 subjects 顺序对应；
+                # 1 个版本应用到所有学科；不足的学科按任意版本；多余项忽略。
+                editions = [e.strip() for e in edition_raw.split(",")] if edition_raw else []
+                if editions:
+                    subject_index = {s: i for i, s in enumerate(subjects)}
+
+                    def _edition_for(subject):
+                        if len(editions) == 1:
+                            return editions[0]
+                        i = subject_index.get(subject, -1)
+                        return editions[i] if 0 <= i < len(editions) else ""
+
+                    pool = [x for x in pool
+                            if _edition_for(x.get("subject", ""))
+                            in ("", x.get("edition", ""))]
+            elif edition_raw:
+                # 旧客户端未传 subjects：保持单个 edition 的精确过滤
+                pool = [x for x in pool if x.get("edition", edition_raw) == edition_raw]
             if not pool:
                 return self._send_json(200, {"questions": []})
             m = mastery.get(child, {})

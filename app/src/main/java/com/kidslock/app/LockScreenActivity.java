@@ -222,7 +222,7 @@ public class LockScreenActivity extends AppCompatActivity {
                     pref.getSelectedSubjects(bank.gradeSubjects(grade)));
             final Map<String, String> editions = currentEditionScope(grade, subjects);
             // 服务端只支持单一 edition：各学科版本一致时下发，否则拉"任意版本"再由客户端筛
-            final String editionParam = commonEdition(editions);
+            final String editionParam = editionParameter(subjects, editions);
             final int fetchCount = Math.max(requiredCount, requiredCount * 4);
             tvStem.setText("正在加载题目…");
             tvProgress.setText("");
@@ -310,15 +310,29 @@ public class LockScreenActivity extends AppCompatActivity {
         return out;
     }
 
-    /** 各学科版本一致时返回该版本；否则返回 ""（任意版本，交给客户端筛选）。 */
-    private static String commonEdition(Map<String, String> editions) {
-        String common = null;
-        for (String ed : editions.values()) {
-            if (ed == null || ed.isEmpty()) return "";
-            if (common == null) common = ed;
-            else if (!common.equals(ed)) return "";
+    /** subjects 与 edition 按顺序对应；全部版本相同则只传一个，否则传逗号列表（空项保留）。 */
+    private static String editionParameter(List<String> subjects, Map<String, String> editions) {
+        if (subjects == null || subjects.isEmpty() || editions == null) return "";
+        boolean hasEmpty = false;
+        boolean allSame = true;
+        String first = null;
+        StringBuilder aligned = new StringBuilder();
+        for (int i = 0; i < subjects.size(); i++) {
+            String edition = editions.get(subjects.get(i));
+            if (edition == null) edition = "";
+            if (i > 0) aligned.append(',');
+            aligned.append(edition);
+            if (edition.isEmpty()) {
+                hasEmpty = true;
+            } else if (first == null) {
+                first = edition;
+            } else if (!first.equals(edition)) {
+                allSame = false;
+            }
         }
-        return common == null ? "" : common;
+        if (first == null) return "";
+        if (!hasEmpty && allSame) return first;
+        return aligned.toString();
     }
 
     /** 内置题库（离线）出题。 */
