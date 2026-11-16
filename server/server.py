@@ -1573,12 +1573,15 @@ class H(BaseHTTPRequestHandler):
                 edition = _first("edition", "")
             except ValueError:
                 return self._send_json(400, {"error": "bad params"})
-            subjects = set()
+            subjects = []
+            seen_subjects = set()
             for key in ("subjects", "subject"):
                 for raw in q.get(key, []):
                     for s in raw.split(","):
                         s = s.strip()
-                        if s: subjects.add(s)
+                        if s and s not in seen_subjects:
+                            seen_subjects.add(s)
+                            subjects.append(s)
             with BANK_LOCK:
                 snapshot = list(QUESTIONS)
             # 严格按 年级 + 学科 + 版本 过滤；空结果不再回退整个题库
@@ -1590,9 +1593,37 @@ class H(BaseHTTPRequestHandler):
             if not pool:
                 return self._send_json(200, {"questions": []})
             m = mastery.get(child, {})
-            pool = sorted(pool, key=lambda x: (m.get(x.get("knowledge", ""), 0.5), random.random()))
+
+            def _sort_pool(items):
+                return sorted(items, key=lambda x: (
+                    m.get(x.get("knowledge", ""), 0.5), random.random()))
+
+            if subjects:
+                # 按学科配额：每个学科先取 1 题，再用剩余名额按弱项优先补足
+                by_subject = {}
+                for x in pool:
+                    by_subject.setdefault(x.get("subject", ""), []).append(x)
+                picked = []
+                picked_ids = set()
+                for subject in subjects:
+                    if len(picked) >= count:
+                        break
+                    candidates = [x for x in by_subject.get(subject, [])
+                                  if id(x) not in picked_ids]
+                    if not candidates:
+                        continue
+                    chosen = _sort_pool(candidates)[0]
+                    picked.append(chosen)
+                    picked_ids.add(id(chosen))
+                if len(picked) < count:
+                    rest = [x for x in _sort_pool(pool) if id(x) not in picked_ids]
+                    picked.extend(rest[:count - len(picked)])
+            else:
+                # 旧客户端未传 subjects：保持原来的弱项优先取题
+                picked = _sort_pool(pool)[:count]
+
             # 选择题选项乱序（判断题保持原样）
-            result = [_shuffle_options_for_output(x) for x in pool[:count]]
+            result = [_shuffle_options_for_output(x) for x in picked]
             return self._send_json(200, {"questions": result})
         return self._send_json(404, {"error": "not found"})
 
