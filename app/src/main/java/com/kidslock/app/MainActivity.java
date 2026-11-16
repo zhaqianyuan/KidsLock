@@ -1795,7 +1795,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** 版本选择弹窗：任意版本 + 该学科题库中出现过的版本。 */
     private void showEditionDialog(String subject, Button btnEdition) {
-        List<String> editions = bank.editionsForSubject(subject);
+        List<String> editions = bank.editionsForSubject(pref.getGrade(), subject);
         final String[] items = new String[editions.size() + 1];
         items[0] = "任意版本";
         for (int i = 0; i < editions.size(); i++) items[i + 1] = editions.get(i);

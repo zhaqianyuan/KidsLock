@@ -484,7 +484,7 @@ public class WebRemoteServer {
                     .append(" value=1").append(on ? " checked" : "").append("> ")
                     .append(esc(subject)).append("</label>");
             sb.append("<select name=ed").append(i).append("><option value=\"\">任意版本</option>");
-            for (String ed : bank.editionsForSubject(subject)) {
+            for (String ed : bank.editionsForSubject(grade, subject)) {
                 sb.append("<option value=\"").append(esc(ed)).append("\"")
                         .append(ed.equals(edition) ? " selected" : "").append(">")
                         .append(esc(ed)).append("</option>");
