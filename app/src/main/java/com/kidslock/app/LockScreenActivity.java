@@ -179,7 +179,11 @@ public class LockScreenActivity extends AppCompatActivity {
             if (pref.isDailyLimitReached()) {
                 int total = pref.getDailyLimitMinutes();
                 tvLockTitle.setText("屏幕已锁定（今日观看已经超"
-                        + (total / 60) + "小时" + (total % 60) + "分）");
+                        + (total / 60) + "小时" + (total % 60) + "分，需家长解锁）");
+            } else if (pref.isDailyLimitEnabled()) {
+                long remainMinutes = (pref.getDailyRemainingSeconds() + 59) / 60;
+                tvLockTitle.setText("屏幕已锁定（今日可观看剩余"
+                        + (remainMinutes / 60) + "小时" + (remainMinutes % 60) + "分）");
             } else {
                 tvLockTitle.setText(R.string.screen_locked);
             }
@@ -323,6 +327,7 @@ public class LockScreenActivity extends AppCompatActivity {
             }
         } else {
             pref.recordAnswer(current.knowledge, false);
+            pref.recordRound(practiceMode);
             optionButtons[index].setBackgroundResource(R.drawable.btn_option_wrong);
             for (int i = 0; i < currentOptions.size() && i < optionButtons.length; i++) {
                 if (currentOptions.get(i).equals(current.answer)) {
@@ -407,6 +412,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 本轮全对：锁屏模式走解锁；主动答题模式直接退出。 */
     private void onRoundComplete() {
+        pref.recordRound(practiceMode);
         if (practiceMode) {
             exitPractice();
             return;
@@ -440,8 +446,10 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 家长 PIN 解锁：临时放行（保持孩子模式，进入自由窗口，到点再锁）。 */
     private void unlockParent() {
-        // 家长解锁：重新计算当天已自由观看时间
-        pref.resetDailyWatch();
+        // 只有每日上限循环答题状态才清零当天限制用量；普通间隔锁屏解锁不清零
+        if (pref.isDailyLimitReached()) {
+            pref.resetDailyWatch();
+        }
         unlockChild();
     }
 

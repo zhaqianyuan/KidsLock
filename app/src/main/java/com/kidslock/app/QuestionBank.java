@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,9 +37,51 @@ public class QuestionBank {
     private static final int CONNECT_TIMEOUT_MS = 4000;
     private static final int READ_TIMEOUT_MS = 6000;
 
-    private static final List<String> PRIMARY_SUBJECTS = Arrays.asList("语文", "数学", "英语");
+    private static final List<String> PRIMARY_SUBJECTS =
+            Arrays.asList("语文", "数学", "英语", "地理", "生物", "道德与法治");
     private static final List<String> JUNIOR_SUBJECTS =
-            Arrays.asList("语文", "数学", "英语", "物理", "历史", "道德与法治");
+            Arrays.asList("语文", "数学", "英语", "历史", "地理", "生物", "物理", "化学", "道德与法治");
+
+    /** 1–6 年级：学科 → 可选教材版本。 */
+    private static final Map<String, List<String>> PRIMARY_EDITIONS = new LinkedHashMap<>();
+    /** 7–9 年级（初一–初三）：学科 → 可选教材版本。 */
+    private static final Map<String, List<String>> JUNIOR_EDITIONS = new LinkedHashMap<>();
+
+    static {
+        PRIMARY_EDITIONS.put("语文", Arrays.asList("人教版"));
+        PRIMARY_EDITIONS.put("数学", Arrays.asList(
+                "人教版", "苏教版", "沪教版", "北师大版", "冀教版",
+                "青岛版", "西南大学版", "北京版", "鲁教版"));
+        PRIMARY_EDITIONS.put("英语", Arrays.asList(
+                "人教版", "译林版", "沪教版", "外研版", "教科版", "北师大版",
+                "冀教版", "北京版", "鲁科版", "湘教版", "粤教版", "川教版",
+                "重大版", "湘少版", "接力版", "闽教版", "科普版",
+                "辽师大版", "陕旅版", "清华版"));
+        PRIMARY_EDITIONS.put("地理", Arrays.asList("鲁教版", "中图版"));
+        PRIMARY_EDITIONS.put("生物", Arrays.asList("鲁科版"));
+        PRIMARY_EDITIONS.put("道德与法治", Arrays.asList("人教版"));
+
+        JUNIOR_EDITIONS.put("语文", Arrays.asList("人教版"));
+        JUNIOR_EDITIONS.put("数学", Arrays.asList(
+                "人教版", "苏科版", "沪教版", "北师大版", "鲁教版", "冀教版",
+                "浙教版", "沪科版", "青岛版", "北京版", "湘教版", "华东师大版"));
+        JUNIOR_EDITIONS.put("英语", Arrays.asList(
+                "人教版", "译林版", "沪教版", "沪外教版", "外研版",
+                "教科版", "北师大版", "鲁教版", "冀教版", "仁爱版"));
+        JUNIOR_EDITIONS.put("历史", Arrays.asList("人教版"));
+        JUNIOR_EDITIONS.put("地理", Arrays.asList(
+                "人教版", "鲁教版", "中图版", "湘教版", "粤教版",
+                "商务版", "晋教版", "仁爱版"));
+        JUNIOR_EDITIONS.put("生物", Arrays.asList(
+                "人教版", "苏教版", "苏科版", "沪教版", "北师大版",
+                "北京版", "鲁科版", "冀少版", "济南版"));
+        JUNIOR_EDITIONS.put("物理", Arrays.asList(
+                "人教版", "苏科版", "沪科版", "教科版", "鲁科版", "北师大版"));
+        JUNIOR_EDITIONS.put("化学", Arrays.asList(
+                "人教版", "沪科版", "沪教版", "鲁教版", "科粤版",
+                "北京版", "仁爱版"));
+        JUNIOR_EDITIONS.put("道德与法治", Arrays.asList("人教版"));
+    }
 
     public static class Question {
         public String id;
@@ -220,15 +263,20 @@ public class QuestionBank {
         return out;
     }
 
-    /** 某学科题库里出现过的版本（去重、保持出现顺序）。 */
+    /** 某年级某学科的可选教材版本（按年级固定列表，不依赖题库内容）。 */
+    public List<String> editionsForSubject(int grade, String subject) {
+        Map<String, List<String>> map = grade <= 6 ? PRIMARY_EDITIONS : JUNIOR_EDITIONS;
+        List<String> list = map.get(subject);
+        return list == null ? new ArrayList<String>() : new ArrayList<>(list);
+    }
+
+    /** 兼容旧调用：返回该学科在 1–9 年级出现过的版本并集。 */
     public List<String> editionsForSubject(String subject) {
         LinkedHashSet<String> set = new LinkedHashSet<>();
-        for (Question q : all) {
-            if (subject != null && subject.equals(q.subject)
-                    && q.edition != null && !q.edition.isEmpty()) {
-                set.add(q.edition);
-            }
-        }
+        List<String> primary = PRIMARY_EDITIONS.get(subject);
+        if (primary != null) set.addAll(primary);
+        List<String> junior = JUNIOR_EDITIONS.get(subject);
+        if (junior != null) set.addAll(junior);
         return new ArrayList<>(set);
     }
 
@@ -249,6 +297,10 @@ public class QuestionBank {
     public List<Question> getRound(int grade, List<String> subjects, Map<String, String> editions,
                                    int count, String masteryJson) {
         List<Question> pool = filter(grade, subjects, editions);
+        if (pool.isEmpty()) {
+            // 题库尚未覆盖所选学科/版本时，回退到该年级全部题目，避免锁屏无题可出
+            pool = filter(grade, null, null);
+        }
         if (pool.isEmpty()) return new ArrayList<>();
         JSONObject mastery = new JSONObject();
         try {

@@ -279,10 +279,12 @@ public class WebRemoteServer {
 
     /** 远程家长解锁：与锁屏页家长 PIN 解锁一致，进入自由观看并关闭锁屏页。 */
     private void remoteUnlock() {
+        if (pref.isDailyLimitReached()) {
+            pref.resetDailyWatch();
+        }
         pref.setLocked(false);
         pref.setHomeAliasEnabled(context, false);
         pref.resetPinFailures();
-        pref.resetDailyWatch();
         pref.startTimer(pref.getIntervalMinutes());
         try {
             LockService.requestFreeWindow(context);
@@ -400,7 +402,13 @@ public class WebRemoteServer {
             if (pref.isDailyLimitReached()) {
                 int total = pref.getDailyLimitMinutes();
                 sb.append("<div>当前状态：已锁屏（今日观看已经超")
-                        .append(total / 60).append("小时").append(total % 60).append("分）</div>");
+                        .append(total / 60).append("小时").append(total % 60)
+                        .append("分，需家长解锁）</div>");
+            } else if (pref.isDailyLimitEnabled()) {
+                long remainMinutes = (pref.getDailyRemainingSeconds() + 59) / 60;
+                sb.append("<div>当前状态：已锁屏（今日可观看剩余")
+                        .append(remainMinutes / 60).append("小时")
+                        .append(remainMinutes % 60).append("分）</div>");
             } else {
                 sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
             }
@@ -426,8 +434,16 @@ public class WebRemoteServer {
         sb.append("<div>答题：共 ").append(pref.getDailyAnswered())
                 .append(" 题 · 对 ").append(pref.getDailyCorrectCount())
                 .append(" · 错 ").append(pref.getDailyWrongCount()).append("</div>");
-        sb.append("<div>孩子模式自由观看：")
-                .append(esc(formatDuration(pref.getDailyWatchSeconds()))).append("</div>");
+        sb.append("<div>答题次数：锁屏 ").append(pref.getDailyLockRounds())
+                .append(" 轮 · 主动 ").append(pref.getDailyPracticeRounds()).append(" 轮</div>");
+        if (pref.isDailyLimitEnabled()) {
+            sb.append("<div>今日可观看剩余：")
+                    .append(esc(formatRemaining(pref.getDailyRemainingSeconds()))).append("</div>");
+        } else {
+            sb.append("<div>今日可观看剩余：未启用</div>");
+        }
+        sb.append("<div>今日已观看总时长：")
+                .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</div>");
         sb.append("</div>");
 
         // 自启动与后台（诊断）：上次锁屏信息
@@ -470,7 +486,7 @@ public class WebRemoteServer {
                     .append(" value=1").append(on ? " checked" : "").append("> ")
                     .append(esc(subject)).append("</label>");
             sb.append("<select name=ed").append(i).append("><option value=\"\">任意版本</option>");
-            for (String ed : bank.editionsForSubject(subject)) {
+            for (String ed : bank.editionsForSubject(grade, subject)) {
                 sb.append("<option value=\"").append(esc(ed)).append("\"")
                         .append(ed.equals(edition) ? " selected" : "").append(">")
                         .append(esc(ed)).append("</option>");
@@ -492,10 +508,15 @@ public class WebRemoteServer {
                 .append(pref.getDailyLimitMinutes() / 60).append("></label>");
         sb.append("<label>分钟（0-59）<input type=number name=daily_min min=0 max=59 value=")
                 .append(pref.getDailyLimitMinutes() % 60).append("></label></div>");
-        sb.append("<p class=hint>今日已自由观看：")
-                .append(esc(formatDuration(pref.getDailyWatchSeconds())))
-                .append(pref.isDailyLimitReached() ? "（已达上限）" : "")
-                .append("</p>");
+        sb.append("<p class=hint>");
+        if (pref.isDailyLimitEnabled()) {
+            sb.append("今日可观看剩余：").append(esc(formatRemaining(pref.getDailyRemainingSeconds())))
+                    .append(pref.isDailyLimitReached() ? "（已达上限）" : "");
+        } else {
+            sb.append("今日可观看剩余：未启用");
+        }
+        sb.append("<br>今日已观看总时长：")
+                .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</p>");
 
         sb.append("<h2>答错后跳转方式</h2><div class=row>");
         sb.append(radio("wrong", "delay", "延时自动跳转", pref.isWrongAdvanceDelay()));
@@ -542,6 +563,12 @@ public class WebRemoteServer {
     private static String formatDuration(long seconds) {
         long total = Math.max(0, seconds);
         return (total / 3600) + "小时" + ((total % 3600) / 60) + "分";
+    }
+
+    /** 剩余时长向上取整到分钟。 */
+    private static String formatRemaining(long seconds) {
+        long minutes = (Math.max(0, seconds) + 59) / 60;
+        return (minutes / 60) + "小时" + (minutes % 60) + "分";
     }
 
     private static String formatTime(long time) {        if (time <= 0) return "无";

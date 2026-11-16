@@ -136,6 +136,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        pref.setSettingsVisible(true);
         // 兜底：进程被系统/ROM 清理后，重新打开设置页也能把锁屏/计时服务拉起来；
         // 主动答题异常退出残留的暂停状态也在这里恢复，避免计时永久冻结。
         if (pref.isChildMode()) {
@@ -158,6 +159,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        pref.setSettingsVisible(false);
         handler.removeCallbacks(updateRunnable);
         // 离开设置页自动退出设置模式
         if (editMode) {
@@ -1390,13 +1392,12 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if (on) {
-            String watched = formatDuration(pref.getDailyWatchSeconds());
             if (pref.isDailyLimitReached()) {
                 tvDailyLimitStatus.setText("今日已达上限（" + hours + "小时" + minutes + "分），锁屏答题中");
                 tvDailyLimitStatus.setTextColor(getResources().getColor(R.color.wrong_red));
             } else {
-                tvDailyLimitStatus.setText("今日已自由观看 " + watched + " / 上限 "
-                        + hours + "小时" + minutes + "分");
+                tvDailyLimitStatus.setText("今日可观看剩余 " + formatRemainingDuration(pref.getDailyRemainingSeconds())
+                        + " / 上限 " + hours + "小时" + minutes + "分");
                 tvDailyLimitStatus.setTextColor(getResources().getColor(R.color.correct_green));
             }
         } else {
@@ -1405,11 +1406,15 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if (tvDailyStats != null) {
+            int lockRounds = pref.getDailyLockRounds();
+            int practiceRounds = pref.getDailyPracticeRounds();
             tvDailyStats.setText("今日答题：共 " + pref.getDailyAnswered() + " 题 · 对 "
-                    + pref.getDailyCorrectCount() + " · 错 " + pref.getDailyWrongCount());
+                    + pref.getDailyCorrectCount() + " · 错 " + pref.getDailyWrongCount()
+                    + "\n今日答题次数：锁屏 " + lockRounds + " 轮 · 主动 " + practiceRounds
+                    + " 轮（共 " + (lockRounds + practiceRounds) + " 轮）");
         }
         if (tvDailyWatch != null) {
-            tvDailyWatch.setText("今日孩子模式自由观看：" + formatDuration(pref.getDailyWatchSeconds()));
+            tvDailyWatch.setText("今日已观看总时长：" + formatDuration(pref.getDailyTotalSeconds()));
         }
     }
 
@@ -1418,6 +1423,12 @@ public class MainActivity extends AppCompatActivity {
         long hours = total / 3600;
         long minutes = (total % 3600) / 60;
         return hours + "小时" + minutes + "分";
+    }
+
+    /** 剩余时长向上取整到分钟，避免剩余 59 秒显示成 0 分。 */
+    private String formatRemainingDuration(long seconds) {
+        long minutes = (Math.max(0, seconds) + 59) / 60;
+        return (minutes / 60) + "小时" + (minutes % 60) + "分";
     }
 
     /** 调整出题间隔（1~120 分钟）；孩子模式计时中则按新间隔重新开始计时。 */
@@ -1784,7 +1795,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** 版本选择弹窗：任意版本 + 该学科题库中出现过的版本。 */
     private void showEditionDialog(String subject, Button btnEdition) {
-        List<String> editions = bank.editionsForSubject(subject);
+        List<String> editions = bank.editionsForSubject(pref.getGrade(), subject);
         final String[] items = new String[editions.size() + 1];
         items[0] = "任意版本";
         for (int i = 0; i < editions.size(); i++) items[i + 1] = editions.get(i);
