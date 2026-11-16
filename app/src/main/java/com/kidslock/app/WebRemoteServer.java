@@ -279,10 +279,12 @@ public class WebRemoteServer {
 
     /** 远程家长解锁：与锁屏页家长 PIN 解锁一致，进入自由观看并关闭锁屏页。 */
     private void remoteUnlock() {
+        if (pref.isDailyLimitReached()) {
+            pref.resetDailyWatch();
+        }
         pref.setLocked(false);
         pref.setHomeAliasEnabled(context, false);
         pref.resetPinFailures();
-        pref.resetDailyWatch();
         pref.startTimer(pref.getIntervalMinutes());
         try {
             LockService.requestFreeWindow(context);

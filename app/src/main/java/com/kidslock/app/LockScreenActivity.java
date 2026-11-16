@@ -446,8 +446,10 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 家长 PIN 解锁：临时放行（保持孩子模式，进入自由窗口，到点再锁）。 */
     private void unlockParent() {
-        // 家长解锁：重新计算当天已自由观看时间
-        pref.resetDailyWatch();
+        // 只有每日上限循环答题状态才清零当天限制用量；普通间隔锁屏解锁不清零
+        if (pref.isDailyLimitReached()) {
+            pref.resetDailyWatch();
+        }
         unlockChild();
     }
 
