@@ -181,6 +181,16 @@
             android:textSize="@dimen/text_body"
             android:layout_marginBottom="@dimen/spacing_small" />
 
+        <TextView
+            android:id="@+id/tvSubjectCoverageHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/warning_orange"
+            android:textSize="@dimen/text_body"
+            android:gravity="center"
+            android:visibility="gone"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
         <!-- 出题学科范围：每行 = 学科开关 + 版本选择（代码动态生成） -->
         <LinearLayout
             android:id="@+id/layoutSubjectScope"

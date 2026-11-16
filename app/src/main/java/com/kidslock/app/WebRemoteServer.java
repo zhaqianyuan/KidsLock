@@ -509,6 +509,12 @@ public class WebRemoteServer {
             sb.append("</select></div>");
         }
 
+        if (!subjects.isEmpty() && subjects.size() > pref.getUnlockCount()) {
+            sb.append("<p class=hint>已选 ").append(subjects.size())
+                    .append(" 科，每轮 ").append(pref.getUnlockCount())
+                    .append(" 题：单轮无法覆盖所有学科，在线取题会自动轮换；可调大解锁题数。</p>");
+        }
+
         sb.append("<h2>出题间隔与解锁题数</h2>");
         sb.append("<label>出题间隔（分钟，1~120）<input type=number name=interval min=1 max=120 value=")
                 .append(pref.getIntervalMinutes()).append("></label>");

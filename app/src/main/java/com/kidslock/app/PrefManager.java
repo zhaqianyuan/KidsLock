@@ -100,6 +100,8 @@ public class PrefManager {
     private static final String KEY_FOREGROUND_CLASS = "foreground_class";
     /** 设置页是否在前台，用于排除设置页时间。 */
     private static final String KEY_SETTINGS_VISIBLE = "settings_visible";
+    /** 学科配额轮换偏移：题数少于学科数时，每轮轮换学科顺序。 */
+    private static final String KEY_SUBJECT_ROTATION_OFFSET = "subject_rotation_offset";
     /** 上次执行「开机自动锁屏」的 boot count，避免无障碍服务重绑时重复锁屏。 */
     private static final String KEY_LAST_AUTOSTART_BOOT = "last_autostart_boot_count";
     /** Web 远程管理：默认关闭，默认端口 8080。 */
@@ -584,6 +586,14 @@ public class PrefManager {
 
     public boolean isSettingsVisible() {
         return prefs.getBoolean(KEY_SETTINGS_VISIBLE, false);
+    }
+
+    public int getSubjectRotationOffset() {
+        return Math.max(0, prefs.getInt(KEY_SUBJECT_ROTATION_OFFSET, 0));
+    }
+
+    public void setSubjectRotationOffset(int offset) {
+        prefs.edit().putInt(KEY_SUBJECT_ROTATION_OFFSET, Math.max(0, offset)).apply();
     }
 
     public int getLastAutostartBootCount() {

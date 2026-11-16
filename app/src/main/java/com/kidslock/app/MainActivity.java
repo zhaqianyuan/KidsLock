@@ -57,6 +57,7 @@ public class MainActivity extends AppCompatActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private TextView tvStatus, tvRemaining, tvMode, tvGrade, tvSubjects, tvInterval, tvUnlockCount;
+    private TextView tvSubjectCoverageHint;
     private TextView tvVersion;
     private TextView tvOnline;
     private LinearLayout layoutSubjectScope;
@@ -175,6 +176,7 @@ public class MainActivity extends AppCompatActivity {
         tvMode = findViewById(R.id.tvMode);
         tvGrade = findViewById(R.id.tvGrade);
         tvSubjects = findViewById(R.id.tvSubjects);
+        tvSubjectCoverageHint = findViewById(R.id.tvSubjectCoverageHint);
         layoutSubjectScope = findViewById(R.id.layoutSubjectScope);
         tvInterval = findViewById(R.id.tvInterval);
         tvUnlockCount = findViewById(R.id.tvUnlockCount);
@@ -1663,6 +1665,16 @@ public class MainActivity extends AppCompatActivity {
         List<String> subs = bank.gradeSubjects(grade);
         List<String> selected = pref.getSelectedSubjects(subs);
         tvSubjects.setText("出题学科：" + describeScope(selected));
+        if (tvSubjectCoverageHint != null) {
+            int unlock = pref.getUnlockCount();
+            if (!selected.isEmpty() && selected.size() > unlock) {
+                tvSubjectCoverageHint.setVisibility(View.VISIBLE);
+                tvSubjectCoverageHint.setText("注意：已选 " + selected.size() + " 科，但每轮 "
+                        + unlock + " 题，单轮无法覆盖所有学科；在线取题会自动轮换，也可调大解锁题数");
+            } else {
+                tvSubjectCoverageHint.setVisibility(View.GONE);
+            }
+        }
         setScopeEnabled(editable);
 
         // 间隔 / 题数

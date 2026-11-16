@@ -218,7 +218,8 @@ public class LockScreenActivity extends AppCompatActivity {
             final String serverUrl = pref.getServerUrl();
             final String childId = pref.getChildId();
             final int grade = pref.getGrade();
-            final List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(grade));
+            final List<String> subjects = rotateOnlineSubjects(
+                    pref.getSelectedSubjects(bank.gradeSubjects(grade)));
             final Map<String, String> editions = currentEditionScope(grade, subjects);
             // 服务端只支持单一 edition：各学科版本一致时下发，否则拉"任意版本"再由客户端筛
             final String editionParam = commonEdition(editions);
@@ -277,6 +278,23 @@ public class LockScreenActivity extends AppCompatActivity {
             }
             if (ids.add(key)) out.add(q);
         }
+    }
+
+    /** 题数少于学科数时轮换请求顺序，让服务端每轮优先覆盖不同学科。 */
+    private List<String> rotateOnlineSubjects(List<String> source) {
+        if (source == null || source.isEmpty()) return new ArrayList<>();
+        int n = source.size();
+        if (n <= requiredCount) {
+            pref.setSubjectRotationOffset(0);
+            return source;
+        }
+        int offset = pref.getSubjectRotationOffset() % n;
+        List<String> rotated = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            rotated.add(source.get((offset + i) % n));
+        }
+        pref.setSubjectRotationOffset((offset + requiredCount) % n);
+        return rotated;
     }
 
     /** 校验版本是否属于当前年级该学科；无效版本按“任意版本”处理。 */
