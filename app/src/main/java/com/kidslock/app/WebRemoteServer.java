@@ -5,6 +5,9 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.util.Log;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,9 +23,11 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -38,7 +43,7 @@ public class WebRemoteServer {
     private final Context context;
     private final int port;
     private final PrefManager pref;
-    private final QuestionBank bank;
+    private QuestionBank bank;
     private final Map<String, Long> sessions = new HashMap<>();
     /** 一次性提示消息（session token -> msg），刷新页面后不再重复显示。 */
     private final Map<String, String> flashMessages = new HashMap<>();
@@ -134,16 +139,17 @@ public class WebRemoteServer {
                 contentLength = Integer.parseInt(value(headers, "content-length"));
             } catch (Exception ignore) {
             }
+            byte[] body = new byte[0];
             if (contentLength > 0 && contentLength < 500000) {
-                byte[] buffer = new byte[contentLength];
+                body = new byte[contentLength];
                 int filled = 0;
                 while (filled < contentLength) {
-                    int read = in.read(buffer, filled, contentLength - filled);
+                    int read = in.read(body, filled, contentLength - filled);
                     if (read < 0) break;
                     filled += read;
                 }
-                if ("POST".equals(method)) {
-                    params.putAll(parseForm(new String(buffer, 0, filled, StandardCharsets.UTF_8)));
+                if ("POST".equals(method) && !path.startsWith("/api/builtin/")) {
+                    params.putAll(parseForm(new String(body, 0, filled, StandardCharsets.UTF_8)));
                 }
             }
 
@@ -212,6 +218,22 @@ public class WebRemoteServer {
                     setFlash(session, "当前未锁屏，无需解锁");
                     redirect(out, "/dashboard");
                 }
+                return;
+            }
+            if ("/builtin-admin".equals(path) && "GET".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                handleBuiltinPage(out);
+                return;
+            }
+            if (path.startsWith("/api/builtin/")) {
+                if (session == null) {
+                    writeJson(out, 401, "{\"ok\":false,\"error\":\"未登录\"}");
+                    return;
+                }
+                handleBuiltinApi(out, path, method, params, body);
                 return;
             }
             if ("/dashboard".equals(path) && "GET".equals(method)) {
@@ -516,6 +538,8 @@ public class WebRemoteServer {
                 .append("<div style=\"font-size:12px;color:#6b8a9e\">锁屏答题中发送的消息会等答完/家长解锁后显示。</div></div>");
         sb.append("<form method=post action=/child-lock style=\"margin:10px 0\">"
                 + "<button type=submit class=btn-unlock>开启孩子模式（立即锁屏）</button></form>");
+        sb.append("<form method=get action=/builtin-admin style=\"margin:10px 0\">"
+                + "<button type=submit class=btn-refresh>内置题库管理</button></form>");
 
         // 今日统计
         sb.append("<div class=card><b>今日统计</b>");
@@ -759,6 +783,344 @@ public class WebRemoteServer {
     }
 
     // ==================== 工具 ====================
+
+    // ==================== 内置题库编辑器 ====================
+
+    private void handleBuiltinPage(OutputStream out) throws IOException {
+        try {
+            JSONObject root = BuiltinBank.loadRoot(context);
+            writeHtml(out, 200, "OK", BuiltinAdminPage.html(root, buildStaticMeta(), ""));
+        } catch (Exception e) {
+            writeHtml(out, 500, "Error", "<html><body>内置题库读取失败: "
+                    + esc(e.getMessage()) + "</body></html>");
+        }
+    }
+
+    private JSONObject buildStaticMeta() throws Exception {
+        JSONObject meta = new JSONObject();
+        JSONObject subjects = new JSONObject();
+        JSONObject editions = new JSONObject();
+        for (int grade = 1; grade <= 9; grade++) {
+            JSONArray list = new JSONArray();
+            for (String subject : bank.gradeSubjects(grade)) {
+                list.put(subject);
+                JSONArray eds = new JSONArray();
+                for (String ed : bank.editionsForSubject(grade, subject)) eds.put(ed);
+                editions.put(grade + "|" + subject, eds);
+            }
+            subjects.put(String.valueOf(grade), list);
+        }
+        meta.put("subjects", subjects);
+        meta.put("editions", editions);
+        return meta;
+    }
+
+    private void handleBuiltinApi(OutputStream out, String path, String method,
+                                  Map<String, String> params, byte[] body) throws IOException {
+        try {
+            JSONObject root = BuiltinBank.loadRoot(context);
+            String text = new String(body == null ? new byte[0] : body, StandardCharsets.UTF_8);
+            if ("/api/builtin/export".equals(path) && "GET".equals(method)) {
+                writeBytes(out, 200, "OK", "application/json; charset=utf-8",
+                        "Content-Disposition: attachment; filename=questions.json\r\n",
+                        root.toString(2).getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/builtin/reset".equals(path) && "POST".equals(method)) {
+                BuiltinBank.reset(context);
+                reloadBank();
+                writeJson(out, 200, "{\"ok\":true}");
+                return;
+            }
+            if ("/api/builtin/save".equals(path) && "POST".equals(method)) {
+                JSONObject q = new JSONObject(text);
+                String subject = q.optString("subject").trim();
+                String stem = q.optString("stem").trim();
+                int grade = q.optInt("grade", 0);
+                if (subject.isEmpty() || stem.isEmpty()) throw new Exception("学科和题干不能为空");
+                if (grade < 1 || grade > 9) throw new Exception("年级必须在 1-9");
+                ensureSubject(root, subject);
+                String id = q.optString("id").trim();
+                JSONArray questions = root.getJSONArray("questions");
+                int existing = -1;
+                if (!id.isEmpty()) {
+                    for (int i = 0; i < questions.length(); i++) {
+                        if (id.equals(questions.getJSONObject(i).optString("id"))) {
+                            existing = i;
+                            break;
+                        }
+                    }
+                }
+                if (id.isEmpty()) id = generateId(root, subject, grade);
+                q.put("id", id);
+                if (existing >= 0) questions.put(existing, q);
+                else questions.put(q);
+                BuiltinBank.save(context, root);
+                reloadBank();
+                writeJson(out, 200, "{\"ok\":true,\"id\":" + JSONObject.quote(id) + "}");
+                return;
+            }
+            if ("/api/builtin/delete".equals(path) && "POST".equals(method)) {
+                JSONObject req = new JSONObject(text);
+                String id = req.optString("id");
+                JSONArray questions = root.getJSONArray("questions");
+                JSONArray kept = new JSONArray();
+                for (int i = 0; i < questions.length(); i++) {
+                    JSONObject q = questions.getJSONObject(i);
+                    if (!id.equals(q.optString("id"))) kept.put(q);
+                }
+                root.put("questions", kept);
+                BuiltinBank.save(context, root);
+                reloadBank();
+                writeJson(out, 200, "{\"ok\":true}");
+                return;
+            }
+            if ("/api/builtin/subject".equals(path) && "POST".equals(method)) {
+                JSONObject req = new JSONObject(text);
+                String action = req.optString("action");
+                if ("delete".equals(action)) {
+                    String name = req.optString("name").trim();
+                    JSONArray questions = root.getJSONArray("questions");
+                    int count = 0;
+                    for (int i = 0; i < questions.length(); i++) {
+                        if (name.equals(questions.getJSONObject(i).optString("subject"))) count++;
+                    }
+                    if (count > 0) throw new Exception("学科「" + name + "」下仍有 " + count + " 道题，不能删除");
+                    JSONArray subs = root.optJSONArray("subjects");
+                    JSONArray kept = new JSONArray();
+                    if (subs != null) {
+                        for (int i = 0; i < subs.length(); i++) {
+                            JSONObject s = subs.getJSONObject(i);
+                            if (!name.equals(s.optString("name"))) kept.put(s);
+                        }
+                    }
+                    root.put("subjects", kept);
+                    BuiltinBank.save(context, root);
+                    reloadBank();
+                    writeJson(out, 200, "{\"ok\":true}");
+                    return;
+                }
+                JSONObject data = req.optJSONObject("subject");
+                if (data == null) throw new Exception("缺少学科数据");
+                String name = data.optString("name").trim();
+                String prefix = data.optString("prefix").trim().toLowerCase(Locale.US);
+                if (name.isEmpty() || prefix.isEmpty()) throw new Exception("名称和缩写词不能为空");
+                if (!prefix.matches("[a-z][a-z0-9_]*")) {
+                    throw new Exception("缩写词只能包含小写字母、数字、下划线，且以字母开头");
+                }
+                JSONArray subs = root.optJSONArray("subjects");
+                if (subs == null) {
+                    subs = new JSONArray();
+                    root.put("subjects", subs);
+                }
+                if ("add".equals(action)) {
+                    for (int i = 0; i < subs.length(); i++) {
+                        JSONObject s = subs.getJSONObject(i);
+                        if (name.equals(s.optString("name"))) throw new Exception("学科「" + name + "」已存在");
+                        if (prefix.equals(s.optString("prefix"))) throw new Exception("缩写词「" + prefix + "」已被使用");
+                    }
+                    subs.put(new JSONObject().put("name", name).put("prefix", prefix));
+                } else {
+                    String oldName = req.optString("old_name").trim();
+                    int idx = -1;
+                    String oldPrefix = "";
+                    for (int i = 0; i < subs.length(); i++) {
+                        JSONObject s = subs.getJSONObject(i);
+                        if (oldName.equals(s.optString("name"))) {
+                            idx = i;
+                            oldPrefix = s.optString("prefix");
+                            break;
+                        }
+                    }
+                    if (idx < 0) throw new Exception("原学科不存在");
+                    for (int i = 0; i < subs.length(); i++) {
+                        if (i == idx) continue;
+                        JSONObject s = subs.getJSONObject(i);
+                        if (!name.equals(oldName) && name.equals(s.optString("name")))
+                            throw new Exception("学科「" + name + "」已存在");
+                        if (!prefix.equals(oldPrefix) && prefix.equals(s.optString("prefix")))
+                            throw new Exception("缩写词「" + prefix + "」已被使用");
+                    }
+                    JSONArray questions = root.getJSONArray("questions");
+                    if (!name.equals(oldName)) {
+                        for (int i = 0; i < questions.length(); i++) {
+                            JSONObject q = questions.getJSONObject(i);
+                            if (oldName.equals(q.optString("subject"))) q.put("subject", name);
+                        }
+                    }
+                    if (!prefix.equals(oldPrefix) && !oldPrefix.isEmpty()) {
+                        Set<String> ids = new HashSet<>();
+                        for (int i = 0; i < questions.length(); i++) {
+                            ids.add(questions.getJSONObject(i).optString("id"));
+                        }
+                        for (int i = 0; i < questions.length(); i++) {
+                            JSONObject q = questions.getJSONObject(i);
+                            if (!name.equals(q.optString("subject"))) continue;
+                            String id = q.optString("id");
+                            if (!id.startsWith(oldPrefix + "_")) continue;
+                            String nid = prefix + id.substring(oldPrefix.length());
+                            if (ids.contains(nid)) throw new Exception("ID 冲突：" + nid);
+                            ids.remove(id);
+                            ids.add(nid);
+                            q.put("id", nid);
+                        }
+                    }
+                    subs.put(idx, new JSONObject().put("name", name).put("prefix", prefix));
+                }
+                BuiltinBank.save(context, root);
+                reloadBank();
+                writeJson(out, 200, "{\"ok\":true}");
+                return;
+            }
+            if ("/api/builtin/import".equals(path) && "POST".equals(method)) {
+                JSONArray imported;
+                try {
+                    JSONObject in = new JSONObject(text);
+                    imported = in.optJSONArray("questions");
+                } catch (Exception e) {
+                    imported = new JSONArray(text);
+                }
+                if (imported == null) throw new Exception("JSON 中缺少 questions 数组");
+                boolean updateExisting = "1".equals(params.get("update"));
+                int added = 0, updated = 0, skippedDup = 0;
+                JSONArray questions = root.getJSONArray("questions");
+                Map<String, Integer> index = new HashMap<>();
+                Set<String> contentKeys = new HashSet<>();
+                for (int i = 0; i < questions.length(); i++) {
+                    JSONObject q = questions.getJSONObject(i);
+                    index.put(q.optString("id"), i);
+                    contentKeys.add(questionContentKey(q));
+                }
+                for (int i = 0; i < imported.length(); i++) {
+                    if (!(imported.get(i) instanceof JSONObject)) continue;
+                    JSONObject q = imported.getJSONObject(i);
+                    String subject = q.optString("subject").trim();
+                    String stem = q.optString("stem").trim();
+                    if (subject.isEmpty() || stem.isEmpty()) continue;
+                    int grade = q.optInt("grade", 0);
+                    if (grade < 1 || grade > 9) continue;
+                    ensureSubject(root, subject);
+                    String qid = q.optString("id").trim();
+                    String key = questionContentKey(q);
+                    if (updateExisting && !qid.isEmpty() && index.containsKey(qid)) {
+                        if (contentKeys.contains(key)) {
+                            skippedDup++;
+                            continue;
+                        }
+                        q.put("id", qid);
+                        questions.put(index.get(qid), q);
+                        contentKeys.add(key);
+                        updated++;
+                        continue;
+                    }
+                    if (contentKeys.contains(key)) {
+                        skippedDup++;
+                        continue;
+                    }
+                    q.put("id", generateId(root, subject, grade));
+                    questions.put(q);
+                    contentKeys.add(key);
+                    added++;
+                }
+                BuiltinBank.save(context, root);
+                reloadBank();
+                writeJson(out, 200, "{\"ok\":true,\"added\":" + added
+                        + ",\"updated\":" + updated + ",\"skipped_dup\":" + skippedDup + "}");
+                return;
+            }
+            writeJson(out, 404, "{\"ok\":false,\"error\":\"not found\"}");
+        } catch (Exception e) {
+            writeJson(out, 400, new JSONObject().put("ok", false)
+                    .put("error", e.getMessage() == null ? "操作失败" : e.getMessage()).toString());
+        }
+    }
+
+    private void reloadBank() {
+        bank = QuestionBank.loadFromAssets(context);
+    }
+
+    private static String questionContentKey(JSONObject q) {
+        return q.optString("subject") + "|" + q.optInt("grade") + "|"
+                + q.optString("type") + "|" + q.optString("stem") + "|"
+                + q.optJSONArray("options");
+    }
+
+    private static void ensureSubject(JSONObject root, String name) throws Exception {
+        JSONArray subs = root.optJSONArray("subjects");
+        if (subs == null) {
+            subs = new JSONArray();
+            root.put("subjects", subs);
+        }
+        for (int i = 0; i < subs.length(); i++) {
+            if (name.equals(subs.getJSONObject(i).optString("name"))) return;
+        }
+        subs.put(new JSONObject().put("name", name).put("prefix", nextPrefix(name, subs)));
+    }
+
+    private static String nextPrefix(String name, JSONArray subs) {
+        String base = name == null ? "subj" : name.toLowerCase(Locale.US)
+                .replaceAll("[^a-z0-9]", "");
+        if (base.isEmpty() || !Character.isLetter(base.charAt(0))) base = "subj" + base;
+        Set<String> used = new HashSet<>();
+        for (int i = 0; i < subs.length(); i++) {
+            used.add(subs.optJSONObject(i).optString("prefix"));
+        }
+        String p = base;
+        int n = 2;
+        while (used.contains(p)) p = base + n++;
+        return p;
+    }
+
+    private static String prefixFor(JSONObject root, String subject) {
+        JSONArray subs = root.optJSONArray("subjects");
+        if (subs != null) {
+            for (int i = 0; i < subs.length(); i++) {
+                JSONObject s = subs.optJSONObject(i);
+                if (s != null && subject.equals(s.optString("name"))) {
+                    return s.optString("prefix", "subj");
+                }
+            }
+        }
+        return "subj";
+    }
+
+    private static String generateId(JSONObject root, String subject, int grade) {
+        String prefix = prefixFor(root, subject);
+        String head = prefix + "_g" + grade + "_q";
+        int max = 0;
+        JSONArray questions = root.optJSONArray("questions");
+        if (questions != null) {
+            for (int i = 0; i < questions.length(); i++) {
+                String id = questions.optJSONObject(i).optString("id");
+                if (id != null && id.startsWith(head)) {
+                    try {
+                        max = Math.max(max, Integer.parseInt(id.substring(head.length())));
+                    } catch (Exception ignore) {
+                    }
+                }
+            }
+        }
+        return head + (max + 1);
+    }
+
+    private void writeJson(OutputStream out, int code, String json) throws IOException {
+        writeBytes(out, code, "OK", "application/json; charset=utf-8", "",
+                json.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void writeBytes(OutputStream out, int code, String reason, String contentType,
+                            String extraHeaders, byte[] body) throws IOException {
+        String head = "HTTP/1.1 " + code + " " + reason + "\r\n"
+                + "Content-Type: " + contentType + "\r\n"
+                + "Content-Length: " + body.length + "\r\n"
+                + "Connection: close\r\n"
+                + "Cache-Control: no-store\r\n"
+                + extraHeaders
+                + "\r\n";
+        out.write(head.getBytes(StandardCharsets.UTF_8));
+        out.write(body);
+        out.flush();
+    }
 
     private void writeHtml(OutputStream out, int code, String reason, String html) throws IOException {
         writeHtml(out, code, reason, html, "");

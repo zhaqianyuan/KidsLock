@@ -104,9 +104,18 @@ public class QuestionBank {
 
     // ==================== 离线：assets ====================
 
-    /** 从 assets 加载内置题库（离线优先）。 */
+    /** 从可写内置题库加载；没有可写副本时从 assets 初始化。 */
     public static QuestionBank loadFromAssets(Context context) {
         QuestionBank bank = new QuestionBank();
+        try {
+            String text = BuiltinBank.loadRaw(context);
+            if (text != null) {
+                bank.parse(text);
+                return bank;
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "load builtin failed", e);
+        }
         try {
             InputStream is = context.getAssets().open("questions.json");
             StringBuilder sb = new StringBuilder();

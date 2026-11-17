@@ -1,0 +1,139 @@
+package com.kidslock.app;
+
+import android.content.Context;
+import android.util.Log;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
+/** 内置题库的可写副本：filesDir/questions.json，升级不覆盖，写前备份 .bak。 */
+public final class BuiltinBank {
+    private static final String TAG = "BuiltinBank";
+    private static final String FILE = "questions.json";
+    private static final String BAK = "questions.json.bak";
+
+    private BuiltinBank() {
+    }
+
+    public static File file(Context context) {
+        return new File(context.getFilesDir(), FILE);
+    }
+
+    public static File backupFile(Context context) {
+        return new File(context.getFilesDir(), BAK);
+    }
+
+    public static String loadRaw(Context context) {
+        File f = file(context);
+        if (!f.exists()) {
+            String asset = readAsset(context);
+            if (asset != null) writeRaw(context, asset, false);
+        }
+        String text = readFile(f);
+        if (text != null && isValid(text)) return text;
+        String bak = readFile(backupFile(context));
+        if (bak != null && isValid(bak)) return bak;
+        return readAsset(context);
+    }
+
+    public static JSONObject loadRoot(Context context) throws Exception {
+        return new JSONObject(loadRaw(context));
+    }
+
+    public static void save(Context context, JSONObject root) throws Exception {
+        writeRaw(context, root.toString(), true);
+    }
+
+    public static void reset(Context context) throws Exception {
+        String asset = readAsset(context);
+        if (asset == null) throw new Exception("assets/questions.json 不可读");
+        writeRaw(context, asset, true);
+    }
+
+    public static void backup(Context context) {
+        try {
+            File f = file(context);
+            if (!f.exists()) return;
+            copy(f, backupFile(context));
+        } catch (Exception e) {
+            Log.w(TAG, "backup failed", e);
+        }
+    }
+
+    private static void writeRaw(Context context, String text, boolean backup) {
+        try {
+            if (backup) backup(context);
+            File f = file(context);
+            File tmp = new File(context.getFilesDir(), FILE + ".tmp");
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+                out.flush();
+                out.getFD().sync();
+            }
+            if (f.exists() && !f.delete()) {
+                Log.w(TAG, "delete old bank failed");
+            }
+            if (!tmp.renameTo(f)) {
+                copy(tmp, f);
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "write bank failed", e);
+        }
+    }
+
+    private static String readAsset(Context context) {
+        try (InputStream is = context.getAssets().open("questions.json")) {
+            return readAll(is);
+        } catch (Exception e) {
+            Log.e(TAG, "read asset failed", e);
+            return null;
+        }
+    }
+
+    private static String readFile(File f) {
+        if (f == null || !f.exists()) return null;
+        try (FileInputStream is = new FileInputStream(f)) {
+            return readAll(is);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String readAll(InputStream is) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private static boolean isValid(String text) {
+        try {
+            new JSONObject(text).getJSONArray("questions");
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void copy(File src, File dst) throws Exception {
+        try (FileInputStream in = new FileInputStream(src);
+             FileOutputStream out = new FileOutputStream(dst)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            out.flush();
+            out.getFD().sync();
+        }
+    }
+}

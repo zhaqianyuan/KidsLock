@@ -311,7 +311,6 @@ def parse_xlsx_to_questions(raw: bytes):
                 except (ValueError, TypeError): rec[f] = 0
             else:
                 rec[f] = str(val).strip()
-        if not rec.get("id"): skipped_blank += 1; continue
         rec.setdefault("subject",""); rec.setdefault("grade",0)
         rec.setdefault("edition",""); rec.setdefault("unit","")
         rec.setdefault("knowledge",""); rec.setdefault("type","choice")
@@ -385,7 +384,6 @@ def parse_json_to_questions(raw: bytes):
     for q in raw_questions:
         if not isinstance(q, dict): skipped_blank += 1; continue
         rec = normalize_imported_question(q)
-        if not rec["id"]: skipped_blank += 1; continue
         questions.append(rec)
     return questions, meta, subjects_hint, skipped_blank
 
