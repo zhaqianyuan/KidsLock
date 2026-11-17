@@ -1673,13 +1673,13 @@ public class MainActivity extends AppCompatActivity {
                         .append(unlock).append(" 题，单轮无法覆盖所有学科；在线取题会自动轮换，也可调大解锁题数");
             }
             if (!selected.isEmpty()) {
-                int grade = pref.getGrade();
+                int scopeGrade = pref.getGrade();
                 Map<String, String> editions = pref.getEditionScope(selected);
                 int total = 0;
                 StringBuilder local = new StringBuilder("内置题库：");
                 for (int i = 0; i < selected.size(); i++) {
                     String subject = selected.get(i);
-                    int count = bank.countForScope(grade,
+                    int count = bank.countForScope(scopeGrade,
                             java.util.Collections.singletonList(subject), editions);
                     total += count;
                     if (i > 0) local.append(" · ");

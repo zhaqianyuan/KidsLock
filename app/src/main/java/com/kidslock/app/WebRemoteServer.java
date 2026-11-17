@@ -181,7 +181,7 @@ public class WebRemoteServer {
                 } else {
                     if (text.length() > 500) text = text.substring(0, 500);
                     pref.setPendingMessage(text);
-                    MessageOverlay.showPending(WebRemoteServer.this);
+                    MessageOverlay.showPending(context);
                     setFlash(session, pref.isLocked()
                             ? "消息已排队，答完题/家长解锁后显示"
                             : "消息已发送");
