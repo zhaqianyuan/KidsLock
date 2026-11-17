@@ -220,6 +220,10 @@ public class WebRemoteServer {
                 }
                 return;
             }
+            if ("/builtin-admin.css".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "builtin_admin.css", "text/css; charset=utf-8");
+                return;
+            }
             if ("/builtin-admin".equals(path) && "GET".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
@@ -1101,6 +1105,18 @@ public class WebRemoteServer {
             }
         }
         return head + (max + 1);
+    }
+
+    private void writeAsset(OutputStream out, String name, String contentType) throws IOException {
+        try (InputStream is = context.getAssets().open(name)) {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) > 0) buffer.write(buf, 0, n);
+            writeBytes(out, 200, "OK", contentType, "", buffer.toByteArray());
+        } catch (Exception e) {
+            writeHtml(out, 404, "Not Found", "");
+        }
     }
 
     private void writeJson(OutputStream out, int code, String json) throws IOException {
