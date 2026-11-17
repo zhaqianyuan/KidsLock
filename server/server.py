@@ -578,7 +578,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
           <div class="hint" id="idHint"><span class="auto">自动生成</span>，可手动修改</div>
         </div>
         <div class="fld"><label>学科</label><select id="fSubject"></select></div>
-        <div class="fld"><label>年级（数字）</label><input id="fGrade" type="number" min="1" max="12" required></div>
+        <div class="fld"><label>年级</label><select id="fGrade"><option value="1">小学1年级</option><option value="2">小学2年级</option><option value="3">小学3年级</option><option value="4">小学4年级</option><option value="5">小学5年级</option><option value="6">小学6年级</option><option value="7">初一</option><option value="8">初二</option><option value="9">初三</option></select></div>
         <div class="fld"><label>版本</label><input id="fEdition" placeholder="人教版 / 荷兰小学（groep 7）"></div>
         <div class="fld"><label>单元</label><input id="fUnit" placeholder="小数乘法"></div>
         <div class="fld"><label>知识点</label><input id="fKnowledge" placeholder="小数乘小数"></div>

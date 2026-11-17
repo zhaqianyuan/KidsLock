@@ -1034,12 +1034,15 @@ public class WebRemoteServer {
                     String qid = q.optString("id").trim();
                     String key = questionContentKey(q);
                     if (updateExisting && !qid.isEmpty() && index.containsKey(qid)) {
-                        if (contentKeys.contains(key)) {
+                        JSONObject oldQ = questions.getJSONObject(index.get(qid));
+                        String oldKey = questionContentKey(oldQ);
+                        if (!key.equals(oldKey) && contentKeys.contains(key)) {
                             skippedDup++;
                             continue;
                         }
                         q.put("id", qid);
                         questions.put(index.get(qid), q);
+                        contentKeys.remove(oldKey);
                         contentKeys.add(key);
                         updated++;
                         continue;
