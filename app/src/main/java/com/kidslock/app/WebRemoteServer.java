@@ -847,13 +847,22 @@ public class WebRemoteServer {
                 String subject = q.optString("subject").trim();
                 String stem = q.optString("stem").trim();
                 int grade = q.optInt("grade", 0);
-                if (subject.isEmpty() || stem.isEmpty()) throw new Exception("学科和题干不能为空");
+                if (subject.isEmpty() || stem.isEmpty()) throw new Exception("学科和题目不能为空");
                 if (grade < 1 || grade > 9) throw new Exception("年级必须在 1-9");
                 ensureSubject(root, subject);
                 String id = q.optString("id").trim();
+                String oldId = q.optString("_old_id").trim();
                 JSONArray questions = root.getJSONArray("questions");
                 int existing = -1;
-                if (!id.isEmpty()) {
+                if (!oldId.isEmpty()) {
+                    for (int i = 0; i < questions.length(); i++) {
+                        if (oldId.equals(questions.getJSONObject(i).optString("id"))) {
+                            existing = i;
+                            break;
+                        }
+                    }
+                    if (existing < 0) throw new Exception("原题目不存在，可能已被删除");
+                } else if (!id.isEmpty()) {
                     for (int i = 0; i < questions.length(); i++) {
                         if (id.equals(questions.getJSONObject(i).optString("id"))) {
                             existing = i;
@@ -862,6 +871,12 @@ public class WebRemoteServer {
                     }
                 }
                 if (id.isEmpty()) id = generateId(root, subject, grade);
+                for (int i = 0; i < questions.length(); i++) {
+                    if (i != existing && id.equals(questions.getJSONObject(i).optString("id"))) {
+                        throw new Exception("新 ID 与已有题目冲突");
+                    }
+                }
+                q.remove("_old_id");
                 q.put("id", id);
                 if (existing >= 0) questions.put(existing, q);
                 else questions.put(q);
