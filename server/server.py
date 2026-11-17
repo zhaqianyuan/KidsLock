@@ -148,7 +148,7 @@ def _import_dup_key(q: dict) -> str:
 def _find_duplicates(questions: list) -> dict:
     seen = {}
     for q in questions:
-        seen.setdefault(_question_dup_key(q), []).append(str(q.get("id", "")))
+        seen.setdefault(_import_dup_key(q), []).append(str(q.get("id", "")))
     return {k: v for k, v in seen.items() if len(v) > 1}
 
 
@@ -790,8 +790,13 @@ ADMIN_HTML_PART2 = r"""<script>
     if(type === 'bool'){
       return subject + '||' + stem + '||<BOOL>';
     }
+
     const opts = (q.options||[]).map(normText).filter(Boolean).sort();
     return subject + '||' + stem + '||' + opts.join('|');
+  }
+
+  function saveDupKey(q){
+    return String(q.grade == null ? 0 : q.grade) + '||' + dupKeyOf(q);
   }
 
   function answerProblem(q){
@@ -1143,11 +1148,11 @@ ADMIN_HTML_PART2 = r"""<script>
       explanation: $('fExplanation').value.trim()
     };
 
-    const newKey = dupKeyOf(obj);
+    const newKey = saveDupKey(obj);
     let dupId = null;
     for(const q of data.questions){
       if(editingId && q.id === editingId) continue;
-      if(dupKeyOf(q) === newKey){ dupId = q.id; break; }
+      if(saveDupKey(q) === newKey){ dupId = q.id; break; }
     }
     if(dupId){
       toast('题目内容与已有题目 ' + dupId + ' 重复（学科/题目/选项相同）', true);
