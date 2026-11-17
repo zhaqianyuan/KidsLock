@@ -272,6 +272,9 @@ def export_questions_to_xlsx(data: dict) -> bytes:
         for _, f in EXCEL_COLUMNS:
             v = q.get(f, "")
             if f == "options": v = " | ".join(str(x) for x in (v or []))
+            elif f == "type":
+                tv = str(v or "").strip()
+                v = {"choice": "选择题", "bool": "判断题"}.get(tv, v)
             elif v is None: v = ""
             row.append(v)
         ws.append(row)
@@ -327,6 +330,13 @@ def parse_xlsx_to_questions(raw: bytes):
         rec.setdefault("difficulty",1); rec.setdefault("stem","")
         rec.setdefault("options",[]); rec.setdefault("answer","")
         rec.setdefault("explanation","")
+        _type = str(rec.get("type", "") or "").strip()
+        if _type in ("选择题", "选择"):
+            rec["type"] = "choice"
+        elif _type in ("判断题", "判断"):
+            rec["type"] = "bool"
+        else:
+            rec["type"] = _type or "choice"
         questions.append(rec)
     meta = None
     if "meta" in wb.sheetnames:
