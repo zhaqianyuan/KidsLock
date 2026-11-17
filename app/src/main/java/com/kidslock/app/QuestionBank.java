@@ -171,6 +171,7 @@ public class QuestionBank {
             String subjectParam = buildSubjectsParam(subjects);
             String url = normalizeBase(baseUrl) + "/api/next?child_id=" + enc(childId)
                     + "&count=" + count + "&grade=" + grade + "&edition=" + enc(edition)
+                    + "&edition_match=prefix"
                     + subjectParam;
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setRequestMethod("GET");
@@ -200,6 +201,11 @@ public class QuestionBank {
      * 静默失败，不影响本地解锁。必须在后台线程调用。
      */
     public static void submitResults(String baseUrl, String childId, String resultsJson) {
+        submitResults(baseUrl, childId, resultsJson, null);
+    }
+
+    /** 可选附带今日统计，旧服务端会忽略。 */
+    public static void submitResults(String baseUrl, String childId, String resultsJson, String statsJson) {
         HttpURLConnection conn = null;
         try {
             String url = normalizeBase(baseUrl) + "/api/submit";
@@ -210,6 +216,9 @@ public class QuestionBank {
             conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
             String body = "child_id=" + enc(childId) + "&results=" + enc(resultsJson);
+            if (statsJson != null && !statsJson.isEmpty()) {
+                body += "&stats=" + enc(statsJson);
+            }
             try (OutputStream os = conn.getOutputStream()) {
                 os.write(body.getBytes(StandardCharsets.UTF_8));
             }
@@ -272,7 +281,10 @@ public class QuestionBank {
         if (subjects != null && !subjects.contains(q.subject)) return false;
         if (editions != null) {
             String edition = editions.get(q.subject);
-            if (edition != null && !edition.isEmpty() && !edition.equals(q.edition)) return false;
+            if (edition != null && !edition.isEmpty()) {
+                String actual = q.edition == null ? "" : q.edition;
+                if (!actual.startsWith(edition)) return false;
+            }
         }
         return true;
     }
@@ -325,6 +337,11 @@ public class QuestionBank {
             out.add(q);
         }
         return out;
+    }
+
+    /** 本地题库在指定范围内的题目数量（用于设置页覆盖提示）。 */
+    public int countForScope(int grade, List<String> subjects, Map<String, String> editions) {
+        return filter(grade, subjects, editions).size();
     }
 
     /**

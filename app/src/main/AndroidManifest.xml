@@ -170,6 +170,13 @@
                 android:value="Children's screen time management timer" />
         </service>
 
+        <activity
+            android:name=".MessageActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
     </application>
 
 </manifest>

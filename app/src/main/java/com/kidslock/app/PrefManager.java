@@ -102,6 +102,13 @@ public class PrefManager {
     private static final String KEY_SETTINGS_VISIBLE = "settings_visible";
     /** 学科配额轮换偏移：题数少于学科数时，每轮轮换学科顺序。 */
     private static final String KEY_SUBJECT_ROTATION_OFFSET = "subject_rotation_offset";
+    /** 最近一次取题结果：online_ok / online_empty_local / online_error_local / local_empty / local_ok。 */
+    private static final String KEY_LAST_FETCH_RESULT = "last_fetch_result";
+    private static final String KEY_LAST_FETCH_AT = "last_fetch_at";
+    /** Web 远程消息：待显示文本与消息页可见标志（可见期间不计每日观看时长）。 */
+    private static final String KEY_PENDING_MESSAGE = "pending_message";
+    private static final String KEY_PENDING_MESSAGE_AT = "pending_message_at";
+    private static final String KEY_MESSAGE_VISIBLE = "message_visible";
     /** 上次执行「开机自动锁屏」的 boot count，避免无障碍服务重绑时重复锁屏。 */
     private static final String KEY_LAST_AUTOSTART_BOOT = "last_autostart_boot_count";
     /** Web 远程管理：默认关闭，默认端口 8080。 */
@@ -594,6 +601,50 @@ public class PrefManager {
 
     public void setSubjectRotationOffset(int offset) {
         prefs.edit().putInt(KEY_SUBJECT_ROTATION_OFFSET, Math.max(0, offset)).apply();
+    }
+
+    public void setLastFetchResult(String result) {
+        prefs.edit()
+                .putString(KEY_LAST_FETCH_RESULT, result == null ? "" : result)
+                .putLong(KEY_LAST_FETCH_AT, System.currentTimeMillis())
+                .apply();
+    }
+
+    public String getLastFetchResult() {
+        return prefs.getString(KEY_LAST_FETCH_RESULT, "");
+    }
+
+    public long getLastFetchAt() {
+        return prefs.getLong(KEY_LAST_FETCH_AT, 0L);
+    }
+
+    public void setPendingMessage(String text) {
+        if (text == null) text = "";
+        prefs.edit()
+                .putString(KEY_PENDING_MESSAGE, text)
+                .putLong(KEY_PENDING_MESSAGE_AT, System.currentTimeMillis())
+                .apply();
+    }
+
+    public String getPendingMessage() {
+        return prefs.getString(KEY_PENDING_MESSAGE, "");
+    }
+
+    public long getPendingMessageAt() {
+        return prefs.getLong(KEY_PENDING_MESSAGE_AT, 0L);
+    }
+
+    public void clearPendingMessage() {
+        prefs.edit().putString(KEY_PENDING_MESSAGE, "")
+                .putLong(KEY_PENDING_MESSAGE_AT, 0L).apply();
+    }
+
+    public void setMessageVisible(boolean visible) {
+        prefs.edit().putBoolean(KEY_MESSAGE_VISIBLE, visible).apply();
+    }
+
+    public boolean isMessageVisible() {
+        return prefs.getBoolean(KEY_MESSAGE_VISIBLE, false);
     }
 
     public int getLastAutostartBootCount() {

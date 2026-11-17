@@ -74,6 +74,25 @@ QUESTIONS = BANK_DATA["questions"]
 
 MASTERY_FILE = os.path.join(DIR, "mastery.json")
 mastery = json.load(open(MASTERY_FILE, encoding="utf-8")) if os.path.exists(MASTERY_FILE) else {}
+MASTERY_LOCK = threading.Lock()
+
+
+def save_mastery():
+    with MASTERY_LOCK:
+        fd, tmp_path = tempfile.mkstemp(prefix="mastery.", suffix=".tmp", dir=DIR)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(mastery, f, ensure_ascii=False, indent=1)
+                f.flush(); os.fsync(f.fileno())
+            os.replace(tmp_path, MASTERY_FILE)
+        finally:
+            if os.path.exists(tmp_path):
+                try: os.remove(tmp_path)
+                except Exception: pass
+
+
+def today_str():
+    return __import__("datetime").date.today().isoformat()
 
 
 def _snapshot():
@@ -455,7 +474,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .empty,.loading{text-align:center;padding:60px 20px;color:#7f9eb3;font-size:15px}
   .loading i{margin-right:8px}
   .import-menu-wrap{position:relative}
-  .import-menu{position:absolute;top:calc(100% + 8px);left:0;background:#fff;border:1px solid #cbdae6;border-radius:16px;box-shadow:0 10px 30px -8px rgba(0,20,30,.25);padding:8px;display:none;z-index:50;min-width:200px}
+  .import-menu{position:absolute;bottom:calc(100% + 8px);top:auto;left:0;background:#fff;border:1px solid #cbdae6;border-radius:16px;box-shadow:0 10px 30px -8px rgba(0,20,30,.25);padding:8px;display:none;z-index:50;min-width:220px}
   .import-menu.show{display:block}
   .import-menu button{display:flex;align-items:center;gap:10px;width:100%;border:none;background:transparent;box-shadow:none;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:500;color:#1e4a62;text-align:left;transform:none}
   .import-menu button:hover{background:#e5f0f8;transform:none}
@@ -527,14 +546,14 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   <div class="footer">
     <div class="imp-exp">
       <div class="import-menu-wrap">
-        <button id="importBtn" title="导入题目"><i class="fas fa-file-import"></i> 导入 <i class="fas fa-caret-down" style="font-size:11px"></i></button>
+        <button id="importBtn" title="导入/导出题库"><i class="fas fa-database"></i> 题库导入/导出 <i class="fas fa-caret-up" style="font-size:11px"></i></button>
         <div class="import-menu" id="importMenu">
           <button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>
           <button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>
+          <button id="exportBtn" title="导出当前题库为 Excel"><i class="fas fa-file-export"></i> 导出 Excel</button>
+          <button id="exportJsonBtn" title="导出当前题库为 JSON"><i class="fas fa-file-code"></i> 导出 JSON</button>
         </div>
       </div>
-      <button id="exportBtn" title="导出当前题库为 Excel"><i class="fas fa-file-export"></i> 导出 Excel</button>
-      <button id="exportJsonBtn" title="导出当前题库为 JSON"><i class="fas fa-file-code"></i> 导出 JSON</button>
       <input type="file" id="fileInput" accept=".xlsx" class="hidden">
       <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden">
     </div>
@@ -1219,12 +1238,12 @@ ADMIN_HTML_PART2 = r"""<script>
       const j = await r.json();
       if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
       masteryPath.textContent = j.path || '';
-      renderMastery(j.mastery || {}, j.all_knowledge || []);
+      renderMastery(j.mastery || {}, j.all_knowledge || [], j.stats || {}, j.today || '');
     }catch(e){
       masteryBody.innerHTML = `<div class="m-empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
     }
   }
-  function renderMastery(mastery, allKnowledge){
+  function renderMastery(mastery, allKnowledge, stats, today){
     const kids = Object.keys(mastery).sort();
     if(kids.length === 0){
       masteryBody.innerHTML = '<div class="m-empty"><i class="fas fa-user-slash"></i> 暂无掌握度数据（孩子答题后自动生成）</div>';
@@ -1247,11 +1266,15 @@ ADMIN_HTML_PART2 = r"""<script>
       const vals = Object.values(m).filter(v=>typeof v === 'number');
       const avg = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
       const safeId = escAttr(cid);
-      h += `<div class="m-child" data-cid="${safeId}">
-        <div class="m-child-head">
+      const st = ((stats[cid] || {})[today]) || null;
+      const statLine = st
+        ? `今日答题 ${st.answered || 0} 题 · 对 ${st.correct || 0} · 错 ${st.wrong || 0} · 锁屏 ${st.lock_rounds || 0} 轮 / 主动 ${st.practice_rounds || 0} 轮`
+        : '今日暂无答题数据';
+      h += `<details class="m-child">
+        <summary class="m-child-head" style="cursor:pointer">
           <div>
             <div class="m-child-name"><span class="dot"></span>${esc(cid || '(空ID)')}</div>
-            <div class="m-child-meta">已练习 ${vals.length} 个知识点 / 题库共 ${allKeys.length} 个</div>
+            <div class="m-child-meta">已练习 ${vals.length} 个知识点 / 题库共 ${allKeys.length} 个<br>${statLine}</div>
           </div>
           <div style="display:flex;align-items:center;gap:10px">
             <span class="m-avg">平均 ${(avg*100).toFixed(0)}%</span>
@@ -1259,7 +1282,7 @@ ADMIN_HTML_PART2 = r"""<script>
               <button class="icon-btn danger resetChildBtn" data-cid="${safeId}" title="清空该孩子掌握度"><i class="fas fa-trash-can"></i></button>
             </div>
           </div>
-        </div>
+        </summary>
         <div class="m-list">`;
       allKeys.forEach(k=>{
         const v = typeof m[k] === 'number' ? m[k] : null;
@@ -1273,11 +1296,14 @@ ADMIN_HTML_PART2 = r"""<script>
           <div class="m-val" style="color:${v==null?'#a8bccb':'#1e4a62'}">${valText}</div>
         </div>`;
       });
-      h += `</div></div>`;
+      h += `</div></details>`;
     });
     masteryBody.innerHTML = h;
     document.querySelectorAll('.resetChildBtn').forEach(btn=>{
-      btn.addEventListener('click', ()=>resetMasteryChild(btn.dataset.cid));
+      btn.addEventListener('click', (e)=>{
+        e.preventDefault(); e.stopPropagation();
+        resetMasteryChild(btn.dataset.cid);
+      });
     });
   }
   async function resetMasteryChild(cid){
@@ -1541,7 +1567,10 @@ class H(BaseHTTPRequestHandler):
             with BANK_LOCK:
                 snapshot = json.loads(json.dumps(mastery, ensure_ascii=False))
                 all_knowledge = sorted({q.get("knowledge", "") for q in QUESTIONS if q.get("knowledge")})
-            return self._send_json(200, {"ok": True, "mastery": snapshot, "all_knowledge": all_knowledge, "path": MASTERY_FILE})
+            stats = snapshot.pop("_stats", {})
+            return self._send_json(200, {"ok": True, "mastery": snapshot,
+                                         "stats": stats, "today": today_str(),
+                                         "all_knowledge": all_knowledge, "path": MASTERY_FILE})
 
         if p == "/api/export.xlsx":
             if not HAS_OPENPYXL:
@@ -1571,6 +1600,7 @@ class H(BaseHTTPRequestHandler):
                 count = max(1, int(_first("count", "3")))
                 grade = int(_first("grade", "0"))
                 edition_raw = _first("edition", "")
+                edition_match = _first("edition_match", "")
             except ValueError:
                 return self._send_json(400, {"error": "bad params"})
             subjects = []
@@ -1601,12 +1631,23 @@ class H(BaseHTTPRequestHandler):
                         i = subject_index.get(subject, -1)
                         return editions[i] if 0 <= i < len(editions) else ""
 
+                    def _edition_matches(actual, expected):
+                        if not expected:
+                            return True
+                        if edition_match == "prefix":
+                            return (actual or "").startswith(expected)
+                        return (actual or "") == expected
+
                     pool = [x for x in pool
-                            if _edition_for(x.get("subject", ""))
-                            in ("", x.get("edition", ""))]
+                            if _edition_matches(x.get("edition", ""),
+                                                _edition_for(x.get("subject", "")))]
             elif edition_raw:
                 # 旧客户端未传 subjects：保持单个 edition 的精确过滤
-                pool = [x for x in pool if x.get("edition", edition_raw) == edition_raw]
+                if edition_match == "prefix":
+                    pool = [x for x in pool
+                            if (x.get("edition", "") or "").startswith(edition_raw)]
+                else:
+                    pool = [x for x in pool if x.get("edition", edition_raw) == edition_raw]
             if not pool:
                 return self._send_json(200, {"questions": []})
             m = mastery.get(child, {})
@@ -1845,24 +1886,51 @@ class H(BaseHTTPRequestHandler):
             else:
                 cid = payload.get("child_id")
                 if not cid: return self._send_json(400, {"ok": False, "error": "缺少 child_id 或 all=true"})
-                if cid in mastery: del mastery[cid]; removed = cid
-                else: removed = None
+                removed = cid if cid in mastery else None
+                mastery.pop(cid, None)
+                stats_all = mastery.get("_stats", {})
+                stats_all.pop(cid, None)
+                if not stats_all:
+                    mastery.pop("_stats", None)
             try:
-                json.dump(mastery, open(MASTERY_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                save_mastery()
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "写入 mastery.json 失败: " + str(e)})
-            return self._send_json(200, {"ok": True, "removed": removed, "count": len(mastery)})
+            return self._send_json(200, {"ok": True, "removed": removed, "count": len([k for k in mastery if k != "_stats"])})
 
         if p == "/api/submit":
             n = int(self.headers.get("Content-Length", 0))
             form = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8")).items()}
-            m = mastery.setdefault(form.get("child_id", ""), {})
+            child_id = form.get("child_id", "")
+            m = mastery.setdefault(child_id, {})
             try: results = json.loads(form.get("results", "[]"))
             except Exception: results = []
             for r in results:
                 k = r.get("knowledge", ""); v = m.get(k, 0.5)
                 m[k] = min(1.0, v + 0.15) if r.get("correct") else max(0.0, v - 0.2)
-            json.dump(mastery, open(MASTERY_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+            # 可选：今日答题统计（旧 App 不传，保持兼容）
+            stats_raw = form.get("stats", "")
+            if stats_raw and child_id and child_id != "_stats":
+                try:
+                    st = json.loads(stats_raw)
+                    day = str(st.get("date") or today_str())[:10]
+                    if day:
+                        def _int(key):
+                            try: return max(0, int(st.get(key, 0)))
+                            except Exception: return 0
+                        entry = {
+                            "answered": _int("answered"),
+                            "correct": _int("correct"),
+                            "wrong": _int("wrong"),
+                            "lock_rounds": _int("lock_rounds"),
+                            "practice_rounds": _int("practice_rounds"),
+                            "watch_seconds": _int("watch_seconds"),
+                        }
+                        mastery.setdefault("_stats", {}).setdefault(child_id, {})[day] = entry
+                except Exception:
+                    pass
+            save_mastery()
             return self._send_json(200, {"ok": True})
 
         return self._send_json(404, {"error": "not found"})

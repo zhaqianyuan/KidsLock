@@ -22,10 +22,13 @@ import androidx.appcompat.app.AppCompatActivity;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -250,15 +253,19 @@ public class LockScreenActivity extends AppCompatActivity {
                     }
                 }
                 final List<QuestionBank.Question> finalResult = result;
+                final boolean onlineFetched = fetched != null;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     if (!finalResult.isEmpty()) {
+                        pref.setLastFetchResult("online_ok");
                         round = finalResult.size() > requiredCount
                                 ? new ArrayList<>(finalResult.subList(0, requiredCount))
                                 : finalResult;
                         roundIndex = 0;
                         loadCurrent();
                     } else {
+                        pref.setLastFetchResult(onlineFetched
+                                ? "online_empty_local" : "online_error_local");
                         loadLocalRound(); // 网络失败或放宽版本后仍无题 → 回退内置题库
                     }
                 });
@@ -341,6 +348,9 @@ public class LockScreenActivity extends AppCompatActivity {
         List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(grade));
         round = bank.getRound(grade, subjects, currentEditionScope(grade, subjects),
                 requiredCount, pref.getMasteryJson());
+        if (!pref.isOnline() || pref.getServerUrl().isEmpty() || pref.getChildId().isEmpty()) {
+            pref.setLastFetchResult(round.isEmpty() ? "local_empty" : "local_ok");
+        }
         if (round.isEmpty()) {
             // 题库为空（不该发生）：避免把孩子锁死，提示家长
             tvStem.setText(subjects.isEmpty()
@@ -485,6 +495,7 @@ public class LockScreenActivity extends AppCompatActivity {
         submitPendingRoundResults();
         pref.startTimer(pref.getIntervalMinutes()); // 启动自由窗口计时
         LockService.requestFreeWindow(this);        // 隐藏悬浮窗，继续守护（到点再锁）
+        MessageOverlay.showPending(this);           // 锁屏期间排队的家长消息，解锁后显示
         finishAffinity();
     }
 
@@ -525,7 +536,25 @@ public class LockScreenActivity extends AppCompatActivity {
         }
         final String serverUrl = pref.getServerUrl();
         final String childId = pref.getChildId();
-        new Thread(() -> QuestionBank.submitResults(serverUrl, childId, payload)).start();
+        final String statsPayload = buildDailyStatsJson();
+        new Thread(() -> QuestionBank.submitResults(
+                serverUrl, childId, payload, statsPayload)).start();
+    }
+
+    private String buildDailyStatsJson() {
+        try {
+            JSONObject stats = new JSONObject();
+            stats.put("date", new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()));
+            stats.put("answered", pref.getDailyAnswered());
+            stats.put("correct", pref.getDailyCorrectCount());
+            stats.put("wrong", pref.getDailyWrongCount());
+            stats.put("lock_rounds", pref.getDailyLockRounds());
+            stats.put("practice_rounds", pref.getDailyPracticeRounds());
+            stats.put("watch_seconds", pref.getDailyTotalSeconds());
+            return stats.toString();
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     /** 家长 PIN 解锁：临时放行（保持孩子模式，进入自由窗口，到点再锁）。 */

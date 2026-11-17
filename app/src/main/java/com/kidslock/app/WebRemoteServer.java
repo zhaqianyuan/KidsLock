@@ -170,6 +170,35 @@ public class WebRemoteServer {
                 redirect(out, "/");
                 return;
             }
+            if ("/message".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                String text = value(params, "message").trim();
+                if (text.isEmpty()) {
+                    setFlash(session, "消息内容不能为空");
+                } else {
+                    if (text.length() > 500) text = text.substring(0, 500);
+                    pref.setPendingMessage(text);
+                    MessageOverlay.showPending(WebRemoteServer.this);
+                    setFlash(session, pref.isLocked()
+                            ? "消息已排队，答完题/家长解锁后显示"
+                            : "消息已发送");
+                }
+                redirect(out, "/dashboard");
+                return;
+            }
+            if ("/child-lock".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                remoteChildLock();
+                setFlash(session, "已切换到孩子模式并立即锁屏");
+                redirect(out, "/dashboard");
+                return;
+            }
             if ("/unlock".equals(path) && "POST".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
@@ -294,6 +323,25 @@ public class WebRemoteServer {
             Intent intent = new Intent(LockScreenActivity.ACTION_REMOTE_UNLOCK);
             intent.setPackage(context.getPackageName());
             context.sendBroadcast(intent);
+        } catch (Exception ignore) {
+        }
+        MessageOverlay.showPending(context);
+    }
+
+    /** Web 远程立即进入孩子模式并锁屏。 */
+    private void remoteChildLock() {
+        pref.setMode(PrefManager.MODE_CHILD);
+        pref.setLocked(true);
+        pref.setHomeAliasEnabled(context, true);
+        pref.stopTimer();
+        try {
+            KeepAlive.startService(context, null);
+        } catch (Exception ignore) {
+        }
+        try {
+            Intent intent = new Intent(context, LockScreenActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            context.startActivity(intent);
         } catch (Exception ignore) {
         }
     }
@@ -440,6 +488,16 @@ public class WebRemoteServer {
                     + "<button type=submit class=btn-unlock>远程家长解锁</button></form>");
         }
 
+        // 家长消息与立即锁屏
+        sb.append("<div class=card><b>给孩子发消息</b>")
+                .append("<form method=post action=/message>")
+                .append("<textarea name=message maxlength=500 placeholder=\"输入要显示给孩子的内容\" ")
+                .append("style=\"width:100%;min-height:70px;margin:8px 0;padding:8px;box-sizing:border-box\"></textarea>")
+                .append("<button type=submit>发送消息</button></form>")
+                .append("<div style=\"font-size:12px;color:#6b8a9e\">锁屏答题中发送的消息会等答完/家长解锁后显示。</div></div>");
+        sb.append("<form method=post action=/child-lock style=\"margin:10px 0\">"
+                + "<button type=submit class=btn-unlock>开启孩子模式（立即锁屏）</button></form>");
+
         // 今日统计
         sb.append("<div class=card><b>今日统计</b>");
         sb.append("<div>答题：共 ").append(pref.getDailyAnswered())
@@ -513,6 +571,31 @@ public class WebRemoteServer {
             sb.append("<p class=hint>已选 ").append(subjects.size())
                     .append(" 科，每轮 ").append(pref.getUnlockCount())
                     .append(" 题：单轮无法覆盖所有学科，在线取题会自动轮换；可调大解锁题数。</p>");
+        }
+        if (!subjects.isEmpty()) {
+            Map<String, String> editionScope = pref.getEditionScope(subjects);
+            StringBuilder local = new StringBuilder("内置题库：");
+            int localTotal = 0;
+            for (int i = 0; i < subjects.size(); i++) {
+                String subject = subjects.get(i);
+                int count = bank.countForScope(grade,
+                        java.util.Collections.singletonList(subject), editionScope);
+                localTotal += count;
+                if (i > 0) local.append(" · ");
+                local.append(esc(subject)).append(" ").append(count).append(" 题");
+            }
+            sb.append("<p class=hint>").append(local).append("</p>");
+            String last = pref.getLastFetchResult();
+            String lastText = "";
+            if ("online_ok".equals(last)) lastText = "上次在线取题：成功";
+            else if ("online_empty_local".equals(last)) lastText = "上次在线取题：该范围无题，已回退内置题库";
+            else if ("online_error_local".equals(last)) lastText = "上次在线取题：连接失败，已回退内置题库";
+            else if ("local_empty".equals(last)) lastText = "上次取题：内置题库该范围无题";
+            else if ("local_ok".equals(last)) lastText = "上次取题：使用内置题库";
+            if (!lastText.isEmpty()) sb.append("<p class=hint>").append(esc(lastText)).append("</p>");
+            if (localTotal == 0) {
+                sb.append("<p class=hint>内置题库该范围无题，需家长 PIN 解锁或补充题库。</p>");
+            }
         }
 
         sb.append("<h2>出题间隔与解锁题数</h2>");

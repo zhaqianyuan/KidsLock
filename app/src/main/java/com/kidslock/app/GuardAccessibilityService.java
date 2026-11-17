@@ -128,7 +128,10 @@ public class GuardAccessibilityService extends AccessibilityService {
         pref.setForegroundApp(fgPkg == null ? null : fgPkg.toString(),
                 fgCls == null ? null : fgCls.toString());
 
-        if (!pref.isLocked()) return;
+        if (!pref.isLocked()) {
+            MessageOverlay.showPending(this);
+            return;
+        }
 
         CharSequence pkg = event.getPackageName();
         if (pkg == null || getPackageName().contentEquals(pkg)) return;

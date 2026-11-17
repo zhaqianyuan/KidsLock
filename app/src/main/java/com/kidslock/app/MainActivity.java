@@ -1666,11 +1666,40 @@ public class MainActivity extends AppCompatActivity {
         List<String> selected = pref.getSelectedSubjects(subs);
         tvSubjects.setText("出题学科：" + describeScope(selected));
         if (tvSubjectCoverageHint != null) {
+            StringBuilder hint = new StringBuilder();
             int unlock = pref.getUnlockCount();
             if (!selected.isEmpty() && selected.size() > unlock) {
+                hint.append("注意：已选 ").append(selected.size()).append(" 科，但每轮 ")
+                        .append(unlock).append(" 题，单轮无法覆盖所有学科；在线取题会自动轮换，也可调大解锁题数");
+            }
+            if (!selected.isEmpty()) {
+                int grade = pref.getGrade();
+                Map<String, String> editions = pref.getEditionScope(selected);
+                int total = 0;
+                StringBuilder local = new StringBuilder("内置题库：");
+                for (int i = 0; i < selected.size(); i++) {
+                    String subject = selected.get(i);
+                    int count = bank.countForScope(grade,
+                            java.util.Collections.singletonList(subject), editions);
+                    total += count;
+                    if (i > 0) local.append(" · ");
+                    local.append(subject).append(" ").append(count).append(" 题");
+                }
+                if (hint.length() > 0) hint.append("\n");
+                hint.append(local);
+                String last = pref.getLastFetchResult();
+                String lastText = "";
+                if ("online_ok".equals(last)) lastText = "上次在线取题：成功";
+                else if ("online_empty_local".equals(last)) lastText = "上次在线取题：该范围无题，已回退内置题库";
+                else if ("online_error_local".equals(last)) lastText = "上次在线取题：连接失败，已回退内置题库";
+                else if ("local_empty".equals(last)) lastText = "上次取题：内置题库该范围无题";
+                else if ("local_ok".equals(last)) lastText = "上次取题：使用内置题库";
+                if (!lastText.isEmpty()) hint.append("\n").append(lastText);
+                if (total == 0) hint.append("\n内置题库该范围无题，需家长 PIN 解锁或补充题库");
+            }
+            if (hint.length() > 0) {
                 tvSubjectCoverageHint.setVisibility(View.VISIBLE);
-                tvSubjectCoverageHint.setText("注意：已选 " + selected.size() + " 科，但每轮 "
-                        + unlock + " 题，单轮无法覆盖所有学科；在线取题会自动轮换，也可调大解锁题数");
+                tvSubjectCoverageHint.setText(hint.toString());
             } else {
                 tvSubjectCoverageHint.setVisibility(View.GONE);
             }

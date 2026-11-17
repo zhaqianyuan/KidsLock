@@ -259,6 +259,7 @@ public class LockService extends Service {
     /** 是否应把当前这一秒计入每日自由观看时长。 */
     private boolean shouldCountDailyWatch() {
         if (!pref.isChildMode() || pref.isTimerPaused()) return false;
+        if (pref.isMessageVisible()) return false; // 家长消息页不计入观看时长
         try {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null && !pm.isInteractive()) return false; // 待机/息屏不计
@@ -549,6 +550,7 @@ public class LockService extends Service {
         pref.setHomeAliasEnabled(this, false);
         pref.stopTimer();
         pref.resetPinFailures();
+        MessageOverlay.showPending(this);
         hideOverlay();
         stopLockAlert();
         cancelLockUiRetries();
