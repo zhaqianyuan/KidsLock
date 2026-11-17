@@ -28,7 +28,7 @@ final class BuiltinAdminPage {
           .append("<button id=delSel disabled onclick='deleteSelected()'><i class='fas fa-trash-alt'></i> 删除选中</button>")
           .append("<button onclick='openSubjects()'><i class='fas fa-tags'></i> 学科管理</button>")
           .append("<button onclick='pickJson()'><i class='fas fa-file-import'></i> 导入 JSON</button>")
-          .append("<button onclick=\"location='/api/builtin/export'\"><i class='fas fa-file-export'></i> 导出 JSON</button>")
+          .append("<button onclick='exportJson()'><i class='fas fa-file-export'></i> 导出 JSON</button>")
           .append("<button disabled title='内置题库暂不支持 Excel/在线掌握度'><i class='fas fa-file-excel'></i> Excel</button>")
           .append("<button disabled title='内置题库暂不支持 Excel/在线掌握度'><i class='fas fa-chart-simple'></i> 在线掌握度</button>")
           .append("<button onclick='restoreBackup()'><i class='fas fa-clock-rotate-left'></i> 恢复备份</button>")
@@ -96,12 +96,12 @@ final class BuiltinAdminPage {
           .append("function updateDel(){const b=document.getElementById('delSel');if(b)b.disabled=selected.size===0;}")
           .append("async function deleteSelected(){if(selected.size===0)return;if(!confirm('确定删除选中的 '+selected.size+' 道题目吗？'))return;const ids=Array.from(selected);")
           .append("const r=await fetch('/api/builtin/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})});")
-          .append("const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('pageWarn',j.error||'删除失败');return;}location.reload();}")
-          .append("let editingId=null;function openQuestion(){editingId=null;hideWarn('qWarn');clearBad();document.getElementById('qTitle').innerHTML=`<i class='fas fa-plus'></i> 新增题目`;")
+          .append("const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('pageWarn',j.error||'删除失败');return;}toastOk('已删除 '+ids.length+' 道题目');setTimeout(()=>location.reload(),900);}")
+          .append("let editingId=null;function openQuestion(){editingId=null;hideWarn('qWarn');clearBad();document.getElementById('qTitle').innerHTML=`<i class='fas fa-plus-circle'></i> 新增题目`;")
           .append("document.getElementById('qForm').reset();document.getElementById('qId').value='';document.getElementById('qGrade').value=5;document.getElementById('qType').value='choice';document.getElementById('qDifficulty').value=1;const qs=document.getElementById('qSubject');if(qs.options.length)qs.value=qs.options[0].value;")
           .append("setOptions(['','']);updateTypeUi();document.getElementById('qModal').classList.add('active');}")
           .append("function editQuestion(id){const q=(DATA.questions||[]).find(x=>x.id===id);if(!q)return;editingId=id;hideWarn('qWarn');clearBad();")
-          .append("document.getElementById('qTitle').innerHTML=`<i class='fas fa-pen'></i> 编辑题目`;document.getElementById('qId').value=q.id||'';document.getElementById('qGrade').value=q.grade||1;")
+          .append("document.getElementById('qTitle').innerHTML=`<i class='fas fa-edit'></i> 编辑题目`;document.getElementById('qId').value=q.id||'';document.getElementById('qGrade').value=q.grade||1;")
           .append("const qsel=document.getElementById('qSubject');if(q.subject&&!Array.from(qsel.options).some(o=>o.value===q.subject)){const o=document.createElement('option');o.value=q.subject;o.textContent=q.subject;qsel.appendChild(o);}qsel.value=q.subject||'';document.getElementById('qEdition').value=q.edition||'';")
           .append("document.getElementById('qUnit').value=q.unit||'';document.getElementById('qKnowledge').value=q.knowledge||'';")
           .append("document.getElementById('qType').value=q.type||'choice';document.getElementById('qDifficulty').value=q.difficulty||1;")
@@ -150,7 +150,7 @@ final class BuiltinAdminPage {
           .append("document.querySelectorAll('.subjEditBtn').forEach(b=>b.onclick=()=>openSubjectEdit(b.dataset.name));")
           .append("document.querySelectorAll('.subjDelBtn').forEach(b=>b.onclick=()=>delSubject(b.dataset.name));}")
           .append("function openSubjectEdit(name){oldSubject=name||'';hideWarn('sEditWarn');clearBad();")
-          .append("document.getElementById('sEditTitle').textContent=name?'编辑学科':'＋ 新增学科';")
+          .append("document.getElementById('sEditTitle').innerHTML=name?`<i class='fas fa-edit'></i> 编辑学科`:`<i class='fas fa-plus'></i> 新增学科`;")
           .append("document.getElementById('sName').value=name?name:'';document.getElementById('sPrefix').value=name?(DATA.subjects.find(x=>x.name===name)||{}).prefix||'':'';")
           .append("document.getElementById('sEditModal').classList.add('active');}")
           .append("function closeS(){document.getElementById('sModal').classList.remove('active')}")
@@ -168,8 +168,8 @@ final class BuiltinAdminPage {
           .append("function closeImp(){document.getElementById('impModal').classList.remove('active')}")
           .append("async function doImport(){const f=document.getElementById('jsonFile').files[0];if(!f){showWarn('impWarn','请选择 JSON 文件');return;}const mode=document.querySelector('input[name=importMode]:checked').value;const txt=await f.text();")
           .append("const r=await fetch('/api/builtin/import?update='+(mode==='update'?'1':'0'),{method:'POST',body:txt,headers:{'Content-Type':'application/json'}});")
-          .append("const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('impWarn',j.error||'导入失败');return;}location.reload();}")
-          .append("async function restoreBackup(){if(!confirm('恢复最近一次备份会覆盖当前内置题库，继续？'))return;const r=await fetch('/api/builtin/restore',{method:'POST'});const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('pageWarn',j.error||'恢复备份失败');return;}location.reload();}")
+          .append("const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('impWarn',j.error||'导入失败');return;}toastOk('导入完成：新增 '+j.added+'，更新 '+j.updated+'，跳过重复 '+j.skipped_dup);setTimeout(()=>location.reload(),1200);}")
+          .append("function exportJson(){toastOk('正在导出 JSON...');setTimeout(()=>{window.location='/api/builtin/export';},300);}async function restoreBackup(){if(!confirm('恢复最近一次备份会覆盖当前内置题库，继续？'))return;const r=await fetch('/api/builtin/restore',{method:'POST'});const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('pageWarn',j.error||'恢复备份失败');return;}location.reload();}")
           .append("async function resetBank(){if(!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？'))return;const r=await fetch('/api/builtin/reset',{method:'POST'});")
           .append("const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('pageWarn',j.error||'恢复失败');return;}location.reload();}")
           .append("document.getElementById('qType').addEventListener('change',updateTypeUi);document.getElementById('addOptBtn').onclick=()=>addOpt('');document.getElementById('qAnswer').addEventListener('input',validateAnswer);document.getElementById('qGrade').addEventListener('input',validateGrade);")
@@ -179,7 +179,7 @@ final class BuiltinAdminPage {
     }
 
     private static String questionModal() {
-        return "<div class='modal' id=qModal><div class=modal-box><h2 id=qTitle><i class='fas fa-plus'></i> 新增题目</h2><form id=qForm onsubmit='event.preventDefault();saveQ()'>"
+        return "<div class='modal' id=qModal><div class=modal-box><h2 id=qTitle><i class='fas fa-plus-circle'></i> 新增题目</h2><form id=qForm onsubmit='event.preventDefault();saveQ()'>"
                 + "<div class=grid>"
                 + "<div class=fld><label>ID（唯一标识）</label><input id=qId placeholder='如 math_g5_q1'><div class=hint><span class=auto>自动生成</span>，可手动修改</div></div>"
                 + "<div class=fld><label>学科</label><select id=qSubject></select></div>"
