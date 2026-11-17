@@ -38,6 +38,21 @@ import java.util.UUID;
 public class WebRemoteServer {
 
     private static final String TAG = "WebRemote";
+    private static final Map<String, String> DEFAULT_SUBJECT_PREFIX = new HashMap<>();
+    static {
+        DEFAULT_SUBJECT_PREFIX.put("语文", "chinese");
+        DEFAULT_SUBJECT_PREFIX.put("数学", "math");
+        DEFAULT_SUBJECT_PREFIX.put("英语", "english");
+        DEFAULT_SUBJECT_PREFIX.put("荷兰语", "dutch");
+        DEFAULT_SUBJECT_PREFIX.put("物理", "physics");
+        DEFAULT_SUBJECT_PREFIX.put("化学", "chemistry");
+        DEFAULT_SUBJECT_PREFIX.put("生物", "biology");
+        DEFAULT_SUBJECT_PREFIX.put("历史", "history");
+        DEFAULT_SUBJECT_PREFIX.put("地理", "geography");
+        DEFAULT_SUBJECT_PREFIX.put("道德与法治", "moral");
+        DEFAULT_SUBJECT_PREFIX.put("科学", "science");
+        DEFAULT_SUBJECT_PREFIX.put("政治", "politics");
+    }
     private static final long SESSION_MS = 30 * 60 * 1000L;
 
     private final Context context;
@@ -1092,14 +1107,23 @@ public class WebRemoteServer {
             root.put("subjects", subs);
         }
         for (int i = 0; i < subs.length(); i++) {
-            if (name.equals(subs.getJSONObject(i).optString("name"))) return;
+            JSONObject s = subs.getJSONObject(i);
+            if (name.equals(s.optString("name"))) {
+                if (s.optString("prefix", "").isEmpty()) {
+                    s.put("prefix", nextPrefix(name, subs));
+                }
+                return;
+            }
         }
         subs.put(new JSONObject().put("name", name).put("prefix", nextPrefix(name, subs)));
     }
 
     private static String nextPrefix(String name, JSONArray subs) {
-        String base = name == null ? "subj" : name.toLowerCase(Locale.US)
-                .replaceAll("[^a-z0-9]", "");
+        String base = DEFAULT_SUBJECT_PREFIX.get(name);
+        if (base == null || base.isEmpty()) {
+            base = name == null ? "subj" : name.toLowerCase(Locale.US)
+                    .replaceAll("[^a-z0-9]", "");
+        }
         if (base.isEmpty() || !Character.isLetter(base.charAt(0))) base = "subj" + base;
         Set<String> used = new HashSet<>();
         for (int i = 0; i < subs.length(); i++) {
@@ -1117,7 +1141,12 @@ public class WebRemoteServer {
             for (int i = 0; i < subs.length(); i++) {
                 JSONObject s = subs.optJSONObject(i);
                 if (s != null && subject.equals(s.optString("name"))) {
-                    return s.optString("prefix", "subj");
+                    String p = s.optString("prefix", "");
+                    if (p.isEmpty()) {
+                        p = nextPrefix(subject, subs);
+                        s.put("prefix", p);
+                    }
+                    return p;
                 }
             }
         }
