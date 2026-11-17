@@ -593,7 +593,7 @@ public class WebRemoteServer {
             else if ("local_empty".equals(last)) lastText = "上次取题：内置题库该范围无题";
             else if ("local_ok".equals(last)) lastText = "上次取题：使用内置题库";
             if (!lastText.isEmpty()) sb.append("<p class=hint>").append(esc(lastText)).append("</p>");
-            if (localTotal == 0) {
+            if (localTotal == 0 && !"online_ok".equals(last)) {
                 sb.append("<p class=hint>内置题库该范围无题，需家长 PIN 解锁或补充题库。</p>");
             }
         }

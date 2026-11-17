@@ -1695,7 +1695,9 @@ public class MainActivity extends AppCompatActivity {
                 else if ("local_empty".equals(last)) lastText = "上次取题：内置题库该范围无题";
                 else if ("local_ok".equals(last)) lastText = "上次取题：使用内置题库";
                 if (!lastText.isEmpty()) hint.append("\n").append(lastText);
-                if (total == 0) hint.append("\n内置题库该范围无题，需家长 PIN 解锁或补充题库");
+                if (total == 0 && !"online_ok".equals(pref.getLastFetchResult())) {
+                    hint.append("\n内置题库该范围无题，需家长 PIN 解锁或补充题库");
+                }
             }
             if (hint.length() > 0) {
                 tvSubjectCoverageHint.setVisibility(View.VISIBLE);
