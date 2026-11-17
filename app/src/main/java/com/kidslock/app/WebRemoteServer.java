@@ -21,6 +21,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -1102,9 +1103,30 @@ public class WebRemoteServer {
     }
 
     private static String questionContentKey(JSONObject q) {
-        return q.optString("subject") + "|" + q.optInt("grade") + "|"
-                + q.optString("type") + "|" + q.optString("stem") + "|"
-                + q.optJSONArray("options");
+        String subject = normalizeKeyText(q.optString("subject"));
+        String stem = normalizeKeyText(q.optString("stem"));
+        String type = q.optString("type", "choice").trim();
+        if (type.isEmpty()) type = "choice";
+        if ("bool".equals(type)) return subject + "||" + stem + "||<BOOL>";
+        List<String> opts = new ArrayList<>();
+        JSONArray arr = q.optJSONArray("options");
+        if (arr != null) {
+            for (int i = 0; i < arr.length(); i++) {
+                String o = normalizeKeyText(arr.optString(i));
+                if (!o.isEmpty()) opts.add(o);
+            }
+        }
+        Collections.sort(opts);
+        StringBuilder sb = new StringBuilder(subject).append("||").append(stem).append("||");
+        for (int i = 0; i < opts.size(); i++) {
+            if (i > 0) sb.append("|");
+            sb.append(opts.get(i));
+        }
+        return sb.toString();
+    }
+
+    private static String normalizeKeyText(String s) {
+        return s == null ? "" : s.replaceAll("\\s+", " ").trim();
     }
 
     private static void ensureSubject(JSONObject root, String name) throws Exception {
