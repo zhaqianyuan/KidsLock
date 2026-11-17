@@ -26,7 +26,7 @@
   .filters select.active{background:#e5f0f8;border-color:#7fb3d0;font-weight:600;color:#0d5277}
   .filters button{padding:8px 12px}
   .table-container{border-radius:18px;border:1px solid #d8e4ed;overflow:auto;background:#fff;box-shadow:0 4px 12px rgba(0,20,30,.04);margin-bottom:20px;max-height:70vh}
-  table{width:100%;border-collapse:collapse;min-width:1450px;font-size:14px}
+  table{width:100%;border-collapse:collapse;min-width:1130px;table-layout:fixed;font-size:14px}
   th{text-align:left;padding:14px 10px;background:#f2f8fd;font-weight:600;color:#1b4c65;border-bottom:1px solid #d0e0ec;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0;z-index:1}
   td{padding:11px 10px;border-bottom:1px solid #e6eef5;vertical-align:middle;color:#1a3c4e}
   tbody tr:hover{background:#f8fcff}
@@ -61,7 +61,7 @@
   .fld label{font-size:12.5px;font-weight:600;color:#2b5c76;letter-spacing:.2px}
   .fld input,.fld select,.fld textarea{padding:9px 13px;border:1px solid #cbdae6;border-radius:14px;font-size:14px;background:#fbfdff;transition:.15s;font-family:inherit}
   .fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid #a4cfeb;border-color:#2f8fbb;background:#fff}
-  .fld input.bad-input{border-color:#e0857c;outline:2px solid #f4bcb5;background:#fff6f5}
+  .fld input.bad-input,.fld select.bad-input,.fld textarea.bad-input{border-color:#e0857c;outline:2px solid #f4bcb5;background:#fff6f5}
   .fld textarea{min-height:64px;resize:vertical}
   .fld .hint{font-size:11.5px;color:#7f9eb3;line-height:1.4}
   .fld .hint .auto{color:#1d6f9c;font-weight:600}
@@ -108,3 +108,5 @@
   .warn{background:#fff8e6;border:1px solid #f0d58c;color:#8a6d1b;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px;line-height:1.5}
   @media(max-width:720px){.grid{grid-template-columns:1fr}.fld.full{grid-column:auto}.m-row{grid-template-columns:minmax(100px,1.4fr) 1.4fr 48px}}
 .toolbar>div:last-child{flex-wrap:nowrap!important}
+
+#filterDup{width:150px!important;min-width:150px!important}

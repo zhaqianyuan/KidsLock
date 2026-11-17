@@ -424,7 +424,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .filters select.active{background:#e5f0f8;border-color:#7fb3d0;font-weight:600;color:#0d5277}
   .filters button{padding:8px 12px}
   .table-container{border-radius:18px;border:1px solid #d8e4ed;overflow:auto;background:#fff;box-shadow:0 4px 12px rgba(0,20,30,.04);margin-bottom:20px;max-height:70vh}
-  table{width:100%;border-collapse:collapse;min-width:1450px;font-size:14px}
+  table{width:100%;border-collapse:collapse;min-width:1130px;table-layout:fixed;font-size:14px}
   th{text-align:left;padding:14px 10px;background:#f2f8fd;font-weight:600;color:#1b4c65;border-bottom:1px solid #d0e0ec;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0;z-index:1}
   td{padding:11px 10px;border-bottom:1px solid #e6eef5;vertical-align:middle;color:#1a3c4e}
   tbody tr:hover{background:#f8fcff}
@@ -506,6 +506,9 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .warn{background:#fff8e6;border:1px solid #f0d58c;color:#8a6d1b;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px;line-height:1.5}
   @media(max-width:720px){.grid{grid-template-columns:1fr}.fld.full{grid-column:auto}.m-row{grid-template-columns:minmax(100px,1.4fr) 1.4fr 48px}}
 .toolbar>div:last-child{flex-wrap:nowrap!important}
+#filterDup{width:150px!important;min-width:150px!important}
+#saveStatus{display:none}
+.toolbar .import-menu{top:calc(100% + 8px);bottom:auto}
 </style>
 </head>
 <body>
@@ -519,6 +522,22 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
       <button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>
       <button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 学科管理</button>
       <button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> 掌握度</button>
+      <div class="import-menu-wrap">
+        <button id="importBtn" title="导入题库"><i class="fas fa-file-import"></i> 导入 <i class="fas fa-caret-up" style="font-size:11px"></i></button>
+        <div class="import-menu" id="importMenu">
+          <button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>
+          <button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>
+        </div>
+      </div>
+      <div class="import-menu-wrap">
+        <button id="exportMenuBtn" title="导出题库"><i class="fas fa-file-export"></i> 导出 <i class="fas fa-caret-up" style="font-size:11px"></i></button>
+        <div class="import-menu" id="exportMenu">
+          <button id="exportBtn"><i class="fas fa-file-excel"></i> 导出 Excel</button>
+          <button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>
+        </div>
+      </div>
+      <input type="file" id="fileInput" accept=".xlsx" class="hidden">
+      <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden">
     </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <div class="filters">
@@ -543,19 +562,6 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   </div>
 
   <div class="footer">
-    <div class="imp-exp">
-      <div class="import-menu-wrap">
-        <button id="importBtn" title="导入/导出题库"><i class="fas fa-database"></i> 题库导入/导出 <i class="fas fa-caret-up" style="font-size:11px"></i></button>
-        <div class="import-menu" id="importMenu">
-          <button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>
-          <button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>
-          <button id="exportBtn" title="导出当前题库为 Excel"><i class="fas fa-file-export"></i> 导出 Excel</button>
-          <button id="exportJsonBtn" title="导出当前题库为 JSON"><i class="fas fa-file-code"></i> 导出 JSON</button>
-        </div>
-      </div>
-      <input type="file" id="fileInput" accept=".xlsx" class="hidden">
-      <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden">
-    </div>
     <div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div>
   </div>
 </div>
@@ -926,7 +932,7 @@ ADMIN_HTML_PART2 = r"""<script>
       return;
     }
 
-    let h = `<table><thead><tr>
+    let h = `<table><colgroup><col style="width:34px"><col style="width:110px"><col style="width:72px"><col style="width:56px"><col style="width:96px"><col style="width:74px"><col style="width:150px"><col style="width:240px"><col style="width:140px"><col style="width:80px"><col style="width:84px"></colgroup><thead><tr>
       <th style="width:34px"><input type="checkbox" id="selAll"></th>
       <th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th>
     </tr></thead><tbody>`;
@@ -1159,6 +1165,10 @@ ADMIN_HTML_PART2 = r"""<script>
     else importMenu.classList.remove('show');
   }
   $('importBtn').addEventListener('click', e=>{ e.stopPropagation(); toggleImportMenu(); });
+  const exportMenu = $('exportMenu');
+  $('exportMenuBtn').addEventListener('click', e=>{ e.stopPropagation(); exportMenu.classList.toggle('show'); });
+  document.addEventListener('click', e=>{ if(!exportMenu.contains(e.target) && e.target.id !== 'exportMenuBtn') exportMenu.classList.remove('show'); });
+
   document.addEventListener('click', e=>{
     if(!importMenu.contains(e.target) && e.target.id !== 'importBtn') toggleImportMenu(false);
   });
@@ -1434,7 +1444,7 @@ ADMIN_HTML_PART2 = r"""<script>
       if(!data.meta) data.meta = {};
       if(!Array.isArray(data.subjects)) data.subjects = [];
       bankPath = j.path || '';
-      subhead.innerHTML = `<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">${esc(bankPath)}</code> · ${data.questions.length} 题 · ${data.subjects.length} 学科 · 修改立即保存`;
+      subhead.innerHTML = `<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">${esc(bankPath)}</code> · ${data.questions.length} 题 · ${data.subjects.length} 学科 · 修改立即保存 · 已加载题库`;
       selected.clear();
       rebuildSubjectSelect();
       rebuildFilterOptions();

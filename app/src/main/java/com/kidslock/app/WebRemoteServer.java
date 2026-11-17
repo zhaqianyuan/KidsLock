@@ -793,7 +793,7 @@ public class WebRemoteServer {
     private void handleBuiltinPage(OutputStream out) throws IOException {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
-            writeHtml(out, 200, "OK", BuiltinAdminPage.html(root, buildStaticMeta(), ""));
+            writeHtml(out, 200, "OK", BuiltinAdminPage.html(root, buildStaticMeta(), "", BuiltinBank.file(context).getAbsolutePath()));
         } catch (Exception e) {
             writeHtml(out, 500, "Error", "<html><body>内置题库读取失败: "
                     + esc(e.getMessage()) + "</body></html>");
