@@ -866,12 +866,18 @@ public class WebRemoteServer {
             }
             if ("/api/builtin/delete".equals(path) && "POST".equals(method)) {
                 JSONObject req = new JSONObject(text);
-                String id = req.optString("id");
+                Set<String> removeIds = new HashSet<>();
+                JSONArray ids = req.optJSONArray("ids");
+                if (ids != null) {
+                    for (int i = 0; i < ids.length(); i++) removeIds.add(ids.optString(i));
+                } else {
+                    removeIds.add(req.optString("id"));
+                }
                 JSONArray questions = root.getJSONArray("questions");
                 JSONArray kept = new JSONArray();
                 for (int i = 0; i < questions.length(); i++) {
                     JSONObject q = questions.getJSONObject(i);
-                    if (!id.equals(q.optString("id"))) kept.put(q);
+                    if (!removeIds.contains(q.optString("id"))) kept.put(q);
                 }
                 root.put("questions", kept);
                 BuiltinBank.save(context, root);

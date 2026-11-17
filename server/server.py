@@ -154,16 +154,16 @@ def _shuffle_options_for_output(q: dict) -> dict:
     return q2
 
 
-# ==================== 科目操作 ====================
+# ==================== 学科操作 ====================
 def op_add_subject(name: str, prefix: str):
     name = (name or "").strip(); prefix = (prefix or "").strip().lower()
-    if not name: raise ValueError("科目名称不能为空")
+    if not name: raise ValueError("学科名称不能为空")
     if not prefix: raise ValueError("缩写词不能为空")
     if not re.fullmatch(r'[a-z][a-z0-9_]*', prefix):
         raise ValueError("缩写词只能包含小写字母、数字、下划线，且以字母开头")
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
     if any(s.get("name") == name for s in new_data["subjects"]):
-        raise ValueError(f"科目「{name}」已存在")
+        raise ValueError(f"学科「{name}」已存在")
     if any(s.get("prefix") == prefix for s in new_data["subjects"]):
         raise ValueError(f"缩写词「{prefix}」已被使用")
     new_data["subjects"].append({"name": name, "prefix": prefix})
@@ -174,8 +174,8 @@ def op_add_subject(name: str, prefix: str):
 def op_update_subject(old_name: str, new_name: str, new_prefix: str):
     old_name = (old_name or "").strip(); new_name = (new_name or "").strip()
     new_prefix = (new_prefix or "").strip().lower()
-    if not old_name: raise ValueError("缺少原科目名称")
-    if not new_name: raise ValueError("科目名称不能为空")
+    if not old_name: raise ValueError("缺少原学科名称")
+    if not new_name: raise ValueError("学科名称不能为空")
     if not new_prefix: raise ValueError("缩写词不能为空")
     if not re.fullmatch(r'[a-z][a-z0-9_]*', new_prefix):
         raise ValueError("缩写词只能包含小写字母、数字、下划线，且以字母开头")
@@ -183,13 +183,13 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
     idx = None
     for i, s in enumerate(new_data["subjects"]):
         if s.get("name") == old_name: idx = i; break
-    if idx is None: raise ValueError(f"科目「{old_name}」不存在")
+    if idx is None: raise ValueError(f"学科「{old_name}」不存在")
     old_prefix = new_data["subjects"][idx].get("prefix", "")
     name_changed = (new_name != old_name); prefix_changed = (new_prefix != old_prefix)
     for i, s in enumerate(new_data["subjects"]):
         if i == idx: continue
         if name_changed and s.get("name") == new_name:
-            raise ValueError(f"科目「{new_name}」已存在")
+            raise ValueError(f"学科「{new_name}」已存在")
         if prefix_changed and s.get("prefix") == new_prefix:
             raise ValueError(f"缩写词「{new_prefix}」已被使用")
     if name_changed:
@@ -220,15 +220,15 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
 
 def op_delete_subject(name: str):
     name = (name or "").strip()
-    if not name: raise ValueError("缺少科目名称")
+    if not name: raise ValueError("缺少学科名称")
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
     idx = None
     for i, s in enumerate(new_data["subjects"]):
         if s.get("name") == name: idx = i; break
-    if idx is None: raise ValueError(f"科目「{name}」不存在")
+    if idx is None: raise ValueError(f"学科「{name}」不存在")
     cnt = sum(1 for q in new_data["questions"] if q.get("subject") == name)
     if cnt > 0:
-        raise ValueError(f"科目「{name}」下仍有 {cnt} 道题目，不能删除。请先删除或迁移这些题目。")
+        raise ValueError(f"学科「{name}」下仍有 {cnt} 道题目，不能删除。请先删除或迁移这些题目。")
     del new_data["subjects"][idx]
     save_bank(new_data)
     return {"name": name, "deleted": True}
@@ -236,9 +236,9 @@ def op_delete_subject(name: str):
 
 # ==================== Excel ====================
 EXCEL_COLUMNS = [
-    ("ID", "id"), ("科目", "subject"), ("年级", "grade"), ("版本", "edition"),
+    ("ID", "id"), ("学科", "subject"), ("年级", "grade"), ("版本", "edition"),
     ("单元", "unit"), ("知识点", "knowledge"), ("题型", "type"), ("难度", "difficulty"),
-    ("题干", "stem"), ("选项（用 | 分隔）", "options"), ("答案", "answer"),
+    ("题目", "stem"), ("选项（用 | 分隔）", "options"), ("答案", "answer"),
     ("解析", "explanation"),
 ]
 HEADER_NAMES = [c[0] for c in EXCEL_COLUMNS]
@@ -279,7 +279,7 @@ def export_questions_to_xlsx(data: dict) -> bytes:
             ws2.append([k, v])
         ws2.column_dimensions["A"].width = 24; ws2.column_dimensions["B"].width = 80
     if data.get("subjects"):
-        ws3 = wb.create_sheet("科目"); ws3.append(["科目", "缩写词"])
+        ws3 = wb.create_sheet("学科"); ws3.append(["学科", "缩写词"])
         for s in data["subjects"]: ws3.append([s.get("name",""), s.get("prefix","")])
         ws3.column_dimensions["A"].width = 20; ws3.column_dimensions["B"].width = 16
     buf = io.BytesIO(); wb.save(buf); return buf.getvalue()
@@ -516,12 +516,12 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
     <div class="btn-group">
       <button class="primary" id="addBtn" disabled><i class="fas fa-plus-circle"></i> 新增题目</button>
       <button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>
-      <button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 科目管理</button>
+      <button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 学科管理</button>
       <button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> 掌握度</button>
     </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <div class="filters">
-        <select id="filterSubject"><option value="">全部科目</option></select>
+        <select id="filterSubject"><option value="">全部学科</option></select>
         <select id="filterGrade"><option value="">全部年级</option></select>
         <select id="filterType"><option value="">全部题型</option></select>
         <select id="filterUnit"><option value="">全部单元</option></select>
@@ -531,7 +531,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
       </div>
       <div class="search-box">
         <i class="fas fa-search"></i>
-        <input type="text" id="searchInput" placeholder="搜索ID/科目/知识点/题目/选项/答案...">
+        <input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案...">
       </div>
       <span class="stats" id="statsText">加载中...</span>
     </div>
@@ -570,7 +570,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
           <input id="fId" required placeholder="如 math_g5_q1">
           <div class="hint" id="idHint"><span class="auto">自动生成</span>，可手动修改</div>
         </div>
-        <div class="fld"><label>科目</label><select id="fSubject"></select></div>
+        <div class="fld"><label>学科</label><select id="fSubject"></select></div>
         <div class="fld"><label>年级（数字）</label><input id="fGrade" type="number" min="1" max="12" required></div>
         <div class="fld"><label>版本</label><input id="fEdition" placeholder="人教版 / 荷兰小学（groep 7）"></div>
         <div class="fld"><label>单元</label><input id="fUnit" placeholder="小数乘法"></div>
@@ -579,7 +579,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
           <select id="fType"><option value="choice">选择题</option><option value="bool">判断题</option></select>
         </div>
         <div class="fld"><label>难度（1-5）</label><input id="fDifficulty" type="number" min="1" max="5" value="1"></div>
-        <div class="fld full"><label>题干 stem</label><textarea id="fStem" required placeholder="题目内容"></textarea></div>
+        <div class="fld full"><label>题目 stem</label><textarea id="fStem" required placeholder="题目内容"></textarea></div>
         <div class="fld full" id="optionsBlock">
           <label>选项（每行一个）</label>
           <div class="opt-list" id="optList"></div>
@@ -650,13 +650,13 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   </div>
 </div>
 
-<!-- 科目管理弹窗 -->
+<!-- 学科管理弹窗 -->
 <div class="modal" id="subjectsModal">
   <div class="modal-box" style="max-width:820px">
-    <h2><i class="fas fa-tags"></i> 科目管理</h2>
+    <h2><i class="fas fa-tags"></i> 学科管理</h2>
     <div class="warn" id="subjectsWarn" style="display:none"></div>
     <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
-      <button id="subjAddBtn" type="button" class="primary" style="padding:8px 16px;font-size:13px"><i class="fas fa-plus"></i> 新增科目</button>
+      <button id="subjAddBtn" type="button" class="primary" style="padding:8px 16px;font-size:13px"><i class="fas fa-plus"></i> 新增学科</button>
       <button id="subjRefreshBtn" type="button" style="padding:8px 16px;font-size:13px"><i class="fas fa-rotate"></i> 刷新</button>
     </div>
     <div id="subjList" class="subj-list"></div>
@@ -664,13 +664,13 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   </div>
 </div>
 
-<!-- 科目编辑弹窗 -->
+<!-- 学科编辑弹窗 -->
 <div class="modal" id="subjectEditModal">
   <div class="modal-box" style="max-width:480px">
-    <h2 id="subjectEditTitle"><i class="fas fa-tags"></i> 新增科目</h2>
+    <h2 id="subjectEditTitle"><i class="fas fa-tags"></i> 新增学科</h2>
     <form id="subjectForm">
       <div class="grid" style="grid-template-columns:1fr">
-        <div class="fld"><label>科目名称</label><input id="sfName" required placeholder="如 数学"></div>
+        <div class="fld"><label>学科名称</label><input id="sfName" required placeholder="如 数学"></div>
         <div class="fld">
           <label>ID 缩写词（小写字母/数字/下划线，字母开头）</label>
           <input id="sfPrefix" required placeholder="如 math" pattern="[a-z][a-z0-9_]*">
@@ -811,7 +811,7 @@ ADMIN_HTML_PART2 = r"""<script>
     const subjSet = new Set();
     (data.subjects || []).forEach(s=>subjSet.add(s.name));
     data.questions.forEach(q=>{ if(q.subject) subjSet.add(q.subject); });
-    fillFilterSelect(filterSubject, Array.from(subjSet), '全部科目', filters.subject);
+    fillFilterSelect(filterSubject, Array.from(subjSet), '全部学科', filters.subject);
     if(filterSubject.value !== filters.subject) filters.subject = filterSubject.value;
 
     const gradeSet = new Set();
@@ -927,7 +927,7 @@ ADMIN_HTML_PART2 = r"""<script>
 
     let h = `<table><thead><tr>
       <th style="width:34px"><input type="checkbox" id="selAll"></th>
-      <th>ID</th><th>科目</th><th>年级</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th>
+      <th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th>
     </tr></thead><tbody>`;
 
     filtered.forEach(q=>{
@@ -948,6 +948,7 @@ ADMIN_HTML_PART2 = r"""<script>
         <td><span class="code">${esc(q.id)}</span></td>
         <td><span class="badge sub">${esc(q.subject)}</span></td>
         <td><span class="badge grade">${esc(q.grade)}</span></td>
+        <td>${esc(q.edition || "")}</td>
         <td><span class="${typeCls}">${esc(typeText)}</span></td>
         <td style="max-width:170px">
           <div style="font-weight:500">${esc(q.unit||'-')}</div>
@@ -1059,7 +1060,7 @@ ADMIN_HTML_PART2 = r"""<script>
     $('fId').value=q.id;
     if(!subjectByName(q.subject)){
       const opt = document.createElement('option');
-      opt.value = q.subject; opt.textContent = q.subject + '（未在科目表）';
+      opt.value = q.subject; opt.textContent = q.subject + '（未在学科表）';
       $('fSubject').appendChild(opt);
     }
     $('fSubject').value=q.subject||'数学';
@@ -1118,7 +1119,7 @@ ADMIN_HTML_PART2 = r"""<script>
       if(dupKeyOf(q) === newKey){ dupId = q.id; break; }
     }
     if(dupId){
-      toast('题目内容与已有题目 ' + dupId + ' 重复（科目/题干/选项相同）', true);
+      toast('题目内容与已有题目 ' + dupId + ' 重复（学科/题目/选项相同）', true);
       return;
     }
 
@@ -1328,7 +1329,7 @@ ADMIN_HTML_PART2 = r"""<script>
   function renderSubjects(){
     const list = data.subjects || [];
     if(list.length === 0){
-      subjList.innerHTML = '<div class="m-empty"><i class="fas fa-tags"></i> 暂无科目，点击「新增科目」添加</div>';
+      subjList.innerHTML = '<div class="m-empty"><i class="fas fa-tags"></i> 暂无学科，点击「新增学科」添加</div>';
       return;
     }
     let h = '';
@@ -1360,11 +1361,11 @@ ADMIN_HTML_PART2 = r"""<script>
     $('subjectEditWarn').style.display = 'none'; $('subjectEditWarn').textContent = '';
     if(name){
       const s = subjectByName(name);
-      $('subjectEditTitle').innerHTML = '<i class="fas fa-pen"></i> 编辑科目';
+      $('subjectEditTitle').innerHTML = '<i class="fas fa-pen"></i> 编辑学科';
       $('sfName').value = s ? s.name : name;
       $('sfPrefix').value = s ? s.prefix : '';
     } else {
-      $('subjectEditTitle').innerHTML = '<i class="fas fa-plus"></i> 新增科目';
+      $('subjectEditTitle').innerHTML = '<i class="fas fa-plus"></i> 新增学科';
       $('sfName').value = ''; $('sfPrefix').value = '';
     }
     subjectEditModal.classList.add('active'); $('sfName').focus();
@@ -1382,7 +1383,7 @@ ADMIN_HTML_PART2 = r"""<script>
       const oldPrefix = s ? s.prefix : '';
       const cnt = subjectCount(editingSubjectOldName);
       const msgs = [];
-      if(name !== editingSubjectOldName && cnt > 0) msgs.push(`${cnt} 道题目的「科目」将改为「${name}」`);
+      if(name !== editingSubjectOldName && cnt > 0) msgs.push(`${cnt} 道题目的「学科」将改为「${name}」`);
       if(prefix !== oldPrefix && cnt > 0) msgs.push(`${cnt} 道题目的 ID 前缀将从「${oldPrefix}」改为「${prefix}」`);
       if(msgs.length && !confirm('此操作将同步修改已有题目：\n' + msgs.join('\n') + '\n\n继续？')) return;
     }
@@ -1397,7 +1398,7 @@ ADMIN_HTML_PART2 = r"""<script>
       await load(true);
       subjectEditModal.classList.remove('active');
       renderSubjects();
-      toast(editingSubjectOldName ? '科目已更新' : '科目已新增');
+      toast(editingSubjectOldName ? '学科已更新' : '学科已新增');
     }catch(err){
       setStatus('error','提交失败');
       warn.style.display = 'block'; warn.textContent = err.message;
@@ -1407,8 +1408,8 @@ ADMIN_HTML_PART2 = r"""<script>
 
   async function deleteSubject(name){
     const cnt = subjectCount(name);
-    if(cnt > 0){ toast(`科目「${name}」下还有 ${cnt} 道题目，不能删除`, true); return; }
-    if(!confirm(`确定删除科目「${name}」吗？`)) return;
+    if(cnt > 0){ toast(`学科「${name}」下还有 ${cnt} 道题目，不能删除`, true); return; }
+    if(!confirm(`确定删除学科「${name}」吗？`)) return;
     try{
       setStatus('saving','删除中...');
       const r = await fetch('/api/subjects', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'delete', name})});
@@ -1416,7 +1417,7 @@ ADMIN_HTML_PART2 = r"""<script>
       if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
       await load(true);
       renderSubjects();
-      toast('科目已删除');
+      toast('学科已删除');
     }catch(err){
       setStatus('error','删除失败');
       toast('删除失败: '+err.message, true);
@@ -1432,7 +1433,7 @@ ADMIN_HTML_PART2 = r"""<script>
       if(!data.meta) data.meta = {};
       if(!Array.isArray(data.subjects)) data.subjects = [];
       bankPath = j.path || '';
-      subhead.innerHTML = `<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">${esc(bankPath)}</code> · ${data.questions.length} 题 · ${data.subjects.length} 科目 · 修改立即保存`;
+      subhead.innerHTML = `<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">${esc(bankPath)}</code> · ${data.questions.length} 题 · ${data.subjects.length} 学科 · 修改立即保存`;
       selected.clear();
       rebuildSubjectSelect();
       rebuildFilterOptions();
@@ -1856,7 +1857,7 @@ class H(BaseHTTPRequestHandler):
                     msgs.append(" · ".join(ids) + " 内容重复")
                 extra = ("\n..." if len(dups) > 5 else "")
                 return self._send_json(400, {"ok": False,
-                    "error": "题目重复（科目/题干/选项相同）：\n" + "\n".join(msgs) + extra})
+                    "error": "题目重复（学科/题目/选项相同）：\n" + "\n".join(msgs) + extra})
 
             try: save_bank(payload)
             except Exception as e:
@@ -1987,7 +1988,7 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    print("题库：%s（%d 题，%d 科目）" % (BANK, len(QUESTIONS), len(BANK_DATA.get("subjects", []))), flush=True)
+    print("题库：%s（%d 题，%d 学科）" % (BANK, len(QUESTIONS), len(BANK_DATA.get("subjects", []))), flush=True)
     print("掌握度：%s" % MASTERY_FILE, flush=True)
     print("openpyxl：%s" % ("已安装" if HAS_OPENPYXL else "未安装（Excel 导入导出不可用，请 pip install openpyxl）"), flush=True)
     print("答题接口：http://0.0.0.0:%d/api/next   （电视里填 http://本机IP:%d）" % (port, port), flush=True)
