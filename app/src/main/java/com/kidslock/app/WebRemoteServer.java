@@ -1124,10 +1124,12 @@ public class WebRemoteServer {
         String prefix = prefixFor(root, subject);
         String head = prefix + "_g" + grade + "_q";
         int max = 0;
+        Set<String> used = new HashSet<>();
         JSONArray questions = root.optJSONArray("questions");
         if (questions != null) {
             for (int i = 0; i < questions.length(); i++) {
                 String id = questions.optJSONObject(i).optString("id");
+                used.add(id);
                 if (id != null && id.startsWith(head)) {
                     try {
                         max = Math.max(max, Integer.parseInt(id.substring(head.length())));
@@ -1136,7 +1138,10 @@ public class WebRemoteServer {
                 }
             }
         }
-        return head + (max + 1);
+        int n = max + 1;
+        String id = head + n;
+        while (used.contains(id)) id = head + (++n);
+        return id;
     }
 
     private void writeAsset(OutputStream out, String name, String contentType) throws IOException {

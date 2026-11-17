@@ -155,7 +155,7 @@ final class BuiltinAdminPage {
           .append("document.getElementById('sEditModal').classList.add('active');}")
           .append("function closeS(){document.getElementById('sModal').classList.remove('active')}")
           .append("function closeSEdit(){document.getElementById('sEditModal').classList.remove('active')}")
-          .append("async function saveSubject(){clearBad();hideWarn('sEditWarn');const name=document.getElementById('sName').value.trim();const prefix=document.getElementById('sPrefix').value.trim().toLowerCase();")
+          .append("async function saveSubject(){const form=document.getElementById('sEditForm');if(form&&!form.reportValidity())return;clearBad();hideWarn('sEditWarn');const name=document.getElementById('sName').value.trim();const prefix=document.getElementById('sPrefix').value.trim().toLowerCase();")
           .append("if(!name){bad('sName');showWarn('sEditWarn','学科名称不能为空');return;}if(!/^[a-z][a-z0-9_]*$/.test(prefix)){bad('sPrefix');showWarn('sEditWarn','缩写词只能包含小写字母、数字、下划线，且以字母开头');return;}")
           .append("const body={action:oldSubject?'update':'add',old_name:oldSubject,subject:{name,prefix}};")
           .append("const r=await fetch('/api/builtin/subject',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});")
@@ -167,7 +167,7 @@ final class BuiltinAdminPage {
           .append("document.getElementById('importFileName').textContent='已选择：'+f.name+'（'+(f.size/1024).toFixed(1)+' KB）';document.getElementById('impModal').classList.add('active');});")
           .append("function closeImp(){document.getElementById('impModal').classList.remove('active')}")
           .append("async function doImport(){const f=document.getElementById('jsonFile').files[0];if(!f){showWarn('impWarn','请选择 JSON 文件');return;}const mode=document.querySelector('input[name=importMode]:checked').value;const txt=await f.text();")
-          .append("const uploadUrl=mode==='update'?'/api/builtin/import-update':'/api/builtin/import';const r=await fetch(uploadUrl,{method:'POST',body:txt,headers:{'Content-Type':'application/json'}});")
+          .append("const r=await fetch('/api/builtin/import?update='+(mode==='update'?'1':'0'),{method:'POST',body:txt,headers:{'Content-Type':'application/json'}});")
           .append("const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('impWarn',j.error||'导入失败');return;}toastOk('导入完成：新增 '+j.added+'，更新 '+j.updated+'，跳过重复 '+j.skipped_dup);setTimeout(()=>location.reload(),1200);}")
           .append("function exportJson(){toastOk('正在导出 JSON...');setTimeout(()=>{window.location='/api/builtin/export';},300);}async function restoreBackup(){if(!confirm('恢复最近一次备份会覆盖当前内置题库，继续？'))return;const r=await fetch('/api/builtin/restore',{method:'POST'});const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('pageWarn',j.error||'恢复备份失败');return;}location.reload();}")
           .append("async function resetBank(){if(!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？'))return;const r=await fetch('/api/builtin/reset',{method:'POST'});")
@@ -211,12 +211,15 @@ final class BuiltinAdminPage {
 
     private static String subjectEditModal() {
         return "<div class='modal' id=sEditModal><div class=modal-box style='max-width:480px'><h2 id=sEditTitle><i class='fas fa-plus'></i> 新增学科</h2>"
+                + "<form id=sEditForm onsubmit='event.preventDefault();saveSubject()'>"
                 + "<div id=sEditWarn class=warn style='display:none'></div>"
-                + "<div class=grid style='grid-template-columns:1fr'><div class=fld><label>学科名称</label><input id=sName placeholder='如 数学'></div>"
-                + "<div class=fld><label>ID 缩写词（小写字母/数字/下划线，字母开头）</label><input id=sPrefix placeholder='如 math' pattern='[a-z][a-z0-9_]*'>"
+                + "<div class=grid style='grid-template-columns:1fr'>"
+                + "<div class=fld><label>学科名称</label><input id=sName required placeholder='如 数学'></div>"
+                + "<div class=fld><label>ID 缩写词（小写字母/数字/下划线，字母开头）</label>"
+                + "<input id=sPrefix required placeholder='如 math' pattern='[a-z][a-z0-9_]*' title='只能包含小写字母、数字、下划线，且以字母开头'>"
                 + "<div class=hint>用于自动生成题目 ID，如 <code>math_g5_q1</code></div></div></div>"
-                + "<div class=modal-acts><button onclick=closeSEdit()>取消</button>"
-                + "<button class=primary onclick=saveSubject()><i class='fas fa-save'></i> 保存</button></div></div></div>";
+                + "<div class=modal-acts><button type=button onclick=closeSEdit()>取消</button>"
+                + "<button type=submit class=primary><i class='fas fa-save'></i> 保存</button></div></form></div></div>";
     }
 
     private static String importModal() {
