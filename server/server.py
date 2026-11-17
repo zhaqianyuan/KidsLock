@@ -506,7 +506,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .warn{background:#fff8e6;border:1px solid #f0d58c;color:#8a6d1b;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px;line-height:1.5}
   @media(max-width:720px){.grid{grid-template-columns:1fr}.fld.full{grid-column:auto}.m-row{grid-template-columns:minmax(100px,1.4fr) 1.4fr 48px}}
 .toolbar>div:last-child{flex-wrap:nowrap!important}
-#filterDup{width:130px!important;min-width:130px!important}
+#filterDup{width:150px!important;min-width:150px!important}
 #saveStatus{display:none}
 .toolbar .import-menu{top:calc(100% + 8px);bottom:auto}
 </style>

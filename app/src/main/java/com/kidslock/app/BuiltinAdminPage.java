@@ -17,7 +17,7 @@ final class BuiltinAdminPage {
           .append("<title>内置题库 · 编辑器</title>")
           .append("<link rel=stylesheet href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css'>")
           .append("<link rel=stylesheet href='/builtin-admin.css'>")
-          .append("<style>.subj-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e6eef5}.subj-row .grow{flex:1}.subj-prefix{background:#e8f0f7;color:#1d6f9c;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding:2px 8px;border-radius:8px}.msg{background:#e7f6ec;border:1px solid #a9d9b8;color:#1d6b3a;padding:10px 14px;border-radius:12px;margin-bottom:14px}.muted{color:#7f9eb3;font-size:12.5px}</style>")
+          .append("<style>.msg{background:#e7f6ec;border:1px solid #a9d9b8;color:#1d6b3a;padding:10px 14px;border-radius:12px;margin-bottom:14px}.muted{color:#7f9eb3;font-size:12.5px}.field-error{display:none;margin-top:5px;background:#fff8e6;border:1px solid #f0d58c;color:#8a6d1b;border-radius:10px;padding:7px 10px;font-size:12.5px}.field-error i{margin-right:5px;color:#d97706}</style>")
           .append("</head><body><div class=app>")
           .append("<h1><i class='fas fa-book'></i> 内置题库 · 编辑器</h1>")
           .append("<div class=subhead id=subhead>正在读取内置题库...</div>")
@@ -113,18 +113,18 @@ final class BuiltinAdminPage {
           .append("const del=document.createElement('button');del.type='button';del.className='icon-btn danger';del.innerHTML='<i class=\"fas fa-trash\"></i>';del.onclick=()=>row.remove();row.appendChild(del);list.appendChild(row);}")
           .append("function currentOptions(){return Array.from(document.querySelectorAll('#optList input')).map(i=>i.value.trim()).filter(Boolean);}")
           .append("function updateTypeUi(){const bool=document.getElementById('qType').value==='bool';document.getElementById('optionsBlock').style.display=bool?'none':'';document.getElementById('boolBlock').style.display=bool?'':'none';")
-          .append("document.getElementById('answerHint').textContent=bool?'（只能填 正确 / 错误）':'';validateAnswer();}")
-          .append("function validateGrade(){const el=document.getElementById('qGrade');const v=el.value.trim();const n=Number(v);const ok=v!==''&&Number.isInteger(n)&&n>=1&&n<=9;el.classList.toggle('bad-input',!ok);return ok;}")
+          .append("document.getElementById('answerHint').textContent=bool?'（只能填「正确」或「错误」）':'（必须是选项之一）';validateAnswer();}")
+          .append("function validateGrade(){const el=document.getElementById('qGrade');const v=el.value.trim();const n=Number(v);const ok=v!==''&&Number.isInteger(n)&&n>=1&&n<=9;el.classList.toggle('bad-input',!ok);const box=document.getElementById('qGradeError');if(box){box.style.display=ok?'none':'block';box.querySelector('span').textContent=v===''?'年级不能为空':'请输入 1-9 的数字';}return ok;}")
           .append("function validateAnswer(){const t=document.getElementById('qType').value;const el=document.getElementById('qAnswer');const a=el.value.trim();if(a===''){el.classList.remove('bad-input');return true;}let ok;")
           .append("if(t==='bool')ok=(a==='正确'||a==='错误');else{const opts=currentOptions();ok=a!==''&&opts.includes(a);}el.classList.toggle('bad-input',!ok);return ok;}")
           .append("function closeQ(){document.getElementById('qModal').classList.remove('active')}")
           .append("function bad(id){const e=document.getElementById(id);if(e)e.classList.add('bad-input');}")
           .append("function clearBad(){document.querySelectorAll('.bad-input').forEach(e=>e.classList.remove('bad-input'));}")
           .append("function toastError(text){const el=document.getElementById('toast');if(!el)return;el.textContent=text;el.classList.add('show','error');if(window.__toastTimer)clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>el.classList.remove('show','error'),2600);}")
-          .append("function showWarn(id,text){toastError(text);}")
+          .append("function toastOk(text){const el=document.getElementById('toast');if(!el)return;el.textContent=text;el.classList.add('show');el.classList.remove('error');if(window.__toastTimer)clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>el.classList.remove('show'),2200);}function refreshSubjects(){renderSubjects();toastOk('已刷新');}function showWarn(id,text){toastError(text);}")
           .append("function hideWarn(id){}")
           .append("async function saveQ(){clearBad();hideWarn('qWarn');const old=editingId?((DATA.questions||[]).find(x=>x.id===editingId)||{}):{};const q=Object.assign({},old);")
-          .append("q.id=document.getElementById('qId').value.trim();const gv=document.getElementById('qGrade').value.trim();const gn=Number(gv);if(gv===''||!Number.isInteger(gn)||gn<1||gn>9){bad('qGrade');showWarn('qWarn','年级必须是 1-9 的数字');return;}q.grade=gn;")
+          .append("q.id=document.getElementById('qId').value.trim();if(!validateGrade())return;q.grade=parseInt(document.getElementById('qGrade').value,10);")
           .append("q.subject=document.getElementById('qSubject').value;q.edition=document.getElementById('qEdition').value.trim();")
           .append("q.unit=document.getElementById('qUnit').value.trim();q.knowledge=document.getElementById('qKnowledge').value.trim();")
           .append("q.type=document.getElementById('qType').value;q.difficulty=parseInt(document.getElementById('qDifficulty').value||'1',10);")
@@ -132,7 +132,7 @@ final class BuiltinAdminPage {
           .append("if(!q.subject){bad('qSubject');showWarn('qWarn','请选择学科');return;}if(!q.stem){bad('qStem');showWarn('qWarn','题目不能为空');return;}")
           .append("if(q.type==='bool'){q.options=['正确','错误'];if(q.answer!=='正确'&&q.answer!=='错误'){bad('qAnswer');showWarn('qWarn','判断题答案只能是「正确」或「错误」');return;}}")
           .append("else{q.options=currentOptions();if(q.options.length<2){document.querySelectorAll('#optList input').forEach(i=>i.classList.add('bad-input'));showWarn('qWarn','选择题至少需要两个选项');return;}")
-          .append("if(!q.options.includes(q.answer)){bad('qAnswer');showWarn('qWarn','答案必须是选项之一');return;}}")
+          .append("if(!q.options.includes(q.answer)){bad('qAnswer');showWarn('qWarn','答案必须是选项之一：'+q.options.join(' / '));return;}}")
           .append("const r=await fetch('/api/builtin/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q)});")
           .append("const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('qWarn',j.error||'保存失败');return;}location.reload();}")
           .append("async function delQuestion(id){if(!confirm('确定删除题目 '+id+' 吗？'))return;const r=await fetch('/api/builtin/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});")
@@ -150,7 +150,7 @@ final class BuiltinAdminPage {
           .append("document.querySelectorAll('.subjEditBtn').forEach(b=>b.onclick=()=>openSubjectEdit(b.dataset.name));")
           .append("document.querySelectorAll('.subjDelBtn').forEach(b=>b.onclick=()=>delSubject(b.dataset.name));}")
           .append("function openSubjectEdit(name){oldSubject=name||'';hideWarn('sEditWarn');clearBad();")
-          .append("document.getElementById('sEditTitle').textContent=name?'编辑学科':'新增学科';")
+          .append("document.getElementById('sEditTitle').textContent=name?'编辑学科':'＋ 新增学科';")
           .append("document.getElementById('sName').value=name?name:'';document.getElementById('sPrefix').value=name?(DATA.subjects.find(x=>x.name===name)||{}).prefix||'':'';")
           .append("document.getElementById('sEditModal').classList.add('active');}")
           .append("function closeS(){document.getElementById('sModal').classList.remove('active')}")
@@ -183,7 +183,7 @@ final class BuiltinAdminPage {
                 + "<div class=grid>"
                 + "<div class=fld><label>ID（唯一标识）</label><input id=qId placeholder='如 math_g5_q1'><div class=hint><span class=auto>自动生成</span>，可手动修改</div></div>"
                 + "<div class=fld><label>学科</label><select id=qSubject></select></div>"
-                + "<div class=fld><label>年级（数字）</label><input id=qGrade type=number min=1 max=9 value=5></div>"
+                + "<div class=fld><label>年级（数字）</label><input id=qGrade type=number min=1 max=9 value=5><div class=field-error id=qGradeError><i class=\"fas fa-exclamation-circle\"></i><span></span></div></div>"
                 + "<div class=fld><label>版本</label><input id=qEdition placeholder='人教版 / 译林版'></div>"
                 + "<div class=fld><label>单元</label><input id=qUnit placeholder='小数乘法'></div>"
                 + "<div class=fld><label>知识点</label><input id=qKnowledge placeholder='小数乘小数'></div>"
@@ -204,13 +204,13 @@ final class BuiltinAdminPage {
                 + "<div id=subjWarn class=warn style='display:none'></div>"
                 + "<div style='display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap'>"
                 + "<button class=primary style='padding:8px 16px;font-size:13px' onclick=\"openSubjectEdit('')\"><i class='fas fa-plus'></i> 新增学科</button>"
-                + "<button style='padding:8px 16px;font-size:13px' onclick='location.reload()'><i class='fas fa-rotate'></i> 刷新</button></div>"
+                + "<button style='padding:8px 16px;font-size:13px' onclick='refreshSubjects()'><i class='fas fa-rotate'></i> 刷新</button></div>"
                 + "<div id=sList class=subj-list></div>"
                 + "<div class=modal-acts><button onclick=closeS()>关闭</button></div></div></div>";
     }
 
     private static String subjectEditModal() {
-        return "<div class='modal' id=sEditModal><div class=modal-box style='max-width:480px'><h2 id=sEditTitle>新增学科</h2>"
+        return "<div class='modal' id=sEditModal><div class=modal-box style='max-width:480px'><h2 id=sEditTitle><i class='fas fa-plus'></i> 新增学科</h2>"
                 + "<div id=sEditWarn class=warn style='display:none'></div>"
                 + "<div class=grid style='grid-template-columns:1fr'><div class=fld><label>学科名称</label><input id=sName placeholder='如 数学'></div>"
                 + "<div class=fld><label>ID 缩写词（小写字母/数字/下划线，字母开头）</label><input id=sPrefix placeholder='如 math' pattern='[a-z][a-z0-9_]*'>"
