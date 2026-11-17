@@ -17,11 +17,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * 通用题库：
@@ -102,9 +104,18 @@ public class QuestionBank {
 
     // ==================== 离线：assets ====================
 
-    /** 从 assets 加载内置题库（离线优先）。 */
+    /** 从可写内置题库加载；没有可写副本时从 assets 初始化。 */
     public static QuestionBank loadFromAssets(Context context) {
         QuestionBank bank = new QuestionBank();
+        try {
+            String text = BuiltinBank.loadRaw(context);
+            if (text != null) {
+                bank.parse(text);
+                return bank;
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "load builtin failed", e);
+        }
         try {
             InputStream is = context.getAssets().open("questions.json");
             StringBuilder sb = new StringBuilder();
@@ -154,10 +165,23 @@ public class QuestionBank {
      */
     public static List<Question> fetchRoundFromServer(String baseUrl, String childId,
                                                       int grade, String edition, int count) {
+        return fetchRoundFromServer(baseUrl, childId, grade, edition, count, null);
+    }
+
+    /**
+     * 带学科参数的版本：服务端支持 subjects 时提前过滤；旧服务端会忽略该参数，
+     * 客户端仍会按学科/版本二次过滤。
+     */
+    public static List<Question> fetchRoundFromServer(String baseUrl, String childId,
+                                                      int grade, String edition, int count,
+                                                      List<String> subjects) {
         HttpURLConnection conn = null;
         try {
+            String subjectParam = buildSubjectsParam(subjects);
             String url = normalizeBase(baseUrl) + "/api/next?child_id=" + enc(childId)
-                    + "&count=" + count + "&grade=" + grade + "&edition=" + enc(edition);
+                    + "&count=" + count + "&grade=" + grade + "&edition=" + enc(edition)
+                    + "&edition_match=prefix"
+                    + subjectParam;
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
@@ -186,6 +210,11 @@ public class QuestionBank {
      * 静默失败，不影响本地解锁。必须在后台线程调用。
      */
     public static void submitResults(String baseUrl, String childId, String resultsJson) {
+        submitResults(baseUrl, childId, resultsJson, null);
+    }
+
+    /** 可选附带今日统计，旧服务端会忽略。 */
+    public static void submitResults(String baseUrl, String childId, String resultsJson, String statsJson) {
         HttpURLConnection conn = null;
         try {
             String url = normalizeBase(baseUrl) + "/api/submit";
@@ -196,6 +225,9 @@ public class QuestionBank {
             conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
             String body = "child_id=" + enc(childId) + "&results=" + enc(resultsJson);
+            if (statsJson != null && !statsJson.isEmpty()) {
+                body += "&stats=" + enc(statsJson);
+            }
             try (OutputStream os = conn.getOutputStream()) {
                 os.write(body.getBytes(StandardCharsets.UTF_8));
             }
@@ -224,6 +256,17 @@ public class QuestionBank {
         return u;
     }
 
+    private static String buildSubjectsParam(List<String> subjects) {
+        if (subjects == null || subjects.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String s : subjects) {
+            if (s == null || s.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(',');
+            sb.append(s);
+        }
+        return sb.length() == 0 ? "" : "&subjects=" + enc(sb.toString());
+    }
+
     private static String enc(String s) {
         try {
             return URLEncoder.encode(s == null ? "" : s, "UTF-8");
@@ -247,12 +290,27 @@ public class QuestionBank {
         if (subjects != null && !subjects.contains(q.subject)) return false;
         if (editions != null) {
             String edition = editions.get(q.subject);
-            if (edition != null && !edition.isEmpty() && !edition.equals(q.edition)) return false;
+            if (edition != null && !edition.isEmpty()) {
+                String actual = q.edition == null ? "" : q.edition;
+                if (!actual.startsWith(edition)) return false;
+            }
         }
         return true;
     }
 
-    /** 在线题目按同一套范围规则再筛一次（服务端只支持单版本过滤）。 */
+    /** 在线题目按同一套范围规则再筛一次（含年级校验）。 */
+    public static List<Question> filterScope(List<Question> in, int grade,
+                                             List<String> subjects,
+                                             Map<String, String> editions) {
+        List<Question> out = new ArrayList<>();
+        if (in == null) return out;
+        for (Question q : in) {
+            if (q.grade == grade && matchesScope(q, subjects, editions)) out.add(q);
+        }
+        return out;
+    }
+
+    /** 兼容旧调用：不校验年级。 */
     public static List<Question> filterScope(List<Question> in, List<String> subjects,
                                              Map<String, String> editions) {
         List<Question> out = new ArrayList<>();
@@ -290,35 +348,89 @@ public class QuestionBank {
         return out;
     }
 
+    /** 本地题库在指定范围内的题目数量（用于设置页覆盖提示）。 */
+    public int countForScope(int grade, List<String> subjects, Map<String, String> editions) {
+        return filter(grade, subjects, editions).size();
+    }
+
+    /** 本地某学科候选：strict=指定版本；any=任意版本。 */
+    public List<Question> localCandidates(int grade, String subject, String edition, boolean anyEdition) {
+        Map<String, String> scope = new LinkedHashMap<>();
+        scope.put(subject, anyEdition ? "" : (edition == null ? "" : edition));
+        return filter(grade, Collections.singletonList(subject), scope);
+    }
+
+    /** 在线题库按学科统计：strict=指定版本数量，any=该科任意版本数量。失败返回 null。 */
+    public static Map<String, int[]> fetchAvailability(String baseUrl, int grade,
+                                                       List<String> subjects, String editionParam) {
+        HttpURLConnection conn = null;
+        try {
+            String url = normalizeBase(baseUrl) + "/api/availability?grade=" + grade
+                    + "&edition=" + enc(editionParam)
+                    + "&edition_match=prefix"
+                    + buildSubjectsParam(subjects);
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(3000);
+            conn.setReadTimeout(4000);
+            if (conn.getResponseCode() != 200) return null;
+            JSONObject root = new JSONObject(readAll(conn.getInputStream()));
+            JSONArray arr = root.getJSONArray("subjects");
+            Map<String, int[]> out = new LinkedHashMap<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                out.put(o.optString("subject"), new int[]{
+                        o.optInt("strict", 0), o.optInt("any", 0)});
+            }
+            return out;
+        } catch (Exception e) {
+            Log.w(TAG, "fetchAvailability failed: " + e.getMessage());
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     /**
      * 抽取一轮题目（默认 count 道），弱项优先。
      * masteryJson: { "知识点": 掌握度0~1 }
      */
     public List<Question> getRound(int grade, List<String> subjects, Map<String, String> editions,
                                    int count, String masteryJson) {
-        List<Question> pool = filter(grade, subjects, editions);
-        if (pool.isEmpty()) {
-            // 题库尚未覆盖所选学科/版本时，回退到该年级全部题目，避免锁屏无题可出
-            pool = filter(grade, null, null);
-        }
-        if (pool.isEmpty()) return new ArrayList<>();
         JSONObject mastery = new JSONObject();
         try {
             if (masteryJson != null) mastery = new JSONObject(masteryJson);
         } catch (Exception ignore) {
         }
 
+        // 严格范围：年级 + 学科 + 版本；不足时只放宽版本，不放宽学科/年级
+        List<Question> strict = filter(grade, subjects, editions);
+        List<Question> relaxed = filter(grade, subjects, null);
+        Set<String> pickedIds = new HashSet<>();
         List<Question> picked = new ArrayList<>();
-        List<Question> working = new ArrayList<>(pool);
-        for (int n = 0; n < count && !working.isEmpty(); n++) {
+        pickWeighted(strict, count, mastery, pickedIds, picked);
+        if (picked.size() < count) {
+            pickWeighted(relaxed, count - picked.size(), mastery, pickedIds, picked);
+        }
+        return picked;
+    }
+
+    private void pickWeighted(List<Question> pool, int need, JSONObject mastery,
+                              Set<String> pickedIds, List<Question> out) {
+        if (pool == null || need <= 0) return;
+        List<Question> working = new ArrayList<>();
+        for (Question q : pool) {
+            String key = questionKey(q);
+            if (key.isEmpty() || !pickedIds.contains(key)) working.add(q);
+        }
+        for (int n = 0; n < need && !working.isEmpty(); n++) {
             double totalW = 0;
             double[] weights = new double[working.size()];
             for (int i = 0; i < working.size(); i++) {
                 Question q = working.get(i);
                 double m = mastery.optDouble(q.knowledge, 0.5);
-                double w = Math.max(0.05, 1.0 - m); // 掌握度越低权重越高
-                weights[i] = w;
-                totalW += w;
+                weights[i] = Math.max(0.05, 1.0 - m);
+                totalW += weights[i];
             }
             double r = random.nextDouble() * totalW;
             int idx = working.size() - 1;
@@ -330,10 +442,17 @@ public class QuestionBank {
                 }
             }
             Question chosen = working.remove(idx);
+            String key = questionKey(chosen);
+            if (!key.isEmpty()) pickedIds.add(key);
             Collections.shuffle(chosen.options, random);
-            picked.add(chosen);
+            out.add(chosen);
         }
-        return picked;
+    }
+
+    private static String questionKey(Question q) {
+        if (q == null) return "";
+        if (q.id != null && !q.id.isEmpty()) return q.id;
+        return (q.subject == null ? "" : q.subject) + "|" + (q.stem == null ? "" : q.stem);
     }
 
     public int size() {

@@ -34,6 +34,8 @@ def _normalize_subject_prefix(name, used):
     p = DEFAULT_SUBJECT_PREFIX.get(name)
     if not p:
         p = re.sub(r'[^a-z0-9]', '', name.lower()) or 'subj'
+    if not p[0].isalpha():
+        p = 'subj' + p
     base = p
     i = 2
     while p in used:
@@ -74,6 +76,25 @@ QUESTIONS = BANK_DATA["questions"]
 
 MASTERY_FILE = os.path.join(DIR, "mastery.json")
 mastery = json.load(open(MASTERY_FILE, encoding="utf-8")) if os.path.exists(MASTERY_FILE) else {}
+MASTERY_LOCK = threading.Lock()
+
+
+def save_mastery():
+    with MASTERY_LOCK:
+        fd, tmp_path = tempfile.mkstemp(prefix="mastery.", suffix=".tmp", dir=DIR)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(mastery, f, ensure_ascii=False, indent=1)
+                f.flush(); os.fsync(f.fileno())
+            os.replace(tmp_path, MASTERY_FILE)
+        finally:
+            if os.path.exists(tmp_path):
+                try: os.remove(tmp_path)
+                except Exception: pass
+
+
+def today_str():
+    return __import__("datetime").date.today().isoformat()
 
 
 def _snapshot():
@@ -116,10 +137,18 @@ def _question_dup_key(q: dict) -> str:
     opts = sorted(_norm_text(o) for o in (q.get("options") or []) if _norm_text(o))
     return subject + "||" + stem + "||" + "|".join(opts)
 
+def _import_dup_key(q: dict) -> str:
+    try:
+        grade = int(q.get("grade", 0) or 0)
+    except (ValueError, TypeError):
+        grade = 0
+    return str(grade) + "||" + _question_dup_key(q)
+
+
 def _find_duplicates(questions: list) -> dict:
     seen = {}
     for q in questions:
-        seen.setdefault(_question_dup_key(q), []).append(str(q.get("id", "")))
+        seen.setdefault(_import_dup_key(q), []).append(str(q.get("id", "")))
     return {k: v for k, v in seen.items() if len(v) > 1}
 
 
@@ -135,16 +164,16 @@ def _shuffle_options_for_output(q: dict) -> dict:
     return q2
 
 
-# ==================== 科目操作 ====================
+# ==================== 学科操作 ====================
 def op_add_subject(name: str, prefix: str):
     name = (name or "").strip(); prefix = (prefix or "").strip().lower()
-    if not name: raise ValueError("科目名称不能为空")
+    if not name: raise ValueError("学科名称不能为空")
     if not prefix: raise ValueError("缩写词不能为空")
     if not re.fullmatch(r'[a-z][a-z0-9_]*', prefix):
         raise ValueError("缩写词只能包含小写字母、数字、下划线，且以字母开头")
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
     if any(s.get("name") == name for s in new_data["subjects"]):
-        raise ValueError(f"科目「{name}」已存在")
+        raise ValueError(f"学科「{name}」已存在")
     if any(s.get("prefix") == prefix for s in new_data["subjects"]):
         raise ValueError(f"缩写词「{prefix}」已被使用")
     new_data["subjects"].append({"name": name, "prefix": prefix})
@@ -155,8 +184,8 @@ def op_add_subject(name: str, prefix: str):
 def op_update_subject(old_name: str, new_name: str, new_prefix: str):
     old_name = (old_name or "").strip(); new_name = (new_name or "").strip()
     new_prefix = (new_prefix or "").strip().lower()
-    if not old_name: raise ValueError("缺少原科目名称")
-    if not new_name: raise ValueError("科目名称不能为空")
+    if not old_name: raise ValueError("缺少原学科名称")
+    if not new_name: raise ValueError("学科名称不能为空")
     if not new_prefix: raise ValueError("缩写词不能为空")
     if not re.fullmatch(r'[a-z][a-z0-9_]*', new_prefix):
         raise ValueError("缩写词只能包含小写字母、数字、下划线，且以字母开头")
@@ -164,13 +193,13 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
     idx = None
     for i, s in enumerate(new_data["subjects"]):
         if s.get("name") == old_name: idx = i; break
-    if idx is None: raise ValueError(f"科目「{old_name}」不存在")
+    if idx is None: raise ValueError(f"学科「{old_name}」不存在")
     old_prefix = new_data["subjects"][idx].get("prefix", "")
     name_changed = (new_name != old_name); prefix_changed = (new_prefix != old_prefix)
     for i, s in enumerate(new_data["subjects"]):
         if i == idx: continue
         if name_changed and s.get("name") == new_name:
-            raise ValueError(f"科目「{new_name}」已存在")
+            raise ValueError(f"学科「{new_name}」已存在")
         if prefix_changed and s.get("prefix") == new_prefix:
             raise ValueError(f"缩写词「{new_prefix}」已被使用")
     if name_changed:
@@ -201,15 +230,15 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
 
 def op_delete_subject(name: str):
     name = (name or "").strip()
-    if not name: raise ValueError("缺少科目名称")
+    if not name: raise ValueError("缺少学科名称")
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
     idx = None
     for i, s in enumerate(new_data["subjects"]):
         if s.get("name") == name: idx = i; break
-    if idx is None: raise ValueError(f"科目「{name}」不存在")
+    if idx is None: raise ValueError(f"学科「{name}」不存在")
     cnt = sum(1 for q in new_data["questions"] if q.get("subject") == name)
     if cnt > 0:
-        raise ValueError(f"科目「{name}」下仍有 {cnt} 道题目，不能删除。请先删除或迁移这些题目。")
+        raise ValueError(f"学科「{name}」下仍有 {cnt} 道题目，不能删除。请先删除或迁移这些题目。")
     del new_data["subjects"][idx]
     save_bank(new_data)
     return {"name": name, "deleted": True}
@@ -217,9 +246,9 @@ def op_delete_subject(name: str):
 
 # ==================== Excel ====================
 EXCEL_COLUMNS = [
-    ("ID", "id"), ("科目", "subject"), ("年级", "grade"), ("版本", "edition"),
+    ("ID", "id"), ("学科", "subject"), ("年级", "grade"), ("版本", "edition"),
     ("单元", "unit"), ("知识点", "knowledge"), ("题型", "type"), ("难度", "difficulty"),
-    ("题干", "stem"), ("选项（用 | 分隔）", "options"), ("答案", "answer"),
+    ("题目", "stem"), ("选项（用 | 分隔）", "options"), ("答案", "answer"),
     ("解析", "explanation"),
 ]
 HEADER_NAMES = [c[0] for c in EXCEL_COLUMNS]
@@ -243,6 +272,9 @@ def export_questions_to_xlsx(data: dict) -> bytes:
         for _, f in EXCEL_COLUMNS:
             v = q.get(f, "")
             if f == "options": v = " | ".join(str(x) for x in (v or []))
+            elif f == "type":
+                tv = str(v or "").strip()
+                v = {"choice": "选择题", "bool": "判断题"}.get(tv, v)
             elif v is None: v = ""
             row.append(v)
         ws.append(row)
@@ -260,7 +292,7 @@ def export_questions_to_xlsx(data: dict) -> bytes:
             ws2.append([k, v])
         ws2.column_dimensions["A"].width = 24; ws2.column_dimensions["B"].width = 80
     if data.get("subjects"):
-        ws3 = wb.create_sheet("科目"); ws3.append(["科目", "缩写词"])
+        ws3 = wb.create_sheet("学科"); ws3.append(["学科", "缩写词"])
         for s in data["subjects"]: ws3.append([s.get("name",""), s.get("prefix","")])
         ws3.column_dimensions["A"].width = 20; ws3.column_dimensions["B"].width = 16
     buf = io.BytesIO(); wb.save(buf); return buf.getvalue()
@@ -286,19 +318,25 @@ def parse_xlsx_to_questions(raw: bytes):
             val = row[ci] if ci < len(row) else None
             if val is None: val = ""
             if f == "options":
-                rec["options"] = [p.strip() for p in str(val).split("|") if p.strip()]
+                rec["options"] = [p.strip() for p in str(val).split(" | ") if p.strip()]
             elif f in ("grade", "difficulty"):
                 try: rec[f] = int(val)
                 except (ValueError, TypeError): rec[f] = 0
             else:
                 rec[f] = str(val).strip()
-        if not rec.get("id"): skipped_blank += 1; continue
         rec.setdefault("subject",""); rec.setdefault("grade",0)
         rec.setdefault("edition",""); rec.setdefault("unit","")
         rec.setdefault("knowledge",""); rec.setdefault("type","choice")
         rec.setdefault("difficulty",1); rec.setdefault("stem","")
         rec.setdefault("options",[]); rec.setdefault("answer","")
         rec.setdefault("explanation","")
+        _type = str(rec.get("type", "") or "").strip()
+        if _type in ("选择题", "选择"):
+            rec["type"] = "choice"
+        elif _type in ("判断题", "判断"):
+            rec["type"] = "bool"
+        else:
+            rec["type"] = _type or "choice"
         questions.append(rec)
     meta = None
     if "meta" in wb.sheetnames:
@@ -366,7 +404,6 @@ def parse_json_to_questions(raw: bytes):
     for q in raw_questions:
         if not isinstance(q, dict): skipped_blank += 1; continue
         rec = normalize_imported_question(q)
-        if not rec["id"]: skipped_blank += 1; continue
         questions.append(rec)
     return questions, meta, subjects_hint, skipped_blank
 
@@ -399,15 +436,15 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .search-box{display:flex;align-items:center;background:#fff;border:1px solid #cbdae6;border-radius:40px;padding:4px 8px 4px 18px;min-width:260px}
   .search-box i{color:#7f9eb3;font-size:15px}
   .search-box input{border:none;padding:10px 8px;font-size:14px;width:100%;outline:none;background:transparent}
-  .stats{font-size:14px;color:#3e6a84;background:#e8f0f7;padding:6px 16px;border-radius:40px;font-weight:500}
+  .stats{white-space:nowrap;font-size:14px;color:#3e6a84;background:#e8f0f7;padding:6px 16px;border-radius:40px;font-weight:500}
   .stats .bad{background:#fdecea;color:#b13e3e;border:1px solid #f1b5b0;padding:3px 10px;border-radius:20px;font-weight:600;margin-left:6px}
   .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .filters select{padding:9px 14px;border:1px solid #cbdae6;border-radius:40px;font-size:13.5px;background:#fff;color:#1e4a62;outline:none;cursor:pointer;min-width:110px;font-family:inherit;transition:.15s}
+  .filters select{width:120px;min-width:120px;padding:9px 14px;border:1px solid #cbdae6;border-radius:40px;font-size:13.5px;background:#fff;color:#1e4a62;outline:none;cursor:pointer;min-width:120px;font-family:inherit;transition:.15s}
   .filters select:focus{border-color:#2f8fbb;outline:2px solid #a4cfeb}
   .filters select.active{background:#e5f0f8;border-color:#7fb3d0;font-weight:600;color:#0d5277}
   .filters button{padding:8px 12px}
   .table-container{border-radius:18px;border:1px solid #d8e4ed;overflow:auto;background:#fff;box-shadow:0 4px 12px rgba(0,20,30,.04);margin-bottom:20px;max-height:70vh}
-  table{width:100%;border-collapse:collapse;min-width:1450px;font-size:14px}
+  table{width:100%;border-collapse:collapse;min-width:1036px;table-layout:fixed;font-size:14px}
   th{text-align:left;padding:14px 10px;background:#f2f8fd;font-weight:600;color:#1b4c65;border-bottom:1px solid #d0e0ec;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0;z-index:1}
   td{padding:11px 10px;border-bottom:1px solid #e6eef5;vertical-align:middle;color:#1a3c4e}
   tbody tr:hover{background:#f8fcff}
@@ -455,7 +492,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .empty,.loading{text-align:center;padding:60px 20px;color:#7f9eb3;font-size:15px}
   .loading i{margin-right:8px}
   .import-menu-wrap{position:relative}
-  .import-menu{position:absolute;top:calc(100% + 8px);left:0;background:#fff;border:1px solid #cbdae6;border-radius:16px;box-shadow:0 10px 30px -8px rgba(0,20,30,.25);padding:8px;display:none;z-index:50;min-width:200px}
+  .import-menu{position:absolute;bottom:calc(100% + 8px);top:auto;left:0;background:#fff;border:1px solid #cbdae6;border-radius:16px;box-shadow:0 10px 30px -8px rgba(0,20,30,.25);padding:8px;display:none;z-index:50;min-width:220px}
   .import-menu.show{display:block}
   .import-menu button{display:flex;align-items:center;gap:10px;width:100%;border:none;background:transparent;box-shadow:none;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:500;color:#1e4a62;text-align:left;transform:none}
   .import-menu button:hover{background:#e5f0f8;transform:none}
@@ -488,6 +525,11 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .subj-actions{display:flex;gap:6px}
   .warn{background:#fff8e6;border:1px solid #f0d58c;color:#8a6d1b;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px;line-height:1.5}
   @media(max-width:720px){.grid{grid-template-columns:1fr}.fld.full{grid-column:auto}.m-row{grid-template-columns:minmax(100px,1.4fr) 1.4fr 48px}}
+.toolbar>div:last-child{flex-wrap:nowrap!important}
+#filterDup{width:150px!important;min-width:150px!important}
+#saveStatus{display:none}
+.toolbar .import-menu{top:calc(100% + 8px);bottom:auto}
+.bool-choice{cursor:pointer;user-select:none}.bool-choice.selected-true{background:#d4edda;border-color:#7bc496;color:#0d5e2e;font-weight:700}.bool-choice.selected-false{background:#fdecea;border-color:#e0857c;color:#b13e3e;font-weight:700}
 </style>
 </head>
 <body>
@@ -499,12 +541,28 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
     <div class="btn-group">
       <button class="primary" id="addBtn" disabled><i class="fas fa-plus-circle"></i> 新增题目</button>
       <button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>
-      <button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 科目管理</button>
+      <button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 学科管理</button>
       <button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> 掌握度</button>
+      <div class="import-menu-wrap">
+        <button id="importBtn" title="导入题库"><i class="fas fa-file-import"></i> 导入 <i class="fas fa-caret-down" style="font-size:11px"></i></button>
+        <div class="import-menu" id="importMenu">
+          <button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>
+          <button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>
+        </div>
+      </div>
+      <div class="import-menu-wrap">
+        <button id="exportMenuBtn" title="导出题库"><i class="fas fa-file-export"></i> 导出 <i class="fas fa-caret-down" style="font-size:11px"></i></button>
+        <div class="import-menu" id="exportMenu">
+          <button id="exportBtn"><i class="fas fa-file-excel"></i> 导出 Excel</button>
+          <button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>
+        </div>
+      </div>
+      <input type="file" id="fileInput" accept=".xlsx" class="hidden">
+      <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden">
     </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <div class="filters">
-        <select id="filterSubject"><option value="">全部科目</option></select>
+        <select id="filterSubject"><option value="">全部学科</option></select>
         <select id="filterGrade"><option value="">全部年级</option></select>
         <select id="filterType"><option value="">全部题型</option></select>
         <select id="filterUnit"><option value="">全部单元</option></select>
@@ -514,7 +572,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
       </div>
       <div class="search-box">
         <i class="fas fa-search"></i>
-        <input type="text" id="searchInput" placeholder="搜索ID/科目/知识点/题目/选项/答案...">
+        <input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案...">
       </div>
       <span class="stats" id="statsText">加载中...</span>
     </div>
@@ -525,19 +583,6 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   </div>
 
   <div class="footer">
-    <div class="imp-exp">
-      <div class="import-menu-wrap">
-        <button id="importBtn" title="导入题目"><i class="fas fa-file-import"></i> 导入 <i class="fas fa-caret-down" style="font-size:11px"></i></button>
-        <div class="import-menu" id="importMenu">
-          <button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>
-          <button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>
-        </div>
-      </div>
-      <button id="exportBtn" title="导出当前题库为 Excel"><i class="fas fa-file-export"></i> 导出 Excel</button>
-      <button id="exportJsonBtn" title="导出当前题库为 JSON"><i class="fas fa-file-code"></i> 导出 JSON</button>
-      <input type="file" id="fileInput" accept=".xlsx" class="hidden">
-      <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden">
-    </div>
     <div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div>
   </div>
 </div>
@@ -550,11 +595,11 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
       <div class="grid">
         <div class="fld">
           <label>ID（唯一标识）</label>
-          <input id="fId" required placeholder="如 math_g5_q1">
+          <input id="fId" placeholder="如 math_g5_q1">
           <div class="hint" id="idHint"><span class="auto">自动生成</span>，可手动修改</div>
         </div>
-        <div class="fld"><label>科目</label><select id="fSubject"></select></div>
-        <div class="fld"><label>年级（数字）</label><input id="fGrade" type="number" min="1" max="12" required></div>
+        <div class="fld"><label>学科</label><select id="fSubject"></select></div>
+        <div class="fld"><label>年级</label><select id="fGrade"><option value="1">小学1年级</option><option value="2">小学2年级</option><option value="3">小学3年级</option><option value="4">小学4年级</option><option value="5">小学5年级</option><option value="6">小学6年级</option><option value="7">初一</option><option value="8">初二</option><option value="9">初三</option></select></div>
         <div class="fld"><label>版本</label><input id="fEdition" placeholder="人教版 / 荷兰小学（groep 7）"></div>
         <div class="fld"><label>单元</label><input id="fUnit" placeholder="小数乘法"></div>
         <div class="fld"><label>知识点</label><input id="fKnowledge" placeholder="小数乘小数"></div>
@@ -562,7 +607,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
           <select id="fType"><option value="choice">选择题</option><option value="bool">判断题</option></select>
         </div>
         <div class="fld"><label>难度（1-5）</label><input id="fDifficulty" type="number" min="1" max="5" value="1"></div>
-        <div class="fld full"><label>题干 stem</label><textarea id="fStem" required placeholder="题目内容"></textarea></div>
+        <div class="fld full"><label>题目</label><textarea id="fStem" required placeholder="题目内容"></textarea></div>
         <div class="fld full" id="optionsBlock">
           <label>选项（每行一个）</label>
           <div class="opt-list" id="optList"></div>
@@ -571,15 +616,15 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
         <div class="fld full" id="boolHintBlock" style="display:none">
           <label>判断题选项（固定）</label>
           <div style="display:flex;gap:10px">
-            <span class="opt" style="padding:6px 14px;font-size:13px">正确</span>
-            <span class="opt" style="padding:6px 14px;font-size:13px">错误</span>
+            <span class="opt bool-choice" id="boolTrue" style="padding:6px 14px;font-size:13px">正确</span>
+            <span class="opt bool-choice" id="boolFalse" style="padding:6px 14px;font-size:13px">错误</span>
           </div>
         </div>
-        <div class="fld">
-          <label>答案 answer <span id="answerHint" style="color:#7f9eb3;font-weight:400"></span></label>
-          <input id="fAnswer" required>
+        <div class="fld" id="answerBlock">
+          <label>答案 <span id="answerHint" style="color:#7f9eb3;font-weight:400"></span></label>
+          <input id="fAnswer">
         </div>
-        <div class="fld full"><label>解析 explanation</label><textarea id="fExplanation" placeholder="题目解析"></textarea></div>
+        <div class="fld full"><label>解析</label><textarea id="fExplanation" placeholder="题目解析"></textarea></div>
       </div>
       <div class="modal-acts">
         <button type="button" id="cancelBtn">取消</button>
@@ -633,13 +678,13 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   </div>
 </div>
 
-<!-- 科目管理弹窗 -->
+<!-- 学科管理弹窗 -->
 <div class="modal" id="subjectsModal">
   <div class="modal-box" style="max-width:820px">
-    <h2><i class="fas fa-tags"></i> 科目管理</h2>
+    <h2><i class="fas fa-tags"></i> 学科管理</h2>
     <div class="warn" id="subjectsWarn" style="display:none"></div>
     <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
-      <button id="subjAddBtn" type="button" class="primary" style="padding:8px 16px;font-size:13px"><i class="fas fa-plus"></i> 新增科目</button>
+      <button id="subjAddBtn" type="button" class="primary" style="padding:8px 16px;font-size:13px"><i class="fas fa-plus"></i> 新增学科</button>
       <button id="subjRefreshBtn" type="button" style="padding:8px 16px;font-size:13px"><i class="fas fa-rotate"></i> 刷新</button>
     </div>
     <div id="subjList" class="subj-list"></div>
@@ -647,13 +692,13 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   </div>
 </div>
 
-<!-- 科目编辑弹窗 -->
+<!-- 学科编辑弹窗 -->
 <div class="modal" id="subjectEditModal">
   <div class="modal-box" style="max-width:480px">
-    <h2 id="subjectEditTitle"><i class="fas fa-tags"></i> 新增科目</h2>
+    <h2 id="subjectEditTitle"><i class="fas fa-tags"></i> 新增学科</h2>
     <form id="subjectForm">
       <div class="grid" style="grid-template-columns:1fr">
-        <div class="fld"><label>科目名称</label><input id="sfName" required placeholder="如 数学"></div>
+        <div class="fld"><label>学科名称</label><input id="sfName" required placeholder="如 数学"></div>
         <div class="fld">
           <label>ID 缩写词（小写字母/数字/下划线，字母开头）</label>
           <input id="sfPrefix" required placeholder="如 math" pattern="[a-z][a-z0-9_]*">
@@ -755,8 +800,13 @@ ADMIN_HTML_PART2 = r"""<script>
     if(type === 'bool'){
       return subject + '||' + stem + '||<BOOL>';
     }
+
     const opts = (q.options||[]).map(normText).filter(Boolean).sort();
     return subject + '||' + stem + '||' + opts.join('|');
+  }
+
+  function saveDupKey(q){
+    return String(q.grade == null ? 0 : q.grade) + '||' + dupKeyOf(q);
   }
 
   function answerProblem(q){
@@ -794,7 +844,7 @@ ADMIN_HTML_PART2 = r"""<script>
     const subjSet = new Set();
     (data.subjects || []).forEach(s=>subjSet.add(s.name));
     data.questions.forEach(q=>{ if(q.subject) subjSet.add(q.subject); });
-    fillFilterSelect(filterSubject, Array.from(subjSet), '全部科目', filters.subject);
+    fillFilterSelect(filterSubject, Array.from(subjSet), '全部学科', filters.subject);
     if(filterSubject.value !== filters.subject) filters.subject = filterSubject.value;
 
     const gradeSet = new Set();
@@ -908,9 +958,9 @@ ADMIN_HTML_PART2 = r"""<script>
       return;
     }
 
-    let h = `<table><thead><tr>
+    let h = `<table><colgroup><col style="width:34px"><col style="width:96px"><col style="width:64px"><col style="width:48px"><col style="width:84px"><col style="width:74px"><col style="width:130px"><col style="width:220px"><col style="width:130px"><col style="width:70px"><col style="width:84px"></colgroup><thead><tr>
       <th style="width:34px"><input type="checkbox" id="selAll"></th>
-      <th>ID</th><th>科目</th><th>年级</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th>
+      <th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th>
     </tr></thead><tbody>`;
 
     filtered.forEach(q=>{
@@ -919,7 +969,7 @@ ADMIN_HTML_PART2 = r"""<script>
       const prob = answerProblem(q);
       const isDup = isDupQ(q);
       const rowCls = prob ? 'row-bad' : '';
-      const ansCls = prob ? 'ans ans-bad' : 'ans';
+      const tForAns = q.type || 'choice'; const ansCls = (prob || (tForAns === 'bool' && q.answer === '错误')) ? 'ans ans-bad' : 'ans';
       const warnIcon = prob ? `<span class="warn-tag" title="${escAttr(prob)}"><i class="fas fa-triangle-exclamation"></i></span>` : '';
       const dupIcon = isDup ? `<span class="warn-tag" style="color:#8a6d1b" title="与其他题目内容重复"><i class="fas fa-copy"></i></span>` : '';
       const ansTitle = prob ? prob : (q.answer || '');
@@ -931,6 +981,7 @@ ADMIN_HTML_PART2 = r"""<script>
         <td><span class="code">${esc(q.id)}</span></td>
         <td><span class="badge sub">${esc(q.subject)}</span></td>
         <td><span class="badge grade">${esc(q.grade)}</span></td>
+        <td>${esc(q.edition || "")}</td>
         <td><span class="${typeCls}">${esc(typeText)}</span></td>
         <td style="max-width:170px">
           <div style="font-weight:500">${esc(q.unit||'-')}</div>
@@ -989,16 +1040,29 @@ ADMIN_HTML_PART2 = r"""<script>
     return Array.from(optList.querySelectorAll('input')).map(i=>i.value.trim()).filter(Boolean);
   }
 
+  function updateBoolHighlight(){
+    const v = $('fAnswer').value.trim();
+    const t = $('boolTrue'), f = $('boolFalse');
+    if(t) t.classList.toggle('selected-true', v === '正确');
+    if(f) f.classList.toggle('selected-false', v === '错误');
+  }
+  function setBoolAnswer(v){
+    $('fAnswer').value = v;
+    updateBoolHighlight();
+    checkAnswerValidity();
+  }
   function applyTypeUI(){
     const isBool = $('fType').value === 'bool';
     $('optionsBlock').style.display = isBool ? 'none' : '';
     $('boolHintBlock').style.display = isBool ? '' : 'none';
+    $('answerBlock').style.display = isBool ? 'none' : '';
     $('answerHint').textContent = isBool ? '（只能填「正确」或「错误」）' : '（必须是选项之一）';
     if(isBool){
-      optList.innerHTML = ''; addOptRow('正确'); addOptRow('错误');
+      optList.innerHTML = '';
       const a = $('fAnswer').value.trim();
       if(a !== '正确' && a !== '错误') $('fAnswer').value = '';
     }
+    updateBoolHighlight();
     checkAnswerValidity();
   }
 
@@ -1029,8 +1093,8 @@ ADMIN_HTML_PART2 = r"""<script>
     editingId = null;
     modalTitle.innerHTML = '<i class="fas fa-plus-circle"></i> 新增题目';
     rebuildSubjectSelect(); resetForm();
-    $('fId').value = genAutoId($('fSubject').value, Number($('fGrade').value)||0);
-    $('idHint').innerHTML = '<span class="auto">自动生成</span>，可手动修改';
+    $('fId').value = '';
+    $('idHint').innerHTML = '留空自动生成，或手动填写';
     modal.classList.add('active'); $('fStem').focus();
   }
   function openEdit(id){
@@ -1042,7 +1106,7 @@ ADMIN_HTML_PART2 = r"""<script>
     $('fId').value=q.id;
     if(!subjectByName(q.subject)){
       const opt = document.createElement('option');
-      opt.value = q.subject; opt.textContent = q.subject + '（未在科目表）';
+      opt.value = q.subject; opt.textContent = q.subject + '（未在学科表）';
       $('fSubject').appendChild(opt);
     }
     $('fSubject').value=q.subject||'数学';
@@ -1061,8 +1125,8 @@ ADMIN_HTML_PART2 = r"""<script>
 
   async function onSubmit(e){
     e.preventDefault();
-    const id = $('fId').value.trim();
-    if(!id){ toast('ID 不能为空', true); return; }
+    let id = $('fId').value.trim();
+    if(!id) id = genAutoId($('fSubject').value, Number($('fGrade').value)||0);
     if(!editingId && data.questions.some(q=>q.id===id)){ toast('ID 已存在', true); return; }
     if(editingId && editingId!==id && data.questions.some(q=>q.id===id)){ toast('新 ID 与已有题目冲突', true); return; }
 
@@ -1094,14 +1158,14 @@ ADMIN_HTML_PART2 = r"""<script>
       explanation: $('fExplanation').value.trim()
     };
 
-    const newKey = dupKeyOf(obj);
+    const newKey = saveDupKey(obj);
     let dupId = null;
     for(const q of data.questions){
       if(editingId && q.id === editingId) continue;
-      if(dupKeyOf(q) === newKey){ dupId = q.id; break; }
+      if(saveDupKey(q) === newKey){ dupId = q.id; break; }
     }
     if(dupId){
-      toast('题目内容与已有题目 ' + dupId + ' 重复（科目/题干/选项相同）', true);
+      toast('题目内容与已有题目 ' + dupId + ' 重复（学科/题目/选项相同）', true);
       return;
     }
 
@@ -1140,6 +1204,10 @@ ADMIN_HTML_PART2 = r"""<script>
     else importMenu.classList.remove('show');
   }
   $('importBtn').addEventListener('click', e=>{ e.stopPropagation(); toggleImportMenu(); });
+  const exportMenu = $('exportMenu');
+  $('exportMenuBtn').addEventListener('click', e=>{ e.stopPropagation(); exportMenu.classList.toggle('show'); });
+  document.addEventListener('click', e=>{ if(!exportMenu.contains(e.target) && e.target.id !== 'exportMenuBtn') exportMenu.classList.remove('show'); });
+
   document.addEventListener('click', e=>{
     if(!importMenu.contains(e.target) && e.target.id !== 'importBtn') toggleImportMenu(false);
   });
@@ -1219,12 +1287,12 @@ ADMIN_HTML_PART2 = r"""<script>
       const j = await r.json();
       if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
       masteryPath.textContent = j.path || '';
-      renderMastery(j.mastery || {}, j.all_knowledge || []);
+      renderMastery(j.mastery || {}, j.all_knowledge || [], j.stats || {}, j.today || '');
     }catch(e){
       masteryBody.innerHTML = `<div class="m-empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
     }
   }
-  function renderMastery(mastery, allKnowledge){
+  function renderMastery(mastery, allKnowledge, stats, today){
     const kids = Object.keys(mastery).sort();
     if(kids.length === 0){
       masteryBody.innerHTML = '<div class="m-empty"><i class="fas fa-user-slash"></i> 暂无掌握度数据（孩子答题后自动生成）</div>';
@@ -1247,11 +1315,15 @@ ADMIN_HTML_PART2 = r"""<script>
       const vals = Object.values(m).filter(v=>typeof v === 'number');
       const avg = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
       const safeId = escAttr(cid);
-      h += `<div class="m-child" data-cid="${safeId}">
-        <div class="m-child-head">
+      const st = ((stats[cid] || {})[today]) || null;
+      const statLine = st
+        ? `今日答题 ${st.answered || 0} 题 · 对 ${st.correct || 0} · 错 ${st.wrong || 0} · 锁屏 ${st.lock_rounds || 0} 轮 / 主动 ${st.practice_rounds || 0} 轮`
+        : '今日暂无答题数据';
+      h += `<details class="m-child">
+        <summary class="m-child-head" style="cursor:pointer">
           <div>
             <div class="m-child-name"><span class="dot"></span>${esc(cid || '(空ID)')}</div>
-            <div class="m-child-meta">已练习 ${vals.length} 个知识点 / 题库共 ${allKeys.length} 个</div>
+            <div class="m-child-meta">已练习 ${vals.length} 个知识点 / 题库共 ${allKeys.length} 个<br>${statLine}</div>
           </div>
           <div style="display:flex;align-items:center;gap:10px">
             <span class="m-avg">平均 ${(avg*100).toFixed(0)}%</span>
@@ -1259,7 +1331,7 @@ ADMIN_HTML_PART2 = r"""<script>
               <button class="icon-btn danger resetChildBtn" data-cid="${safeId}" title="清空该孩子掌握度"><i class="fas fa-trash-can"></i></button>
             </div>
           </div>
-        </div>
+        </summary>
         <div class="m-list">`;
       allKeys.forEach(k=>{
         const v = typeof m[k] === 'number' ? m[k] : null;
@@ -1273,11 +1345,14 @@ ADMIN_HTML_PART2 = r"""<script>
           <div class="m-val" style="color:${v==null?'#a8bccb':'#1e4a62'}">${valText}</div>
         </div>`;
       });
-      h += `</div></div>`;
+      h += `</div></details>`;
     });
     masteryBody.innerHTML = h;
     document.querySelectorAll('.resetChildBtn').forEach(btn=>{
-      btn.addEventListener('click', ()=>resetMasteryChild(btn.dataset.cid));
+      btn.addEventListener('click', (e)=>{
+        e.preventDefault(); e.stopPropagation();
+        resetMasteryChild(btn.dataset.cid);
+      });
     });
   }
   async function resetMasteryChild(cid){
@@ -1304,7 +1379,7 @@ ADMIN_HTML_PART2 = r"""<script>
   function renderSubjects(){
     const list = data.subjects || [];
     if(list.length === 0){
-      subjList.innerHTML = '<div class="m-empty"><i class="fas fa-tags"></i> 暂无科目，点击「新增科目」添加</div>';
+      subjList.innerHTML = '<div class="m-empty"><i class="fas fa-tags"></i> 暂无学科，点击「新增学科」添加</div>';
       return;
     }
     let h = '';
@@ -1336,11 +1411,11 @@ ADMIN_HTML_PART2 = r"""<script>
     $('subjectEditWarn').style.display = 'none'; $('subjectEditWarn').textContent = '';
     if(name){
       const s = subjectByName(name);
-      $('subjectEditTitle').innerHTML = '<i class="fas fa-pen"></i> 编辑科目';
+      $('subjectEditTitle').innerHTML = '<i class="fas fa-pen"></i> 编辑学科';
       $('sfName').value = s ? s.name : name;
       $('sfPrefix').value = s ? s.prefix : '';
     } else {
-      $('subjectEditTitle').innerHTML = '<i class="fas fa-plus"></i> 新增科目';
+      $('subjectEditTitle').innerHTML = '<i class="fas fa-plus"></i> 新增学科';
       $('sfName').value = ''; $('sfPrefix').value = '';
     }
     subjectEditModal.classList.add('active'); $('sfName').focus();
@@ -1358,7 +1433,7 @@ ADMIN_HTML_PART2 = r"""<script>
       const oldPrefix = s ? s.prefix : '';
       const cnt = subjectCount(editingSubjectOldName);
       const msgs = [];
-      if(name !== editingSubjectOldName && cnt > 0) msgs.push(`${cnt} 道题目的「科目」将改为「${name}」`);
+      if(name !== editingSubjectOldName && cnt > 0) msgs.push(`${cnt} 道题目的「学科」将改为「${name}」`);
       if(prefix !== oldPrefix && cnt > 0) msgs.push(`${cnt} 道题目的 ID 前缀将从「${oldPrefix}」改为「${prefix}」`);
       if(msgs.length && !confirm('此操作将同步修改已有题目：\n' + msgs.join('\n') + '\n\n继续？')) return;
     }
@@ -1373,7 +1448,7 @@ ADMIN_HTML_PART2 = r"""<script>
       await load(true);
       subjectEditModal.classList.remove('active');
       renderSubjects();
-      toast(editingSubjectOldName ? '科目已更新' : '科目已新增');
+      toast(editingSubjectOldName ? '学科已更新' : '学科已新增');
     }catch(err){
       setStatus('error','提交失败');
       warn.style.display = 'block'; warn.textContent = err.message;
@@ -1383,8 +1458,8 @@ ADMIN_HTML_PART2 = r"""<script>
 
   async function deleteSubject(name){
     const cnt = subjectCount(name);
-    if(cnt > 0){ toast(`科目「${name}」下还有 ${cnt} 道题目，不能删除`, true); return; }
-    if(!confirm(`确定删除科目「${name}」吗？`)) return;
+    if(cnt > 0){ toast(`学科「${name}」下还有 ${cnt} 道题目，不能删除`, true); return; }
+    if(!confirm(`确定删除学科「${name}」吗？`)) return;
     try{
       setStatus('saving','删除中...');
       const r = await fetch('/api/subjects', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'delete', name})});
@@ -1392,7 +1467,7 @@ ADMIN_HTML_PART2 = r"""<script>
       if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
       await load(true);
       renderSubjects();
-      toast('科目已删除');
+      toast('学科已删除');
     }catch(err){
       setStatus('error','删除失败');
       toast('删除失败: '+err.message, true);
@@ -1408,7 +1483,7 @@ ADMIN_HTML_PART2 = r"""<script>
       if(!data.meta) data.meta = {};
       if(!Array.isArray(data.subjects)) data.subjects = [];
       bankPath = j.path || '';
-      subhead.innerHTML = `<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">${esc(bankPath)}</code> · ${data.questions.length} 题 · ${data.subjects.length} 科目 · 修改立即保存`;
+      subhead.innerHTML = `<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">${esc(bankPath)}</code> · ${data.questions.length} 题 · ${data.subjects.length} 学科 · 修改立即保存 · 已加载题库`;
       selected.clear();
       rebuildSubjectSelect();
       rebuildFilterOptions();
@@ -1473,15 +1548,16 @@ ADMIN_HTML_PART2 = r"""<script>
   $('fAnswer').addEventListener('input', checkAnswerValidity);
   $('optList').addEventListener('input', checkAnswerValidity);
   $('fType').addEventListener('change', applyTypeUI);
+  $('boolTrue').addEventListener('click', ()=>setBoolAnswer('正确'));
+  $('boolFalse').addEventListener('click', ()=>setBoolAnswer('错误'));
 
   $('fId').addEventListener('input', () => {
     idManuallyEdited = true;
     if(!editingId) $('idHint').innerHTML = '已手动修改，不再自动生成';
   });
   function refreshAutoId(){
-    if(editingId) return; if(idManuallyEdited) return;
-    $('fId').value = genAutoId($('fSubject').value, Number($('fGrade').value)||0);
-    $('idHint').innerHTML = '<span class="auto">自动生成</span>，可手动修改';
+    if(editingId) return;
+    $('idHint').innerHTML = '留空自动生成，或手动填写';
   }
   $('fSubject').addEventListener('change', refreshAutoId);
   $('fGrade').addEventListener('input', refreshAutoId);
@@ -1541,7 +1617,10 @@ class H(BaseHTTPRequestHandler):
             with BANK_LOCK:
                 snapshot = json.loads(json.dumps(mastery, ensure_ascii=False))
                 all_knowledge = sorted({q.get("knowledge", "") for q in QUESTIONS if q.get("knowledge")})
-            return self._send_json(200, {"ok": True, "mastery": snapshot, "all_knowledge": all_knowledge, "path": MASTERY_FILE})
+            stats = snapshot.pop("_stats", {})
+            return self._send_json(200, {"ok": True, "mastery": snapshot,
+                                         "stats": stats, "today": today_str(),
+                                         "all_knowledge": all_knowledge, "path": MASTERY_FILE})
 
         if p == "/api/export.xlsx":
             if not HAS_OPENPYXL:
@@ -1561,21 +1640,149 @@ class H(BaseHTTPRequestHandler):
             blob = json.dumps(snapshot, ensure_ascii=False, indent=2).encode("utf-8")
             return self._send_binary(200, blob, "application/json; charset=utf-8", "questions.json")
 
-        if p == "/api/next":
-            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if p == "/api/availability":
+            q = parse_qs(u.query)
+            def _first(name, default=""):
+                vals = q.get(name)
+                return vals[0] if vals else default
             try:
-                child, count = q.get("child_id", ""), max(1, int(q.get("count", 3)))
-                grade, edition = int(q.get("grade", 0)), q.get("edition", "")
+                grade = int(_first("grade", "0"))
             except ValueError:
                 return self._send_json(400, {"error": "bad params"})
+            subjects = []
+            seen = set()
+            for key in ("subjects", "subject"):
+                for raw in q.get(key, []):
+                    for s in raw.split(","):
+                        s = s.strip()
+                        if s and s not in seen:
+                            seen.add(s); subjects.append(s)
+            edition_raw = _first("edition", "")
+            edition_match = _first("edition_match", "")
+            editions = ([e.strip() for e in edition_raw.split(",")]
+                        if subjects and edition_raw else [])
             with BANK_LOCK:
                 snapshot = list(QUESTIONS)
-            pool = [x for x in snapshot if x.get("grade") == grade
-                    and (not edition or x.get("edition", edition) == edition)] or snapshot
+            if not subjects:
+                subjects = sorted({x.get("subject", "") for x in snapshot
+                                   if x.get("grade") == grade and x.get("subject")})
+            subject_index = {s: i for i, s in enumerate(subjects)}
+            out = []
+            for subject in subjects:
+                base = [x for x in snapshot
+                        if x.get("grade") == grade and x.get("subject") == subject]
+                if editions:
+                    if len(editions) == 1:
+                        expected = editions[0]
+                    else:
+                        i = subject_index.get(subject, -1)
+                        expected = editions[i] if 0 <= i < len(editions) else ""
+                    if expected:
+                        if edition_match == "prefix":
+                            strict = [x for x in base
+                                      if (x.get("edition", "") or "").startswith(expected)]
+                        else:
+                            strict = [x for x in base if x.get("edition", "") == expected]
+                    else:
+                        strict = list(base)
+                else:
+                    strict = list(base)
+                out.append({"subject": subject,
+                            "strict": len(strict), "any": len(base)})
+            return self._send_json(200, {"subjects": out})
+
+        if p == "/api/next":
+            q = parse_qs(u.query)
+            def _first(name, default=""):
+                vals = q.get(name)
+                return vals[0] if vals else default
+            try:
+                child = _first("child_id", "")
+                count = max(1, int(_first("count", "3")))
+                grade = int(_first("grade", "0"))
+                edition_raw = _first("edition", "")
+                edition_match = _first("edition_match", "")
+            except ValueError:
+                return self._send_json(400, {"error": "bad params"})
+            subjects = []
+            seen_subjects = set()
+            for key in ("subjects", "subject"):
+                for raw in q.get(key, []):
+                    for s in raw.split(","):
+                        s = s.strip()
+                        if s and s not in seen_subjects:
+                            seen_subjects.add(s)
+                            subjects.append(s)
+            with BANK_LOCK:
+                snapshot = list(QUESTIONS)
+            # 严格按 年级 + 学科 + 版本 过滤；空结果不再回退整个题库
+            pool = [x for x in snapshot if x.get("grade") == grade]
+            if subjects:
+                subject_set = set(subjects)
+                pool = [x for x in pool if x.get("subject") in subject_set]
+                # subjects 存在时，edition 支持逗号分隔、与 subjects 顺序对应；
+                # 1 个版本应用到所有学科；不足的学科按任意版本；多余项忽略。
+                editions = [e.strip() for e in edition_raw.split(",")] if edition_raw else []
+                if editions:
+                    subject_index = {s: i for i, s in enumerate(subjects)}
+
+                    def _edition_for(subject):
+                        if len(editions) == 1:
+                            return editions[0]
+                        i = subject_index.get(subject, -1)
+                        return editions[i] if 0 <= i < len(editions) else ""
+
+                    def _edition_matches(actual, expected):
+                        if not expected:
+                            return True
+                        if edition_match == "prefix":
+                            return (actual or "").startswith(expected)
+                        return (actual or "") == expected
+
+                    pool = [x for x in pool
+                            if _edition_matches(x.get("edition", ""),
+                                                _edition_for(x.get("subject", "")))]
+            elif edition_raw:
+                # 旧客户端未传 subjects：保持单个 edition 的精确过滤
+                if edition_match == "prefix":
+                    pool = [x for x in pool
+                            if (x.get("edition", "") or "").startswith(edition_raw)]
+                else:
+                    pool = [x for x in pool if x.get("edition", edition_raw) == edition_raw]
+            if not pool:
+                return self._send_json(200, {"questions": []})
             m = mastery.get(child, {})
-            pool = sorted(pool, key=lambda x: (m.get(x.get("knowledge", ""), 0.5), random.random()))
+
+            def _sort_pool(items):
+                return sorted(items, key=lambda x: (
+                    m.get(x.get("knowledge", ""), 0.5), random.random()))
+
+            if subjects:
+                # 按学科配额：每个学科先取 1 题，再用剩余名额按弱项优先补足
+                by_subject = {}
+                for x in pool:
+                    by_subject.setdefault(x.get("subject", ""), []).append(x)
+                picked = []
+                picked_ids = set()
+                for subject in subjects:
+                    if len(picked) >= count:
+                        break
+                    candidates = [x for x in by_subject.get(subject, [])
+                                  if id(x) not in picked_ids]
+                    if not candidates:
+                        continue
+                    chosen = _sort_pool(candidates)[0]
+                    picked.append(chosen)
+                    picked_ids.add(id(chosen))
+                if len(picked) < count:
+                    rest = [x for x in _sort_pool(pool) if id(x) not in picked_ids]
+                    picked.extend(rest[:count - len(picked)])
+            else:
+                # 旧客户端未传 subjects：保持原来的弱项优先取题
+                picked = _sort_pool(pool)[:count]
+
             # 选择题选项乱序（判断题保持原样）
-            result = [_shuffle_options_for_output(x) for x in pool[:count]]
+            result = [_shuffle_options_for_output(x) for x in picked]
             return self._send_json(200, {"questions": result})
         return self._send_json(404, {"error": "not found"})
 
@@ -1611,7 +1818,7 @@ class H(BaseHTTPRequestHandler):
 
         existing_map = {q.get("id"): i for i, q in enumerate(new_data["questions"])}
         used_ids = set(existing_map.keys())
-        existing_keys = set(_question_dup_key(q) for q in new_data["questions"])
+        existing_keys = set(_import_dup_key(q) for q in new_data["questions"])
         file_keys = set()
 
         added = 0; updated = 0; skipped = 0; skipped_dup = 0
@@ -1619,8 +1826,8 @@ class H(BaseHTTPRequestHandler):
         for q in imported:
             qid = q.get("id", "")
             if update_existing and qid and qid in existing_map:
-                k = _question_dup_key(q)
-                old_k = _question_dup_key(new_data["questions"][existing_map[qid]])
+                k = _import_dup_key(q)
+                old_k = _import_dup_key(new_data["questions"][existing_map[qid]])
                 other_keys = existing_keys - {old_k}
                 if k in other_keys or k in file_keys:
                     skipped_dup += 1; continue
@@ -1629,7 +1836,7 @@ class H(BaseHTTPRequestHandler):
                 file_keys.add(k); updated += 1
                 continue
 
-            k = _question_dup_key(q)
+            k = _import_dup_key(q)
             if k in existing_keys or k in file_keys:
                 skipped_dup += 1; continue
 
@@ -1701,7 +1908,7 @@ class H(BaseHTTPRequestHandler):
                     msgs.append(" · ".join(ids) + " 内容重复")
                 extra = ("\n..." if len(dups) > 5 else "")
                 return self._send_json(400, {"ok": False,
-                    "error": "题目重复（科目/题干/选项相同）：\n" + "\n".join(msgs) + extra})
+                    "error": "题目重复（学科/题目/选项相同）：\n" + "\n".join(msgs) + extra})
 
             try: save_bank(payload)
             except Exception as e:
@@ -1780,24 +1987,51 @@ class H(BaseHTTPRequestHandler):
             else:
                 cid = payload.get("child_id")
                 if not cid: return self._send_json(400, {"ok": False, "error": "缺少 child_id 或 all=true"})
-                if cid in mastery: del mastery[cid]; removed = cid
-                else: removed = None
+                removed = cid if cid in mastery else None
+                mastery.pop(cid, None)
+                stats_all = mastery.get("_stats", {})
+                stats_all.pop(cid, None)
+                if not stats_all:
+                    mastery.pop("_stats", None)
             try:
-                json.dump(mastery, open(MASTERY_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                save_mastery()
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "写入 mastery.json 失败: " + str(e)})
-            return self._send_json(200, {"ok": True, "removed": removed, "count": len(mastery)})
+            return self._send_json(200, {"ok": True, "removed": removed, "count": len([k for k in mastery if k != "_stats"])})
 
         if p == "/api/submit":
             n = int(self.headers.get("Content-Length", 0))
             form = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8")).items()}
-            m = mastery.setdefault(form.get("child_id", ""), {})
+            child_id = form.get("child_id", "")
+            m = mastery.setdefault(child_id, {})
             try: results = json.loads(form.get("results", "[]"))
             except Exception: results = []
             for r in results:
                 k = r.get("knowledge", ""); v = m.get(k, 0.5)
                 m[k] = min(1.0, v + 0.15) if r.get("correct") else max(0.0, v - 0.2)
-            json.dump(mastery, open(MASTERY_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+            # 可选：今日答题统计（旧 App 不传，保持兼容）
+            stats_raw = form.get("stats", "")
+            if stats_raw and child_id and child_id != "_stats":
+                try:
+                    st = json.loads(stats_raw)
+                    day = str(st.get("date") or today_str())[:10]
+                    if day:
+                        def _int(key):
+                            try: return max(0, int(st.get(key, 0)))
+                            except Exception: return 0
+                        entry = {
+                            "answered": _int("answered"),
+                            "correct": _int("correct"),
+                            "wrong": _int("wrong"),
+                            "lock_rounds": _int("lock_rounds"),
+                            "practice_rounds": _int("practice_rounds"),
+                            "watch_seconds": _int("watch_seconds"),
+                        }
+                        mastery.setdefault("_stats", {}).setdefault(child_id, {})[day] = entry
+                except Exception:
+                    pass
+            save_mastery()
             return self._send_json(200, {"ok": True})
 
         return self._send_json(404, {"error": "not found"})
@@ -1805,7 +2039,7 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    print("题库：%s（%d 题，%d 科目）" % (BANK, len(QUESTIONS), len(BANK_DATA.get("subjects", []))), flush=True)
+    print("题库：%s（%d 题，%d 学科）" % (BANK, len(QUESTIONS), len(BANK_DATA.get("subjects", []))), flush=True)
     print("掌握度：%s" % MASTERY_FILE, flush=True)
     print("openpyxl：%s" % ("已安装" if HAS_OPENPYXL else "未安装（Excel 导入导出不可用，请 pip install openpyxl）"), flush=True)
     print("答题接口：http://0.0.0.0:%d/api/next   （电视里填 http://本机IP:%d）" % (port, port), flush=True)

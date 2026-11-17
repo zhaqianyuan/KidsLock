@@ -57,6 +57,10 @@ public class MainActivity extends AppCompatActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private TextView tvStatus, tvRemaining, tvMode, tvGrade, tvSubjects, tvInterval, tvUnlockCount;
+    private TextView tvSubjectCoverageHint;
+    private final Map<String, int[]> onlineAvailability = new HashMap<>();
+    private String availabilityKey = "";
+    private boolean availabilityChecked = false;
     private TextView tvVersion;
     private TextView tvOnline;
     private LinearLayout layoutSubjectScope;
@@ -175,6 +179,7 @@ public class MainActivity extends AppCompatActivity {
         tvMode = findViewById(R.id.tvMode);
         tvGrade = findViewById(R.id.tvGrade);
         tvSubjects = findViewById(R.id.tvSubjects);
+        tvSubjectCoverageHint = findViewById(R.id.tvSubjectCoverageHint);
         layoutSubjectScope = findViewById(R.id.layoutSubjectScope);
         tvInterval = findViewById(R.id.tvInterval);
         tvUnlockCount = findViewById(R.id.tvUnlockCount);
@@ -271,13 +276,17 @@ public class MainActivity extends AppCompatActivity {
         // 年级调整（1~9）：仅家长模式可改
         btnGradeDown.setOnClickListener(v -> {
             if (!requireEditMode()) return;
-            pref.setGrade(Math.max(1, pref.getGrade() - 1));
+            int grade = Math.max(1, pref.getGrade() - 1);
+            pref.setGrade(grade);
+            normalizeScopeForGrade(grade);
             rebuildSubjectScope();
             updateStatus();
         });
         btnGradeUp.setOnClickListener(v -> {
             if (!requireEditMode()) return;
-            pref.setGrade(Math.min(9, pref.getGrade() + 1));
+            int grade = Math.min(9, pref.getGrade() + 1);
+            pref.setGrade(grade);
+            normalizeScopeForGrade(grade);
             rebuildSubjectScope();
             updateStatus();
         });
@@ -1659,6 +1668,82 @@ public class MainActivity extends AppCompatActivity {
         List<String> subs = bank.gradeSubjects(grade);
         List<String> selected = pref.getSelectedSubjects(subs);
         tvSubjects.setText("出题学科：" + describeScope(selected));
+        if (tvSubjectCoverageHint != null) {
+            StringBuilder hint = new StringBuilder();
+            int unlock = pref.getUnlockCount();
+            if (!selected.isEmpty() && selected.size() > unlock) {
+                hint.append("注意：已选 ").append(selected.size()).append(" 科，但每轮 ")
+                        .append(unlock).append(" 题，单轮无法覆盖所有学科；在线取题会自动轮换，也可调大解锁题数");
+            }
+            if (!selected.isEmpty()) {
+                int scopeGrade = pref.getGrade();
+                Map<String, String> editions = pref.getEditionScope(selected);
+                requestAvailabilityIfNeeded(scopeGrade, selected, editions);
+                int total = 0;
+                StringBuilder local = new StringBuilder("题库数：");
+                for (int i = 0; i < selected.size(); i++) {
+                    String subject = selected.get(i);
+                    Map<String, String> one = new HashMap<>();
+                    one.put(subject, editions.get(subject) == null ? "" : editions.get(subject));
+                    int localStrict = bank.countForScope(scopeGrade,
+                            java.util.Collections.singletonList(subject), one);
+                    Map<String, String> any = new HashMap<>();
+                    any.put(subject, "");
+                    int localAny = bank.countForScope(scopeGrade,
+                            java.util.Collections.singletonList(subject), any);
+                    int[] av = onlineAvailability.get(subject);
+                    int count;
+                    boolean fallback = false;
+                    boolean anyEdition = false;
+                    boolean offlineLocal = false;
+                    if (av != null) {
+                        if (av[0] > 0) count = av[0];
+                        else if (av[1] > 0) { count = av[1]; anyEdition = true; }
+                        else if (localStrict > 0) { count = localStrict; fallback = true; }
+                        else if (localAny > 0) {
+                            count = localAny; fallback = true; anyEdition = true;
+                        } else count = 0;
+                    } else {
+                        count = localStrict > 0 ? localStrict : localAny;
+                        if (localStrict == 0 && localAny > 0) anyEdition = true;
+                        offlineLocal = true;
+                    }
+                    total += count;
+                    if (i > 0) local.append(" · ");
+                    local.append(subject).append(" ").append(count).append(" 题");
+                    if (fallback) {
+                        local.append(anyEdition
+                                ? "(回退内置题库·同科任意版本)"
+                                : "(回退内置题库)");
+                    } else if (anyEdition) {
+                        local.append(offlineLocal ? "(内置同科任意版本)" : "(同科任意版本)");
+                    }
+                }
+                if (hint.length() > 0) hint.append("\n");
+                hint.append(local);
+                if (pref.isOnline() && !availabilityChecked) {
+                    hint.append("\n在线题量检查中（失败则仅显示内置题量）");
+                }
+                String last = pref.getLastFetchResult();
+                String lastText = "";
+                if ("online_ok".equals(last)) lastText = "上次在线取题：成功";
+                else if ("online_partial_local".equals(last)) lastText = "上次取题：部分学科回退内置题库";
+                else if ("online_empty_local".equals(last)) lastText = "上次在线取题：该范围无题，已回退内置题库";
+                else if ("online_error_local".equals(last)) lastText = "上次在线取题：连接失败，已回退内置题库";
+                else if ("local_empty".equals(last)) lastText = "上次取题：内置题库该范围无题";
+                else if ("local_ok".equals(last)) lastText = "上次取题：使用内置题库";
+                if (!lastText.isEmpty()) hint.append("\n").append(lastText);
+                if (total == 0 && !"online_ok".equals(pref.getLastFetchResult())) {
+                    hint.append("\n题库该范围无题，需家长 PIN 解锁或补充题库");
+                }
+            }
+            if (hint.length() > 0) {
+                tvSubjectCoverageHint.setVisibility(View.VISIBLE);
+                tvSubjectCoverageHint.setText(hint.toString());
+            } else {
+                tvSubjectCoverageHint.setVisibility(View.GONE);
+            }
+        }
         setScopeEnabled(editable);
 
         // 间隔 / 题数
@@ -1726,9 +1811,61 @@ public class MainActivity extends AppCompatActivity {
 
     // ==================== 出题范围（学科多选 + 每学科版本） ====================
 
+    /** 异步检查在线各科题量，供设置页覆盖提示使用。 */
+    private void requestAvailabilityIfNeeded(int grade, List<String> subjects,
+                                              Map<String, String> editions) {
+        if (!pref.isOnline() || pref.getServerUrl().isEmpty() || pref.getChildId().isEmpty()) {
+            return;
+        }
+        String key = grade + "|" + subjects + "|" + editions;
+        if (key.equals(availabilityKey)) return;
+        availabilityKey = key;
+        availabilityChecked = false;
+        final String server = pref.getServerUrl();
+        final String editionParam = editionParameter(subjects, editions);
+        new Thread(() -> {
+            Map<String, int[]> av = QuestionBank.fetchAvailability(
+                    server, grade, subjects, editionParam);
+            runOnUiThread(() -> {
+                onlineAvailability.clear();
+                if (av != null) onlineAvailability.putAll(av);
+                availabilityChecked = true;
+                updateStatus();
+            });
+        }).start();
+    }
+
+    private static String editionParameter(List<String> subjects, Map<String, String> editions) {
+        if (subjects == null || subjects.isEmpty() || editions == null) return "";
+        boolean hasEmpty = false;
+        boolean allSame = true;
+        String first = null;
+        StringBuilder aligned = new StringBuilder();
+        for (int i = 0; i < subjects.size(); i++) {
+            String edition = editions.get(subjects.get(i));
+            if (edition == null) edition = "";
+            if (i > 0) aligned.append(',');
+            aligned.append(edition);
+            if (edition.isEmpty()) hasEmpty = true;
+            else if (first == null) first = edition;
+            else if (!first.equals(edition)) allSame = false;
+        }
+        if (first == null) return "";
+        if (!hasEmpty && allSame) return first;
+        return aligned.toString();
+    }
+
+    /** 年级切换：清理不在新年级的学科/版本，空选择默认全选。 */
+    private void normalizeScopeForGrade(int grade) {        List<String> all = bank.gradeSubjects(grade);
+        Map<String, List<String>> validEditions = new HashMap<>();
+        for (String subject : all) {
+            validEditions.put(subject, bank.editionsForSubject(grade, subject));
+        }
+        pref.normalizeScopeForGrade(all, validEditions);
+    }
+
     /** 按当前年级重建学科范围：每行 = 学科开关（✓/○） + 版本选择。 */
-    private void rebuildSubjectScope() {
-        if (layoutSubjectScope == null) return;
+    private void rebuildSubjectScope() {        if (layoutSubjectScope == null) return;
         layoutSubjectScope.removeAllViews();
         final List<String> all = bank.gradeSubjects(pref.getGrade());
         for (final String subject : all) {
@@ -1790,6 +1927,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void bindEditionButton(Button b, String subject) {
         String edition = pref.getEditionForSubject(subject);
+        if (!edition.isEmpty() && !bank.editionsForSubject(pref.getGrade(), subject).contains(edition)) {
+            edition = "";
+        }
         b.setText("版本：" + (edition.isEmpty() ? "任意" : edition));
     }
 

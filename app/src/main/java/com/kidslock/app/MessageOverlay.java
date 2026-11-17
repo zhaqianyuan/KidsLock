@@ -1,0 +1,179 @@
+package com.kidslock.app;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.PixelFormat;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.ContextThemeWrapper;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.TextView;
+
+/** Web 家长消息：优先全屏悬浮窗（可拦截 HOME、返回键可退出），无权限时退回 Activity/通知。 */
+public final class MessageOverlay {
+    private static final String CHANNEL_ID = "kidslock_message";
+    private static View overlayView;
+    private static boolean pausedByMessage;
+    private static WindowManager windowManager;
+
+    private MessageOverlay() {
+    }
+
+    public static void showPending(Context context) {
+        Context app = context.getApplicationContext();
+        PrefManager pref = new PrefManager(app);
+        if (pref.isLocked()) return;
+        String text = pref.getPendingMessage();
+        if (text == null || text.trim().isEmpty()) return;
+        new Handler(Looper.getMainLooper()).post(() -> show(app, text));
+    }
+
+    public static void show(Context context, String text) {
+        Context app = context.getApplicationContext();
+        PrefManager pref = new PrefManager(app);
+        if (pref.isLocked()) return;
+        if (overlayView != null) {
+            TextView tv = overlayView.findViewById(R.id.tvMessageText);
+            if (tv != null) tv.setText(text);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(app)) {
+            showActivityOrNotification(app, text);
+            return;
+        }
+        try {
+            windowManager = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
+            if (windowManager == null) {
+                showActivityOrNotification(app, text);
+                return;
+            }
+            Context themed = new ContextThemeWrapper(app, R.style.Theme_KidsLock);
+            View root = LayoutInflater.from(themed).inflate(R.layout.activity_message, null);
+            TextView message = root.findViewById(R.id.tvMessageText);
+            Button exit = root.findViewById(R.id.btnMessageExit);
+            if (message != null) message.setText(text);
+            if (exit != null) exit.setOnClickListener(v -> hide(app));
+
+            root.setFocusable(true);
+            root.setFocusableInTouchMode(true);
+            root.setOnKeyListener((v, keyCode, event) -> {
+                if (keyCode == KeyEvent.KEYCODE_BACK
+                        && event.getAction() == KeyEvent.ACTION_UP) {
+                    hide(app);
+                    return true;
+                }
+                return false;
+            });
+            if (exit != null) {
+                exit.setOnKeyListener((v, keyCode, event) -> {
+                    if (keyCode == KeyEvent.KEYCODE_BACK
+                            && event.getAction() == KeyEvent.ACTION_UP) {
+                        hide(app);
+                        return true;
+                    }
+                    return false;
+                });
+            }
+
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                            : WindowManager.LayoutParams.TYPE_PHONE,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                            | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            windowManager.addView(root, lp);
+            overlayView = root;
+            if (exit != null) {
+                exit.setFocusable(true);
+                exit.requestFocus();
+            } else {
+                root.requestFocus();
+            }
+            pref.setMessageVisible(true);
+            if (pref.isTimerActive() && !pref.isTimerPaused()) {
+                pref.pauseTimer();
+                pausedByMessage = true;
+            }
+        } catch (Exception e) {
+            overlayView = null;
+            showActivityOrNotification(app, text);
+        }
+    }
+
+    public static void hide(Context context) {
+        Context app = context.getApplicationContext();
+        try {
+            if (overlayView != null && windowManager != null) {
+                windowManager.removeView(overlayView);
+            }
+        } catch (Exception ignore) {
+        }
+        overlayView = null;
+        windowManager = null;
+        PrefManager pref = new PrefManager(app);
+        if (pausedByMessage) {
+            pref.resumeTimer();
+            pausedByMessage = false;
+        }
+        pref.setMessageVisible(false);
+        pref.clearPendingMessage();
+    }
+
+    public static boolean isShowing() {
+        return overlayView != null;
+    }
+
+    private static void showActivityOrNotification(Context app, String text) {
+        try {
+            Intent intent = new Intent(app, MessageActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            app.startActivity(intent);
+        } catch (Exception e) {
+            showNotification(app, text);
+        }
+    }
+
+    private static void showNotification(Context app, String text) {
+        try {
+            NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel channel = new NotificationChannel(
+                        CHANNEL_ID, "家长消息", NotificationManager.IMPORTANCE_HIGH);
+                nm.createNotificationChannel(channel);
+            }
+            Intent intent = new Intent(app, MessageActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(app, 0, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? new Notification.Builder(app, CHANNEL_ID)
+                    : new Notification.Builder(app);
+            builder.setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle("家长留言")
+                    .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text))
+                    .setAutoCancel(true)
+                    .setContentIntent(pi)
+                    .setPriority(Notification.PRIORITY_HIGH);
+            nm.notify(1001, builder.build());
+        } catch (Exception ignore) {
+        }
+    }
+}
