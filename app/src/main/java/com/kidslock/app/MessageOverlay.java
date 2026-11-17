@@ -24,6 +24,7 @@ import android.widget.TextView;
 public final class MessageOverlay {
     private static final String CHANNEL_ID = "kidslock_message";
     private static View overlayView;
+    private static boolean pausedByMessage;
     private static WindowManager windowManager;
 
     private MessageOverlay() {
@@ -98,8 +99,17 @@ public final class MessageOverlay {
             lp.gravity = Gravity.TOP | Gravity.START;
             windowManager.addView(root, lp);
             overlayView = root;
-            root.requestFocus();
+            if (exit != null) {
+                exit.setFocusable(true);
+                exit.requestFocus();
+            } else {
+                root.requestFocus();
+            }
             pref.setMessageVisible(true);
+            if (pref.isTimerActive() && !pref.isTimerPaused()) {
+                pref.pauseTimer();
+                pausedByMessage = true;
+            }
         } catch (Exception e) {
             overlayView = null;
             showActivityOrNotification(app, text);
@@ -117,6 +127,10 @@ public final class MessageOverlay {
         overlayView = null;
         windowManager = null;
         PrefManager pref = new PrefManager(app);
+        if (pausedByMessage) {
+            pref.resumeTimer();
+            pausedByMessage = false;
+        }
         pref.setMessageVisible(false);
         pref.clearPendingMessage();
     }

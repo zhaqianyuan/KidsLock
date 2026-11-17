@@ -516,6 +516,8 @@ public class WebRemoteServer {
             } else {
                 sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
             }
+        } else if (pref.isMessageVisible()) {
+            sb.append("<div>当前状态：家长留言（计时暂停）</div>");
         } else if (pref.isTimerPaused()) {
             sb.append("<div>当前状态：主动答题中（计时暂停）</div>");
         } else if (pref.isTimerActive()) {
@@ -1003,7 +1005,7 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if ("/api/builtin/import".equals(path) && "POST".equals(method)) {
+            if (("/api/builtin/import".equals(path) || "/api/builtin/import-update".equals(path)) && "POST".equals(method)) {
                 JSONArray imported;
                 try {
                     JSONObject in = new JSONObject(text);
@@ -1012,7 +1014,7 @@ public class WebRemoteServer {
                     imported = new JSONArray(text);
                 }
                 if (imported == null) throw new Exception("JSON 中缺少 questions 数组");
-                boolean updateExisting = "1".equals(params.get("update"));
+                boolean updateExisting = "/api/builtin/import-update".equals(path) || "1".equals(params.get("update"));
                 int added = 0, updated = 0, skippedDup = 0;
                 JSONArray questions = root.getJSONArray("questions");
                 Map<String, Integer> index = new HashMap<>();

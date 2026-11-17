@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity;
 /** 无悬浮窗权限时的消息页兜底；不拦截 HOME，返回键/退出按钮可关闭。 */
 public class MessageActivity extends AppCompatActivity {
     private PrefManager pref;
+    private boolean pausedByMessage;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,11 +32,19 @@ public class MessageActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         pref.setMessageVisible(true);
+        if (pref.isTimerActive() && !pref.isTimerPaused()) {
+            pref.pauseTimer();
+            pausedByMessage = true;
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        if (pausedByMessage) {
+            pref.resumeTimer();
+            pausedByMessage = false;
+        }
         pref.setMessageVisible(false);
         if (!isChangingConfigurations()) {
             pref.clearPendingMessage();
