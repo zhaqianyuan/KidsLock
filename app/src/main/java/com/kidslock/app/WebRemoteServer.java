@@ -1030,8 +1030,8 @@ public class WebRemoteServer {
             }
             writeJson(out, 404, "{\"ok\":false,\"error\":\"not found\"}");
         } catch (Exception e) {
-            writeJson(out, 400, new JSONObject().put("ok", false)
-                    .put("error", e.getMessage() == null ? "操作失败" : e.getMessage()).toString());
+            String err = e.getMessage() == null ? "操作失败" : e.getMessage();
+            writeJson(out, 400, "{\"ok\":false,\"error\":" + JSONObject.quote(err) + "}");
         }
     }
 
