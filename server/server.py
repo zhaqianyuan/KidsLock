@@ -315,7 +315,7 @@ def parse_xlsx_to_questions(raw: bytes):
             val = row[ci] if ci < len(row) else None
             if val is None: val = ""
             if f == "options":
-                rec["options"] = [p.strip() for p in str(val).split("|") if p.strip()]
+                rec["options"] = [p.strip() for p in str(val).split(" | ") if p.strip()]
             elif f in ("grade", "difficulty"):
                 try: rec[f] = int(val)
                 except (ValueError, TypeError): rec[f] = 0
