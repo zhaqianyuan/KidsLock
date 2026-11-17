@@ -460,7 +460,6 @@ public class WebRemoteServer {
             if (wasDailyLocked) {
                 if (!pref.isDailyLimitReached()) {
                     remoteUnlock();
-                    setFlash(session, "时长限制已调整，电视已解锁");
                 }
             } else {
                 pref.setLocked(false);
