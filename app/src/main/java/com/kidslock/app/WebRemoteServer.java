@@ -1144,7 +1144,10 @@ public class WebRemoteServer {
                     String p = s.optString("prefix", "");
                     if (p.isEmpty()) {
                         p = nextPrefix(subject, subs);
-                        s.put("prefix", p);
+                        try {
+                            s.put("prefix", p);
+                        } catch (Exception ignore) {
+                        }
                     }
                     return p;
                 }
