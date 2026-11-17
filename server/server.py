@@ -137,6 +137,14 @@ def _question_dup_key(q: dict) -> str:
     opts = sorted(_norm_text(o) for o in (q.get("options") or []) if _norm_text(o))
     return subject + "||" + stem + "||" + "|".join(opts)
 
+def _import_dup_key(q: dict) -> str:
+    try:
+        grade = int(q.get("grade", 0) or 0)
+    except (ValueError, TypeError):
+        grade = 0
+    return str(grade) + "||" + _question_dup_key(q)
+
+
 def _find_duplicates(questions: list) -> dict:
     seen = {}
     for q in questions:
@@ -1795,7 +1803,7 @@ class H(BaseHTTPRequestHandler):
 
         existing_map = {q.get("id"): i for i, q in enumerate(new_data["questions"])}
         used_ids = set(existing_map.keys())
-        existing_keys = set(_question_dup_key(q) for q in new_data["questions"])
+        existing_keys = set(_import_dup_key(q) for q in new_data["questions"])
         file_keys = set()
 
         added = 0; updated = 0; skipped = 0; skipped_dup = 0
@@ -1803,8 +1811,8 @@ class H(BaseHTTPRequestHandler):
         for q in imported:
             qid = q.get("id", "")
             if update_existing and qid and qid in existing_map:
-                k = _question_dup_key(q)
-                old_k = _question_dup_key(new_data["questions"][existing_map[qid]])
+                k = _import_dup_key(q)
+                old_k = _import_dup_key(new_data["questions"][existing_map[qid]])
                 other_keys = existing_keys - {old_k}
                 if k in other_keys or k in file_keys:
                     skipped_dup += 1; continue
@@ -1813,7 +1821,7 @@ class H(BaseHTTPRequestHandler):
                 file_keys.add(k); updated += 1
                 continue
 
-            k = _question_dup_key(q)
+            k = _import_dup_key(q)
             if k in existing_keys or k in file_keys:
                 skipped_dup += 1; continue
 

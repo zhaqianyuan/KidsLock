@@ -1107,7 +1107,8 @@ public class WebRemoteServer {
         String stem = normalizeKeyText(q.optString("stem"));
         String type = q.optString("type", "choice").trim();
         if (type.isEmpty()) type = "choice";
-        if ("bool".equals(type)) return subject + "||" + stem + "||<BOOL>";
+        int grade = q.optInt("grade", 0);
+        if ("bool".equals(type)) return grade + "||" + subject + "||" + stem + "||<BOOL>";
         List<String> opts = new ArrayList<>();
         JSONArray arr = q.optJSONArray("options");
         if (arr != null) {
@@ -1117,7 +1118,7 @@ public class WebRemoteServer {
             }
         }
         Collections.sort(opts);
-        StringBuilder sb = new StringBuilder(subject).append("||").append(stem).append("||");
+        StringBuilder sb = new StringBuilder().append(grade).append("||").append(subject).append("||").append(stem).append("||");
         for (int i = 0; i < opts.size(); i++) {
             if (i > 0) sb.append("|");
             sb.append(opts.get(i));
