@@ -428,6 +428,7 @@ public class WebRemoteServer {
         int dailyHour = clamp(parseInt(value(p, "daily_hour"), 0), 0, 23);
         int dailyMin = clamp(parseInt(value(p, "daily_min"), 0), 0, 59);
         int dailyTotal = dailyHour * 60 + dailyMin;
+        boolean wasDailyLocked = pref.isLocked() && pref.isDailyLimitReached();
 
         pref.setDailyLimitMinutes(dailyTotal);
         pref.setDailyLimitEnabled(dailyOn && dailyTotal > 0);
@@ -456,10 +457,17 @@ public class WebRemoteServer {
 
         pref.setMode(parent ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD);
         if (pref.isChildMode()) {
-            pref.setLocked(false);
-            pref.setHomeAliasEnabled(context, false);
-            pref.startTimer(interval);
-            KeepAlive.startService(context, null);
+            if (wasDailyLocked) {
+                if (!pref.isDailyLimitReached()) {
+                    remoteUnlock();
+                    setFlash(session, "时长限制已调整，电视已解锁");
+                }
+            } else {
+                pref.setLocked(false);
+                pref.setHomeAliasEnabled(context, false);
+                pref.startTimer(interval);
+                KeepAlive.startService(context, null);
+            }
         } else {
             pref.setLocked(false);
             pref.setHomeAliasEnabled(context, false);

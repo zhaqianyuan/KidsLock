@@ -426,7 +426,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .filters select.active{background:#e5f0f8;border-color:#7fb3d0;font-weight:600;color:#0d5277}
   .filters button{padding:8px 12px}
   .table-container{border-radius:18px;border:1px solid #d8e4ed;overflow:auto;background:#fff;box-shadow:0 4px 12px rgba(0,20,30,.04);margin-bottom:20px;max-height:70vh}
-  table{width:100%;border-collapse:collapse;min-width:1050px;table-layout:fixed;font-size:14px}
+  table{width:100%;border-collapse:collapse;min-width:1036px;table-layout:fixed;font-size:14px}
   th{text-align:left;padding:14px 10px;background:#f2f8fd;font-weight:600;color:#1b4c65;border-bottom:1px solid #d0e0ec;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0;z-index:1}
   td{padding:11px 10px;border-bottom:1px solid #e6eef5;vertical-align:middle;color:#1a3c4e}
   tbody tr:hover{background:#f8fcff}
@@ -935,7 +935,7 @@ ADMIN_HTML_PART2 = r"""<script>
       return;
     }
 
-    let h = `<table><colgroup><col style="width:34px"><col style="width:110px"><col style="width:64px"><col style="width:48px"><col style="width:84px"><col style="width:74px"><col style="width:130px"><col style="width:220px"><col style="width:130px"><col style="width:70px"><col style="width:84px"></colgroup><thead><tr>
+    let h = `<table><colgroup><col style="width:34px"><col style="width:96px"><col style="width:64px"><col style="width:48px"><col style="width:84px"><col style="width:74px"><col style="width:130px"><col style="width:220px"><col style="width:130px"><col style="width:70px"><col style="width:84px"></colgroup><thead><tr>
       <th style="width:34px"><input type="checkbox" id="selAll"></th>
       <th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th>
     </tr></thead><tbody>`;
