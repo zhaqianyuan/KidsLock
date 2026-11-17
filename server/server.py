@@ -34,6 +34,8 @@ def _normalize_subject_prefix(name, used):
     p = DEFAULT_SUBJECT_PREFIX.get(name)
     if not p:
         p = re.sub(r'[^a-z0-9]', '', name.lower()) or 'subj'
+    if not p[0].isalpha():
+        p = 'subj' + p
     base = p
     i = 2
     while p in used:
