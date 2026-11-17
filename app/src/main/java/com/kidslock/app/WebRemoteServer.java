@@ -346,9 +346,28 @@ public class WebRemoteServer {
         }
     }
 
+    private static String scopeEditionParameter(List<String> subjects,
+                                                Map<String, String> editions) {
+        if (subjects == null || subjects.isEmpty() || editions == null) return "";
+        boolean hasEmpty = false, allSame = true;
+        String first = null;
+        StringBuilder aligned = new StringBuilder();
+        for (int i = 0; i < subjects.size(); i++) {
+            String edition = editions.get(subjects.get(i));
+            if (edition == null) edition = "";
+            if (i > 0) aligned.append(',');
+            aligned.append(edition);
+            if (edition.isEmpty()) hasEmpty = true;
+            else if (first == null) first = edition;
+            else if (!first.equals(edition)) allSame = false;
+        }
+        if (first == null) return "";
+        if (!hasEmpty && allSame) return first;
+        return aligned.toString();
+    }
+
     /** 年级切换后清空不在新年级列表中的学科/版本。 */
-    private void normalizeScopeForGrade(int grade) {
-        List<String> all = bank.gradeSubjects(grade);
+    private void normalizeScopeForGrade(int grade) {        List<String> all = bank.gradeSubjects(grade);
         Map<String, List<String>> validEditions = new HashMap<>();
         for (String subject : all) {
             validEditions.put(subject, bank.editionsForSubject(grade, subject));
@@ -574,27 +593,52 @@ public class WebRemoteServer {
         }
         if (!subjects.isEmpty()) {
             Map<String, String> editionScope = pref.getEditionScope(subjects);
-            StringBuilder local = new StringBuilder("内置题库：");
+            Map<String, int[]> onlineAv = null;
+            if (pref.isOnline() && !pref.getServerUrl().isEmpty()) {
+                onlineAv = QuestionBank.fetchAvailability(pref.getServerUrl(), grade,
+                        subjects, scopeEditionParameter(subjects, editionScope));
+            }
+            StringBuilder local = new StringBuilder("题库数：");
             int localTotal = 0;
             for (int i = 0; i < subjects.size(); i++) {
                 String subject = subjects.get(i);
-                int count = bank.countForScope(grade,
-                        java.util.Collections.singletonList(subject), editionScope);
+                Map<String, String> one = new HashMap<>();
+                one.put(subject, editionScope.get(subject) == null ? "" : editionScope.get(subject));
+                int localStrict = bank.countForScope(grade,
+                        java.util.Collections.singletonList(subject), one);
+                Map<String, String> any = new HashMap<>();
+                any.put(subject, "");
+                int localAny = bank.countForScope(grade,
+                        java.util.Collections.singletonList(subject), any);
+                int[] av = onlineAv == null ? null : onlineAv.get(subject);
+                int count;
+                boolean fallback = false;
+                if (av != null) {
+                    if (av[0] > 0) count = av[0];
+                    else if (av[1] > 0) count = av[1];
+                    else if (localStrict > 0) { count = localStrict; fallback = true; }
+                    else if (localAny > 0) { count = localAny; fallback = true; }
+                    else count = 0;
+                } else {
+                    count = localStrict > 0 ? localStrict : localAny;
+                }
                 localTotal += count;
                 if (i > 0) local.append(" · ");
                 local.append(esc(subject)).append(" ").append(count).append(" 题");
+                if (fallback) local.append("(回退内置题库)");
             }
             sb.append("<p class=hint>").append(local).append("</p>");
             String last = pref.getLastFetchResult();
             String lastText = "";
             if ("online_ok".equals(last)) lastText = "上次在线取题：成功";
+            else if ("online_partial_local".equals(last)) lastText = "上次取题：部分学科回退内置题库";
             else if ("online_empty_local".equals(last)) lastText = "上次在线取题：该范围无题，已回退内置题库";
             else if ("online_error_local".equals(last)) lastText = "上次在线取题：连接失败，已回退内置题库";
             else if ("local_empty".equals(last)) lastText = "上次取题：内置题库该范围无题";
             else if ("local_ok".equals(last)) lastText = "上次取题：使用内置题库";
             if (!lastText.isEmpty()) sb.append("<p class=hint>").append(esc(lastText)).append("</p>");
             if (localTotal == 0 && !"online_ok".equals(last)) {
-                sb.append("<p class=hint>内置题库该范围无题，需家长 PIN 解锁或补充题库。</p>");
+                sb.append("<p class=hint>题库该范围无题，需家长 PIN 解锁或补充题库。</p>");
             }
         }
 

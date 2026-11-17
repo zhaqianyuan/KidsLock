@@ -24,9 +24,11 @@ import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -231,33 +233,81 @@ public class LockScreenActivity extends AppCompatActivity {
             tvProgress.setText("");
             for (Button b : optionButtons) b.setVisibility(View.GONE);
             new Thread(() -> {
-                List<QuestionBank.Question> fetched = QuestionBank.fetchRoundFromServer(
+                // 在线严格版本
+                List<QuestionBank.Question> onlineStrict = QuestionBank.fetchRoundFromServer(
                         serverUrl, childId, grade, editionParam, fetchCount, subjects);
-                List<QuestionBank.Question> result = new ArrayList<>();
-                Set<String> ids = new HashSet<>();
-                if (fetched != null) {
-                    // 严格范围：年级 + 学科 + 版本
-                    appendScope(result, ids, fetched, grade, subjects, editions);
-                    // 题量不足：用同年级同学科任意版本补位
-                    if (result.size() < requiredCount) {
-                        appendScope(result, ids, fetched, grade, subjects, null);
+                // 在线同科任意版本
+                List<QuestionBank.Question> onlineAny = onlineStrict == null ? null
+                        : QuestionBank.fetchRoundFromServer(
+                        serverUrl, childId, grade, "", fetchCount, subjects);
+
+                Map<String, List<QuestionBank.Question>> pools = new LinkedHashMap<>();
+                Set<String> localIds = new HashSet<>();
+                Set<String> seen = new HashSet<>();
+                for (String subject : subjects) {
+                    List<QuestionBank.Question> pool = new ArrayList<>();
+                    Map<String, String> one = new HashMap<>();
+                    one.put(subject, editions.get(subject) == null ? "" : editions.get(subject));
+                    if (onlineStrict != null) {
+                        addPool(pool, QuestionBank.filterScope(onlineStrict, grade,
+                                Collections.singletonList(subject), one), seen);
                     }
-                    // 仍不足且首轮是严格版本：放宽版本再补拉一次
-                    if (result.size() < requiredCount && !editionParam.isEmpty()) {
-                        int need = requiredCount - result.size();
-                        List<QuestionBank.Question> retry = QuestionBank.fetchRoundFromServer(
-                                serverUrl, childId, grade, "", Math.max(requiredCount, need * 3), subjects);
-                        if (retry != null) {
-                            appendScope(result, ids, retry, grade, subjects, null);
+                    if (onlineAny != null) {
+                        addPool(pool, QuestionBank.filterScope(onlineAny, grade,
+                                Collections.singletonList(subject), null), seen);
+                    }
+                    // 内置严格版本 → 内置同科任意版本
+                    List<QuestionBank.Question> localStrict = bank.localCandidates(
+                            grade, subject, editions.get(subject), false);
+                    addPool(pool, localStrict, seen);
+                    for (QuestionBank.Question q : localStrict) {
+                        localIds.add(questionKey(q));
+                    }
+                    List<QuestionBank.Question> localAny = bank.localCandidates(
+                            grade, subject, "", true);
+                    addPool(pool, localAny, seen);
+                    for (QuestionBank.Question q : localAny) {
+                        localIds.add(questionKey(q));
+                    }
+                    pools.put(subject, pool);
+                }
+
+                List<QuestionBank.Question> result = new ArrayList<>();
+                // 先保证每科尽可能 1 题
+                for (String subject : subjects) {
+                    if (result.size() >= requiredCount) break;
+                    List<QuestionBank.Question> pool = pools.get(subject);
+                    if (pool != null && !pool.isEmpty()) result.add(pool.remove(0));
+                }
+                // 剩余名额按学科轮转补足
+                while (result.size() < requiredCount) {
+                    boolean added = false;
+                    for (String subject : subjects) {
+                        if (result.size() >= requiredCount) break;
+                        List<QuestionBank.Question> pool = pools.get(subject);
+                        if (pool != null && !pool.isEmpty()) {
+                            result.add(pool.remove(0));
+                            added = true;
                         }
                     }
+                    if (!added) break;
                 }
+
+                boolean usedLocal = false;
+                for (QuestionBank.Question q : result) {
+                    if (localIds.contains(questionKey(q))) {
+                        usedLocal = true;
+                        break;
+                    }
+                }
+                final boolean finalUsedLocal = usedLocal;
                 final List<QuestionBank.Question> finalResult = result;
-                final boolean onlineFetched = fetched != null;
+                final boolean onlineFetched = onlineStrict != null || onlineAny != null;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     if (!finalResult.isEmpty()) {
-                        pref.setLastFetchResult("online_ok");
+                        if (finalUsedLocal) pref.setLastFetchResult("online_partial_local");
+                        else pref.setLastFetchResult("online_ok");
                         round = finalResult.size() > requiredCount
                                 ? new ArrayList<>(finalResult.subList(0, requiredCount))
                                 : finalResult;
@@ -266,7 +316,7 @@ public class LockScreenActivity extends AppCompatActivity {
                     } else {
                         pref.setLastFetchResult(onlineFetched
                                 ? "online_empty_local" : "online_error_local");
-                        loadLocalRound(); // 网络失败或放宽版本后仍无题 → 回退内置题库
+                        loadLocalRound();
                     }
                 });
             }).start();
@@ -279,12 +329,24 @@ public class LockScreenActivity extends AppCompatActivity {
                                     List<QuestionBank.Question> in, int grade,
                                     List<String> subjects, Map<String, String> editions) {
         for (QuestionBank.Question q : QuestionBank.filterScope(in, grade, subjects, editions)) {
-            String key = q.id == null ? "" : q.id;
-            if (key.isEmpty()) {
-                key = (q.subject == null ? "" : q.subject) + "|" + (q.stem == null ? "" : q.stem);
-            }
+            String key = questionKey(q);
             if (ids.add(key)) out.add(q);
         }
+    }
+
+    private static void addPool(List<QuestionBank.Question> pool,
+                                List<QuestionBank.Question> add, Set<String> seen) {
+        if (add == null) return;
+        for (QuestionBank.Question q : add) {
+            String key = questionKey(q);
+            if (seen.add(key)) pool.add(q);
+        }
+    }
+
+    private static String questionKey(QuestionBank.Question q) {
+        if (q == null) return "";
+        if (q.id != null && !q.id.isEmpty()) return q.id;
+        return (q.subject == null ? "" : q.subject) + "|" + (q.stem == null ? "" : q.stem);
     }
 
     /** 题数少于学科数时轮换请求顺序，让服务端每轮优先覆盖不同学科。 */

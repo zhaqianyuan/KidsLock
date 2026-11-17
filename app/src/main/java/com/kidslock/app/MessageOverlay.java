@@ -6,19 +6,18 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** Web 家长消息：优先全屏悬浮窗（可拦截 HOME、返回键可退出），无权限时退回 Activity/通知。 */
@@ -44,7 +43,7 @@ public final class MessageOverlay {
         PrefManager pref = new PrefManager(app);
         if (pref.isLocked()) return;
         if (overlayView != null) {
-            TextView tv = overlayView.findViewWithTag("message_text");
+            TextView tv = overlayView.findViewById(R.id.tvMessageText);
             if (tv != null) tv.setText(text);
             return;
         }
@@ -58,52 +57,15 @@ public final class MessageOverlay {
                 showActivityOrNotification(app, text);
                 return;
             }
-            FrameLayout root = new FrameLayout(app) {
-                @Override
-                public boolean dispatchKeyEvent(KeyEvent event) {
-                    if (event.getKeyCode() == KeyEvent.KEYCODE_BACK
-                            && event.getAction() == KeyEvent.ACTION_UP) {
-                        hide(app);
-                        return true;
-                    }
-                    return super.dispatchKeyEvent(event);
-                }
-            };
-            root.setBackgroundColor(Color.parseColor("#F21E4A62"));
+            Context themed = new ContextThemeWrapper(app, R.style.Theme_KidsLock);
+            View root = LayoutInflater.from(themed).inflate(R.layout.activity_message, null);
+            TextView message = root.findViewById(R.id.tvMessageText);
+            Button exit = root.findViewById(R.id.btnMessageExit);
+            if (message != null) message.setText(text);
+            if (exit != null) exit.setOnClickListener(v -> hide(app));
+
             root.setFocusable(true);
             root.setFocusableInTouchMode(true);
-
-            LinearLayout card = new LinearLayout(app);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER);
-            card.setPadding(dp(app, 36), dp(app, 28), dp(app, 36), dp(app, 28));
-            FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    Gravity.CENTER);
-            root.addView(card, cardParams);
-
-            TextView title = new TextView(app);
-            title.setText("家长留言");
-            title.setTextColor(Color.WHITE);
-            title.setTextSize(28);
-            title.setGravity(Gravity.CENTER);
-            card.addView(title);
-
-            TextView message = new TextView(app);
-            message.setTag("message_text");
-            message.setText(text);
-            message.setTextColor(Color.WHITE);
-            message.setTextSize(22);
-            message.setGravity(Gravity.CENTER);
-            message.setPadding(0, dp(app, 24), 0, dp(app, 28));
-            card.addView(message);
-
-            Button exit = new Button(app);
-            exit.setText("退出");
-            exit.setOnClickListener(v -> hide(app));
-            card.addView(exit);
-
             root.setOnKeyListener((v, keyCode, event) -> {
                 if (keyCode == KeyEvent.KEYCODE_BACK
                         && event.getAction() == KeyEvent.ACTION_UP) {
@@ -112,6 +74,16 @@ public final class MessageOverlay {
                 }
                 return false;
             });
+            if (exit != null) {
+                exit.setOnKeyListener((v, keyCode, event) -> {
+                    if (keyCode == KeyEvent.KEYCODE_BACK
+                            && event.getAction() == KeyEvent.ACTION_UP) {
+                        hide(app);
+                        return true;
+                    }
+                    return false;
+                });
+            }
 
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -189,9 +161,5 @@ public final class MessageOverlay {
             nm.notify(1001, builder.build());
         } catch (Exception ignore) {
         }
-    }
-
-    private static int dp(Context context, int value) {
-        return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 }

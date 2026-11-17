@@ -1,40 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.kidslock.app.FitScaleLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F21E4A62">
+    android:background="@color/lock_bg">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
+        android:layout_height="match_parent"
         android:orientation="vertical"
         android:gravity="center"
-        android:padding="32dp">
+        android:padding="@dimen/tv_margin_h">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="家长留言"
-            android:textColor="#FFFFFF"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+            android:textColor="@color/accent"
+            android:textSize="@dimen/text_title"
+            android:textStyle="bold"
+            android:layout_marginBottom="@dimen/spacing_medium" />
 
         <TextView
             android:id="@+id/tvMessageText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:layout_marginBottom="28dp"
+            android:layout_marginHorizontal="@dimen/tv_margin_h"
+            android:layout_marginBottom="@dimen/spacing_large"
             android:gravity="center"
-            android:textColor="#FFFFFF"
-            android:textSize="22sp" />
+            android:textColor="@color/text_primary"
+            android:textSize="32sp" />
 
         <Button
             android:id="@+id/btnMessageExit"
+            style="@style/Widget.AppCompat.Button.Borderless"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minWidth="160dp"
-            android:text="退出" />
+            android:minWidth="200dp"
+            android:minHeight="@dimen/btn_height"
+            android:paddingHorizontal="@dimen/spacing_large"
+            android:background="@drawable/btn_option_bg"
+            android:text="退出"
+            android:textAllCaps="false"
+            android:textColor="@color/btn_text"
+            android:textSize="@dimen/text_button" />
     </LinearLayout>
-</FrameLayout>
+</com.kidslock.app.FitScaleLayout>

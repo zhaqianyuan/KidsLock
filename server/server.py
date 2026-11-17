@@ -1590,6 +1590,57 @@ class H(BaseHTTPRequestHandler):
             blob = json.dumps(snapshot, ensure_ascii=False, indent=2).encode("utf-8")
             return self._send_binary(200, blob, "application/json; charset=utf-8", "questions.json")
 
+        if p == "/api/availability":
+            q = parse_qs(u.query)
+            def _first(name, default=""):
+                vals = q.get(name)
+                return vals[0] if vals else default
+            try:
+                grade = int(_first("grade", "0"))
+            except ValueError:
+                return self._send_json(400, {"error": "bad params"})
+            subjects = []
+            seen = set()
+            for key in ("subjects", "subject"):
+                for raw in q.get(key, []):
+                    for s in raw.split(","):
+                        s = s.strip()
+                        if s and s not in seen:
+                            seen.add(s); subjects.append(s)
+            edition_raw = _first("edition", "")
+            edition_match = _first("edition_match", "")
+            editions = ([e.strip() for e in edition_raw.split(",")]
+                        if subjects and edition_raw else [])
+            with BANK_LOCK:
+                snapshot = list(QUESTIONS)
+            if not subjects:
+                subjects = sorted({x.get("subject", "") for x in snapshot
+                                   if x.get("grade") == grade and x.get("subject")})
+            subject_index = {s: i for i, s in enumerate(subjects)}
+            out = []
+            for subject in subjects:
+                base = [x for x in snapshot
+                        if x.get("grade") == grade and x.get("subject") == subject]
+                if editions:
+                    if len(editions) == 1:
+                        expected = editions[0]
+                    else:
+                        i = subject_index.get(subject, -1)
+                        expected = editions[i] if 0 <= i < len(editions) else ""
+                    if expected:
+                        if edition_match == "prefix":
+                            strict = [x for x in base
+                                      if (x.get("edition", "") or "").startswith(expected)]
+                        else:
+                            strict = [x for x in base if x.get("edition", "") == expected]
+                    else:
+                        strict = list(base)
+                else:
+                    strict = list(base)
+                out.append({"subject": subject,
+                            "strict": len(strict), "any": len(base)})
+            return self._send_json(200, {"subjects": out})
+
         if p == "/api/next":
             q = parse_qs(u.query)
             def _first(name, default=""):

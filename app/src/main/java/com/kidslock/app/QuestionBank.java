@@ -344,6 +344,44 @@ public class QuestionBank {
         return filter(grade, subjects, editions).size();
     }
 
+    /** 本地某学科候选：strict=指定版本；any=任意版本。 */
+    public List<Question> localCandidates(int grade, String subject, String edition, boolean anyEdition) {
+        Map<String, String> scope = new LinkedHashMap<>();
+        scope.put(subject, anyEdition ? "" : (edition == null ? "" : edition));
+        return filter(grade, Collections.singletonList(subject), scope);
+    }
+
+    /** 在线题库按学科统计：strict=指定版本数量，any=该科任意版本数量。失败返回 null。 */
+    public static Map<String, int[]> fetchAvailability(String baseUrl, int grade,
+                                                       List<String> subjects, String editionParam) {
+        HttpURLConnection conn = null;
+        try {
+            String url = normalizeBase(baseUrl) + "/api/availability?grade=" + grade
+                    + "&edition=" + enc(editionParam)
+                    + "&edition_match=prefix"
+                    + buildSubjectsParam(subjects);
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(3000);
+            conn.setReadTimeout(4000);
+            if (conn.getResponseCode() != 200) return null;
+            JSONObject root = new JSONObject(readAll(conn.getInputStream()));
+            JSONArray arr = root.getJSONArray("subjects");
+            Map<String, int[]> out = new LinkedHashMap<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                out.put(o.optString("subject"), new int[]{
+                        o.optInt("strict", 0), o.optInt("any", 0)});
+            }
+            return out;
+        } catch (Exception e) {
+            Log.w(TAG, "fetchAvailability failed: " + e.getMessage());
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     /**
      * 抽取一轮题目（默认 count 道），弱项优先。
      * masteryJson: { "知识点": 掌握度0~1 }
