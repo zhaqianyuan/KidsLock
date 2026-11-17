@@ -48,7 +48,7 @@ final class BuiltinAdminPage {
           .append("<div class=footer><span class=muted>内置题库暂不支持 Excel / 在线掌握度</span></div></div>")
           .append("<input type=file id=jsonFile accept='.json,application/json' class=hidden>")
           .append(questionModal()).append(subjectModal()).append(subjectEditModal()).append(importModal())
-          .append("<script>const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
+          .append("<div class=toast id=toast></div>").append("<script>const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
           .append("const TYPE_LABEL={choice:'选择题',bool:'判断题'};let filters={subject:'',grade:'',type:'',unit:'',knowledge:'',dup:''};let selected=new Set();")
           .append("function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]))}")
           .append("function selectable(q){const subs=(STATIC.subjects||{})[q.grade]||[];const eds=(STATIC.editions||{})[q.grade+'|'+q.subject]||[];return subs.includes(q.subject)&&eds.includes(q.edition)}")
@@ -74,7 +74,7 @@ final class BuiltinAdminPage {
           .append("if(kw&&!((q.id||'')+' '+(q.subject||'')+' '+(q.knowledge||'')+' '+(q.stem||'')+' '+(q.options||[]).join(' ')+' '+(q.answer||'')).toLowerCase().includes(kw))return false;return true;});")
           .append("let totalDup=0;Object.values(keyCount).forEach(c=>{if(c>1)totalDup+=c;});")
           .append("document.getElementById('statsText').innerHTML='共 '+(DATA.questions||[]).length+' 题 · 显示 '+list.length+' 题'+(totalDup>0?'<span class=bad style=\"background:#fff8e6;color:#8a6d1b;border-color:#f0d58c\"><i class=\"fas fa-copy\"></i> '+totalDup+' 道疑似重复</span>':'');")
-          .append("let h='<table><colgroup><col style=width:34px><col style=width:110px><col style=width:72px><col style=width:56px><col style=width:96px><col style=width:74px><col style=width:150px><col style=width:240px><col style=width:140px><col style=width:80px><col style=width:84px></colgroup><thead><tr><th style=width:34px><input type=checkbox id=selAll></th><th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th></tr></thead><tbody>';")
+          .append("let h='<table><colgroup><col style=width:34px><col style=width:110px><col style=width:64px><col style=width:48px><col style=width:84px><col style=width:74px><col style=width:130px><col style=width:220px><col style=width:130px><col style=width:70px><col style=width:84px></colgroup><thead><tr><th style=width:34px><input type=checkbox id=selAll></th><th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th></tr></thead><tbody>';")
           .append("list.forEach(q=>{const ok=selectable(q);const dup=isDup(q);const t=q.type||'choice';const typeCls=t==='bool'?'badge type type-bool':'badge type';const opts=(q.options||[]).map(x=>`<span class=opt>${esc(x)}</span>`).join('');")
           .append("h+=`<tr data-id='${esc(q.id)}' class='${ok?'':'row-bad'}'>"
                   + "<td><input type=checkbox class=rowCk data-id='${esc(q.id)}' ${selected.has(q.id)?'checked':''}></td>"
@@ -109,18 +109,22 @@ final class BuiltinAdminPage {
           .append("setOptions(q.options||[]);updateTypeUi();document.getElementById('qModal').classList.add('active');}")
           .append("function setOptions(opts){const list=document.getElementById('optList');list.innerHTML='';opts.forEach(v=>addOpt(v));}")
           .append("function addOpt(value){const list=document.getElementById('optList');const row=document.createElement('div');row.className='opt-row';")
-          .append("const input=document.createElement('input');input.value=value||'';input.placeholder='选项内容';row.appendChild(input);")
+          .append("const input=document.createElement('input');input.value=value||'';input.placeholder='选项内容';input.addEventListener('input',validateAnswer);row.appendChild(input);")
           .append("const del=document.createElement('button');del.type='button';del.className='icon-btn danger';del.innerHTML='<i class=\"fas fa-trash\"></i>';del.onclick=()=>row.remove();row.appendChild(del);list.appendChild(row);}")
           .append("function currentOptions(){return Array.from(document.querySelectorAll('#optList input')).map(i=>i.value.trim()).filter(Boolean);}")
           .append("function updateTypeUi(){const bool=document.getElementById('qType').value==='bool';document.getElementById('optionsBlock').style.display=bool?'none':'';document.getElementById('boolBlock').style.display=bool?'':'none';")
-          .append("document.getElementById('answerHint').textContent=bool?'（只能填 正确 / 错误）':'';}")
+          .append("document.getElementById('answerHint').textContent=bool?'（只能填 正确 / 错误）':'';validateAnswer();}")
+          .append("function validateGrade(){const el=document.getElementById('qGrade');const v=el.value.trim();const n=Number(v);const ok=v!==''&&Number.isInteger(n)&&n>=1&&n<=9;el.classList.toggle('bad-input',!ok);return ok;}")
+          .append("function validateAnswer(){const t=document.getElementById('qType').value;const el=document.getElementById('qAnswer');const a=el.value.trim();if(a===''){el.classList.remove('bad-input');return true;}let ok;")
+          .append("if(t==='bool')ok=(a==='正确'||a==='错误');else{const opts=currentOptions();ok=a!==''&&opts.includes(a);}el.classList.toggle('bad-input',!ok);return ok;}")
           .append("function closeQ(){document.getElementById('qModal').classList.remove('active')}")
           .append("function bad(id){const e=document.getElementById(id);if(e)e.classList.add('bad-input');}")
           .append("function clearBad(){document.querySelectorAll('.bad-input').forEach(e=>e.classList.remove('bad-input'));}")
-          .append("function showWarn(id,text){const e=document.getElementById(id);if(e){e.textContent=text;e.style.display='block';}}")
-          .append("function hideWarn(id){const e=document.getElementById(id);if(e){e.style.display='none';e.textContent='';}}")
+          .append("function toastError(text){const el=document.getElementById('toast');if(!el)return;el.textContent=text;el.classList.add('show','error');if(window.__toastTimer)clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>el.classList.remove('show','error'),2600);}")
+          .append("function showWarn(id,text){toastError(text);}")
+          .append("function hideWarn(id){}")
           .append("async function saveQ(){clearBad();hideWarn('qWarn');const old=editingId?((DATA.questions||[]).find(x=>x.id===editingId)||{}):{};const q=Object.assign({},old);")
-          .append("q.id=document.getElementById('qId').value.trim();q.grade=parseInt(document.getElementById('qGrade').value||'0',10);")
+          .append("q.id=document.getElementById('qId').value.trim();const gv=document.getElementById('qGrade').value.trim();const gn=Number(gv);if(gv===''||!Number.isInteger(gn)||gn<1||gn>9){bad('qGrade');showWarn('qWarn','年级必须是 1-9 的数字');return;}q.grade=gn;")
           .append("q.subject=document.getElementById('qSubject').value;q.edition=document.getElementById('qEdition').value.trim();")
           .append("q.unit=document.getElementById('qUnit').value.trim();q.knowledge=document.getElementById('qKnowledge').value.trim();")
           .append("q.type=document.getElementById('qType').value;q.difficulty=parseInt(document.getElementById('qDifficulty').value||'1',10);")
@@ -134,11 +138,17 @@ final class BuiltinAdminPage {
           .append("async function delQuestion(id){if(!confirm('确定删除题目 '+id+' 吗？'))return;const r=await fetch('/api/builtin/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});")
           .append("const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('pageWarn',j.error||'删除失败');return;}location.reload();}")
           .append("let oldSubject='';function openSubjects(){hideWarn('subjWarn');renderSubjects();document.getElementById('sModal').classList.add('active');}")
-          .append("function renderSubjects(){const box=document.getElementById('sList');box.innerHTML='';")
-          .append("(DATA.subjects||[]).forEach(s=>{const d=document.createElement('div');d.className='subj-row';const b=document.createElement('b');b.textContent=s.name;d.appendChild(b);")
-          .append("const h=document.createElement('span');h.className='subj-prefix';h.textContent=s.prefix;d.appendChild(h);const c=document.createElement('span');c.className='badge sub';c.textContent=subjCount(s.name)+' 题';d.appendChild(c);const g=document.createElement('span');g.className='grow';d.appendChild(g);")
-          .append("const e=document.createElement('button');e.className='icon-btn';e.innerHTML='<i class=\"fas fa-pen\"></i>';e.onclick=()=>openSubjectEdit(s.name);d.appendChild(e);")
-          .append("const x=document.createElement('button');x.className='icon-btn danger';x.innerHTML='<i class=\"fas fa-trash\"></i>';x.onclick=()=>delSubject(s.name);d.appendChild(x);box.appendChild(d);});}")
+          .append("function renderSubjects(){const box=document.getElementById('sList');const list=DATA.subjects||[];")
+          .append("if(list.length===0){box.innerHTML='<div class=m-empty><i class=\"fas fa-tags\"></i> 暂无学科，点击「新增学科」添加</div>';return;}")
+          .append("box.innerHTML=list.map(s=>{const cnt=subjCount(s.name);return `<div class=subj-row data-name='${esc(s.name)}'>"
+                  + "<div class=subj-row-main><div class=subj-name>${esc(s.name)}</div>"
+                  + "<div class=subj-meta>缩写词：<span class=subj-prefix>${esc(s.prefix)}</span></div></div>"
+                  + "<div class=subj-count>${cnt} 题</div><div class=subj-actions>"
+                  + "<button class='icon-btn subjEditBtn' data-name='${esc(s.name)}' title=编辑><i class=\"fas fa-pen\"></i></button>"
+                  + "<button class='icon-btn danger subjDelBtn' data-name='${esc(s.name)}' title='${cnt>0?'有题目，不可删除':'删除'}'><i class=\"fas fa-trash\"></i></button>"
+                  + "</div></div>`;}).join('');")
+          .append("document.querySelectorAll('.subjEditBtn').forEach(b=>b.onclick=()=>openSubjectEdit(b.dataset.name));")
+          .append("document.querySelectorAll('.subjDelBtn').forEach(b=>b.onclick=()=>delSubject(b.dataset.name));}")
           .append("function openSubjectEdit(name){oldSubject=name||'';hideWarn('sEditWarn');clearBad();")
           .append("document.getElementById('sEditTitle').textContent=name?'编辑学科':'新增学科';")
           .append("document.getElementById('sName').value=name?name:'';document.getElementById('sPrefix').value=name?(DATA.subjects.find(x=>x.name===name)||{}).prefix||'':'';")
@@ -162,7 +172,7 @@ final class BuiltinAdminPage {
           .append("async function restoreBackup(){if(!confirm('恢复最近一次备份会覆盖当前内置题库，继续？'))return;const r=await fetch('/api/builtin/restore',{method:'POST'});const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('pageWarn',j.error||'恢复备份失败');return;}location.reload();}")
           .append("async function resetBank(){if(!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？'))return;const r=await fetch('/api/builtin/reset',{method:'POST'});")
           .append("const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('pageWarn',j.error||'恢复失败');return;}location.reload();}")
-          .append("document.getElementById('qType').addEventListener('change',updateTypeUi);document.getElementById('addOptBtn').onclick=()=>addOpt('');")
+          .append("document.getElementById('qType').addEventListener('change',updateTypeUi);document.getElementById('addOptBtn').onclick=()=>addOpt('');document.getElementById('qAnswer').addEventListener('input',validateAnswer);document.getElementById('qGrade').addEventListener('input',validateGrade);")
           .append("document.getElementById('subhead').innerHTML='题库文件：<code style=\"background:#fff;padding:1px 6px;border-radius:6px\">'+esc(BANK_PATH)+'</code> · '+DATA.questions.length+' 题 · '+DATA.subjects.length+' 学科 · 修改立即保存 · 已加载题库';initSubjectSelect();initFilters();render();['qModal','sModal','sEditModal','impModal'].forEach(id=>{const m=document.getElementById(id);m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('active');});});")
           .append("</script></body></html>");
         return sb.toString();
@@ -192,18 +202,21 @@ final class BuiltinAdminPage {
     private static String subjectModal() {
         return "<div class='modal' id=sModal><div class=modal-box style='max-width:820px'><h2><i class='fas fa-tags'></i> 学科管理</h2>"
                 + "<div id=subjWarn class=warn style='display:none'></div>"
-                + "<div class=muted style='margin-bottom:6px'>已有学科</div><div id=sList style='margin-bottom:14px'></div>"
-                + "<div class=modal-acts><button class=primary onclick=\"openSubjectEdit('')\"><i class='fas fa-plus'></i> 新增学科</button>"
-                + "<button onclick=closeS()>关闭</button></div></div></div>";
+                + "<div style='display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap'>"
+                + "<button class=primary style='padding:8px 16px;font-size:13px' onclick=\"openSubjectEdit('')\"><i class='fas fa-plus'></i> 新增学科</button>"
+                + "<button style='padding:8px 16px;font-size:13px' onclick='location.reload()'><i class='fas fa-rotate'></i> 刷新</button></div>"
+                + "<div id=sList class=subj-list></div>"
+                + "<div class=modal-acts><button onclick=closeS()>关闭</button></div></div></div>";
     }
 
     private static String subjectEditModal() {
-        return "<div class='modal' id=sEditModal><div class=modal-box style='max-width:620px'><h2 id=sEditTitle>新增学科</h2>"
+        return "<div class='modal' id=sEditModal><div class=modal-box style='max-width:480px'><h2 id=sEditTitle>新增学科</h2>"
                 + "<div id=sEditWarn class=warn style='display:none'></div>"
-                + "<div class=grid><div class=fld><label>学科名称</label><input id=sName></div>"
-                + "<div class=fld><label>缩写词</label><input id=sPrefix placeholder='如 math'><div class=hint>用于自动生成题目 ID，如 math_g5_q1</div></div></div>"
+                + "<div class=grid style='grid-template-columns:1fr'><div class=fld><label>学科名称</label><input id=sName placeholder='如 数学'></div>"
+                + "<div class=fld><label>ID 缩写词（小写字母/数字/下划线，字母开头）</label><input id=sPrefix placeholder='如 math' pattern='[a-z][a-z0-9_]*'>"
+                + "<div class=hint>用于自动生成题目 ID，如 <code>math_g5_q1</code></div></div></div>"
                 + "<div class=modal-acts><button onclick=closeSEdit()>取消</button>"
-                + "<button class=primary onclick=saveSubject()>保存学科</button></div></div></div>";
+                + "<button class=primary onclick=saveSubject()><i class='fas fa-save'></i> 保存</button></div></div></div>";
     }
 
     private static String importModal() {
