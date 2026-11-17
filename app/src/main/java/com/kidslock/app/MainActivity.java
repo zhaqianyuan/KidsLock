@@ -1694,19 +1694,30 @@ public class MainActivity extends AppCompatActivity {
                     int[] av = onlineAvailability.get(subject);
                     int count;
                     boolean fallback = false;
+                    boolean anyEdition = false;
+                    boolean offlineLocal = false;
                     if (av != null) {
                         if (av[0] > 0) count = av[0];
-                        else if (av[1] > 0) count = av[1];
+                        else if (av[1] > 0) { count = av[1]; anyEdition = true; }
                         else if (localStrict > 0) { count = localStrict; fallback = true; }
-                        else if (localAny > 0) { count = localAny; fallback = true; }
-                        else count = 0;
+                        else if (localAny > 0) {
+                            count = localAny; fallback = true; anyEdition = true;
+                        } else count = 0;
                     } else {
                         count = localStrict > 0 ? localStrict : localAny;
+                        if (localStrict == 0 && localAny > 0) anyEdition = true;
+                        offlineLocal = true;
                     }
                     total += count;
                     if (i > 0) local.append(" · ");
                     local.append(subject).append(" ").append(count).append(" 题");
-                    if (fallback) local.append("(回退内置题库)");
+                    if (fallback) {
+                        local.append(anyEdition
+                                ? "(回退内置题库·同科任意版本)"
+                                : "(回退内置题库)");
+                    } else if (anyEdition) {
+                        local.append(offlineLocal ? "(内置同科任意版本)" : "(同科任意版本)");
+                    }
                 }
                 if (hint.length() > 0) hint.append("\n");
                 hint.append(local);
