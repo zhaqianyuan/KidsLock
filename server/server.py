@@ -509,6 +509,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 #filterDup{width:150px!important;min-width:150px!important}
 #saveStatus{display:none}
 .toolbar .import-menu{top:calc(100% + 8px);bottom:auto}
+.bool-choice{cursor:pointer;user-select:none}.bool-choice.selected-true{background:#d4edda;border-color:#7bc496;color:#0d5e2e;font-weight:700}.bool-choice.selected-false{background:#fdecea;border-color:#e0857c;color:#b13e3e;font-weight:700}
 </style>
 </head>
 <body>
@@ -595,13 +596,13 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
         <div class="fld full" id="boolHintBlock" style="display:none">
           <label>判断题选项（固定）</label>
           <div style="display:flex;gap:10px">
-            <span class="opt" style="padding:6px 14px;font-size:13px">正确</span>
-            <span class="opt" style="padding:6px 14px;font-size:13px">错误</span>
+            <span class="opt bool-choice" id="boolTrue" style="padding:6px 14px;font-size:13px">正确</span>
+            <span class="opt bool-choice" id="boolFalse" style="padding:6px 14px;font-size:13px">错误</span>
           </div>
         </div>
-        <div class="fld">
+        <div class="fld" id="answerBlock">
           <label>答案 <span id="answerHint" style="color:#7f9eb3;font-weight:400"></span></label>
-          <input id="fAnswer" required>
+          <input id="fAnswer">
         </div>
         <div class="fld full"><label>解析</label><textarea id="fExplanation" placeholder="题目解析"></textarea></div>
       </div>
@@ -943,7 +944,7 @@ ADMIN_HTML_PART2 = r"""<script>
       const prob = answerProblem(q);
       const isDup = isDupQ(q);
       const rowCls = prob ? 'row-bad' : '';
-      const ansCls = prob ? 'ans ans-bad' : 'ans';
+      const tForAns = q.type || 'choice'; const ansCls = (prob || (tForAns === 'bool' && q.answer === '错误')) ? 'ans ans-bad' : 'ans';
       const warnIcon = prob ? `<span class="warn-tag" title="${escAttr(prob)}"><i class="fas fa-triangle-exclamation"></i></span>` : '';
       const dupIcon = isDup ? `<span class="warn-tag" style="color:#8a6d1b" title="与其他题目内容重复"><i class="fas fa-copy"></i></span>` : '';
       const ansTitle = prob ? prob : (q.answer || '');
@@ -1014,16 +1015,29 @@ ADMIN_HTML_PART2 = r"""<script>
     return Array.from(optList.querySelectorAll('input')).map(i=>i.value.trim()).filter(Boolean);
   }
 
+  function updateBoolHighlight(){
+    const v = $('fAnswer').value.trim();
+    const t = $('boolTrue'), f = $('boolFalse');
+    if(t) t.classList.toggle('selected-true', v === '正确');
+    if(f) f.classList.toggle('selected-false', v === '错误');
+  }
+  function setBoolAnswer(v){
+    $('fAnswer').value = v;
+    updateBoolHighlight();
+    checkAnswerValidity();
+  }
   function applyTypeUI(){
     const isBool = $('fType').value === 'bool';
     $('optionsBlock').style.display = isBool ? 'none' : '';
     $('boolHintBlock').style.display = isBool ? '' : 'none';
+    $('answerBlock').style.display = isBool ? 'none' : '';
     $('answerHint').textContent = isBool ? '（只能填「正确」或「错误」）' : '（必须是选项之一）';
     if(isBool){
-      optList.innerHTML = ''; addOptRow('正确'); addOptRow('错误');
+      optList.innerHTML = '';
       const a = $('fAnswer').value.trim();
       if(a !== '正确' && a !== '错误') $('fAnswer').value = '';
     }
+    updateBoolHighlight();
     checkAnswerValidity();
   }
 
@@ -1509,6 +1523,8 @@ ADMIN_HTML_PART2 = r"""<script>
   $('fAnswer').addEventListener('input', checkAnswerValidity);
   $('optList').addEventListener('input', checkAnswerValidity);
   $('fType').addEventListener('change', applyTypeUI);
+  $('boolTrue').addEventListener('click', ()=>setBoolAnswer('正确'));
+  $('boolFalse').addEventListener('click', ()=>setBoolAnswer('错误'));
 
   $('fId').addEventListener('input', () => {
     idManuallyEdited = true;

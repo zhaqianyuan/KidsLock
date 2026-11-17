@@ -826,6 +826,10 @@ public class WebRemoteServer {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
             String text = new String(body == null ? new byte[0] : body, StandardCharsets.UTF_8);
+            if ("/api/builtin/data".equals(path) && "GET".equals(method)) {
+                writeJson(out, 200, root.toString());
+                return;
+            }
             if ("/api/builtin/export".equals(path) && "GET".equals(method)) {
                 writeBytes(out, 200, "OK", "application/json; charset=utf-8",
                         "Content-Disposition: attachment; filename=questions.json\r\n",
@@ -1005,7 +1009,7 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if (("/api/builtin/import".equals(path) || "/api/builtin/import-update".equals(path)) && "POST".equals(method)) {
+            if ("/api/builtin/import".equals(path) && "POST".equals(method)) {
                 JSONArray imported;
                 try {
                     JSONObject in = new JSONObject(text);
@@ -1014,7 +1018,7 @@ public class WebRemoteServer {
                     imported = new JSONArray(text);
                 }
                 if (imported == null) throw new Exception("JSON 中缺少 questions 数组");
-                boolean updateExisting = "/api/builtin/import-update".equals(path) || "1".equals(params.get("update"));
+                boolean updateExisting = "1".equals(params.get("update"));
                 int added = 0, updated = 0, skippedDup = 0;
                 JSONArray questions = root.getJSONArray("questions");
                 Map<String, Integer> index = new HashMap<>();
