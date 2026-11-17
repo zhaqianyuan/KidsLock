@@ -57,6 +57,13 @@ public final class BuiltinBank {
         writeRaw(context, asset, true);
     }
 
+    /** 恢复最近一次 questions.json.bak（不覆盖备份本身）。 */
+    public static void restore(Context context) throws Exception {
+        String bak = readFile(backupFile(context));
+        if (bak == null || !isValid(bak)) throw new Exception("没有可用的 questions.json.bak 备份");
+        writeRaw(context, bak, false);
+    }
+
     public static void backup(Context context) {
         try {
             File f = file(context);

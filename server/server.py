@@ -416,10 +416,10 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .search-box{display:flex;align-items:center;background:#fff;border:1px solid #cbdae6;border-radius:40px;padding:4px 8px 4px 18px;min-width:260px}
   .search-box i{color:#7f9eb3;font-size:15px}
   .search-box input{border:none;padding:10px 8px;font-size:14px;width:100%;outline:none;background:transparent}
-  .stats{font-size:14px;color:#3e6a84;background:#e8f0f7;padding:6px 16px;border-radius:40px;font-weight:500}
+  .stats{white-space:nowrap;font-size:14px;color:#3e6a84;background:#e8f0f7;padding:6px 16px;border-radius:40px;font-weight:500}
   .stats .bad{background:#fdecea;color:#b13e3e;border:1px solid #f1b5b0;padding:3px 10px;border-radius:20px;font-weight:600;margin-left:6px}
   .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .filters select{padding:9px 14px;border:1px solid #cbdae6;border-radius:40px;font-size:13.5px;background:#fff;color:#1e4a62;outline:none;cursor:pointer;min-width:110px;font-family:inherit;transition:.15s}
+  .filters select{width:120px;min-width:120px;padding:9px 14px;border:1px solid #cbdae6;border-radius:40px;font-size:13.5px;background:#fff;color:#1e4a62;outline:none;cursor:pointer;min-width:120px;font-family:inherit;transition:.15s}
   .filters select:focus{border-color:#2f8fbb;outline:2px solid #a4cfeb}
   .filters select.active{background:#e5f0f8;border-color:#7fb3d0;font-weight:600;color:#0d5277}
   .filters button{padding:8px 12px}
@@ -505,6 +505,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .subj-actions{display:flex;gap:6px}
   .warn{background:#fff8e6;border:1px solid #f0d58c;color:#8a6d1b;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px;line-height:1.5}
   @media(max-width:720px){.grid{grid-template-columns:1fr}.fld.full{grid-column:auto}.m-row{grid-template-columns:minmax(100px,1.4fr) 1.4fr 48px}}
+.toolbar>div:last-child{flex-wrap:nowrap!important}
 </style>
 </head>
 <body>
@@ -579,7 +580,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
           <select id="fType"><option value="choice">选择题</option><option value="bool">判断题</option></select>
         </div>
         <div class="fld"><label>难度（1-5）</label><input id="fDifficulty" type="number" min="1" max="5" value="1"></div>
-        <div class="fld full"><label>题目 stem</label><textarea id="fStem" required placeholder="题目内容"></textarea></div>
+        <div class="fld full"><label>题目</label><textarea id="fStem" required placeholder="题目内容"></textarea></div>
         <div class="fld full" id="optionsBlock">
           <label>选项（每行一个）</label>
           <div class="opt-list" id="optList"></div>
@@ -593,10 +594,10 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
           </div>
         </div>
         <div class="fld">
-          <label>答案 answer <span id="answerHint" style="color:#7f9eb3;font-weight:400"></span></label>
+          <label>答案 <span id="answerHint" style="color:#7f9eb3;font-weight:400"></span></label>
           <input id="fAnswer" required>
         </div>
-        <div class="fld full"><label>解析 explanation</label><textarea id="fExplanation" placeholder="题目解析"></textarea></div>
+        <div class="fld full"><label>解析</label><textarea id="fExplanation" placeholder="题目解析"></textarea></div>
       </div>
       <div class="modal-acts">
         <button type="button" id="cancelBtn">取消</button>

@@ -830,6 +830,12 @@ public class WebRemoteServer {
                         root.toString(2).getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if ("/api/builtin/restore".equals(path) && "POST".equals(method)) {
+                BuiltinBank.restore(context);
+                reloadBank();
+                writeJson(out, 200, "{\"ok\":true}");
+                return;
+            }
             if ("/api/builtin/reset".equals(path) && "POST".equals(method)) {
                 BuiltinBank.reset(context);
                 reloadBank();
