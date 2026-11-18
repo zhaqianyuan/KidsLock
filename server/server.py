@@ -751,7 +751,6 @@ ADMIN_HTML_PART2 = r"""<script>
       
   
         
-  async 
   async function delOne(id){
     if(!confirm(AdminCommon.confirmDeleteOne(id))) return;
     data.questions = data.questions.filter(q=>q.id!==id); selected.delete(id);
@@ -796,7 +795,6 @@ ADMIN_HTML_PART2 = r"""<script>
   });
 
     
-  async 
   function masteryColor(v){ if(v>=0.8) return '#4caf7d'; if(v>=0.6) return '#8fbe4a'; if(v>=0.4) return '#e6b23c'; return '#e07a5f'; }
   async function openMastery(){ masteryModal.classList.add('active'); await loadMastery(); }
   async function loadMastery(){
@@ -896,8 +894,6 @@ ADMIN_HTML_PART2 = r"""<script>
 
     
   
-  async 
-  async 
   async function load(silent){
     try{
       const j = await AdminApi.online.load();
