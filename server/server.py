@@ -1326,7 +1326,9 @@ ADMIN_HTML_PART2 = r"""<script>
     getSubjects: ()=>data.subjects || [],
     getQuestions: ()=>data.questions || [],
     onSave: async (payload)=>{ await AdminApi.online.saveSubject(payload); await load(true); },
-    onDelete: async (name)=>{ await AdminApi.online.deleteSubject(name); await load(true); }
+    onDelete: async (name)=>{ await AdminApi.online.deleteSubject(name); await load(true); },
+    onRefresh: async ()=>{ await load(true); },
+    notify: (msg, isError)=>{ toast(msg, !!isError); }
   });
   AdminQuestionForm.init({
     getSubjects: ()=>data.subjects || [],
