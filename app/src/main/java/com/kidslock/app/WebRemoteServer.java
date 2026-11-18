@@ -956,7 +956,7 @@ public class WebRemoteServer {
                     for (int i = 0; i < questions.length(); i++) {
                         if (name.equals(questions.getJSONObject(i).optString("subject"))) count++;
                     }
-                    if (count > 0) throw new Exception("学科「" + name + "」下仍有 " + count + " 道题，不能删除");
+                    if (count > 0) throw new Exception("学科「" + name + "」下仍有 " + count + " 道题目，不能删除。请先删除或迁移这些题目。");
                     JSONArray subs = root.optJSONArray("subjects");
                     JSONArray kept = new JSONArray();
                     if (subs != null) {
