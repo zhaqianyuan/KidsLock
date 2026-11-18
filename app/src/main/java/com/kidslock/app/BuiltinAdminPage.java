@@ -100,10 +100,10 @@ final class BuiltinAdminPage {
           .append("const r=await fetch('/api/builtin/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})});")
           .append("const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){showWarn('pageWarn',j.error||'删除失败');return;}await reloadData();toastOk('已删除 '+ids.length+' 道题目');}")
           .append("let editingId=null;function openQuestion(){editingId=null;hideWarn('qWarn');clearBad();document.getElementById('qTitle').innerHTML=`<i class='fas fa-plus-circle'></i> 新增题目`;")
-          .append("document.getElementById('qForm').reset();document.getElementById('qId').value='';document.getElementById('qGrade').value=5;document.getElementById('qType').value='choice';document.getElementById('qDifficulty').value=1;const qs=document.getElementById('qSubject');if(qs.options.length)qs.value=qs.options[0].value;")
+          .append("document.getElementById('qForm').reset();document.getElementById('qId').value='';document.getElementById('qIdHint').innerHTML='<span class=auto>自动生成</span>，或手动填写';document.getElementById('qGrade').value=5;document.getElementById('qType').value='choice';document.getElementById('qDifficulty').value=1;const qs=document.getElementById('qSubject');if(qs.options.length)qs.value=qs.options[0].value;")
           .append("setOptions(['','']);updateTypeUi();document.getElementById('qModal').classList.add('active');}")
           .append("function editQuestion(id){const q=(DATA.questions||[]).find(x=>x.id===id);if(!q)return;editingId=id;hideWarn('qWarn');clearBad();")
-          .append("document.getElementById('qTitle').innerHTML=`<i class='fas fa-edit'></i> 编辑题目`;document.getElementById('qId').value=q.id||'';document.getElementById('qGrade').value=q.grade||1;")
+          .append("document.getElementById('qTitle').innerHTML=`<i class='fas fa-edit'></i> 编辑题目`;document.getElementById('qIdHint').textContent='正在编辑已有题目，修改不可与其他ID重复';document.getElementById('qId').value=q.id||'';document.getElementById('qGrade').value=q.grade||1;")
           .append("const qsel=document.getElementById('qSubject');if(q.subject&&!Array.from(qsel.options).some(o=>o.value===q.subject)){const o=document.createElement('option');o.value=q.subject;o.textContent=q.subject;qsel.appendChild(o);}qsel.value=q.subject||'';document.getElementById('qEdition').value=q.edition||'';")
           .append("document.getElementById('qUnit').value=q.unit||'';document.getElementById('qKnowledge').value=q.knowledge||'';")
           .append("document.getElementById('qType').value=q.type||'choice';document.getElementById('qDifficulty').value=q.difficulty||1;")
@@ -185,7 +185,7 @@ final class BuiltinAdminPage {
     private static String questionModal() {
         return "<div class='modal' id=qModal><div class=modal-box><h2 id=qTitle><i class='fas fa-plus-circle'></i> 新增题目</h2><form id=qForm onsubmit='event.preventDefault();saveQ()'>"
                 + "<div class=grid>"
-                + "<div class=fld><label>ID（唯一标识）</label><input id=qId placeholder='如 math_g5_q1'><div class=hint><span class=auto>自动生成</span>，可手动修改</div></div>"
+                + "<div class=fld><label>ID（唯一标识）</label><input id=qId placeholder='如 math_g5_q1'><div class=hint id=qIdHint><span class=auto>自动生成</span>，或手动填写</div></div>"
                 + "<div class=fld><label>学科</label><select id=qSubject></select></div>"
                 + "<div class=fld><label>年级</label><select id=qGrade><option value=1>小学1年级</option><option value=2>小学2年级</option><option value=3>小学3年级</option><option value=4>小学4年级</option><option value=5>小学5年级</option><option value=6>小学6年级</option><option value=7>初一</option><option value=8>初二</option><option value=9>初三</option></select></div>"
                 + "<div class=fld><label>版本</label><input id=qEdition placeholder='人教版 / 译林版'></div>"

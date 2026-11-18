@@ -777,7 +777,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
         <div class="fld">
           <label>ID（唯一标识）</label>
           <input id="fId" placeholder="如 math_g5_q1">
-          <div class="hint" id="idHint"><span class="auto">自动生成</span>，可手动修改</div>
+          <div class="hint" id="idHint"><span class="auto">自动生成</span>，或手动填写</div>
         </div>
         <div class="fld"><label>学科</label><select id="fSubject"></select></div>
         <div class="fld"><label>年级</label><select id="fGrade"><option value="1">小学1年级</option><option value="2">小学2年级</option><option value="3">小学3年级</option><option value="4">小学4年级</option><option value="5">小学5年级</option><option value="6">小学6年级</option><option value="7">初一</option><option value="8">初二</option><option value="9">初三</option></select></div>
@@ -1275,7 +1275,7 @@ ADMIN_HTML_PART2 = r"""<script>
     modalTitle.innerHTML = '<i class="fas fa-plus-circle"></i> 新增题目';
     rebuildSubjectSelect(); resetForm();
     $('fId').value = '';
-    $('idHint').innerHTML = '留空自动生成，或手动填写';
+    $('idHint').innerHTML = '<span class="auto">自动生成</span>，或手动填写';
     modal.classList.add('active'); $('fStem').focus();
   }
   function openEdit(id){
@@ -1296,7 +1296,7 @@ ADMIN_HTML_PART2 = r"""<script>
     $('fType').value=q.type||'choice'; $('fDifficulty').value=q.difficulty||1;
     $('fStem').value=q.stem||''; $('fAnswer').value=q.answer||'';
     $('fExplanation').value=q.explanation||'';
-    $('idHint').innerHTML = '正在编辑已有题目，ID 保持不变';
+    $('idHint').innerHTML = '正在编辑已有题目，修改不可与其他ID重复';
     optList.innerHTML='';
     const os = q.options||[];
     if(os.length===0){ addOptRow(''); addOptRow(''); } else os.forEach(o=>addOptRow(o));
@@ -1307,6 +1307,7 @@ ADMIN_HTML_PART2 = r"""<script>
   async function onSubmit(e){
     e.preventDefault();
     let id = $('fId').value.trim();
+    if(editingId && !id){ toast('ID 不能为空', true); $('fId').focus(); return; }
     if(!id) id = genAutoId($('fSubject').value, Number($('fGrade').value)||0);
     if(!editingId && data.questions.some(q=>q.id===id)){ toast('ID 已存在', true); return; }
     if(editingId && editingId!==id && data.questions.some(q=>q.id===id)){ toast('新 ID 与已有题目冲突', true); return; }
@@ -1734,11 +1735,11 @@ ADMIN_HTML_PART2 = r"""<script>
 
   $('fId').addEventListener('input', () => {
     idManuallyEdited = true;
-    if(!editingId) $('idHint').innerHTML = '已手动修改，不再自动生成';
+
   });
   function refreshAutoId(){
     if(editingId) return;
-    $('idHint').innerHTML = '留空自动生成，或手动填写';
+    $('idHint').innerHTML = '<span class="auto">自动生成</span>，或手动填写';
   }
   $('fSubject').addEventListener('change', refreshAutoId);
   $('fGrade').addEventListener('input', refreshAutoId);
