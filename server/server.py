@@ -862,7 +862,7 @@ ADMIN_HTML_PART2 = r"""<script>
     if(!j) return;
     data = {meta: j.meta || {}, subjects: j.subjects || [], questions: j.questions || []};
     bankPath = j.path || '';
-    subhead.innerHTML = `<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">${esc(bankPath)}</code> · ${data.questions.length} 题 · ${data.subjects.length} 学科 · 修改立即保存 · 已加载题库`;
+    AdminPage.updateSubhead({path: bankPath, questions: data.questions.length, subjects: data.subjects.length, esc: esc});
     selected.clear();
     rebuildSubjectSelect();
     rebuildFilterOptions();

@@ -1,6 +1,15 @@
 (function (global) {
   'use strict';
 
+
+  function updateSubhead(o) {
+    var el = document.getElementById('subhead');
+    if (!el) return;
+    var esc = o.esc || function (v) { return String(v == null ? '' : v); };
+    el.innerHTML = '<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">' + esc(o.path) + '</code> · ' +
+      (o.questions || 0) + ' 题 · ' + (o.subjects || 0) + ' 学科 · 修改立即保存 · 已加载题库';
+  }
+
   function initPanels(o) {
     o = o || {};
     function notify(msg, isError) {
@@ -81,5 +90,5 @@
     });
   }
 
-  global.AdminPage = { initPanels: initPanels };
+  global.AdminPage = { initPanels: initPanels, updateSubhead: updateSubhead };
 })(window);
