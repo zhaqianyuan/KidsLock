@@ -481,9 +481,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
     </div>
   </div>
 
-  <div class="table-container" id="tableBox">
-    <div class="loading"><i class="fas fa-spinner fa-spin"></i> 正在加载题库...</div>
-  </div>
+  <div id="adminTableFrame"></div>
 
   <div id="adminFooter"></div>
 </div>
@@ -515,6 +513,7 @@ ADMIN_HTML_PART2 = r"""<script>
   AdminShell.mountToolbar('online');
   AdminShell.mountFilters();
   AdminShell.mountSearchStats();
+  AdminShell.mountTableFrame();
   AdminShell.mountHeader('online');
   AdminShell.mountFooter('online');
   let data = {meta:{}, subjects:[], questions:[]};

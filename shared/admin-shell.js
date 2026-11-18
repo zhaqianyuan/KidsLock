@@ -84,11 +84,20 @@
     if (box) box.innerHTML = footers[mode] || footers.online;
   }
 
+
+
+  var tableFrameHtml = '<div class="table-container" id="tableBox"><div class="loading"><i class="fas fa-spinner fa-spin"></i> 正在加载题库...</div></div>';
+
+  function mountTableFrame() {
+    var box = document.getElementById('adminTableFrame');
+    if (box) box.innerHTML = tableFrameHtml;
+  }
+
   function mountToolbar(mode) {
     var box = document.getElementById('adminToolbar');
     if (!box) return;
     box.innerHTML = mode === 'builtin' ? builtin : online;
   }
 
-  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter };
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame };
 })(window);
