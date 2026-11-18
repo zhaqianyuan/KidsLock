@@ -469,7 +469,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .imp-exp{display:flex;gap:10px;flex-wrap:wrap}
   .hidden{display:none}
   .status{font-size:13px;color:#54738a;display:flex;align-items:center;gap:6px}
-  .modal{position:fixed;inset:0;background:rgba(0,20,30,.5);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;visibility:hidden;opacity:0;transition:.15s}
+  .modal{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;background:rgba(0,20,30,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;visibility:hidden;opacity:0;transition:.15s}
   .modal.active{visibility:visible;opacity:1}
   .modal-box{background:#fff;border-radius:28px;max-width:820px;width:92%;max-height:88vh;overflow-y:auto;padding:26px 30px;box-shadow:0 30px 50px -10px rgba(0,0,0,.3)}
   .modal-box h2{font-size:21px;color:#0b2b3c;margin-bottom:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
