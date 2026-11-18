@@ -105,6 +105,7 @@
     byId('aqTitle').innerHTML = editing
       ? '<i class="fas fa-pen"></i> 编辑题目'
       : '<i class="fas fa-plus-circle"></i> 新增题目';
+    byId('aqId').required = !!editing;
     byId('aqId').value = editing ? editing.id : '';
     byId('aqIdHint').innerHTML = editing
       ? '正在编辑已有题目，修改不可与其他ID重复'
@@ -156,7 +157,6 @@
   }
 
   function validate(q) {
-    if (editing && !q.id) return { field: 'aqId', msg: C.text.idEmpty };
     if (q.id && !C.isValidId(q.id)) return { field: 'aqId', msg: C.text.idInvalid };
     if (!q.subject) return { field: 'aqSubject', msg: C.text.subjectRequired };
     if (!q.stem) return { field: 'aqStem', msg: '题目不能为空' };
