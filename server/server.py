@@ -25,6 +25,10 @@ ADMIN_COMMON = os.path.join(DIR, "admin-common.js")
 if not os.path.exists(ADMIN_COMMON):
     ADMIN_COMMON = os.path.join(DIR, "..", "shared", "admin-common.js")
 ADMIN_COMMON = os.path.abspath(ADMIN_COMMON)
+ADMIN_CORE = os.path.join(DIR, "admin-core.js")
+if not os.path.exists(ADMIN_CORE):
+    ADMIN_CORE = os.path.join(DIR, "..", "shared", "admin-core.js")
+ADMIN_CORE = os.path.abspath(ADMIN_CORE)
 
 BANK_LOCK = threading.Lock()
 
@@ -438,6 +442,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 <link rel="stylesheet" href="/admin.css?v=1">
 <script src="/admin-common.js?v=1"></script>
+<script src="/admin-core.js?v=1"></script>
 </head>
 <body class="admin-online">
 <div class="app">
@@ -765,19 +770,7 @@ ADMIN_HTML_PART2 = r"""<script>
     filterDup.classList.toggle('active', !!filters.dup);
   }
 
-  function genAutoId(subject, grade){
-    const pre = subjectPrefix(subject) + '_g' + (grade||0) + '_';
-    let maxN = 0;
-    const re = new RegExp('^' + pre.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '(\\d+)$');
-    data.questions.forEach(q=>{
-      const m = String(q.id||'').match(re);
-      if(m){ const n = parseInt(m[1],10); if(n>maxN) maxN=n; }
-    });
-    let cand = pre + 'q' + (maxN+1);
-    let tryN = maxN+1;
-    while(data.questions.some(q=>q.id===cand)){ tryN+=1; cand = pre+'q'+tryN; }
-    return cand;
-  }
+  function genAutoId(subject, grade){ return AdminCore.nextQuestionId(subject, grade, data.questions, data.subjects || []); }
 
   async function persist(){
     setStatus('saving','保存中...');
@@ -799,42 +792,10 @@ ADMIN_HTML_PART2 = r"""<script>
 
   function render(){
     const kw = searchInput.value.trim().toLowerCase();
-    const keyCount = {};
-    data.questions.forEach(q=>{
-      const k = dupKeyOf(q);
-      if(k) keyCount[k] = (keyCount[k]||0) + 1;
-    });
-    const isDupQ = q => (keyCount[dupKeyOf(q)]||0) > 1;
-
-    filtered = data.questions.filter(q=>{
-      if(filters.subject && q.subject !== filters.subject) return false;
-      if(filters.grade !== '' && String(q.grade) !== String(filters.grade)) return false;
-      if(filters.type && (q.type||'choice') !== filters.type) return false;
-      if(filters.unit && q.unit !== filters.unit) return false;
-      if(filters.knowledge && q.knowledge !== filters.knowledge) return false;
-      if(filters.dup === 'dup' && !isDupQ(q)) return false;
-      if(filters.dup === 'nodup' && isDupQ(q)) return false;
-      if(!kw) return true;
-      const hay = [q.id,q.subject,q.grade,q.edition,q.unit,q.knowledge,q.stem,q.answer,q.explanation||'',
-                   q.type||'', ...(q.options||[])].join(' ').toLowerCase();
-      return hay.includes(kw);
-    });
-
-    // 仅「仅疑似重复」模式：按 dupKey 把重复题目排列在一起
-    if(filters.dup === 'dup' && filtered.length > 1){
-      const firstIdx = {};
-      data.questions.forEach((q, i) => {
-        const k = dupKeyOf(q);
-        if(!(k in firstIdx)) firstIdx[k] = i;
-      });
-      filtered = filtered.slice().sort((a, b) => {
-        const ka = dupKeyOf(a), kb = dupKeyOf(b);
-        const ia = firstIdx[ka] ?? 0, ib = firstIdx[kb] ?? 0;
-        if(ia !== ib) return ia - ib;
-        return ka.localeCompare(kb);
-      });
-    }
-
+    const result = AdminCore.filterQuestions(data.questions || [], filters, kw, { sortDuplicates: true });
+    filtered = result.list;
+    const keyCount = result.keyCount;
+    const isDupQ = result.isDup;
     const hasFilter = filters.subject || filters.grade !== '' || filters.type || filters.unit || filters.knowledge || filters.dup;
 
     let totalBad = 0;
@@ -1510,6 +1471,13 @@ class H(BaseHTTPRequestHandler):
                     js = f.read()
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "读取 admin-common.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-core.js":
+            try:
+                with open(ADMIN_CORE, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-core.js 失败: " + str(e)})
             return self._send_binary(200, js, "application/javascript; charset=utf-8")
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)

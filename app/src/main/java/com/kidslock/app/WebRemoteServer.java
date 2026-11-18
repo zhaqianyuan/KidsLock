@@ -244,6 +244,10 @@ public class WebRemoteServer {
                 writeAsset(out, "admin-common.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/admin-core.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-core.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/builtin-admin".equals(path) && "GET".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
