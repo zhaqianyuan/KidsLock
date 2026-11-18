@@ -149,10 +149,26 @@
     return h + '</tbody></table>';
   }
 
+
+
+  function statsHtml(o) {
+    o = o || {};
+    var s = '共 ' + (o.total || 0) + ' 题 · 显示 ' + (o.shown || 0) + ' 题' + (o.hasFilter ? '（已筛选）' : '');
+    if (o.totalBad > 0) s += '<span class="bad"><i class="fas fa-triangle-exclamation"></i> ' + o.totalBad + ' 道答案异常</span>';
+    if (o.totalDup > 0) s += '<span class="bad"><i class="fas fa-copy"></i> ' + o.totalDup + ' 道疑似重复</span>';
+    return s;
+  }
+
+  function emptyHtml(hasFilter) {
+    return '<div class="empty"><i class="fas fa-inbox"></i> 没有匹配的题目' + (hasFilter ? '（试试清空筛选）' : '') + '</div>';
+  }
+
   global.AdminCore = {
     filterQuestions: filterQuestions,
     duplicateInfo: duplicateInfo,
     nextQuestionId: nextQuestionId,
-    tableHtml: tableHtml
+    tableHtml: tableHtml,
+    statsHtml: statsHtml,
+    emptyHtml: emptyHtml
   };
 })(window);

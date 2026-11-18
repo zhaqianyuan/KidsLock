@@ -45,6 +45,10 @@ ADMIN_IMPORT_PANEL = os.path.join(DIR, "admin-import-panel.js")
 if not os.path.exists(ADMIN_IMPORT_PANEL):
     ADMIN_IMPORT_PANEL = os.path.join(DIR, "..", "shared", "admin-import-panel.js")
 ADMIN_IMPORT_PANEL = os.path.abspath(ADMIN_IMPORT_PANEL)
+ADMIN_SHELL = os.path.join(DIR, "admin-shell.js")
+if not os.path.exists(ADMIN_SHELL):
+    ADMIN_SHELL = os.path.join(DIR, "..", "shared", "admin-shell.js")
+ADMIN_SHELL = os.path.abspath(ADMIN_SHELL)
 
 BANK_LOCK = threading.Lock()
 
@@ -463,58 +467,24 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <script src="/admin-question-form.js?v=1"></script>
 <script src="/admin-subject-panel.js?v=1"></script>
 <script src="/admin-import-panel.js?v=1"></script>
+<script src="/admin-shell.js?v=1"></script>
 </head>
 <body class="admin-online">
 <div class="app">
-  <h1><i class="fas fa-pen-to-square" style="color:#1d6f9c"></i> 题库后台 · 编辑器</h1>
-  <div class="subhead" id="subhead"><i class="fas fa-database"></i> 正在读取题库文件...</div>
+  <div id="adminHeader"></div>
+  <div id="adminPageWarn"></div>
 
   <div class="toolbar">
-    <div class="btn-group">
-      <button class="primary" id="addBtn" disabled><i class="fas fa-plus-circle"></i> 新增题目</button>
-      <button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>
-      <button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 学科管理</button>
-      <button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> 掌握度</button>
-      <div class="import-menu-wrap">
-        <button id="importBtn" title="导入题库"><i class="fas fa-file-import"></i> 导入 <i class="fas fa-caret-down" style="font-size:11px"></i></button>
-        <div class="import-menu" id="importMenu">
-          <button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>
-          <button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>
-        </div>
-      </div>
-      <div class="import-menu-wrap">
-        <button id="exportMenuBtn" title="导出题库"><i class="fas fa-file-export"></i> 导出 <i class="fas fa-caret-down" style="font-size:11px"></i></button>
-        <div class="import-menu" id="exportMenu">
-          <button id="exportBtn"><i class="fas fa-file-excel"></i> 导出 Excel</button>
-          <button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>
-        </div>
-      </div>
-        </div>
+    <div class="btn-group" id="adminToolbar"></div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-      <div class="filters">
-        <select id="filterSubject"><option value="">全部学科</option></select>
-        <select id="filterGrade"><option value="">全部年级</option></select>
-        <select id="filterType"><option value="">全部题型</option></select>
-        <select id="filterUnit"><option value="">全部单元</option></select>
-        <select id="filterKnowledge"><option value="">全部知识点</option></select>
-        <select id="filterDup"><option value="">全部（含重复）</option><option value="dup">仅疑似重复</option><option value="nodup">仅非重复</option></select>
-        <button id="clearFiltersBtn" title="清空筛选"><i class="fas fa-filter-circle-xmark"></i></button>
-      </div>
-      <div class="search-box">
-        <i class="fas fa-search"></i>
-        <input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案...">
-      </div>
-      <span class="stats" id="statsText">加载中...</span>
+      <div class="filters" id="adminFilters"></div>
+      <div id="adminSearchStats" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"></div>
     </div>
   </div>
 
-  <div class="table-container" id="tableBox">
-    <div class="loading"><i class="fas fa-spinner fa-spin"></i> 正在加载题库...</div>
-  </div>
+  <div id="adminTableFrame"></div>
 
-  <div class="footer">
-    <div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div>
-  </div>
+  <div id="adminFooter"></div>
 </div>
 
 <!-- 编辑题目弹窗 -->
@@ -534,13 +504,21 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div id="adminToast"></div>
 """
 
 
 # ---------------- HTML（后半：JS） ----------------
 ADMIN_HTML_PART2 = r"""<script>
 (function(){
+  AdminShell.mountToolbar('online');
+  AdminShell.mountFilters();
+  AdminShell.mountSearchStats();
+  AdminShell.mountTableFrame();
+  AdminShell.mountHeader('online');
+  AdminShell.mountPageWarn();
+  AdminShell.mountFooter('online');
+  AdminShell.mountToast();
   let data = {meta:{}, subjects:[], questions:[]};
   let filtered = [];
   let selected = new Set();
@@ -696,13 +674,16 @@ ADMIN_HTML_PART2 = r"""<script>
     let totalDup = 0;
     Object.values(keyCount).forEach(c=>{ if(c>1) totalDup += c; });
 
-    statsText.innerHTML = `共 ${data.questions.length} 题 · 显示 ${filtered.length} 题` +
-      (hasFilter ? '（已筛选）' : '') +
-      (totalBad > 0 ? `<span class="bad"><i class="fas fa-triangle-exclamation" style="margin-right:4px"></i>${totalBad} 道答案异常</span>` : '') +
-      (totalDup > 0 ? `<span class="bad" style="background:#fff8e6;color:#8a6d1b;border-color:#f0d58c"><i class="fas fa-copy" style="margin-right:4px"></i>${totalDup} 道疑似重复</span>` : '');
+    statsText.innerHTML = AdminCore.statsHtml({
+      total: data.questions.length,
+      shown: filtered.length,
+      hasFilter: hasFilter,
+      totalBad: totalBad,
+      totalDup: totalDup
+    });
 
     if(filtered.length === 0){
-      tableBox.innerHTML = `<div class="empty"><i class="fas fa-inbox"></i> 没有匹配的题目${hasFilter ? '（试试清空筛选）' : ''}</div>`;
+      tableBox.innerHTML = AdminCore.emptyHtml(hasFilter);
       return;
     }
 
@@ -1079,6 +1060,13 @@ class H(BaseHTTPRequestHandler):
                     js = f.read()
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "读取 admin-import-panel.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-shell.js":
+            try:
+                with open(ADMIN_SHELL, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-shell.js 失败: " + str(e)})
             return self._send_binary(200, js, "application/javascript; charset=utf-8")
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)

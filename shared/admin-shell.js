@@ -1,0 +1,131 @@
+(function (global) {
+  'use strict';
+
+  var online = [
+    '<button class="primary" id="addBtn" disabled><i class="fas fa-plus-circle"></i> 新增题目</button>',
+    '<button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>',
+    '<button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 学科管理</button>',
+    '<button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> 掌握度</button>',
+    '<div class="import-menu-wrap">',
+    '<button id="importBtn" title="导入题库"><i class="fas fa-file-import"></i> 导入 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
+    '<div class="import-menu" id="importMenu">',
+    '<button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>',
+    '<button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>',
+    '</div></div>',
+    '<div class="import-menu-wrap">',
+    '<button id="exportMenuBtn" title="导出题库"><i class="fas fa-file-export"></i> 导出 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
+    '<div class="import-menu" id="exportMenu">',
+    '<button id="exportBtn"><i class="fas fa-file-excel"></i> 导出 Excel</button>',
+    '<button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>',
+    '</div></div>'
+  ].join('');
+
+  var builtin = [
+    '<button class="primary" onclick="openQuestion()"><i class="fas fa-plus-circle"></i> 新增题目</button>',
+    '<button id="delSel" disabled onclick="deleteSelected()"><i class="fas fa-trash-alt"></i> 删除选中</button>',
+    '<button onclick="openSubjects()"><i class="fas fa-tags"></i> 学科管理</button>',
+    '<button onclick="pickJson()"><i class="fas fa-file-import"></i> 导入 JSON</button>',
+    '<button onclick="exportJson()"><i class="fas fa-file-export"></i> 导出 JSON</button>',
+    '<button disabled title="内置题库暂不支持 Excel/在线掌握度"><i class="fas fa-file-excel"></i> Excel</button>',
+    '<button disabled title="内置题库暂不支持 Excel/在线掌握度"><i class="fas fa-chart-simple"></i> 在线掌握度</button>',
+    '<button onclick="restoreBackup()"><i class="fas fa-clock-rotate-left"></i> 恢复备份</button>',
+    '<button class="danger" onclick="resetBank()"><i class="fas fa-rotate-left"></i> 恢复默认</button>',
+    '<button onclick="location.href=\'/dashboard\'"><i class="fas fa-arrow-left"></i> 返回 Web 管理</button>'
+  ].join('');
+
+
+
+  var filtersHtml = [
+    '<select id="filterSubject"><option value="">全部学科</option></select>',
+    '<select id="filterGrade"><option value="">全部年级</option></select>',
+    '<select id="filterType"><option value="">全部题型</option><option value="choice">选择题</option><option value="bool">判断题</option></select>',
+    '<select id="filterUnit"><option value="">全部单元</option></select>',
+    '<select id="filterKnowledge"><option value="">全部知识点</option></select>',
+    '<select id="filterDup"><option value="">全部（含重复）</option><option value="dup">仅疑似重复</option><option value="nodup">仅非重复</option></select>',
+    '<button id="clearFiltersBtn" title="清空筛选"><i class="fas fa-filter-circle-xmark"></i></button>'
+  ].join('');
+
+  function mountFilters() {
+    var box = document.getElementById('adminFilters');
+    if (box) box.innerHTML = filtersHtml;
+  }
+
+
+
+  var searchStatsHtml = [
+    '<div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案..."></div>',
+    '<span class="stats" id="statsText">加载中...</span>'
+  ].join('');
+
+  function mountSearchStats() {
+    var box = document.getElementById('adminSearchStats');
+    if (box) box.innerHTML = searchStatsHtml;
+  }
+
+
+
+  var headers = {
+    online: '<h1><i class="fas fa-pen-to-square" style="color:#1d6f9c"></i> 题库后台 · 编辑器</h1><div class="subhead" id="subhead"><i class="fas fa-database"></i> 正在读取题库文件...</div>',
+    builtin: '<h1><i class="fas fa-book"></i> 内置题库 · 编辑器</h1><div class="subhead" id="subhead">正在读取内置题库...</div>'
+  };
+
+  var footers = {
+    online: '<div class="footer"><div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div></div>',
+    builtin: '<div class="footer"><span class="muted">内置题库暂不支持 Excel / 在线掌握度</span></div>'
+  };
+
+  function mountHeader(mode) {
+    var box = document.getElementById('adminHeader');
+    if (box) box.innerHTML = headers[mode] || headers.online;
+  }
+
+  function mountFooter(mode) {
+    var box = document.getElementById('adminFooter');
+    if (box) box.innerHTML = footers[mode] || footers.online;
+  }
+
+
+
+  var tableFrameHtml = '<div class="table-container" id="tableBox"><div class="loading"><i class="fas fa-spinner fa-spin"></i> 正在加载题库...</div></div>';
+
+  function mountTableFrame() {
+    var box = document.getElementById('adminTableFrame');
+    if (box) box.innerHTML = tableFrameHtml;
+  }
+
+
+
+  function mountToast() {
+    var box = document.getElementById('adminToast');
+    if (box) box.innerHTML = '<div class="toast" id="toast"></div>';
+  }
+
+
+
+  function mountPageWarn() {
+    var box = document.getElementById('adminPageWarn');
+    if (box) box.innerHTML = '<div class="warn" id="pageWarn" style="display:none"></div>';
+  }
+
+  function showPageWarn(text) {
+    var el = document.getElementById('pageWarn');
+    if (!el) return;
+    el.textContent = text;
+    el.style.display = 'block';
+  }
+
+  function clearPageWarn() {
+    var el = document.getElementById('pageWarn');
+    if (!el) return;
+    el.textContent = '';
+    el.style.display = 'none';
+  }
+
+  function mountToolbar(mode) {
+    var box = document.getElementById('adminToolbar');
+    if (!box) return;
+    box.innerHTML = mode === 'builtin' ? builtin : online;
+  }
+
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn, clearPageWarn: clearPageWarn };
+})(window);
