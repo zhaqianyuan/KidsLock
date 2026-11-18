@@ -16,8 +16,8 @@ final class BuiltinAdminPage {
           .append("<meta name=viewport content='width=device-width,initial-scale=1'>")
           .append("<title>内置题库 · 编辑器</title>")
           .append("<link rel=stylesheet href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css'>")
-          .append("<link rel=stylesheet href='/admin.css?v=1'>")
-          .append("<script src='/admin-common.js?v=1'></script><script src='/admin-core.js?v=1'></script><script src='/admin-list.js?v=1'></script><script src='/admin-api.js?v=1'></script><script src='/admin-repository.js?v=1'></script><script src='/admin-question-form.js?v=1'></script><script src='/admin-subject-panel.js?v=1'></script><script src='/admin-import-panel.js?v=1'></script><script src='/admin-shell.js?v=1'></script></head><body class=admin-builtin><div class=app>")
+          .append("<link rel=stylesheet href='/admin.css?v=2'>")
+          .append("<script src='/admin-common.js?v=2'></script><script src='/admin-core.js?v=2'></script><script src='/admin-list.js?v=2'></script><script src='/admin-page.js?v=2'></script><script src='/admin-api.js?v=2'></script><script src='/admin-repository.js?v=2'></script><script src='/admin-question-form.js?v=2'></script><script src='/admin-subject-panel.js?v=2'></script><script src='/admin-import-panel.js?v=2'></script><script src='/admin-shell.js?v=2'></script></head><body class=admin-builtin><div class=app>")
           .append("<div id=adminHeader></div>")
           
           .append("<div id=adminPageWarn></div>");
