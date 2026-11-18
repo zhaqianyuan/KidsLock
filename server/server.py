@@ -21,6 +21,10 @@ ADMIN_CSS = os.path.join(DIR, "admin.css")
 if not os.path.exists(ADMIN_CSS):
     ADMIN_CSS = os.path.join(DIR, "..", "shared", "admin.css")
 ADMIN_CSS = os.path.abspath(ADMIN_CSS)
+ADMIN_COMMON = os.path.join(DIR, "admin-common.js")
+if not os.path.exists(ADMIN_COMMON):
+    ADMIN_COMMON = os.path.join(DIR, "..", "shared", "admin-common.js")
+ADMIN_COMMON = os.path.abspath(ADMIN_COMMON)
 
 BANK_LOCK = threading.Lock()
 
@@ -433,6 +437,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <title>题库后台 · 编辑器</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 <link rel="stylesheet" href="/admin.css?v=1">
+<script src="/admin-common.js?v=1"></script>
 </head>
 <body class="admin-online">
 <div class="app">
@@ -694,22 +699,9 @@ ADMIN_HTML_PART2 = r"""<script>
     });
   }
 
-  function normText(s){ return String(s==null?'':s).replace(/\s+/g,' ').trim(); }
-  function dupKeyOf(q){
-    const subject = normText(q.subject);
-    const stem = normText(q.stem);
-    const type = (q.type || 'choice').trim();
-    if(type === 'bool'){
-      return subject + '||' + stem + '||<BOOL>';
-    }
-
-    const opts = (q.options||[]).map(normText).filter(Boolean).sort();
-    return subject + '||' + stem + '||' + opts.join('|');
-  }
-
-  function saveDupKey(q){
-    return String(q.grade == null ? 0 : q.grade) + '||' + dupKeyOf(q);
-  }
+  function normText(s){ return AdminCommon.normText(s); }
+  function dupKeyOf(q){ return AdminCommon.dupKey(q); }
+  function saveDupKey(q){ return AdminCommon.saveDupKey(q); }
 
   function answerProblem(q){
     const type = q.type || 'choice';
@@ -1027,13 +1019,13 @@ ADMIN_HTML_PART2 = r"""<script>
 
   async function onSubmit(e){
     e.preventDefault();
-    if(!$('fSubject').value){ toast('请选择学科', true); $('fSubject').focus(); return; }
+    if(!$('fSubject').value){ toast(AdminCommon.text.subjectRequired, true); $('fSubject').focus(); return; }
     let id = $('fId').value.trim();
-    if(editingId && !id){ toast('ID 不能为空', true); $('fId').focus(); return; }
+    if(editingId && !id){ toast(AdminCommon.text.idEmpty, true); $('fId').focus(); return; }
     if(!id) id = genAutoId($('fSubject').value, Number($('fGrade').value)||0);
-    if(!/^[a-z][a-z0-9_]*$/.test(id)){ toast('ID 只能包含小写字母、数字、下划线，且以字母开头', true); $('fId').focus(); return; }
-    if(!editingId && data.questions.some(q=>q.id===id)){ toast('ID 已存在', true); return; }
-    if(editingId && editingId!==id && data.questions.some(q=>q.id===id)){ toast('新 ID 与已有题目冲突', true); return; }
+    if(!AdminCommon.isValidId(id)){ toast(AdminCommon.text.idInvalid, true); $('fId').focus(); return; }
+    if(!editingId && data.questions.some(q=>q.id===id)){ toast(AdminCommon.text.idExists, true); return; }
+    if(editingId && editingId!==id && data.questions.some(q=>q.id===id)){ toast(AdminCommon.text.idConflict, true); return; }
 
     const type = $('fType').value;
     const answer = $('fAnswer').value.trim();
@@ -1046,10 +1038,10 @@ ADMIN_HTML_PART2 = r"""<script>
       }
     } else {
       options = getOpts();
-      if(options.length < 2){ toast('选择题至少需要两个选项', true); return; }
-      if(!answer){ toast('答案不能为空', true); $('fAnswer').focus(); return; }
+      if(options.length < AdminCommon.rules.minChoiceOptions){ toast(AdminCommon.text.choiceOptionsMin, true); return; }
+      if(!answer){ toast(AdminCommon.text.answerRequired, true); $('fAnswer').focus(); return; }
       if(!options.includes(answer)){
-        toast('答案必须是选项之一：' + options.join(' / '), true);
+        toast(AdminCommon.text.answerMustOption + '：' + options.join(' / '), true);
         $('fAnswer').focus(); checkAnswerValidity(); return;
       }
     }
@@ -1087,10 +1079,10 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   async function delOne(id){
-    if(!confirm('确定删除题目 '+id+' 吗？')) return;
+    if(!confirm(AdminCommon.confirmDeleteOne(id))) return;
     data.questions = data.questions.filter(q=>q.id!==id); selected.delete(id);
     const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast('已删除题目'); }
+    if(ok){ rebuildFilterOptions(); render(); toast(AdminCommon.text.deletedOne); }
   }
   async function delSelected(){
     if(selected.size===0) return;
@@ -1098,7 +1090,7 @@ ADMIN_HTML_PART2 = r"""<script>
     if(!confirm('确定删除选中的 '+n+' 道题目吗？')) return;
     data.questions = data.questions.filter(q=>!selected.has(q.id)); selected.clear();
     const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast('已删除 '+n+' 道题目'); }
+    if(ok){ rebuildFilterOptions(); render(); toast(AdminCommon.deletedBatch(n)); }
   }
 
   function exportExcel(){ window.location.href = '/api/export.xlsx'; toast('正在生成 Excel 下载...'); }
@@ -1331,8 +1323,8 @@ ADMIN_HTML_PART2 = r"""<script>
     e.preventDefault();
     const name = $('sfName').value.trim();
     const prefix = $('sfPrefix').value.trim().toLowerCase();
-    if(!name){ toast('学科名称不能为空', true); $('sfName').focus(); return; }
-    if(!/^[a-z][a-z0-9_]*$/.test(prefix)){ toast('缩写词只能包含小写字母、数字、下划线，且以字母开头', true); $('sfPrefix').focus(); return; }
+    if(!name){ toast(AdminCommon.text.subjectNameEmpty, true); $('sfName').focus(); return; }
+    if(!AdminCommon.isValidSubjectPrefix(prefix)){ toast(AdminCommon.text.subjectPrefixInvalid, true); $('sfPrefix').focus(); return; }
     const warn = $('subjectEditWarn'); warn.style.display = 'none';
     if(editingSubjectOldName){
       const s = subjectByName(editingSubjectOldName);
@@ -1354,7 +1346,7 @@ ADMIN_HTML_PART2 = r"""<script>
       await load(true);
       subjectEditModal.classList.remove('active');
       renderSubjects();
-      toast(editingSubjectOldName ? '学科已更新' : '学科已新增');
+      toast(editingSubjectOldName ? AdminCommon.text.subjectUpdated : AdminCommon.text.subjectAdded);
     }catch(err){
       setStatus('error','提交失败');
       warn.style.display = 'block'; warn.textContent = err.message;
@@ -1363,9 +1355,9 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   async function deleteSubject(name){
-    if(!confirm(`确定删除学科 ${name} 吗？`)) return;
+    if(!confirm(AdminCommon.subjectDeleteConfirm(name))) return;
     const cnt = subjectCount(name);
-    if(cnt > 0){ toast(`学科「${name}」下仍有 ${cnt} 道题目，不能删除。请先删除或迁移这些题目。`, true); return; }
+    if(cnt > 0){ toast(AdminCommon.subjectInUse(name, cnt), true); return; }
     try{
       setStatus('saving','删除中...');
       const r = await fetch('/api/subjects', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'delete', name})});
@@ -1512,6 +1504,13 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "读取 admin.css 失败: " + str(e)})
             return self._send_binary(200, css, "text/css; charset=utf-8")
+        if p == "/admin-common.js":
+            try:
+                with open(ADMIN_COMMON, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-common.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
         if p == "/api/questions":

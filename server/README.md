@@ -32,6 +32,7 @@ pip install openpyxl
 
 - `questions.json`：固定使用 `server/questions.json`；启动时如果不存在，会自动生成一个空题库文件（`questions: []`、`subjects: []`、`meta: {}`），不再回退到 App 内置题库。
 - `admin.css`：题库管理页公共样式。NAS 部署时建议与 `server.py` 放在同一目录；在仓库内直接运行时会自动回退读取 `../shared/admin.css`。
+- `admin-common.js`：题库管理页共享校验规则和提示文案。NAS 部署时与 `server.py`、`admin.css` 放在同一目录；仓库开发时回退读取 `../shared/admin-common.js`。
 - `mastery.json`：运行时自动生成，保存每个孩子的知识点掌握度和每日答题统计，已加入 `.gitignore`。
 
 保存采用「临时文件 + `os.replace`」原子替换，避免写入过程中损坏题库。
