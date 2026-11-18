@@ -16,10 +16,7 @@ except ImportError:
     HAS_OPENPYXL = False
 
 DIR = os.path.dirname(os.path.abspath(__file__))
-BANK = os.path.join(DIR, "questions.json")
-if not os.path.exists(BANK):
-    BANK = os.path.join(DIR, "..", "app", "src", "main", "assets", "questions.json")
-BANK = os.path.abspath(BANK)
+BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
 
 BANK_LOCK = threading.Lock()
 
@@ -65,6 +62,22 @@ def _ensure_subjects(data: dict) -> dict:
 
 
 def load_bank():
+    if not os.path.exists(BANK):
+        empty = {"questions": [], "subjects": [], "meta": {}}
+        fd, tmp_path = tempfile.mkstemp(prefix="questions.", suffix=".tmp", dir=DIR)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(empty, f, ensure_ascii=False, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_path, BANK)
+        finally:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except Exception:
+                    pass
+        print("题库文件不存在，已生成空题库：%s" % BANK, flush=True)
     with open(BANK, encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
@@ -469,7 +482,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   .imp-exp{display:flex;gap:10px;flex-wrap:wrap}
   .hidden{display:none}
   .status{font-size:13px;color:#54738a;display:flex;align-items:center;gap:6px}
-  .modal{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;background:rgba(0,20,30,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;visibility:hidden;opacity:0;transition:.15s}
+  .modal{position:fixed;inset:0;background:rgba(0,20,30,.5);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;visibility:hidden;opacity:0;transition:.15s}
   .modal.active{visibility:visible;opacity:1}
   .modal-box{background:#fff;border-radius:28px;max-width:820px;width:92%;max-height:88vh;overflow-y:auto;padding:26px 30px;box-shadow:0 30px 50px -10px rgba(0,0,0,.3)}
   .modal-box h2{font-size:21px;color:#0b2b3c;margin-bottom:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -530,187 +543,6 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 #saveStatus{display:none}
 .toolbar .import-menu{top:calc(100% + 8px);bottom:auto}
 .bool-choice{cursor:pointer;user-select:none}.bool-choice.selected-true{background:#d4edda;border-color:#7bc496;color:#0d5e2e;font-weight:700}.bool-choice.selected-false{background:#fdecea;border-color:#e0857c;color:#b13e3e;font-weight:700}
-/* ========== 手机/窄屏管理页 ========== */
-@media (max-width: 760px) {
-  body { padding: 10px; }
-  .app { padding: 16px 14px; border-radius: 18px; }
-  h1 { font-size: 21px; gap: 8px; }
-  .subhead { font-size: 12.5px; padding: 8px 12px; margin-bottom: 14px; }
-
-  .toolbar { display: block; margin-bottom: 14px; }
-  .toolbar > div { width: 100%; }
-  .toolbar > div:last-child { flex-wrap: wrap !important; }
-  .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
-  .btn-group button {
-    flex: 1 1 calc(50% - 8px);
-    justify-content: center;
-    min-height: 42px;
-    padding: 9px 10px;
-    font-size: 13px;
-  }
-  .search-box { min-width: 0; width: 100%; margin-bottom: 10px; }
-  .search-box input { font-size: 16px; }
-  .stats { white-space: normal; display: inline-block; margin-top: 8px; line-height: 1.6; }
-
-  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .filters select { width: 100% !important; min-width: 0 !important; }
-  #filterDup { width: 100% !important; min-width: 0 !important; }
-  .filters button { grid-column: 1 / -1; width: 100%; }
-
-  .table-container {
-    overflow: visible;
-    max-height: none;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    border-radius: 0;
-  }
-  table {
-    min-width: 0;
-    width: 100%;
-    table-layout: auto;
-    border-collapse: separate;
-    border-spacing: 0 10px;
-  }
-  colgroup { display: none; }
-  thead { display: block; }
-  thead tr {
-    display: flex;
-    align-items: center;
-    background: #e8f0f7;
-    border-radius: 12px;
-    padding: 10px 12px;
-  }
-  thead th { display: none; }
-  thead th:first-child { width: auto !important;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0;
-    background: none;
-    border: 0;
-    position: static;
-    font-size: 13px;
-    color: #1b4c65;
-  }
-  thead th:first-child::after {
-    content: "全选";
-    font-size: 13px;
-    color: #1b4c65;
-    font-weight: 600;
-    text-transform: none;
-  }
-
-  tbody { display: block; }
-  tbody tr {
-    position: relative;
-    display: block;
-    background: #fff;
-    border: 1px solid #d8e4ed;
-    border-radius: 14px;
-    padding: 12px;
-    margin: 0 0 10px;
-    box-shadow: 0 3px 10px rgba(0, 20, 30, .05);
-  }
-  tbody tr:hover { background: #fff; }
-  tbody tr.row-bad { background: #fff5f4; border-color: #f1b5b0; }
-  tbody td {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    width: auto;
-    max-width: none !important;
-    padding: 5px 0;
-    border: 0;
-    font-size: 13px;
-    line-height: 1.5;
-    word-break: break-word;
-  }
-  tbody td::before {
-    flex: 0 0 58px;
-    color: #6b8a9e;
-    font-size: 11.5px;
-    font-weight: 600;
-    line-height: 1.6;
-  }
-  tbody td:nth-child(1) {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    display: block;
-    padding: 0;
-    z-index: 2;
-  }
-  tbody td:nth-child(1)::before { content: none; }
-  tbody td:nth-child(2) { padding-left: 28px; font-weight: 600; }
-  tbody td:nth-child(2)::before { content: "ID"; }
-  tbody td:nth-child(3)::before { content: "学科"; }
-  tbody td:nth-child(4)::before { content: "年级"; }
-  tbody td:nth-child(5)::before { content: "版本"; }
-  tbody td:nth-child(6)::before { content: "题型"; }
-  tbody td:nth-child(7)::before { content: "单元"; }
-  tbody td:nth-child(8)::before { content: "题目"; }
-  tbody td:nth-child(9)::before { content: "选项"; }
-  tbody td:nth-child(10)::before { content: "答案"; }
-  tbody td:nth-child(11) {
-    margin-top: 7px;
-    padding-top: 9px;
-    border-top: 1px dashed #e0eaf2;
-  }
-  tbody td:nth-child(11)::before { content: "操作"; }
-  tbody td:nth-child(11) .acts { margin-left: auto; }
-
-  tbody td:nth-child(8) { font-weight: 500; }
-  .opts { max-width: none; gap: 5px; }
-  .opt { max-width: 100%; white-space: normal; }
-  .ans { max-width: none; white-space: normal; }
-  .acts { white-space: normal; }
-  .icon-btn { padding: 10px 12px; }
-
-  .footer { display: block; }
-  .imp-exp { display: grid; grid-template-columns: 1fr; gap: 8px; }
-  .imp-exp button { width: 100%; justify-content: center; }
-  .import-menu-wrap { width: 100%; }
-  .import-menu {
-    left: 0;
-    right: 0;
-    width: 100%;
-    min-width: 0;
-    top: calc(100% + 6px);
-    bottom: auto;
-  }
-
-  .modal { padding: 10px; }
-  .modal-box {
-    width: 100%;
-    max-width: none !important;
-    max-height: 92vh;
-    border-radius: 20px;
-    padding: 18px 16px;
-  }
-  .grid { grid-template-columns: 1fr; }
-  .fld.full { grid-column: auto; }
-  .fld input, .fld select, .fld textarea { font-size: 16px; }
-  .modal-acts {
-    position: sticky;
-    bottom: -18px;
-    background: #fff;
-    margin-top: 16px;
-    padding: 12px 0 0;
-    display: flex;
-    gap: 8px;
-  }
-  .modal-acts button { flex: 1; justify-content: center; }
-
-  .subj-row { flex-wrap: wrap; align-items: flex-start; padding: 10px 12px; }
-  .subj-row-main { flex: 1 1 100%; }
-  .subj-actions { width: 100%; justify-content: flex-end; }
-  .subj-count { margin-left: 0; }
-
-  .m-row { grid-template-columns: 1fr; gap: 4px; }
-  .m-k { white-space: normal; }
-  .toast { max-width: calc(100vw - 24px); bottom: 18px; }
-}
 </style>
 </head>
 <body>
@@ -777,7 +609,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
         <div class="fld">
           <label>ID（唯一标识）</label>
           <input id="fId" placeholder="如 math_g5_q1">
-          <div class="hint" id="idHint"><span class="auto">自动生成</span>，或手动填写</div>
+          <div class="hint" id="idHint"><span class="auto">自动生成</span>，可手动修改</div>
         </div>
         <div class="fld"><label>学科</label><select id="fSubject"></select></div>
         <div class="fld"><label>年级</label><select id="fGrade"><option value="1">小学1年级</option><option value="2">小学2年级</option><option value="3">小学3年级</option><option value="4">小学4年级</option><option value="5">小学5年级</option><option value="6">小学6年级</option><option value="7">初一</option><option value="8">初二</option><option value="9">初三</option></select></div>
@@ -1275,7 +1107,7 @@ ADMIN_HTML_PART2 = r"""<script>
     modalTitle.innerHTML = '<i class="fas fa-plus-circle"></i> 新增题目';
     rebuildSubjectSelect(); resetForm();
     $('fId').value = '';
-    $('idHint').innerHTML = '<span class="auto">自动生成</span>，或手动填写';
+    $('idHint').innerHTML = '留空自动生成，或手动填写';
     modal.classList.add('active'); $('fStem').focus();
   }
   function openEdit(id){
@@ -1296,7 +1128,7 @@ ADMIN_HTML_PART2 = r"""<script>
     $('fType').value=q.type||'choice'; $('fDifficulty').value=q.difficulty||1;
     $('fStem').value=q.stem||''; $('fAnswer').value=q.answer||'';
     $('fExplanation').value=q.explanation||'';
-    $('idHint').innerHTML = '正在编辑已有题目，修改不可与其他ID重复';
+    $('idHint').innerHTML = '正在编辑已有题目，ID 保持不变';
     optList.innerHTML='';
     const os = q.options||[];
     if(os.length===0){ addOptRow(''); addOptRow(''); } else os.forEach(o=>addOptRow(o));
@@ -1306,10 +1138,7 @@ ADMIN_HTML_PART2 = r"""<script>
 
   async function onSubmit(e){
     e.preventDefault();
-    const subjectValue = $('fSubject').value;
-    if(!subjectValue){ toast('请选择学科', true); $('fSubject').focus(); return; }
     let id = $('fId').value.trim();
-    if(editingId && !id){ toast('ID 不能为空', true); $('fId').focus(); return; }
     if(!id) id = genAutoId($('fSubject').value, Number($('fGrade').value)||0);
     if(!editingId && data.questions.some(q=>q.id===id)){ toast('ID 已存在', true); return; }
     if(editingId && editingId!==id && data.questions.some(q=>q.id===id)){ toast('新 ID 与已有题目冲突', true); return; }
@@ -1325,7 +1154,7 @@ ADMIN_HTML_PART2 = r"""<script>
       }
     } else {
       options = getOpts();
-      if(options.length < 2){ toast('选择题至少需要两个选项', true); return; }
+      if(options.length === 0){ toast('请至少填写一个选项', true); return; }
       if(!answer){ toast('答案不能为空', true); $('fAnswer').focus(); return; }
       if(!options.includes(answer)){
         toast('答案必须是选项之一：' + options.join(' / '), true);
@@ -1366,18 +1195,17 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   async function delOne(id){
-    if(!confirm('确定删除题目 '+id+' 吗？')) return;
+    if(!confirm('确定删除题目 "'+id+'" 吗？')) return;
     data.questions = data.questions.filter(q=>q.id!==id); selected.delete(id);
     const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast('已删除题目'); }
+    if(ok){ rebuildFilterOptions(); render(); toast('已删除'); }
   }
   async function delSelected(){
     if(selected.size===0) return;
-    const n = selected.size;
-    if(!confirm('确定删除选中的 '+n+' 道题目吗？')) return;
+    if(!confirm('确定删除选中的 '+selected.size+' 道题目吗？')) return;
     data.questions = data.questions.filter(q=>!selected.has(q.id)); selected.clear();
     const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast('已删除 '+n+' 道题目'); }
+    if(ok){ rebuildFilterOptions(); render(); toast('已批量删除'); }
   }
 
   function exportExcel(){ window.location.href = '/api/export.xlsx'; toast('正在生成 Excel 下载...'); }
@@ -1430,7 +1258,7 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   async function doImport(){
-    if(!pendingImportFile){ toast('请选择 ' + (pendingImportType === 'json' ? 'JSON' : 'Excel') + ' 文件', true); return; }
+    if(!pendingImportFile) return;
     const mode = document.querySelector('input[name="importMode"]:checked').value;
     const updateExisting = mode === 'update';
     const file = pendingImportFile;
@@ -1610,8 +1438,8 @@ ADMIN_HTML_PART2 = r"""<script>
     e.preventDefault();
     const name = $('sfName').value.trim();
     const prefix = $('sfPrefix').value.trim().toLowerCase();
-    if(!name){ toast('学科名称不能为空', true); $('sfName').focus(); return; }
-    if(!/^[a-z][a-z0-9_]*$/.test(prefix)){ toast('缩写词只能包含小写字母、数字、下划线，且以字母开头', true); $('sfPrefix').focus(); return; }
+    if(!name || !prefix){ toast('名称和缩写词不能为空', true); return; }
+    if(!/^[a-z][a-z0-9_]*$/.test(prefix)){ toast('缩写词只能包含小写字母、数字、下划线，且以字母开头', true); return; }
     const warn = $('subjectEditWarn'); warn.style.display = 'none';
     if(editingSubjectOldName){
       const s = subjectByName(editingSubjectOldName);
@@ -1642,9 +1470,9 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   async function deleteSubject(name){
-    if(!confirm(`确定删除学科 ${name} 吗？`)) return;
     const cnt = subjectCount(name);
-    if(cnt > 0){ toast(`学科「${name}」下仍有 ${cnt} 道题目，不能删除。请先删除或迁移这些题目。`, true); return; }
+    if(cnt > 0){ toast(`学科「${name}」下还有 ${cnt} 道题目，不能删除`, true); return; }
+    if(!confirm(`确定删除学科「${name}」吗？`)) return;
     try{
       setStatus('saving','删除中...');
       const r = await fetch('/api/subjects', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'delete', name})});
@@ -1738,11 +1566,11 @@ ADMIN_HTML_PART2 = r"""<script>
 
   $('fId').addEventListener('input', () => {
     idManuallyEdited = true;
-
+    if(!editingId) $('idHint').innerHTML = '已手动修改，不再自动生成';
   });
   function refreshAutoId(){
     if(editingId) return;
-    $('idHint').innerHTML = '<span class="auto">自动生成</span>，或手动填写';
+    $('idHint').innerHTML = '留空自动生成，或手动填写';
   }
   $('fSubject').addEventListener('change', refreshAutoId);
   $('fGrade').addEventListener('input', refreshAutoId);
