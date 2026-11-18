@@ -489,9 +489,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
           <button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>
         </div>
       </div>
-      <input type="file" id="fileInput" accept=".xlsx" class="hidden">
-      <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden">
-    </div>
+        </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <div class="filters">
         <select id="filterSubject"><option value="">全部学科</option></select>
@@ -520,81 +518,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 </div>
 
 <!-- 编辑题目弹窗 -->
-<div class="modal" id="modal">
-  <div class="modal-box">
-    <h2 id="modalTitle"><i class="fas fa-edit"></i> 编辑题目</h2>
-    <form id="form">
-      <div class="grid">
-        <div class="fld">
-          <label>ID（唯一标识）</label>
-          <input id="fId" placeholder="如 math_g5_q1" pattern="[a-z][a-z0-9_]*" title="只能包含小写字母、数字、下划线，且以字母开头">
-          <div class="hint" id="idHint"><span class="auto">自动生成</span>，或手动填写</div>
-        </div>
-        <div class="fld"><label>学科</label><select id="fSubject"></select></div>
-        <div class="fld"><label>年级</label><select id="fGrade"><option value="1">小学1年级</option><option value="2">小学2年级</option><option value="3">小学3年级</option><option value="4">小学4年级</option><option value="5">小学5年级</option><option value="6">小学6年级</option><option value="7">初一</option><option value="8">初二</option><option value="9">初三</option></select></div>
-        <div class="fld"><label>版本</label><input id="fEdition" placeholder="人教版 / 荷兰小学（groep 7）"></div>
-        <div class="fld"><label>单元</label><input id="fUnit" placeholder="小数乘法"></div>
-        <div class="fld"><label>知识点</label><input id="fKnowledge" placeholder="小数乘小数"></div>
-        <div class="fld"><label>题型</label>
-          <select id="fType"><option value="choice">选择题</option><option value="bool">判断题</option></select>
-        </div>
-        <div class="fld"><label>难度（1-5）</label><input id="fDifficulty" type="number" min="1" max="5" value="1"></div>
-        <div class="fld full"><label>题目</label><textarea id="fStem" required placeholder="题目内容"></textarea></div>
-        <div class="fld full" id="optionsBlock">
-          <label>选项（每行一个）</label>
-          <div class="opt-list" id="optList"></div>
-          <button type="button" id="addOptBtn" style="margin-top:6px;align-self:flex-start;padding:6px 12px;font-size:12.5px"><i class="fas fa-plus"></i> 添加选项</button>
-        </div>
-        <div class="fld full" id="boolHintBlock" style="display:none">
-          <label>判断题选项（固定）</label>
-          <div style="display:flex;gap:10px">
-            <span class="opt bool-choice" id="boolTrue" style="padding:6px 14px;font-size:13px">正确</span>
-            <span class="opt bool-choice" id="boolFalse" style="padding:6px 14px;font-size:13px">错误</span>
-          </div>
-        </div>
-        <div class="fld" id="answerBlock">
-          <label>答案 <span id="answerHint" style="color:#7f9eb3;font-weight:400"></span></label>
-          <input id="fAnswer">
-        </div>
-        <div class="fld full"><label>解析</label><textarea id="fExplanation" placeholder="题目解析"></textarea></div>
-      </div>
-      <div class="modal-acts">
-        <button type="button" id="cancelBtn">取消</button>
-        <button type="submit" class="primary"><i class="fas fa-save"></i> 保存</button>
-      </div>
-    </form>
-  </div>
-</div>
-
 <!-- 导入模式弹窗 -->
-<div class="modal" id="importModal">
-  <div class="modal-box" style="max-width:520px">
-    <h2 id="importModalTitle"><i class="fas fa-file-import"></i> 导入</h2>
-    <div style="font-size:14px;color:#2b5c76;line-height:1.7;margin-bottom:18px">请选择导入方式：</div>
-    <div style="display:flex;flex-direction:column;gap:12px">
-      <label style="display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border:2px solid #cbdae6;border-radius:16px;cursor:pointer;transition:.15s">
-        <input type="radio" name="importMode" value="new" checked style="margin-top:3px">
-        <div>
-          <div style="font-weight:600;color:#1e4a62">仅新增（推荐）</div>
-          <div style="font-size:12.5px;color:#6b8a9e;margin-top:2px">只添加文件中的题目；新增题目会重新编排 ID（不沿用文件 ID）；重复题目自动跳过</div>
-        </div>
-      </label>
-      <label style="display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border:2px solid #cbdae6;border-radius:16px;cursor:pointer;transition:.15s">
-        <input type="radio" name="importMode" value="update" style="margin-top:3px">
-        <div>
-          <div style="font-weight:600;color:#1e4a62">新增 + 更新</div>
-          <div style="font-size:12.5px;color:#6b8a9e;margin-top:2px">按文件 ID 匹配已有题目覆盖；新题重编排 ID；重复题目自动跳过</div>
-        </div>
-      </label>
-    </div>
-    <div id="importFileName" style="font-size:12.5px;color:#54738a;margin-top:14px;background:#f0f7fc;padding:8px 12px;border-radius:10px;word-break:break-all"></div>
-    <div class="modal-acts">
-      <button type="button" id="importCancelBtn">取消</button>
-      <button type="button" class="primary" id="importConfirmBtn"><i class="fas fa-check"></i> 开始导入</button>
-    </div>
-  </div>
-</div>
-
 <!-- 掌握度弹窗 -->
 <div class="modal" id="masteryModal">
   <div class="modal-box" style="max-width:900px">
@@ -607,42 +531,6 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
     </div>
     <div id="masteryBody" style="min-height:120px"></div>
     <div class="modal-acts"><button type="button" id="masteryCloseBtn">关闭</button></div>
-  </div>
-</div>
-
-<!-- 学科管理弹窗 -->
-<div class="modal" id="subjectsModal">
-  <div class="modal-box" style="max-width:820px">
-    <h2><i class="fas fa-tags"></i> 学科管理</h2>
-    <div class="warn" id="subjectsWarn" style="display:none"></div>
-    <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
-      <button id="subjAddBtn" type="button" class="primary" style="padding:8px 16px;font-size:13px"><i class="fas fa-plus"></i> 新增学科</button>
-      <button id="subjRefreshBtn" type="button" style="padding:8px 16px;font-size:13px"><i class="fas fa-rotate"></i> 刷新</button>
-    </div>
-    <div id="subjList" class="subj-list"></div>
-    <div class="modal-acts"><button type="button" id="subjectsCloseBtn">关闭</button></div>
-  </div>
-</div>
-
-<!-- 学科编辑弹窗 -->
-<div class="modal" id="subjectEditModal">
-  <div class="modal-box" style="max-width:480px">
-    <h2 id="subjectEditTitle"><i class="fas fa-tags"></i> 新增学科</h2>
-    <form id="subjectForm">
-      <div class="grid" style="grid-template-columns:1fr">
-        <div class="fld"><label>学科名称</label><input id="sfName" required placeholder="如 数学"></div>
-        <div class="fld">
-          <label>ID 缩写词（小写字母/数字/下划线，字母开头）</label>
-          <input id="sfPrefix" required placeholder="如 math" pattern="[a-z][a-z0-9_]*">
-          <div class="hint">用于自动生成题目 ID，如 <code>math_g5_q1</code></div>
-        </div>
-      </div>
-      <div class="warn" id="subjectEditWarn" style="display:none;margin-top:14px"></div>
-      <div class="modal-acts">
-        <button type="button" id="subjectEditCancelBtn">取消</button>
-        <button type="submit" class="primary"><i class="fas fa-save"></i> 保存</button>
-      </div>
-    </form>
   </div>
 </div>
 
@@ -716,7 +604,7 @@ ADMIN_HTML_PART2 = r"""<script>
   }
   function subjectCount(name){ return data.questions.filter(q=>q.subject===name).length; }
   function rebuildSubjectSelect(){
-    const sel = $('fSubject'); sel.innerHTML = '';
+    const sel = $('fSubject'); if(!sel) return; sel.innerHTML = '';
     const list = data.subjects && data.subjects.length ? data.subjects : [{name:'数学', prefix:'math'}];
     list.forEach(s=>{
       const opt = document.createElement('option');
@@ -1372,10 +1260,6 @@ ADMIN_HTML_PART2 = r"""<script>
   });
   addBtn.addEventListener('click', openAdd);
   delSelBtn.addEventListener('click', delSelected);
-  form.addEventListener('submit', onSubmit);
-  $('cancelBtn').addEventListener('click', closeModal);
-  $('addOptBtn').addEventListener('click', ()=>{ addOptRow(''); checkAnswerValidity(); });
-  modal.addEventListener('click', e=>{ if(e.target===modal) closeModal(); });
   searchInput.addEventListener('input', render);
 
   filterSubject.addEventListener('change', ()=>{ filters.subject = filterSubject.value; filterSubject.classList.toggle('active', !!filters.subject); render(); });
@@ -1396,11 +1280,6 @@ ADMIN_HTML_PART2 = r"""<script>
 
   exportJsonBtn.addEventListener('click', exportJson);
   exportBtn.addEventListener('click', exportExcel);
-  fileInput.addEventListener('change', onXlsxPicked);
-  jsonFileInput.addEventListener('change', onJsonPicked);
-  $('importCancelBtn').addEventListener('click', ()=>{ importModal.classList.remove('active'); pendingImportFile = null; });
-  $('importConfirmBtn').addEventListener('click', doImport);
-  importModal.addEventListener('click', e=>{ if(e.target===importModal){ importModal.classList.remove('active'); pendingImportFile = null; } });
 
   masteryBtn.addEventListener('click', openMastery);
   $('masteryCloseBtn').addEventListener('click', ()=>masteryModal.classList.remove('active'));
@@ -1409,29 +1288,6 @@ ADMIN_HTML_PART2 = r"""<script>
   masteryModal.addEventListener('click', e=>{ if(e.target===masteryModal) masteryModal.classList.remove('active'); });
 
   subjectsBtn.addEventListener('click', openSubjects);
-  $('subjectsCloseBtn').addEventListener('click', ()=>subjectsModal.classList.remove('active'));
-  $('subjAddBtn').addEventListener('click', ()=>openSubjectEdit(null));
-  $('subjRefreshBtn').addEventListener('click', async ()=>{ await load(true); renderSubjects(); toast('已刷新'); });
-  subjectsModal.addEventListener('click', e=>{ if(e.target===subjectsModal) subjectsModal.classList.remove('active'); });
-  subjectForm.addEventListener('submit', submitSubjectForm);
-  $('subjectEditCancelBtn').addEventListener('click', ()=>subjectEditModal.classList.remove('active'));
-  subjectEditModal.addEventListener('click', e=>{ if(e.target===subjectEditModal) subjectEditModal.classList.remove('active'); });
-
-  $('fAnswer').addEventListener('input', checkAnswerValidity);
-  $('optList').addEventListener('input', checkAnswerValidity);
-  $('fType').addEventListener('change', applyTypeUI);
-  $('boolTrue').addEventListener('click', ()=>setBoolAnswer('正确'));
-  $('boolFalse').addEventListener('click', ()=>setBoolAnswer('错误'));
-
-  $('fId').addEventListener('input', () => {
-    idManuallyEdited = true;
-  });
-  function refreshAutoId(){
-    if(editingId) return;
-    $('idHint').innerHTML = '<span class="auto">自动生成</span>，或手动填写';
-  }
-  $('fSubject').addEventListener('change', refreshAutoId);
-  $('fGrade').addEventListener('input', refreshAutoId);
 
   load();
 })();
