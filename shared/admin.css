@@ -19,7 +19,7 @@
   .search-box i{color:#7f9eb3;font-size:15px}
   .search-box input{border:none;padding:10px 8px;font-size:14px;width:100%;outline:none;background:transparent}
   .stats{grid-area:stats;width:100%;white-space:nowrap;max-width:none;min-width:0;line-height:1.55;font-size:13.5px;color:#3e6a84;background:#e8f0f7;padding:6px 12px;border-radius:18px;font-weight:500}
-  .toolbar-secondary{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,1fr);grid-template-areas:"filters search" "stats stats";gap:10px;align-items:center;min-width:0}
+  .toolbar-secondary{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);grid-template-areas:"filters search" "stats stats";gap:10px;align-items:center;min-width:0}
 .filters{flex:1 1 auto;min-width:0;flex-wrap:nowrap}
 .search-box{grid-area:search;position:relative;width:100%;min-width:0}
 .search-box input{min-width:0}
@@ -139,7 +139,7 @@
     padding: 9px 8px;
     font-size: 13px;
   }
-  .toolbar-secondary { display: block; }
+  .toolbar-secondary { display: block; margin-top: 14px; }
   #adminSearchStats { display: block; }
   .filters { margin-bottom: 10px; }
   .search-box { min-width: 0; width: 100%; margin-bottom: 10px; flex: none; }
