@@ -17,22 +17,12 @@ final class BuiltinAdminPage {
           .append("<title>内置题库 · 编辑器</title>")
           .append("<link rel=stylesheet href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css'>")
           .append("<link rel=stylesheet href='/admin.css?v=1'>")
-          .append("<script src='/admin-common.js?v=1'></script><script src='/admin-core.js?v=1'></script><script src='/admin-api.js?v=1'></script><script src='/admin-question-form.js?v=1'></script><script src='/admin-subject-panel.js?v=1'></script><script src='/admin-import-panel.js?v=1'></script></head><body class=admin-builtin><div class=app>")
+          .append("<script src='/admin-common.js?v=1'></script><script src='/admin-core.js?v=1'></script><script src='/admin-api.js?v=1'></script><script src='/admin-question-form.js?v=1'></script><script src='/admin-subject-panel.js?v=1'></script><script src='/admin-import-panel.js?v=1'></script><script src='/admin-shell.js?v=1'></script></head><body class=admin-builtin><div class=app>")
           .append("<h1><i class='fas fa-book'></i> 内置题库 · 编辑器</h1>")
           .append("<div class=subhead id=subhead>正在读取内置题库...</div>")
           .append("<div id=pageWarn class=warn style='display:none'></div>");
         if (message != null && !message.isEmpty()) sb.append("<div class=msg>").append(message).append("</div>");
-        sb.append("<div class=toolbar><div class=btn-group>")
-          .append("<button class=primary onclick='openQuestion()'><i class='fas fa-plus-circle'></i> 新增题目</button>")
-          .append("<button id=delSel disabled onclick='deleteSelected()'><i class='fas fa-trash-alt'></i> 删除选中</button>")
-          .append("<button onclick='openSubjects()'><i class='fas fa-tags'></i> 学科管理</button>")
-          .append("<button onclick='pickJson()'><i class='fas fa-file-import'></i> 导入 JSON</button>")
-          .append("<button onclick='exportJson()'><i class='fas fa-file-export'></i> 导出 JSON</button>")
-          .append("<button disabled title='内置题库暂不支持 Excel/在线掌握度'><i class='fas fa-file-excel'></i> Excel</button>")
-          .append("<button disabled title='内置题库暂不支持 Excel/在线掌握度'><i class='fas fa-chart-simple'></i> 在线掌握度</button>")
-          .append("<button onclick='restoreBackup()'><i class='fas fa-clock-rotate-left'></i> 恢复备份</button>")
-          .append("<button class=danger onclick='resetBank()'><i class='fas fa-rotate-left'></i> 恢复默认</button>")
-          .append("<button onclick=\"location='/dashboard'\"><i class='fas fa-arrow-left'></i> 返回 Web 管理</button>")
+        sb.append("<div class=toolbar><div class=btn-group id=adminToolbar></div>")
           .append("</div><div style='display:flex;gap:14px;align-items:center;flex-wrap:wrap'>")
           .append("<div class=filters>")
           .append("<select id=filterSubject><option value=''>全部学科</option></select>")
@@ -48,7 +38,7 @@ final class BuiltinAdminPage {
           .append("<div class=footer><span class=muted>内置题库暂不支持 Excel / 在线掌握度</span></div></div>")
           
           
-          .append("<div class=toast id=toast></div>").append("<script>const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
+          .append("<div class=toast id=toast></div>").append("<script>AdminShell.mountToolbar('builtin');const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
           .append("const TYPE_LABEL={choice:'选择题',bool:'判断题'};let filters={subject:'',grade:'',type:'',unit:'',knowledge:'',dup:''};let selected=new Set();")
           .append("function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]))}")
           .append("function selectable(q){const subs=(STATIC.subjects||{})[q.grade]||[];const eds=(STATIC.editions||{})[q.grade+'|'+q.subject]||[];return subs.includes(q.subject)&&eds.some(e=>q.edition&&q.edition.startsWith(e))}")
