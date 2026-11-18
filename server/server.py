@@ -477,15 +477,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   <div class="toolbar">
     <div class="btn-group" id="adminToolbar"></div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-      <div class="filters">
-        <select id="filterSubject"><option value="">全部学科</option></select>
-        <select id="filterGrade"><option value="">全部年级</option></select>
-        <select id="filterType"><option value="">全部题型</option></select>
-        <select id="filterUnit"><option value="">全部单元</option></select>
-        <select id="filterKnowledge"><option value="">全部知识点</option></select>
-        <select id="filterDup"><option value="">全部（含重复）</option><option value="dup">仅疑似重复</option><option value="nodup">仅非重复</option></select>
-        <button id="clearFiltersBtn" title="清空筛选"><i class="fas fa-filter-circle-xmark"></i></button>
-      </div>
+      <div class="filters" id="adminFilters"></div>
       <div class="search-box">
         <i class="fas fa-search"></i>
         <input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案...">
@@ -528,6 +520,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 ADMIN_HTML_PART2 = r"""<script>
 (function(){
   AdminShell.mountToolbar('online');
+  AdminShell.mountFilters();
   let data = {meta:{}, subjects:[], questions:[]};
   let filtered = [];
   let selected = new Set();

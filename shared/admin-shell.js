@@ -33,11 +33,28 @@
     '<button onclick="location.href=\'/dashboard\'"><i class="fas fa-arrow-left"></i> 返回 Web 管理</button>'
   ].join('');
 
+
+
+  var filtersHtml = [
+    '<select id="filterSubject"><option value="">全部学科</option></select>',
+    '<select id="filterGrade"><option value="">全部年级</option></select>',
+    '<select id="filterType"><option value="">全部题型</option><option value="choice">选择题</option><option value="bool">判断题</option></select>',
+    '<select id="filterUnit"><option value="">全部单元</option></select>',
+    '<select id="filterKnowledge"><option value="">全部知识点</option></select>',
+    '<select id="filterDup"><option value="">全部（含重复）</option><option value="dup">仅疑似重复</option><option value="nodup">仅非重复</option></select>',
+    '<button id="clearFiltersBtn" title="清空筛选"><i class="fas fa-filter-circle-xmark"></i></button>'
+  ].join('');
+
+  function mountFilters() {
+    var box = document.getElementById('adminFilters');
+    if (box) box.innerHTML = filtersHtml;
+  }
+
   function mountToolbar(mode) {
     var box = document.getElementById('adminToolbar');
     if (!box) return;
     box.innerHTML = mode === 'builtin' ? builtin : online;
   }
 
-  global.AdminShell = { mountToolbar: mountToolbar };
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters };
 })(window);
