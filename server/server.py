@@ -29,6 +29,10 @@ ADMIN_CORE = os.path.join(DIR, "admin-core.js")
 if not os.path.exists(ADMIN_CORE):
     ADMIN_CORE = os.path.join(DIR, "..", "shared", "admin-core.js")
 ADMIN_CORE = os.path.abspath(ADMIN_CORE)
+ADMIN_API = os.path.join(DIR, "admin-api.js")
+if not os.path.exists(ADMIN_API):
+    ADMIN_API = os.path.join(DIR, "..", "shared", "admin-api.js")
+ADMIN_API = os.path.abspath(ADMIN_API)
 
 BANK_LOCK = threading.Lock()
 
@@ -443,6 +447,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <link rel="stylesheet" href="/admin.css?v=1">
 <script src="/admin-common.js?v=1"></script>
 <script src="/admin-core.js?v=1"></script>
+<script src="/admin-api.js?v=1"></script>
 </head>
 <body class="admin-online">
 <div class="app">
@@ -775,12 +780,7 @@ ADMIN_HTML_PART2 = r"""<script>
   async function persist(){
     setStatus('saving','保存中...');
     try{
-      const r = await fetch('/api/save', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify(data)
-      });
-      const j = await r.json().catch(()=>({}));
-      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
+      await AdminApi.online.saveBank(data);
       setStatus('saved','已保存到 questions.json');
       return true;
     }catch(e){
@@ -1054,8 +1054,8 @@ ADMIN_HTML_PART2 = r"""<script>
     if(ok){ rebuildFilterOptions(); render(); toast(AdminCommon.deletedBatch(n)); }
   }
 
-  function exportExcel(){ window.location.href = '/api/export.xlsx'; toast('正在生成 Excel 下载...'); }
-  function exportJson(){ window.location.href = '/api/export.json'; toast('正在生成 JSON 下载...'); }
+  function exportExcel(){ window.location.href = AdminApi.online.exportUrl('excel'); toast('正在生成 Excel 下载...'); }
+  function exportJson(){ window.location.href = AdminApi.online.exportUrl('json'); toast('正在生成 JSON 下载...'); }
 
   function toggleImportMenu(show){
     if(show === undefined) importMenu.classList.toggle('show');
@@ -1114,17 +1114,7 @@ ADMIN_HTML_PART2 = r"""<script>
 
     setStatus('saving','导入中...');
     try{
-      const buf = await file.arrayBuffer();
-      const path = type === 'json'
-        ? ('/api/import.json' + (updateExisting ? '?update=1' : ''))
-        : ('/api/import.xlsx' + (updateExisting ? '?update=1' : ''));
-      const r = await fetch(path, {
-        method:'POST',
-        headers:{'Content-Type':'application/octet-stream'},
-        body: buf
-      });
-      const j = await r.json().catch(()=>({}));
-      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
+      const j = await AdminApi.online.importFile(file, type, updateExisting);
       await load(true);
       let parts = [`新增 ${j.added} 道`];
       if(updateExisting) parts.push(`更新 ${j.updated} 道`);
@@ -1301,9 +1291,7 @@ ADMIN_HTML_PART2 = r"""<script>
       const payload = editingSubjectOldName
         ? {action:'update', old_name: editingSubjectOldName, subject: {name, prefix}}
         : {action:'add', subject: {name, prefix}};
-      const r = await fetch('/api/subjects', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
-      const j = await r.json().catch(()=>({}));
-      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
+      await AdminApi.online.saveSubject(payload);
       await load(true);
       subjectEditModal.classList.remove('active');
       renderSubjects();
@@ -1321,9 +1309,7 @@ ADMIN_HTML_PART2 = r"""<script>
     if(cnt > 0){ toast(AdminCommon.subjectInUse(name, cnt), true); return; }
     try{
       setStatus('saving','删除中...');
-      const r = await fetch('/api/subjects', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'delete', name})});
-      const j = await r.json().catch(()=>({}));
-      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
+      await AdminApi.online.deleteSubject(name);
       await load(true);
       renderSubjects();
       toast('学科已删除');
@@ -1335,9 +1321,7 @@ ADMIN_HTML_PART2 = r"""<script>
 
   async function load(silent){
     try{
-      const r = await fetch('/api/questions', {cache:'no-store'});
-      const j = await r.json();
-      if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
+      const j = await AdminApi.online.load();
       data = j.data;
       if(!data.meta) data.meta = {};
       if(!Array.isArray(data.subjects)) data.subjects = [];
@@ -1478,6 +1462,13 @@ class H(BaseHTTPRequestHandler):
                     js = f.read()
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "读取 admin-core.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-api.js":
+            try:
+                with open(ADMIN_API, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-api.js 失败: " + str(e)})
             return self._send_binary(200, js, "application/javascript; charset=utf-8")
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
