@@ -556,19 +556,11 @@ ADMIN_HTML_PART2 = r"""<script>
   const tableBox = $('tableBox'), statsText = $('statsText'), subhead = $('subhead');
   const searchInput = $('searchInput'), addBtn = $('addBtn'), delSelBtn = $('delSelBtn');
   const saveStatus = $('saveStatus'), toastEl = $('toast');
-  const modal = $('modal'), modalTitle = $('modalTitle'), form = $('form');
-  const optList = $('optList');
-  const importModal = $('importModal');
-  const importModalTitle = $('importModalTitle');
   const masteryModal = $('masteryModal');
   const masteryBody = $('masteryBody');
   const masteryPath = $('masteryPath');
   const masteryBtn = $('masteryBtn');
   const subjectsBtn = $('subjectsBtn');
-  const subjectsModal = $('subjectsModal');
-  const subjList = $('subjList');
-  const subjectEditModal = $('subjectEditModal');
-  const subjectForm = $('subjectForm');
   const filterSubject = $('filterSubject');
   const filterGrade = $('filterGrade');
   const filterType = $('filterType');
@@ -577,8 +569,6 @@ ADMIN_HTML_PART2 = r"""<script>
   const filterDup = $('filterDup');
   const clearFiltersBtn = $('clearFiltersBtn');
   const importMenu = $('importMenu');
-  const fileInput = $('fileInput');
-  const jsonFileInput = $('jsonFileInput');
   const TYPE_LABEL = {choice: '选择题', bool: '判断题'};
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
@@ -754,162 +744,13 @@ ADMIN_HTML_PART2 = r"""<script>
     delSelBtn.innerHTML = `<i class="fas fa-trash-alt"></i> 删除选中${selected.size ? ' ('+selected.size+')' : ''}`;
   }
 
-  function addOptRow(v=''){
-    const r = document.createElement('div');
-    r.className = 'opt-row';
-    r.innerHTML = `<input type="text" value="${escAttr(v)}" placeholder="选项内容">
-      <button type="button" class="icon-btn danger" title="移除"><i class="fas fa-times"></i></button>`;
-    r.querySelector('button').addEventListener('click',()=>r.remove());
-    optList.appendChild(r);
-  }
-  function getOpts(){
+    function getOpts(){
     return Array.from(optList.querySelectorAll('input')).map(i=>i.value.trim()).filter(Boolean);
   }
 
-  function updateBoolHighlight(){
-    const v = $('fAnswer').value.trim();
-    const t = $('boolTrue'), f = $('boolFalse');
-    if(t) t.classList.toggle('selected-true', v === '正确');
-    if(f) f.classList.toggle('selected-false', v === '错误');
-  }
-  function setBoolAnswer(v){
-    $('fAnswer').value = v;
-    updateBoolHighlight();
-    checkAnswerValidity();
-  }
-  function applyTypeUI(){
-    const isBool = $('fType').value === 'bool';
-    $('optionsBlock').style.display = isBool ? 'none' : '';
-    $('boolHintBlock').style.display = isBool ? '' : 'none';
-    $('answerBlock').style.display = isBool ? 'none' : '';
-    $('answerHint').textContent = isBool ? '（只能填「正确」或「错误」）' : '（必须是选项之一）';
-    if(isBool){
-      optList.innerHTML = '';
-      const a = $('fAnswer').value.trim();
-      if(a !== '正确' && a !== '错误') $('fAnswer').value = '';
-    }
-    updateBoolHighlight();
-    checkAnswerValidity();
-  }
-
-  function checkAnswerValidity(){
-    const type = $('fType').value;
-    const ans = $('fAnswer').value.trim();
-    const input = $('fAnswer');
-    let bad = false;
-    if(!ans){ bad = false; }
-    else if(type === 'bool'){ bad = (ans !== '正确' && ans !== '错误'); }
-    else { const opts = getOpts(); bad = opts.length > 0 && !opts.includes(ans); }
-    input.classList.toggle('bad-input', bad);
-  }
-
-  function resetForm(){
-    $('fId').value='';
-    const firstSubj = (data.subjects && data.subjects[0]) ? data.subjects[0].name : '数学';
-    $('fSubject').value = firstSubj;
-    $('fGrade').value=5;
-    $('fEdition').value=''; $('fUnit').value=''; $('fKnowledge').value='';
-    $('fType').value='choice'; $('fDifficulty').value=1;
-    $('fStem').value=''; $('fAnswer').value=''; $('fExplanation').value='';
-    optList.innerHTML=''; addOptRow(''); addOptRow('');
-    idManuallyEdited = false;
-    applyTypeUI();
-  }
-  function openAdd(){
-    editingId = null;
-    modalTitle.innerHTML = '<i class="fas fa-plus-circle"></i> 新增题目';
-    rebuildSubjectSelect(); resetForm();
-    $('fId').value = '';
-    $('idHint').innerHTML = '<span class="auto">自动生成</span>，或手动填写';
-    modal.classList.add('active'); $('fStem').focus();
-  }
-  function openEdit(id){
-    const q = data.questions.find(x=>x.id===id);
-    if(!q) return;
-    editingId = id; idManuallyEdited = true;
-    rebuildSubjectSelect();
-    modalTitle.innerHTML = '<i class="fas fa-edit"></i> 编辑题目';
-    $('fId').value=q.id;
-    if(!subjectByName(q.subject)){
-      const opt = document.createElement('option');
-      opt.value = q.subject; opt.textContent = q.subject + '（未在学科表）';
-      $('fSubject').appendChild(opt);
-    }
-    $('fSubject').value=q.subject||'数学';
-    $('fGrade').value=q.grade||5; $('fEdition').value=q.edition||'';
-    $('fUnit').value=q.unit||''; $('fKnowledge').value=q.knowledge||'';
-    $('fType').value=q.type||'choice'; $('fDifficulty').value=q.difficulty||1;
-    $('fStem').value=q.stem||''; $('fAnswer').value=q.answer||'';
-    $('fExplanation').value=q.explanation||'';
-    $('idHint').innerHTML = '正在编辑已有题目，修改不可与其他ID重复';
-    optList.innerHTML='';
-    const os = q.options||[];
-    if(os.length===0){ addOptRow(''); addOptRow(''); } else os.forEach(o=>addOptRow(o));
-    modal.classList.add('active'); applyTypeUI();
-  }
-  function closeModal(){ modal.classList.remove('active'); editingId=null; }
-
-  async function onSubmit(e){
-    e.preventDefault();
-    if(!$('fSubject').value){ toast(AdminCommon.text.subjectRequired, true); $('fSubject').focus(); return; }
-    let id = $('fId').value.trim();
-    if(editingId && !id){ toast(AdminCommon.text.idEmpty, true); $('fId').focus(); return; }
-    if(!id) id = genAutoId($('fSubject').value, Number($('fGrade').value)||0);
-    if(!AdminCommon.isValidId(id)){ toast(AdminCommon.text.idInvalid, true); $('fId').focus(); return; }
-    if(!editingId && data.questions.some(q=>q.id===id)){ toast(AdminCommon.text.idExists, true); return; }
-    if(editingId && editingId!==id && data.questions.some(q=>q.id===id)){ toast(AdminCommon.text.idConflict, true); return; }
-
-    const type = $('fType').value;
-    const answer = $('fAnswer').value.trim();
-    let options;
-    if(type === 'bool'){
-      options = ['正确', '错误'];
-      if(answer !== '正确' && answer !== '错误'){
-        toast('判断题答案只能是「正确」或「错误」', true);
-        $('fAnswer').focus(); checkAnswerValidity(); return;
-      }
-    } else {
-      options = getOpts();
-      if(options.length < AdminCommon.rules.minChoiceOptions){ toast(AdminCommon.text.choiceOptionsMin, true); return; }
-      if(!answer){ toast(AdminCommon.text.answerRequired, true); $('fAnswer').focus(); return; }
-      if(!options.includes(answer)){
-        toast(AdminCommon.text.answerMustOption + '：' + options.join(' / '), true);
-        $('fAnswer').focus(); checkAnswerValidity(); return;
-      }
-    }
-
-    const obj = {
-      id, subject: $('fSubject').value, grade: Number($('fGrade').value)||0,
-      edition: $('fEdition').value.trim(), unit: $('fUnit').value.trim(),
-      knowledge: $('fKnowledge').value.trim(), type,
-      difficulty: Number($('fDifficulty').value)||1,
-      stem: $('fStem').value.trim(), options, answer,
-      explanation: $('fExplanation').value.trim()
-    };
-
-    const newKey = saveDupKey(obj);
-    let dupId = null;
-    for(const q of data.questions){
-      if(editingId && q.id === editingId) continue;
-      if(saveDupKey(q) === newKey){ dupId = q.id; break; }
-    }
-    if(dupId){
-      toast('题目内容与已有题目 ' + dupId + ' 重复（学科/题目/选项相同）', true);
-      return;
-    }
-
-    if(editingId){
-      const i = data.questions.findIndex(q=>q.id===editingId);
-      if(i>=0) data.questions[i] = obj;
-      if(editingId !== id) selected.delete(editingId);
-    } else {
-      data.questions.push(obj);
-    }
-    const wasEdit = !!editingId;
-    const ok = await persist();
-    if(ok){ closeModal(); rebuildFilterOptions(); render(); toast(wasEdit?'已更新题目':'已新增题目'); }
-  }
-
+      
+  
+        
   async function delOne(id){
     if(!confirm(AdminCommon.confirmDeleteOne(id))) return;
     data.questions = data.questions.filter(q=>q.id!==id); selected.delete(id);
@@ -953,51 +794,7 @@ ADMIN_HTML_PART2 = r"""<script>
     jsonFileInput.value = ''; jsonFileInput.click();
   });
 
-  function onXlsxPicked(e){
-    const f = e.target.files[0]; fileInput.value = '';
-    if(!f) return;
-    if(!/\.xlsx$/i.test(f.name)){ toast('请选择 .xlsx 文件', true); return; }
-    pendingImportFile = f;
-    importModalTitle.innerHTML = '<i class="fas fa-file-excel" style="color:#1d6f9c"></i> 导入 Excel';
-    $('importFileName').textContent = '已选择：' + f.name + '（' + (f.size/1024).toFixed(1) + ' KB）';
-    document.querySelector('input[name="importMode"][value="new"]').checked = true;
-    importModal.classList.add('active');
-  }
-  function onJsonPicked(e){
-    const f = e.target.files[0]; jsonFileInput.value = '';
-    if(!f) return;
-    if(!/\.json$/i.test(f.name)){ toast('请选择 .json 文件', true); return; }
-    pendingImportFile = f;
-    importModalTitle.innerHTML = '<i class="fas fa-file-code" style="color:#1d6f9c"></i> 导入 JSON';
-    $('importFileName').textContent = '已选择：' + f.name + '（' + (f.size/1024).toFixed(1) + ' KB）';
-    document.querySelector('input[name="importMode"][value="new"]').checked = true;
-    importModal.classList.add('active');
-  }
-
-  async function doImport(){
-    if(!pendingImportFile){ toast('请选择 ' + (pendingImportType === 'json' ? 'JSON' : 'Excel') + ' 文件', true); return; }
-    const mode = document.querySelector('input[name="importMode"]:checked').value;
-    const updateExisting = mode === 'update';
-    const file = pendingImportFile;
-    const type = pendingImportType || 'xlsx';
-    importModal.classList.remove('active');
-    pendingImportFile = null;
-
-    setStatus('saving','导入中...');
-    try{
-      const j = await AdminApi.online.importFile(file, type, updateExisting);
-      await load(true);
-      let parts = [`新增 ${j.added} 道`];
-      if(updateExisting) parts.push(`更新 ${j.updated} 道`);
-      if(j.skipped) parts.push(`跳过已存在 ${j.skipped} 道`);
-      if(j.skipped_dup) parts.push(`跳过重复 ${j.skipped_dup} 道`);
-      toast('导入完成：' + parts.join('，'));
-    }catch(err){
-      setStatus('error','导入失败');
-      toast('导入失败: '+err.message, true);
-    }
-  }
-
+    
   function masteryColor(v){ if(v>=0.8) return '#4caf7d'; if(v>=0.6) return '#8fbe4a'; if(v>=0.4) return '#e6b23c'; return '#e07a5f'; }
   async function openMastery(){ masteryModal.classList.add('active'); await loadMastery(); }
   async function loadMastery(){
@@ -1095,101 +892,8 @@ ADMIN_HTML_PART2 = r"""<script>
     }catch(e){ toast('操作失败: '+e.message, true); }
   }
 
-  function openSubjects(){ subjectsModal.classList.add('active'); renderSubjects(); }
-  function renderSubjects(){
-    const list = data.subjects || [];
-    if(list.length === 0){
-      subjList.innerHTML = '<div class="m-empty"><i class="fas fa-tags"></i> 暂无学科，点击「新增学科」添加</div>';
-      return;
-    }
-    let h = '';
-    list.forEach(s=>{
-      const cnt = subjectCount(s.name);
-      h += `<div class="subj-row" data-name="${escAttr(s.name)}">
-        <div class="subj-row-main">
-          <div class="subj-name">${esc(s.name)}</div>
-          <div class="subj-meta">缩写词：<span class="subj-prefix">${esc(s.prefix)}</span></div>
-        </div>
-        <div class="subj-count">${cnt} 题</div>
-        <div class="subj-actions">
-          <button class="icon-btn subjEditBtn" data-name="${escAttr(s.name)}" title="编辑"><i class="fas fa-pen"></i></button>
-          <button class="icon-btn danger subjDelBtn" data-name="${escAttr(s.name)}" title="${cnt>0?'有题目，不可删除':'删除'}"><i class="fas fa-trash"></i></button>
-        </div>
-      </div>`;
-    });
-    subjList.innerHTML = h;
-    document.querySelectorAll('.subjEditBtn').forEach(btn=>{
-      btn.addEventListener('click', ()=>openSubjectEdit(btn.dataset.name));
-    });
-    document.querySelectorAll('.subjDelBtn').forEach(btn=>{
-      btn.addEventListener('click', ()=>deleteSubject(btn.dataset.name));
-    });
-  }
-
-  function openSubjectEdit(name){
-    editingSubjectOldName = name || null;
-    $('subjectEditWarn').style.display = 'none'; $('subjectEditWarn').textContent = '';
-    if(name){
-      const s = subjectByName(name);
-      $('subjectEditTitle').innerHTML = '<i class="fas fa-pen"></i> 编辑学科';
-      $('sfName').value = s ? s.name : name;
-      $('sfPrefix').value = s ? s.prefix : '';
-    } else {
-      $('subjectEditTitle').innerHTML = '<i class="fas fa-plus"></i> 新增学科';
-      $('sfName').value = ''; $('sfPrefix').value = '';
-    }
-    subjectEditModal.classList.add('active'); $('sfName').focus();
-  }
-
-  async function submitSubjectForm(e){
-    e.preventDefault();
-    const name = $('sfName').value.trim();
-    const prefix = $('sfPrefix').value.trim().toLowerCase();
-    if(!name){ toast(AdminCommon.text.subjectNameEmpty, true); $('sfName').focus(); return; }
-    if(!AdminCommon.isValidSubjectPrefix(prefix)){ toast(AdminCommon.text.subjectPrefixInvalid, true); $('sfPrefix').focus(); return; }
-    const warn = $('subjectEditWarn'); warn.style.display = 'none';
-    if(editingSubjectOldName){
-      const s = subjectByName(editingSubjectOldName);
-      const oldPrefix = s ? s.prefix : '';
-      const cnt = subjectCount(editingSubjectOldName);
-      const msgs = [];
-      if(name !== editingSubjectOldName && cnt > 0) msgs.push(`${cnt} 道题目的「学科」将改为「${name}」`);
-      if(prefix !== oldPrefix && cnt > 0) msgs.push(`${cnt} 道题目的 ID 前缀将从「${oldPrefix}」改为「${prefix}」`);
-      if(msgs.length && !confirm('此操作将同步修改已有题目：\n' + msgs.join('\n') + '\n\n继续？')) return;
-    }
-    try{
-      setStatus('saving','提交中...');
-      const payload = editingSubjectOldName
-        ? {action:'update', old_name: editingSubjectOldName, subject: {name, prefix}}
-        : {action:'add', subject: {name, prefix}};
-      await AdminApi.online.saveSubject(payload);
-      await load(true);
-      subjectEditModal.classList.remove('active');
-      renderSubjects();
-      toast(editingSubjectOldName ? AdminCommon.text.subjectUpdated : AdminCommon.text.subjectAdded);
-    }catch(err){
-      setStatus('error','提交失败');
-      warn.style.display = 'block'; warn.textContent = err.message;
-      toast(err.message, true);
-    }
-  }
-
-  async function deleteSubject(name){
-    if(!confirm(AdminCommon.subjectDeleteConfirm(name))) return;
-    const cnt = subjectCount(name);
-    if(cnt > 0){ toast(AdminCommon.subjectInUse(name, cnt), true); return; }
-    try{
-      setStatus('saving','删除中...');
-      await AdminApi.online.deleteSubject(name);
-      await load(true);
-      renderSubjects();
-      toast('学科已删除');
-    }catch(err){
-      setStatus('error','删除失败');
-      toast('删除失败: '+err.message, true);
-    }
-  }
-
+    
+  
   async function load(silent){
     try{
       const j = await AdminApi.online.load();
