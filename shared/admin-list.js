@@ -67,6 +67,7 @@
     } catch (e) {
       var msg = e && e.message ? e.message : '加载失败';
       if (global.AdminShell) {
+        global.AdminShell.setStatus('error', '加载失败');
         global.AdminShell.showPageWarn('加载失败：' + msg);
         global.AdminShell.toast('加载失败：' + msg, true);
       }
@@ -85,6 +86,7 @@
     } catch (e) {
       var msg = e && e.message ? e.message : '删除失败';
       if (global.AdminShell) {
+        global.AdminShell.setStatus('error', msg);
         global.AdminShell.showPageWarn(msg);
         global.AdminShell.toast(msg, true);
       }
@@ -95,10 +97,16 @@
 
 
   async function saveQuestion(opts) {
-    await opts.adapter.saveQuestion(opts.question, opts.bank);
-    if (opts.reload) await opts.reload();
-    if (opts.success) opts.success();
-    return true;
+    try {
+      await opts.adapter.saveQuestion(opts.question, opts.bank);
+      if (opts.reload) await opts.reload();
+      if (global.AdminShell) global.AdminShell.setStatus('saved', '已保存');
+      if (opts.success) opts.success();
+      return true;
+    } catch (e) {
+      if (global.AdminShell) global.AdminShell.setStatus('error', e && e.message ? e.message : '保存失败');
+      throw e;
+    }
   }
 
   function render(opts) {

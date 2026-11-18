@@ -568,12 +568,7 @@ ADMIN_HTML_PART2 = r"""<script>
   function escAttr(s){return String(s==null?'':s).replace(/"/g,'&quot;');}
   function toast(msg, isErr){ AdminShell.toast(msg, !!isErr); }
 
-  function setStatus(state, text){
-    const c = {saving:'#e6a23c', saved:'#67c23a', error:'#f56c6c', idle:'#7f9eb3'}[state] || '#7f9eb3';
-    const ico = {saving:'fa-spinner fa-spin', saved:'fa-check-circle', error:'fa-exclamation-circle', idle:'fa-circle'}[state] || 'fa-circle';
-    const sz = state === 'idle' ? '8px' : '14px';
-    saveStatus.innerHTML = `<i class="fas ${ico}" style="color:${c};font-size:${sz}"></i> ${esc(text)}`;
-  }
+  function setStatus(state, text){ AdminShell.setStatus(state, text); }
 
   function subjectByName(name){ return (data.subjects || []).find(s=>s.name===name); }
   function subjectPrefix(name){
