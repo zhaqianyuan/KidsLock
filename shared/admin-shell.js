@@ -62,11 +62,33 @@
     if (box) box.innerHTML = searchStatsHtml;
   }
 
+
+
+  var headers = {
+    online: '<h1><i class="fas fa-pen-to-square" style="color:#1d6f9c"></i> 题库后台 · 编辑器</h1><div class="subhead" id="subhead"><i class="fas fa-database"></i> 正在读取题库文件...</div>',
+    builtin: '<h1><i class="fas fa-book"></i> 内置题库 · 编辑器</h1><div class="subhead" id="subhead">正在读取内置题库...</div>'
+  };
+
+  var footers = {
+    online: '<div class="footer"><div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div></div>',
+    builtin: '<div class="footer"><span class="muted">内置题库暂不支持 Excel / 在线掌握度</span></div>'
+  };
+
+  function mountHeader(mode) {
+    var box = document.getElementById('adminHeader');
+    if (box) box.innerHTML = headers[mode] || headers.online;
+  }
+
+  function mountFooter(mode) {
+    var box = document.getElementById('adminFooter');
+    if (box) box.innerHTML = footers[mode] || footers.online;
+  }
+
   function mountToolbar(mode) {
     var box = document.getElementById('adminToolbar');
     if (!box) return;
     box.innerHTML = mode === 'builtin' ? builtin : online;
   }
 
-  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats };
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter };
 })(window);

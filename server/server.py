@@ -471,8 +471,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 </head>
 <body class="admin-online">
 <div class="app">
-  <h1><i class="fas fa-pen-to-square" style="color:#1d6f9c"></i> 题库后台 · 编辑器</h1>
-  <div class="subhead" id="subhead"><i class="fas fa-database"></i> 正在读取题库文件...</div>
+  <div id="adminHeader"></div>
 
   <div class="toolbar">
     <div class="btn-group" id="adminToolbar"></div>
@@ -486,9 +485,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
     <div class="loading"><i class="fas fa-spinner fa-spin"></i> 正在加载题库...</div>
   </div>
 
-  <div class="footer">
-    <div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div>
-  </div>
+  <div id="adminFooter"></div>
 </div>
 
 <!-- 编辑题目弹窗 -->
@@ -518,6 +515,8 @@ ADMIN_HTML_PART2 = r"""<script>
   AdminShell.mountToolbar('online');
   AdminShell.mountFilters();
   AdminShell.mountSearchStats();
+  AdminShell.mountHeader('online');
+  AdminShell.mountFooter('online');
   let data = {meta:{}, subjects:[], questions:[]};
   let filtered = [];
   let selected = new Set();

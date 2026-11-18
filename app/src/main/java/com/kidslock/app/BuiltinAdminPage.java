@@ -18,8 +18,8 @@ final class BuiltinAdminPage {
           .append("<link rel=stylesheet href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css'>")
           .append("<link rel=stylesheet href='/admin.css?v=1'>")
           .append("<script src='/admin-common.js?v=1'></script><script src='/admin-core.js?v=1'></script><script src='/admin-api.js?v=1'></script><script src='/admin-question-form.js?v=1'></script><script src='/admin-subject-panel.js?v=1'></script><script src='/admin-import-panel.js?v=1'></script><script src='/admin-shell.js?v=1'></script></head><body class=admin-builtin><div class=app>")
-          .append("<h1><i class='fas fa-book'></i> 内置题库 · 编辑器</h1>")
-          .append("<div class=subhead id=subhead>正在读取内置题库...</div>")
+          .append("<div id=adminHeader></div>")
+          
           .append("<div id=pageWarn class=warn style='display:none'></div>");
         if (message != null && !message.isEmpty()) sb.append("<div class=msg>").append(message).append("</div>");
         sb.append("<div class=toolbar><div class=btn-group id=adminToolbar></div>")
@@ -27,10 +27,10 @@ final class BuiltinAdminPage {
           .append("<div class=filters id=adminFilters></div>")
           .append("<div id=adminSearchStats style='display:flex;gap:14px;align-items:center;flex-wrap:wrap'></div></div></div>")
           .append("<div class=table-container id=tableBox><div class=loading><i class='fas fa-spinner fa-spin'></i> 正在加载题库...</div></div>")
-          .append("<div class=footer><span class=muted>内置题库暂不支持 Excel / 在线掌握度</span></div></div>")
+          .append("<div id=adminFooter></div></div>")
           
           
-          .append("<div class=toast id=toast></div>").append("<script>AdminShell.mountToolbar('builtin');AdminShell.mountFilters();AdminShell.mountSearchStats();const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
+          .append("<div class=toast id=toast></div>").append("<script>AdminShell.mountToolbar('builtin');AdminShell.mountFilters();AdminShell.mountSearchStats();AdminShell.mountHeader('builtin');AdminShell.mountFooter('builtin');const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
           .append("const TYPE_LABEL={choice:'选择题',bool:'判断题'};let filters={subject:'',grade:'',type:'',unit:'',knowledge:'',dup:''};let selected=new Set();")
           .append("function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]))}")
           .append("function selectable(q){const subs=(STATIC.subjects||{})[q.grade]||[];const eds=(STATIC.editions||{})[q.grade+'|'+q.subject]||[];return subs.includes(q.subject)&&eds.some(e=>q.edition&&q.edition.startsWith(e))}")
