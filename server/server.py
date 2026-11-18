@@ -29,6 +29,10 @@ ADMIN_CORE = os.path.join(DIR, "admin-core.js")
 if not os.path.exists(ADMIN_CORE):
     ADMIN_CORE = os.path.join(DIR, "..", "shared", "admin-core.js")
 ADMIN_CORE = os.path.abspath(ADMIN_CORE)
+ADMIN_LIST = os.path.join(DIR, "admin-list.js")
+if not os.path.exists(ADMIN_LIST):
+    ADMIN_LIST = os.path.join(DIR, "..", "shared", "admin-list.js")
+ADMIN_LIST = os.path.abspath(ADMIN_LIST)
 ADMIN_API = os.path.join(DIR, "admin-api.js")
 if not os.path.exists(ADMIN_API):
     ADMIN_API = os.path.join(DIR, "..", "shared", "admin-api.js")
@@ -49,6 +53,10 @@ ADMIN_SHELL = os.path.join(DIR, "admin-shell.js")
 if not os.path.exists(ADMIN_SHELL):
     ADMIN_SHELL = os.path.join(DIR, "..", "shared", "admin-shell.js")
 ADMIN_SHELL = os.path.abspath(ADMIN_SHELL)
+ADMIN_REPOSITORY = os.path.join(DIR, "admin-repository.js")
+if not os.path.exists(ADMIN_REPOSITORY):
+    ADMIN_REPOSITORY = os.path.join(DIR, "..", "shared", "admin-repository.js")
+ADMIN_REPOSITORY = os.path.abspath(ADMIN_REPOSITORY)
 
 BANK_LOCK = threading.Lock()
 
@@ -463,7 +471,9 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <link rel="stylesheet" href="/admin.css?v=1">
 <script src="/admin-common.js?v=1"></script>
 <script src="/admin-core.js?v=1"></script>
+<script src="/admin-list.js?v=1"></script>
 <script src="/admin-api.js?v=1"></script>
+<script src="/admin-repository.js?v=1"></script>
 <script src="/admin-question-form.js?v=1"></script>
 <script src="/admin-subject-panel.js?v=1"></script>
 <script src="/admin-import-panel.js?v=1"></script>
@@ -674,50 +684,24 @@ ADMIN_HTML_PART2 = r"""<script>
     let totalDup = 0;
     Object.values(keyCount).forEach(c=>{ if(c>1) totalDup += c; });
 
-    statsText.innerHTML = AdminCore.statsHtml({
+    AdminList.render({
+      tableBox: tableBox,
+      statsText: statsText,
+      list: filtered,
       total: data.questions.length,
-      shown: filtered.length,
       hasFilter: hasFilter,
       totalBad: totalBad,
-      totalDup: totalDup
-    });
-
-    if(filtered.length === 0){
-      tableBox.innerHTML = AdminCore.emptyHtml(hasFilter);
-      return;
-    }
-
-    tableBox.innerHTML = AdminCore.tableHtml(filtered, {
+      totalDup: totalDup,
       selected: selected,
       isDup: isDupQ,
       typeLabel: TYPE_LABEL,
       answerProblem: answerProblem,
       esc: esc,
-      attr: escAttr
+      attr: escAttr,
+      onEdit: openEdit,
+      onDelete: delOne,
+      onSelectionChange: updateDelBtn
     });
-
-    const selAll = $('selAll');
-    const allCk = document.querySelectorAll('.rowCk');
-    if(selAll && allCk.length){
-      selAll.checked = Array.from(allCk).every(c=>c.checked);
-      selAll.addEventListener('change', e=>{
-        allCk.forEach(c=>{
-          c.checked = e.target.checked;
-          const id = c.dataset.id;
-          if(e.target.checked) selected.add(id); else selected.delete(id);
-        });
-        updateDelBtn();
-      });
-    }
-    allCk.forEach(c=>c.addEventListener('change', e=>{
-      const id = e.target.dataset.id;
-      if(e.target.checked) selected.add(id); else selected.delete(id);
-      if(selAll) selAll.checked = Array.from(allCk).every(c=>c.checked);
-      updateDelBtn();
-    }));
-    document.querySelectorAll('.editBtn').forEach(b=>b.addEventListener('click',()=>openEdit(b.dataset.id)));
-    document.querySelectorAll('.delBtn').forEach(b=>b.addEventListener('click',()=>delOne(b.dataset.id)));
-    updateDelBtn();
   }
 
   function updateDelBtn(){
@@ -734,21 +718,25 @@ ADMIN_HTML_PART2 = r"""<script>
         
   async function delOne(id){
     if(!confirm(AdminCommon.confirmDeleteOne(id))) return;
-    data.questions = data.questions.filter(q=>q.id!==id); selected.delete(id);
-    const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast(AdminCommon.text.deletedOne); }
+    try{
+      data = await AdminRepository.online.deleteQuestions([id], data);
+      selected.delete(id);
+      rebuildFilterOptions(); render(); toast(AdminCommon.text.deletedOne);
+    }catch(e){ toast(e.message || '删除失败', true); }
   }
   async function delSelected(){
     if(selected.size===0) return;
     const n = selected.size;
     if(!confirm('确定删除选中的 '+n+' 道题目吗？')) return;
-    data.questions = data.questions.filter(q=>!selected.has(q.id)); selected.clear();
-    const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast(AdminCommon.deletedBatch(n)); }
+    try{
+      data = await AdminRepository.online.deleteQuestions(Array.from(selected), data);
+      selected.clear();
+      rebuildFilterOptions(); render(); toast(AdminCommon.deletedBatch(n));
+    }catch(e){ toast(e.message || '删除失败', true); }
   }
 
-  function exportExcel(){ window.location.href = AdminApi.online.exportUrl('excel'); toast('正在生成 Excel 下载...'); }
-  function exportJson(){ window.location.href = AdminApi.online.exportUrl('json'); toast('正在生成 JSON 下载...'); }
+  function exportExcel(){ window.location.href = AdminRepository.online.exportUrl('excel'); toast('正在生成 Excel 下载...'); }
+  function exportJson(){ window.location.href = AdminRepository.online.exportUrl('json'); toast('正在生成 JSON 下载...'); }
 
   function toggleImportMenu(show){
     if(show === undefined) importMenu.classList.toggle('show');
@@ -877,10 +865,8 @@ ADMIN_HTML_PART2 = r"""<script>
   
   async function load(silent){
     try{
-      const j = await AdminApi.online.load();
-      data = j.data;
-      if(!data.meta) data.meta = {};
-      if(!Array.isArray(data.subjects)) data.subjects = [];
+      const j = await AdminRepository.online.load();
+      data = {meta: j.meta || {}, subjects: j.subjects || [], questions: j.questions || []};
       bankPath = j.path || '';
       subhead.innerHTML = `<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">${esc(bankPath)}</code> · ${data.questions.length} 题 · ${data.subjects.length} 学科 · 修改立即保存 · 已加载题库`;
       selected.clear();
@@ -903,7 +889,7 @@ ADMIN_HTML_PART2 = r"""<script>
   AdminImportPanel.init({
     allowedTypes: ['json', 'xlsx'],
     onImport: async (file, type, update)=>{
-      const j = await AdminApi.online.importFile(file, type, update);
+      const j = await AdminRepository.online.importFile(file, type, update);
       await load(true);
       return j;
     },
@@ -923,8 +909,8 @@ ADMIN_HTML_PART2 = r"""<script>
   AdminSubjectPanel.init({
     getSubjects: ()=>data.subjects || [],
     getQuestions: ()=>data.questions || [],
-    onSave: async (payload)=>{ await AdminApi.online.saveSubject(payload); await load(true); },
-    onDelete: async (name)=>{ await AdminApi.online.deleteSubject(name); await load(true); },
+    onSave: async (payload)=>{ await AdminRepository.online.saveSubject(payload); await load(true); },
+    onDelete: async (name)=>{ await AdminRepository.online.deleteSubject(name); await load(true); },
     onRefresh: async ()=>{ await load(true); },
     notify: (msg, isError)=>{ toast(msg, !!isError); }
   });
@@ -933,12 +919,7 @@ ADMIN_HTML_PART2 = r"""<script>
     getQuestions: ()=>data.questions || [],
     onSave: async (q, isEdit)=>{
       if(!q.id) q.id = genAutoId(q.subject, q.grade);
-      if(isEdit){
-        const i = data.questions.findIndex(x=>x.id===(q._old_id||q.id));
-        if(i>=0) data.questions[i]=q; else data.questions.push(q);
-      } else data.questions.push(q);
-      const ok = await persist();
-      if(!ok) throw new Error('保存失败');
+      data = await AdminRepository.online.saveQuestion(q, data);
       rebuildFilterOptions(); render();
       toast(isEdit ? '题目已更新' : '题目已新增');
     }
@@ -1033,6 +1014,13 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "读取 admin-core.js 失败: " + str(e)})
             return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-list.js":
+            try:
+                with open(ADMIN_LIST, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-list.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
         if p == "/admin-api.js":
             try:
                 with open(ADMIN_API, "rb") as f:
@@ -1067,6 +1055,13 @@ class H(BaseHTTPRequestHandler):
                     js = f.read()
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "读取 admin-shell.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-repository.js":
+            try:
+                with open(ADMIN_REPOSITORY, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-repository.js 失败: " + str(e)})
             return self._send_binary(200, js, "application/javascript; charset=utf-8")
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
