@@ -489,9 +489,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
           <button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>
         </div>
       </div>
-      <input type="file" id="fileInput" accept=".xlsx" class="hidden">
-      <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden">
-    </div>
+        </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <div class="filters">
         <select id="filterSubject"><option value="">全部学科</option></select>
@@ -521,34 +519,6 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 
 <!-- 编辑题目弹窗 -->
 <!-- 导入模式弹窗 -->
-<div class="modal" id="importModal">
-  <div class="modal-box" style="max-width:520px">
-    <h2 id="importModalTitle"><i class="fas fa-file-import"></i> 导入</h2>
-    <div style="font-size:14px;color:#2b5c76;line-height:1.7;margin-bottom:18px">请选择导入方式：</div>
-    <div style="display:flex;flex-direction:column;gap:12px">
-      <label style="display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border:2px solid #cbdae6;border-radius:16px;cursor:pointer;transition:.15s">
-        <input type="radio" name="importMode" value="new" checked style="margin-top:3px">
-        <div>
-          <div style="font-weight:600;color:#1e4a62">仅新增（推荐）</div>
-          <div style="font-size:12.5px;color:#6b8a9e;margin-top:2px">只添加文件中的题目；新增题目会重新编排 ID（不沿用文件 ID）；重复题目自动跳过</div>
-        </div>
-      </label>
-      <label style="display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border:2px solid #cbdae6;border-radius:16px;cursor:pointer;transition:.15s">
-        <input type="radio" name="importMode" value="update" style="margin-top:3px">
-        <div>
-          <div style="font-weight:600;color:#1e4a62">新增 + 更新</div>
-          <div style="font-size:12.5px;color:#6b8a9e;margin-top:2px">按文件 ID 匹配已有题目覆盖；新题重编排 ID；重复题目自动跳过</div>
-        </div>
-      </label>
-    </div>
-    <div id="importFileName" style="font-size:12.5px;color:#54738a;margin-top:14px;background:#f0f7fc;padding:8px 12px;border-radius:10px;word-break:break-all"></div>
-    <div class="modal-acts">
-      <button type="button" id="importCancelBtn">取消</button>
-      <button type="button" class="primary" id="importConfirmBtn"><i class="fas fa-check"></i> 开始导入</button>
-    </div>
-  </div>
-</div>
-
 <!-- 掌握度弹窗 -->
 <div class="modal" id="masteryModal">
   <div class="modal-box" style="max-width:900px">
@@ -1310,11 +1280,6 @@ ADMIN_HTML_PART2 = r"""<script>
 
   exportJsonBtn.addEventListener('click', exportJson);
   exportBtn.addEventListener('click', exportExcel);
-  fileInput.addEventListener('change', onXlsxPicked);
-  jsonFileInput.addEventListener('change', onJsonPicked);
-  $('importCancelBtn').addEventListener('click', ()=>{ importModal.classList.remove('active'); pendingImportFile = null; });
-  $('importConfirmBtn').addEventListener('click', doImport);
-  importModal.addEventListener('click', e=>{ if(e.target===importModal){ importModal.classList.remove('active'); pendingImportFile = null; } });
 
   masteryBtn.addEventListener('click', openMastery);
   $('masteryCloseBtn').addEventListener('click', ()=>masteryModal.classList.remove('active'));
