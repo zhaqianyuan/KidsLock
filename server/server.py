@@ -503,7 +503,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div id="adminToast"></div>
 """
 
 
@@ -516,6 +516,7 @@ ADMIN_HTML_PART2 = r"""<script>
   AdminShell.mountTableFrame();
   AdminShell.mountHeader('online');
   AdminShell.mountFooter('online');
+  AdminShell.mountToast();
   let data = {meta:{}, subjects:[], questions:[]};
   let filtered = [];
   let selected = new Set();

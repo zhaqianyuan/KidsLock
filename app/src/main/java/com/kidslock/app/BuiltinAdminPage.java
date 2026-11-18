@@ -30,7 +30,7 @@ final class BuiltinAdminPage {
           .append("<div id=adminFooter></div></div>")
           
           
-          .append("<div class=toast id=toast></div>").append("<script>AdminShell.mountToolbar('builtin');AdminShell.mountFilters();AdminShell.mountSearchStats();AdminShell.mountHeader('builtin');AdminShell.mountFooter('builtin');AdminShell.mountTableFrame();const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
+          .append("<div id=adminToast></div>").append("<script>AdminShell.mountToolbar('builtin');AdminShell.mountFilters();AdminShell.mountSearchStats();AdminShell.mountHeader('builtin');AdminShell.mountFooter('builtin');AdminShell.mountTableFrame();AdminShell.mountToast();const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
           .append("const TYPE_LABEL={choice:'选择题',bool:'判断题'};let filters={subject:'',grade:'',type:'',unit:'',knowledge:'',dup:''};let selected=new Set();")
           .append("function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]))}")
           .append("function selectable(q){const subs=(STATIC.subjects||{})[q.grade]||[];const eds=(STATIC.editions||{})[q.grade+'|'+q.subject]||[];return subs.includes(q.subject)&&eds.some(e=>q.edition&&q.edition.startsWith(e))}")

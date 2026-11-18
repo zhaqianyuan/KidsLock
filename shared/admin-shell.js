@@ -93,11 +93,18 @@
     if (box) box.innerHTML = tableFrameHtml;
   }
 
+
+
+  function mountToast() {
+    var box = document.getElementById('adminToast');
+    if (box) box.innerHTML = '<div class="toast" id="toast"></div>';
+  }
+
   function mountToolbar(mode) {
     var box = document.getElementById('adminToolbar');
     if (!box) return;
     box.innerHTML = mode === 'builtin' ? builtin : online;
   }
 
-  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame };
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast };
 })(window);
