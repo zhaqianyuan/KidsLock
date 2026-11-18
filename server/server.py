@@ -832,66 +832,25 @@ ADMIN_HTML_PART2 = r"""<script>
     
   
   async function load(silent){
-    try{
-      const j = await AdminRepository.online.load();
-      data = {meta: j.meta || {}, subjects: j.subjects || [], questions: j.questions || []};
-      bankPath = j.path || '';
-      subhead.innerHTML = `<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">${esc(bankPath)}</code> · ${data.questions.length} 题 · ${data.subjects.length} 学科 · 修改立即保存 · 已加载题库`;
-      selected.clear();
-      rebuildSubjectSelect();
-      rebuildFilterOptions();
-      render();
-      addBtn.disabled = false; delSelBtn.disabled = true;
-      masteryBtn.disabled = false; subjectsBtn.disabled = false;
-      if(!silent) setStatus('saved','已加载题库');
-    }catch(e){
-      tableBox.innerHTML = `<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
-      setStatus('error','加载失败');
-      toast('加载失败: '+e.message, true);
-    }
+    const j = await AdminList.load(AdminRepository.online, {
+      onError: (e)=>{
+        tableBox.innerHTML = `<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
+        setStatus('error','加载失败');
+      }
+    });
+    if(!j) return;
+    data = {meta: j.meta || {}, subjects: j.subjects || [], questions: j.questions || []};
+    bankPath = j.path || '';
+    subhead.innerHTML = `<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">${esc(bankPath)}</code> · ${data.questions.length} 题 · ${data.subjects.length} 学科 · 修改立即保存 · 已加载题库`;
+    selected.clear();
+    rebuildSubjectSelect();
+    rebuildFilterOptions();
+    render();
+    addBtn.disabled = false; delSelBtn.disabled = true;
+    masteryBtn.disabled = false; subjectsBtn.disabled = false;
+    if(!silent) setStatus('saved','已加载题库');
   }
 
-  function openAdd(){ AdminQuestionForm.open(null); }
-  function openEdit(id){ const q = data.questions.find(x=>x.id===id); if(q) AdminQuestionForm.open(q); }
-  function openSubjects(){ AdminSubjectPanel.open(); }
-  AdminImportPanel.init({
-    allowedTypes: ['json', 'xlsx'],
-    onImport: async (file, type, update)=>{
-      const j = await AdminRepository.online.importFile(file, type, update);
-      await load(true);
-      return j;
-    },
-    notify: (msg, isError)=>{ toast(msg, !!isError); }
-  });
-  ['importExcelBtn','importJsonBtn'].forEach(id=>{
-    const old = document.getElementById(id);
-    if(!old) return;
-    const clone = old.cloneNode(true);
-    old.parentNode.replaceChild(clone, old);
-    clone.addEventListener('click', e=>{
-      e.stopPropagation();
-      toggleImportMenu(false);
-      AdminImportPanel.open(id === 'importExcelBtn' ? 'xlsx' : 'json');
-    });
-  });
-  AdminSubjectPanel.init({
-    getSubjects: ()=>data.subjects || [],
-    getQuestions: ()=>data.questions || [],
-    onSave: async (payload)=>{ await AdminRepository.online.saveSubject(payload); await load(true); },
-    onDelete: async (name)=>{ await AdminRepository.online.deleteSubject(name); await load(true); },
-    onRefresh: async ()=>{ await load(true); },
-    notify: (msg, isError)=>{ toast(msg, !!isError); }
-  });
-  AdminQuestionForm.init({
-    getSubjects: ()=>data.subjects || [],
-    getQuestions: ()=>data.questions || [],
-    onSave: async (q, isEdit)=>{
-      if(!q.id) q.id = genAutoId(q.subject, q.grade);
-      await AdminRepository.online.saveQuestion(q, data);
-      await load(true);
-      toast(isEdit ? '题目已更新' : '题目已新增');
-    }
-  });
   addBtn.addEventListener('click', openAdd);
   delSelBtn.addEventListener('click', delSelected);
   searchInput.addEventListener('input', render);

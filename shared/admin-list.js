@@ -59,6 +59,22 @@
     }
   }
 
+
+  async function load(adapter, opts) {
+    opts = opts || {};
+    try {
+      return await adapter.load();
+    } catch (e) {
+      var msg = e && e.message ? e.message : '加载失败';
+      if (global.AdminShell) {
+        global.AdminShell.showPageWarn('加载失败：' + msg);
+        global.AdminShell.toast('加载失败：' + msg, true);
+      }
+      if (opts.onError) opts.onError(e);
+      return null;
+    }
+  }
+
   function render(opts) {
     var list = opts.list || [];
     var total = opts.total || 0;
@@ -123,5 +139,5 @@
     if (opts.onSelectionChange) opts.onSelectionChange();
   }
 
-  global.AdminList = { render: render, initFilters: initFilters };
+  global.AdminList = { load: load, render: render, initFilters: initFilters };
 })(window);
