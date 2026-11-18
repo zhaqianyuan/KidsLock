@@ -468,16 +468,16 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>题库后台 · 编辑器</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-<link rel="stylesheet" href="/admin.css?v=1">
-<script src="/admin-common.js?v=1"></script>
-<script src="/admin-core.js?v=1"></script>
-<script src="/admin-list.js?v=1"></script>
-<script src="/admin-api.js?v=1"></script>
-<script src="/admin-repository.js?v=1"></script>
-<script src="/admin-question-form.js?v=1"></script>
-<script src="/admin-subject-panel.js?v=1"></script>
-<script src="/admin-import-panel.js?v=1"></script>
-<script src="/admin-shell.js?v=1"></script>
+<link rel="stylesheet" href="/admin.css?v=2">
+<script src="/admin-common.js?v=2"></script>
+<script src="/admin-core.js?v=2"></script>
+<script src="/admin-list.js?v=2"></script>
+<script src="/admin-api.js?v=2"></script>
+<script src="/admin-repository.js?v=2"></script>
+<script src="/admin-question-form.js?v=2"></script>
+<script src="/admin-subject-panel.js?v=2"></script>
+<script src="/admin-import-panel.js?v=2"></script>
+<script src="/admin-shell.js?v=2"></script>
 </head>
 <body class="admin-online">
 <div class="app">
@@ -832,12 +832,24 @@ ADMIN_HTML_PART2 = r"""<script>
     
   
   async function load(silent){
-    const j = await AdminList.load(AdminRepository.online, {
-      onError: (e)=>{
-        tableBox.innerHTML = `<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
-        setStatus('error','加载失败');
+    let j;
+    try{
+      if(window.AdminList && AdminList.load){
+        j = await AdminList.load(AdminRepository.online, {
+          onError: (e)=>{
+            tableBox.innerHTML = `<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
+            setStatus('error','加载失败');
+          }
+        });
+      }else{
+        j = await AdminRepository.online.load();
       }
-    });
+    }catch(e){
+      tableBox.innerHTML = `<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
+      setStatus('error','加载失败');
+      toast('加载失败: '+e.message, true);
+      return;
+    }
     if(!j) return;
     data = {meta: j.meta || {}, subjects: j.subjects || [], questions: j.questions || []};
     bankPath = j.path || '';
