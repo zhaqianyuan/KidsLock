@@ -526,14 +526,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 # ---------------- HTML（后半：JS） ----------------
 ADMIN_HTML_PART2 = r"""<script>
 (function(){
-  AdminShell.mountToolbar('online');
-  AdminShell.mountFilters();
-  AdminShell.mountSearchStats();
-  AdminShell.mountTableFrame();
-  AdminShell.mountHeader('online');
-  AdminShell.mountPageWarn();
-  AdminShell.mountFooter('online');
-  AdminShell.mountToast();
+  AdminPage.mountShell('online');
   let data = {meta:{}, subjects:[], questions:[]};
   let filtered = [];
   let selected = new Set();

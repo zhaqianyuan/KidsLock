@@ -2,6 +2,18 @@
   'use strict';
 
 
+
+  function mountShell(mode) {
+    global.AdminShell.mountToolbar(mode);
+    global.AdminShell.mountFilters();
+    global.AdminShell.mountSearchStats();
+    global.AdminShell.mountHeader(mode);
+    global.AdminShell.mountPageWarn();
+    global.AdminShell.mountFooter(mode);
+    global.AdminShell.mountTableFrame();
+    global.AdminShell.mountToast();
+  }
+
   function updateSubhead(o) {
     var el = document.getElementById('subhead');
     if (!el) return;
@@ -90,5 +102,5 @@
     });
   }
 
-  global.AdminPage = { initPanels: initPanels, updateSubhead: updateSubhead };
+  global.AdminPage = { mountShell: mountShell, initPanels: initPanels, updateSubhead: updateSubhead };
 })(window);
