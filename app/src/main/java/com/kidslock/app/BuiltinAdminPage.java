@@ -77,8 +77,10 @@ final class BuiltinAdminPage {
           .append("async function deleteSelected(){if(selected.size===0)return;if(!confirm('确定删除选中的 '+selected.size+' 道题目吗？'))return;const ids=Array.from(selected);")
           .append("try{await AdminApi.builtin.deleteQuestions(ids);}catch(e){showWarn('pageWarn',e.message);return;}")
           .append("await reloadData();toastOk(AdminCommon.deletedBatch(ids.length));}")
+          .append("let editingId=null;function openQuestion(){editingId=null;hideWarn('qWarn');clearBad();document.getElementById('qTitle').innerHTML=`<i class='fas fa-plus-circle'></i> 新增题目`;")
           .append("document.getElementById('qForm').reset();document.getElementById('qId').value='';document.getElementById('qIdHint').innerHTML='<span class=auto>自动生成</span>，或手动填写';document.getElementById('qGrade').value=5;document.getElementById('qType').value='choice';document.getElementById('qDifficulty').value=1;const qs=document.getElementById('qSubject');if(qs.options.length)qs.value=qs.options[0].value;")
           .append("setOptions(['','']);updateTypeUi();document.getElementById('qModal').classList.add('active');}")
+          .append("function editQuestion(id){const q=(DATA.questions||[]).find(x=>x.id===id);if(!q)return;editingId=id;hideWarn('qWarn');clearBad();")
           .append("document.getElementById('qTitle').innerHTML=`<i class='fas fa-edit'></i> 编辑题目`;document.getElementById('qIdHint').textContent='正在编辑已有题目，修改不可与其他ID重复';document.getElementById('qId').value=q.id||'';document.getElementById('qGrade').value=q.grade||1;")
           .append("const qsel=document.getElementById('qSubject');if(q.subject&&!Array.from(qsel.options).some(o=>o.value===q.subject)){const o=document.createElement('option');o.value=q.subject;o.textContent=q.subject;qsel.appendChild(o);}qsel.value=q.subject||'';document.getElementById('qEdition').value=q.edition||'';")
           .append("document.getElementById('qUnit').value=q.unit||'';document.getElementById('qKnowledge').value=q.knowledge||'';")
@@ -115,6 +117,7 @@ final class BuiltinAdminPage {
           .append("closeQ();await reloadData();toastOk(wasEdit?'已更新题目':'已新增题目');}")
           .append("async function delQuestion(id){if(!confirm(AdminCommon.confirmDeleteOne(id)))return;try{await AdminApi.builtin.deleteQuestions([id]);}catch(e){showWarn('pageWarn',e.message);return;}")
           .append("await reloadData();toastOk(AdminCommon.text.deletedOne);}")
+          .append("let oldSubject='';function openSubjects(){hideWarn('subjWarn');renderSubjects();document.getElementById('sModal').classList.add('active');}")
           .append("function renderSubjects(){const box=document.getElementById('sList');const list=DATA.subjects||[];")
           .append("if(list.length===0){box.innerHTML='<div class=m-empty><i class=\"fas fa-tags\"></i> 暂无学科，点击「新增学科」添加</div>';return;}")
           .append("box.innerHTML=list.map(s=>{const cnt=subjCount(s.name);return `<div class=subj-row data-name='${esc(s.name)}'>"
