@@ -41,6 +41,10 @@ ADMIN_SUBJECT_PANEL = os.path.join(DIR, "admin-subject-panel.js")
 if not os.path.exists(ADMIN_SUBJECT_PANEL):
     ADMIN_SUBJECT_PANEL = os.path.join(DIR, "..", "shared", "admin-subject-panel.js")
 ADMIN_SUBJECT_PANEL = os.path.abspath(ADMIN_SUBJECT_PANEL)
+ADMIN_IMPORT_PANEL = os.path.join(DIR, "admin-import-panel.js")
+if not os.path.exists(ADMIN_IMPORT_PANEL):
+    ADMIN_IMPORT_PANEL = os.path.join(DIR, "..", "shared", "admin-import-panel.js")
+ADMIN_IMPORT_PANEL = os.path.abspath(ADMIN_IMPORT_PANEL)
 
 BANK_LOCK = threading.Lock()
 
@@ -458,6 +462,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <script src="/admin-api.js?v=1"></script>
 <script src="/admin-question-form.js?v=1"></script>
 <script src="/admin-subject-panel.js?v=1"></script>
+<script src="/admin-import-panel.js?v=1"></script>
 </head>
 <body class="admin-online">
 <div class="app">
@@ -1322,6 +1327,26 @@ ADMIN_HTML_PART2 = r"""<script>
   function openAdd(){ AdminQuestionForm.open(null); }
   function openEdit(id){ const q = data.questions.find(x=>x.id===id); if(q) AdminQuestionForm.open(q); }
   function openSubjects(){ AdminSubjectPanel.open(); }
+  AdminImportPanel.init({
+    allowedTypes: ['json', 'xlsx'],
+    onImport: async (file, type, update)=>{
+      const j = await AdminApi.online.importFile(file, type, update);
+      await load(true);
+      return j;
+    },
+    notify: (msg, isError)=>{ toast(msg, !!isError); }
+  });
+  ['importExcelBtn','importJsonBtn'].forEach(id=>{
+    const old = document.getElementById(id);
+    if(!old) return;
+    const clone = old.cloneNode(true);
+    old.parentNode.replaceChild(clone, old);
+    clone.addEventListener('click', e=>{
+      e.stopPropagation();
+      toggleImportMenu(false);
+      AdminImportPanel.open(id === 'importExcelBtn' ? 'xlsx' : 'json');
+    });
+  });
   AdminSubjectPanel.init({
     getSubjects: ()=>data.subjects || [],
     getQuestions: ()=>data.questions || [],
@@ -1487,6 +1512,13 @@ class H(BaseHTTPRequestHandler):
                     js = f.read()
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "读取 admin-subject-panel.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-import-panel.js":
+            try:
+                with open(ADMIN_IMPORT_PANEL, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-import-panel.js 失败: " + str(e)})
             return self._send_binary(200, js, "application/javascript; charset=utf-8")
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
