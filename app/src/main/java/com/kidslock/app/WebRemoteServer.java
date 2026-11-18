@@ -450,10 +450,9 @@ public class WebRemoteServer {
             if (p.containsKey("sub" + i)) chosen.add(subjects.get(i));
         }
         if (chosen.isEmpty() && !subjects.isEmpty()) chosen.add(subjects.get(0));
+        pref.setSelectedSubjects(chosen, subjects);
         for (int i = 0; i < subjects.size(); i++) {
-            String subject = subjects.get(i);
-            pref.setSubjectSelected(subject, chosen.contains(subject), subjects);
-            pref.setSubjectEdition(subject, value(p, "ed" + i));
+            pref.setSubjectEdition(subjects.get(i), value(p, "ed" + i));
         }
 
         pref.setMode(parent ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD);
@@ -639,7 +638,7 @@ public class WebRemoteServer {
             sb.append("</select></div>");
         }
 
-        if (!subjects.isEmpty() && subjects.size() > pref.getUnlockCount()) {
+        if (!selected.isEmpty() && selected.size() > pref.getUnlockCount()) {
             sb.append("<p class=hint>已选 ").append(subjects.size())
                     .append(" 科，每轮 ").append(pref.getUnlockCount())
                     .append(" 题：单轮无法覆盖所有学科，在线取题会自动轮换；可调大解锁题数。</p>");
@@ -653,8 +652,8 @@ public class WebRemoteServer {
             }
             StringBuilder local = new StringBuilder("题库数：");
             int localTotal = 0;
-            for (int i = 0; i < subjects.size(); i++) {
-                String subject = subjects.get(i);
+            boolean firstSubject = true;
+            for (String subject : selected) {
                 Map<String, String> one = new HashMap<>();
                 one.put(subject, editionScope.get(subject) == null ? "" : editionScope.get(subject));
                 int localStrict = bank.countForScope(grade,
@@ -682,7 +681,8 @@ public class WebRemoteServer {
                     offlineLocal = true;
                 }
                 localTotal += count;
-                if (i > 0) local.append(" · ");
+                if (!firstSubject) local.append(" · ");
+                firstSubject = false;
                 local.append(esc(subject)).append(" ").append(count).append(" 题");
                 if (fallback) {
                     local.append(anyEdition
