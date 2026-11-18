@@ -223,7 +223,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:columnCount="4"
-            android:rowCount="1"
+            android:rowCount="2"
             android:layout_marginBottom="@dimen/spacing_medium">
 
             <Button android:id="@+id/btnIntervalMinus10"

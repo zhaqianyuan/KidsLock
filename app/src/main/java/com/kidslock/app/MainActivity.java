@@ -1714,8 +1714,6 @@ public class MainActivity extends AppCompatActivity {
             lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
             b.setLayoutParams(lp);
         }
-        grid.setColumnCount(portrait ? 2 : 4);
-        grid.setRowCount(portrait ? 2 : 1);
     }
 
     private void updateStatus() {
