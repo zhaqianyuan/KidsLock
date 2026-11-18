@@ -47,7 +47,7 @@ final class BuiltinAdminPage {
           .append("<div class=table-container><div id=tableBox></div></div>")
           .append("<div class=footer><span class=muted>内置题库暂不支持 Excel / 在线掌握度</span></div></div>")
           .append("<input type=file id=jsonFile accept='.json,application/json' class=hidden>")
-          .append(questionModal()).append(subjectModal()).append(subjectEditModal()).append(importModal())
+          .append(subjectModal()).append(subjectEditModal()).append(importModal())
           .append("<div class=toast id=toast></div>").append("<script>const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
           .append("const TYPE_LABEL={choice:'选择题',bool:'判断题'};let filters={subject:'',grade:'',type:'',unit:'',knowledge:'',dup:''};let selected=new Set();")
           .append("function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]))}")
@@ -154,31 +154,9 @@ final class BuiltinAdminPage {
           .append("function exportJson(){toastOk('正在生成 JSON 下载...');setTimeout(()=>{window.location=AdminApi.builtin.exportUrl();},300);}async function restoreBackup(){if(!confirm('恢复最近一次备份会覆盖当前内置题库，继续？'))return;try{await AdminApi.builtin.restore();}catch(e){showWarn('pageWarn',e.message);return;}await reloadData();toastOk('已恢复备份');}")
           .append("async function resetBank(){if(!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？'))return;try{await AdminApi.builtin.reset();}catch(e){showWarn('pageWarn',e.message);return;}")
           .append("await reloadData();toastOk('已恢复默认题库');}")
-          .append("document.getElementById('qType').addEventListener('change',updateTypeUi);document.getElementById('addOptBtn').onclick=()=>addOpt('');document.getElementById('qBoolTrue').onclick=()=>setBoolAnswer('正确');document.getElementById('qBoolFalse').onclick=()=>setBoolAnswer('错误');document.getElementById('qAnswer').addEventListener('input',validateAnswer);")
-          .append("document.getElementById('searchInput').addEventListener('input',render);function pickJson(){AdminImportPanel.open('json');}AdminImportPanel.init({allowedTypes:['json'],onImport:async(file,type,update)=>{const j=await AdminApi.builtin.importJson(file,update);await reloadData();return j;},notify:(msg,isError)=>{isError?toastError(msg):toastOk(msg);}});function openSubjects(){AdminSubjectPanel.open();}AdminSubjectPanel.init({getSubjects:()=>DATA.subjects||[],getQuestions:()=>DATA.questions||[],onSave:async(payload)=>{await AdminApi.builtin.saveSubject(payload);await reloadData();},onDelete:async(name)=>{await AdminApi.builtin.deleteSubject(name);await reloadData();},onRefresh:async()=>{await reloadData();},notify:(msg,isError)=>{isError?toastError(msg):toastOk(msg);}});function openQuestion(){AdminQuestionForm.open(null);}function editQuestion(id){const q=(DATA.questions||[]).find(x=>x.id===id);if(q)AdminQuestionForm.open(q);}AdminQuestionForm.init({getSubjects:()=>DATA.subjects||[],getQuestions:()=>DATA.questions||[],onSave:async(q,isEdit)=>{await AdminApi.builtin.saveQuestion(q);await reloadData();toastOk(isEdit?'题目已更新':'题目已新增');}});updateSubhead();initSubjectSelect();initFilters();render();['qModal','sModal','sEditModal','impModal'].forEach(id=>{const m=document.getElementById(id);m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('active');});});")
+          .append("document.getElementById('searchInput').addEventListener('input',render);function pickJson(){AdminImportPanel.open('json');}AdminImportPanel.init({allowedTypes:['json'],onImport:async(file,type,update)=>{const j=await AdminApi.builtin.importJson(file,update);await reloadData();return j;},notify:(msg,isError)=>{isError?toastError(msg):toastOk(msg);}});function openSubjects(){AdminSubjectPanel.open();}AdminSubjectPanel.init({getSubjects:()=>DATA.subjects||[],getQuestions:()=>DATA.questions||[],onSave:async(payload)=>{await AdminApi.builtin.saveSubject(payload);await reloadData();},onDelete:async(name)=>{await AdminApi.builtin.deleteSubject(name);await reloadData();},onRefresh:async()=>{await reloadData();},notify:(msg,isError)=>{isError?toastError(msg):toastOk(msg);}});function openQuestion(){AdminQuestionForm.open(null);}function editQuestion(id){const q=(DATA.questions||[]).find(x=>x.id===id);if(q)AdminQuestionForm.open(q);}AdminQuestionForm.init({getSubjects:()=>DATA.subjects||[],getQuestions:()=>DATA.questions||[],onSave:async(q,isEdit)=>{await AdminApi.builtin.saveQuestion(q);await reloadData();toastOk(isEdit?'题目已更新':'题目已新增');}});updateSubhead();initSubjectSelect();initFilters();render();['sModal','sEditModal','impModal'].forEach(id=>{const m=document.getElementById(id);m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('active');});});")
           .append("</script></body></html>");
         return sb.toString();
-    }
-
-    private static String questionModal() {
-        return "<div class='modal' id=qModal><div class=modal-box><h2 id=qTitle><i class='fas fa-plus-circle'></i> 新增题目</h2><form id=qForm onsubmit='event.preventDefault();saveQ()'>"
-                + "<div class=grid>"
-                + "<div class=fld><label>ID（唯一标识）</label><input id=qId placeholder='如 math_g5_q1' pattern='[a-z][a-z0-9_]*' title='只能包含小写字母、数字、下划线，且以字母开头'><div class=hint id=qIdHint><span class=auto>自动生成</span>，或手动填写</div></div>"
-                + "<div class=fld><label>学科</label><select id=qSubject></select></div>"
-                + "<div class=fld><label>年级</label><select id=qGrade><option value=1>小学1年级</option><option value=2>小学2年级</option><option value=3>小学3年级</option><option value=4>小学4年级</option><option value=5>小学5年级</option><option value=6>小学6年级</option><option value=7>初一</option><option value=8>初二</option><option value=9>初三</option></select></div>"
-                + "<div class=fld><label>版本</label><input id=qEdition placeholder='人教版 / 译林版'></div>"
-                + "<div class=fld><label>单元</label><input id=qUnit placeholder='小数乘法'></div>"
-                + "<div class=fld><label>知识点</label><input id=qKnowledge placeholder='小数乘小数'></div>"
-                + "<div class=fld><label>题型</label><select id=qType><option value=choice>选择题</option><option value=bool>判断题</option></select></div>"
-                + "<div class=fld><label>难度（1-5）</label><input id=qDifficulty type=number min=1 max=5 value=1></div>"
-                + "<div class='fld full'><label>题目</label><textarea id=qStem required placeholder='题目内容'></textarea></div>"
-                + "<div class='fld full' id=optionsBlock><label>选项（每行一个）</label><div class=opt-list id=optList></div>"
-                + "<button type=button id=addOptBtn style='margin-top:6px;align-self:flex-start;padding:6px 12px;font-size:12.5px'><i class='fas fa-plus'></i> 添加选项</button></div>"
-                + "<div class='fld full' id=boolBlock style='display:none'><label>判断题选项（固定）</label><div style='display:flex;gap:10px'>"
-                + "<span class='opt bool-choice' id=qBoolTrue style='padding:6px 14px;font-size:13px'>正确</span><span class='opt bool-choice' id=qBoolFalse style='padding:6px 14px;font-size:13px'>错误</span></div></div>"
-                + "<div class=fld id=answerBlock><label>答案 <span id=answerHint style='color:#7f9eb3;font-weight:400'></span></label><input id=qAnswer></div>"
-                + "<div class='fld full'><label>解析</label><textarea id=qExplanation placeholder='题目解析'></textarea></div>"
-                + "<div id=qWarn class=warn style='display:none'></div></div><div class=modal-acts><button type=button onclick=closeQ()>取消</button><button type=submit class=primary><i class='fas fa-save'></i> 保存</button></div></form></div></div>";
     }
 
     private static String subjectModal() {

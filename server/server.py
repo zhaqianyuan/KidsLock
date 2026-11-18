@@ -520,52 +520,6 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 </div>
 
 <!-- 编辑题目弹窗 -->
-<div class="modal" id="modal">
-  <div class="modal-box">
-    <h2 id="modalTitle"><i class="fas fa-edit"></i> 编辑题目</h2>
-    <form id="form">
-      <div class="grid">
-        <div class="fld">
-          <label>ID（唯一标识）</label>
-          <input id="fId" placeholder="如 math_g5_q1" pattern="[a-z][a-z0-9_]*" title="只能包含小写字母、数字、下划线，且以字母开头">
-          <div class="hint" id="idHint"><span class="auto">自动生成</span>，或手动填写</div>
-        </div>
-        <div class="fld"><label>学科</label><select id="fSubject"></select></div>
-        <div class="fld"><label>年级</label><select id="fGrade"><option value="1">小学1年级</option><option value="2">小学2年级</option><option value="3">小学3年级</option><option value="4">小学4年级</option><option value="5">小学5年级</option><option value="6">小学6年级</option><option value="7">初一</option><option value="8">初二</option><option value="9">初三</option></select></div>
-        <div class="fld"><label>版本</label><input id="fEdition" placeholder="人教版 / 荷兰小学（groep 7）"></div>
-        <div class="fld"><label>单元</label><input id="fUnit" placeholder="小数乘法"></div>
-        <div class="fld"><label>知识点</label><input id="fKnowledge" placeholder="小数乘小数"></div>
-        <div class="fld"><label>题型</label>
-          <select id="fType"><option value="choice">选择题</option><option value="bool">判断题</option></select>
-        </div>
-        <div class="fld"><label>难度（1-5）</label><input id="fDifficulty" type="number" min="1" max="5" value="1"></div>
-        <div class="fld full"><label>题目</label><textarea id="fStem" required placeholder="题目内容"></textarea></div>
-        <div class="fld full" id="optionsBlock">
-          <label>选项（每行一个）</label>
-          <div class="opt-list" id="optList"></div>
-          <button type="button" id="addOptBtn" style="margin-top:6px;align-self:flex-start;padding:6px 12px;font-size:12.5px"><i class="fas fa-plus"></i> 添加选项</button>
-        </div>
-        <div class="fld full" id="boolHintBlock" style="display:none">
-          <label>判断题选项（固定）</label>
-          <div style="display:flex;gap:10px">
-            <span class="opt bool-choice" id="boolTrue" style="padding:6px 14px;font-size:13px">正确</span>
-            <span class="opt bool-choice" id="boolFalse" style="padding:6px 14px;font-size:13px">错误</span>
-          </div>
-        </div>
-        <div class="fld" id="answerBlock">
-          <label>答案 <span id="answerHint" style="color:#7f9eb3;font-weight:400"></span></label>
-          <input id="fAnswer">
-        </div>
-        <div class="fld full"><label>解析</label><textarea id="fExplanation" placeholder="题目解析"></textarea></div>
-      </div>
-      <div class="modal-acts">
-        <button type="button" id="cancelBtn">取消</button>
-        <button type="submit" class="primary"><i class="fas fa-save"></i> 保存</button>
-      </div>
-    </form>
-  </div>
-</div>
-
 <!-- 导入模式弹窗 -->
 <div class="modal" id="importModal">
   <div class="modal-box" style="max-width:520px">
@@ -1372,10 +1326,6 @@ ADMIN_HTML_PART2 = r"""<script>
   });
   addBtn.addEventListener('click', openAdd);
   delSelBtn.addEventListener('click', delSelected);
-  form.addEventListener('submit', onSubmit);
-  $('cancelBtn').addEventListener('click', closeModal);
-  $('addOptBtn').addEventListener('click', ()=>{ addOptRow(''); checkAnswerValidity(); });
-  modal.addEventListener('click', e=>{ if(e.target===modal) closeModal(); });
   searchInput.addEventListener('input', render);
 
   filterSubject.addEventListener('change', ()=>{ filters.subject = filterSubject.value; filterSubject.classList.toggle('active', !!filters.subject); render(); });
