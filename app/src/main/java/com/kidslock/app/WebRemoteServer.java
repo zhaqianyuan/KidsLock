@@ -270,6 +270,17 @@ public class WebRemoteServer {
                     redirect(out, "/");
                     return;
                 }
+                int saveGrade = clamp(parseInt(value(params, "grade"), pref.getGrade()), 1, 9);
+                List<String> saveSubjects = bank.gradeSubjects(saveGrade);
+                boolean hasSubject = false;
+                for (int i = 0; i < saveSubjects.size(); i++) {
+                    if (params.containsKey("sub" + i)) { hasSubject = true; break; }
+                }
+                if (!hasSubject) {
+                    setFlash(session, "\u8bf7\u81f3\u5c11\u9009\u62e9\u4e00\u4e2a\u5b66\u79d1");
+                    redirect(out, "/dashboard");
+                    return;
+                }
                 applySettings(params);
                 setFlash(session, "已保存，设置立即生效");
                 redirect(out, "/dashboard");
@@ -450,10 +461,9 @@ public class WebRemoteServer {
             if (p.containsKey("sub" + i)) chosen.add(subjects.get(i));
         }
         if (chosen.isEmpty() && !subjects.isEmpty()) chosen.add(subjects.get(0));
+        pref.setSelectedSubjects(chosen, subjects);
         for (int i = 0; i < subjects.size(); i++) {
-            String subject = subjects.get(i);
-            pref.setSubjectSelected(subject, chosen.contains(subject), subjects);
-            pref.setSubjectEdition(subject, value(p, "ed" + i));
+            pref.setSubjectEdition(subjects.get(i), value(p, "ed" + i));
         }
 
         pref.setMode(parent ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD);
@@ -639,7 +649,7 @@ public class WebRemoteServer {
             sb.append("</select></div>");
         }
 
-        if (!subjects.isEmpty() && subjects.size() > pref.getUnlockCount()) {
+        if (!selected.isEmpty() && selected.size() > pref.getUnlockCount()) {
             sb.append("<p class=hint>已选 ").append(subjects.size())
                     .append(" 科，每轮 ").append(pref.getUnlockCount())
                     .append(" 题：单轮无法覆盖所有学科，在线取题会自动轮换；可调大解锁题数。</p>");
@@ -653,8 +663,8 @@ public class WebRemoteServer {
             }
             StringBuilder local = new StringBuilder("题库数：");
             int localTotal = 0;
-            for (int i = 0; i < subjects.size(); i++) {
-                String subject = subjects.get(i);
+            boolean firstSubject = true;
+            for (String subject : selected) {
                 Map<String, String> one = new HashMap<>();
                 one.put(subject, editionScope.get(subject) == null ? "" : editionScope.get(subject));
                 int localStrict = bank.countForScope(grade,
@@ -682,7 +692,8 @@ public class WebRemoteServer {
                     offlineLocal = true;
                 }
                 localTotal += count;
-                if (i > 0) local.append(" · ");
+                if (!firstSubject) local.append(" · ");
+                firstSubject = false;
                 local.append(esc(subject)).append(" ").append(count).append(" 题");
                 if (fallback) {
                     local.append(anyEdition
@@ -945,7 +956,7 @@ public class WebRemoteServer {
                     for (int i = 0; i < questions.length(); i++) {
                         if (name.equals(questions.getJSONObject(i).optString("subject"))) count++;
                     }
-                    if (count > 0) throw new Exception("学科「" + name + "」下仍有 " + count + " 道题，不能删除");
+                    if (count > 0) throw new Exception("学科「" + name + "」下仍有 " + count + " 道题目，不能删除。请先删除或迁移这些题目。");
                     JSONArray subs = root.optJSONArray("subjects");
                     JSONArray kept = new JSONArray();
                     if (subs != null) {

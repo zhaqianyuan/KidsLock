@@ -240,6 +240,27 @@ public class PrefManager {
         }
     }
 
+    /** 一次性写入最终学科选择（Web 保存用），避免逐个修改产生中间空列表。 */
+    public void setSelectedSubjects(List<String> selected, List<String> allSubjects) {
+        List<String> clean = new ArrayList<>();
+        if (selected != null && allSubjects != null) {
+            for (String s : selected) {
+                if (s != null && allSubjects.contains(s) && !clean.contains(s)) clean.add(s);
+            }
+        }
+        if (clean.isEmpty() && allSubjects != null && !allSubjects.isEmpty()) {
+            clean.add(allSubjects.get(0));
+        }
+        JSONObject scope = getSubjectScope();
+        try {
+            JSONArray arr = new JSONArray();
+            for (String s : clean) arr.put(s);
+            scope.put("subjects", arr);
+            prefs.edit().putString(KEY_SUBJECT_SCOPE, scope.toString()).apply();
+        } catch (Exception ignore) {
+        }
+    }
+
     /** 某学科的出题版本；"" 表示任意版本。 */
     public String getEditionForSubject(String subject) {
         JSONObject editions = getSubjectScope().optJSONObject("editions");

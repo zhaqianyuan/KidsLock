@@ -14,6 +14,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -22,8 +23,10 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -55,6 +58,7 @@ public class MainActivity extends AppCompatActivity {
     private PrefManager pref;
     private QuestionBank bank;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private String lastSubjectScopeSignature;
 
     private TextView tvStatus, tvRemaining, tvMode, tvGrade, tvSubjects, tvInterval, tvUnlockCount;
     private TextView tvSubjectCoverageHint;
@@ -130,6 +134,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         setContentView(R.layout.activity_main);
+        applyResponsiveLayout();
         initViews();
         showVersion();
         setupListeners();
@@ -141,6 +146,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         pref.setSettingsVisible(true);
+        refreshSubjectScopeIfChanged();
         // 兜底：进程被系统/ROM 清理后，重新打开设置页也能把锁屏/计时服务拉起来；
         // 主动答题异常退出残留的暂停状态也在这里恢复，避免计时永久冻结。
         if (pref.isChildMode()) {
@@ -1634,7 +1640,84 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyResponsiveLayout();
+    }
+
+    /** 手机竖屏时把拥挤的按钮行改为纵向；横屏恢复原布局。 */
+    private void applyResponsiveLayout() {
+        boolean portrait = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_PORTRAIT;
+        applyResponsiveRow(R.id.rowPermission, portrait);
+        applyResponsiveRow(R.id.rowAutoStart, portrait);
+        applyResponsiveRow(R.id.rowWeb, portrait);
+        applyResponsiveRow(R.id.rowOnline, portrait);
+
+        LinearLayout daily = findViewById(R.id.rowDailyContainer);
+        if (daily != null) {
+            daily.setOrientation(portrait ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            daily.setGravity(portrait ? Gravity.CENTER_HORIZONTAL : Gravity.NO_GRAVITY);
+            ViewGroup.LayoutParams dlp = daily.getLayoutParams();
+            dlp.width = portrait ? ViewGroup.LayoutParams.MATCH_PARENT
+                    : ViewGroup.LayoutParams.WRAP_CONTENT;
+            daily.setLayoutParams(dlp);
+        }
+        applyDailyGroup(R.id.rowDailyHours, portrait);
+        applyDailyGroup(R.id.rowDailyMinutes, portrait);
+        applyIntervalGrid(portrait);
+    }
+
+    private void applyResponsiveRow(int id, boolean portrait) {
+        LinearLayout row = findViewById(id);
+        if (row == null) return;
+        row.setOrientation(portrait ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        row.setGravity(portrait ? Gravity.CENTER_HORIZONTAL : Gravity.NO_GRAVITY);
+        ViewGroup.LayoutParams lp = row.getLayoutParams();
+        lp.width = portrait ? ViewGroup.LayoutParams.MATCH_PARENT
+                : ViewGroup.LayoutParams.WRAP_CONTENT;
+        row.setLayoutParams(lp);
+    }
+
+    private void applyDailyGroup(int id, boolean portrait) {
+        LinearLayout row = findViewById(id);
+        if (row == null) return;
+        row.setGravity(portrait
+                ? (Gravity.CENTER_HORIZONTAL | Gravity.CENTER_VERTICAL)
+                : Gravity.CENTER_VERTICAL);
+        ViewGroup.LayoutParams lp = row.getLayoutParams();
+        lp.width = portrait ? ViewGroup.LayoutParams.MATCH_PARENT
+                : ViewGroup.LayoutParams.WRAP_CONTENT;
+        row.setLayoutParams(lp);
+    }
+
+    private void applyIntervalGrid(boolean portrait) {
+        GridLayout grid = findViewById(R.id.gridInterval);
+        if (grid == null) return;
+        ViewGroup.LayoutParams glp = grid.getLayoutParams();
+        glp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        grid.setLayoutParams(glp);
+
+        int[] ids = {R.id.btnIntervalMinus10, R.id.btnIntervalMinus1,
+                R.id.btnIntervalPlus1, R.id.btnIntervalPlus10};
+        // 竖屏：-1/+1 第一排，-10/+10 第二排；横屏恢复 -10/-1/+1/+10。
+        int[][] landscape = {{0, 0}, {0, 1}, {0, 2}, {0, 3}};
+        int[][] portraitPos = {{1, 0}, {0, 0}, {0, 1}, {1, 1}};
+        int[][] pos = portrait ? portraitPos : landscape;
+        for (int i = 0; i < ids.length; i++) {
+            View b = findViewById(ids[i]);
+            if (b == null) continue;
+            GridLayout.LayoutParams lp = (GridLayout.LayoutParams) b.getLayoutParams();
+            lp.rowSpec = GridLayout.spec(pos[i][0]);
+            lp.columnSpec = GridLayout.spec(pos[i][1]);
+            lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            b.setLayoutParams(lp);
+        }
+    }
+
     private void updateStatus() {
+        refreshSubjectScopeIfChanged();
         // 模式
         boolean child = pref.isChildMode();
         tvMode.setText("当前模式：" + (child
@@ -1794,8 +1877,8 @@ public class MainActivity extends AppCompatActivity {
     /** 答错后跳转方式 UI：进入设置模式后可改；手动跳转时秒数不可调。 */
     private void updateWrongAdvanceUi(boolean editable) {
         boolean delay = pref.isWrongAdvanceDelay();
-        btnAdvanceDelay.setText((delay ? "✓ " : "○ ") + "延时跳转");
-        btnAdvanceManual.setText((!delay ? "✓ " : "○ ") + "任意操作跳转");
+        btnAdvanceDelay.setText((delay ? "✓ " : "○ ") + "延时");
+        btnAdvanceManual.setText((!delay ? "✓ " : "○ ") + "任意键");
         btnAdvanceDelay.setAlpha(editable ? (delay ? 1f : 0.45f) : 0.4f);
         btnAdvanceManual.setAlpha(editable ? (delay ? 0.45f : 1f) : 0.4f);
         btnAdvanceDelay.setEnabled(editable);
@@ -1865,6 +1948,18 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** 按当前年级重建学科范围：每行 = 学科开关（✓/○） + 版本选择。 */
+    private String subjectScopeSignature(List<String> all) {
+        return pref.getSelectedSubjects(all).toString();
+    }
+
+    /** Web 端修改学科后，设置页按钮需要重新绑定，避免仍显示旧的 ✓/○。 */
+    private void refreshSubjectScopeIfChanged() {
+        if (layoutSubjectScope == null) return;
+        List<String> all = bank.gradeSubjects(pref.getGrade());
+        String sig = subjectScopeSignature(all);
+        if (!sig.equals(lastSubjectScopeSignature)) rebuildSubjectScope();
+    }
+
     private void rebuildSubjectScope() {        if (layoutSubjectScope == null) return;
         layoutSubjectScope.removeAllViews();
         final List<String> all = bank.gradeSubjects(pref.getGrade());
@@ -1884,6 +1979,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 pref.setSubjectSelected(subject, !selected.contains(subject), all);
                 bindSubjectButton(btnSubject, subject);
+                lastSubjectScopeSignature = subjectScopeSignature(all);
                 updateStatus();
             });
 
@@ -1898,6 +1994,7 @@ public class MainActivity extends AppCompatActivity {
             row.addView(btnEdition);
             layoutSubjectScope.addView(row);
         }
+        lastSubjectScopeSignature = subjectScopeSignature(all);
         setScopeEnabled(editMode);
     }
 

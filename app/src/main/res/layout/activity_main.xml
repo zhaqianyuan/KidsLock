@@ -218,16 +218,18 @@
             android:textSize="@dimen/text_body"
             android:layout_marginBottom="@dimen/spacing_small" />
 
-        <LinearLayout
+        <GridLayout
+            android:id="@+id/gridInterval"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
+            android:columnCount="4"
+            android:rowCount="2"
             android:layout_marginBottom="@dimen/spacing_medium">
 
             <Button android:id="@+id/btnIntervalMinus10"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="100dp"
+                android:layout_row="0" android:layout_column="0"
                 android:text="− 10"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
@@ -235,6 +237,7 @@
             <Button android:id="@+id/btnIntervalMinus1"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
+                android:layout_row="0" android:layout_column="1"
                 android:text="− 1"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
@@ -242,6 +245,7 @@
             <Button android:id="@+id/btnIntervalPlus1"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
+                android:layout_row="0" android:layout_column="2"
                 android:text="+ 1"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
@@ -249,11 +253,12 @@
             <Button android:id="@+id/btnIntervalPlus10"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="100dp"
+                android:layout_row="0" android:layout_column="3"
                 android:text="+ 10"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
-        </LinearLayout>
+        </GridLayout>
 
         <TextView
             android:id="@+id/tvUnlockCount"
@@ -322,51 +327,67 @@
             android:clickable="true" />
 
         <LinearLayout
+            android:id="@+id/rowDailyContainer"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
             android:layout_marginBottom="@dimen/spacing_small">
 
-            <Button android:id="@+id/btnDailyHourMinus"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
-                android:text="− 小时" android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
+            <LinearLayout
+                android:id="@+id/rowDailyHours"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-            <TextView android:id="@+id/tvDailyHours"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="0 小时" android:textColor="@color/text_primary"
-                android:textSize="@dimen/text_body" android:minWidth="90dp"
-                android:gravity="center" />
+                <Button android:id="@+id/btnDailyHourMinus"
+                    android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                    android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
+                    android:text="− 小时" android:textSize="@dimen/text_body"
+                    android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                    android:focusable="true" android:clickable="true" />
 
-            <Button android:id="@+id/btnDailyHourPlus"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
-                android:text="+ 小时" android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
+                <TextView android:id="@+id/tvDailyHours"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="0 小时" android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_body" android:minWidth="90dp"
+                    android:gravity="center" />
 
-            <Button android:id="@+id/btnDailyMinMinus"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
-                android:text="− 分" android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
+                <Button android:id="@+id/btnDailyHourPlus"
+                    android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                    android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
+                    android:text="+ 小时" android:textSize="@dimen/text_body"
+                    android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                    android:focusable="true" android:clickable="true" />
+            </LinearLayout>
 
-            <TextView android:id="@+id/tvDailyMinutes"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="00 分" android:textColor="@color/text_primary"
-                android:textSize="@dimen/text_body" android:minWidth="70dp"
-                android:gravity="center" />
+            <LinearLayout
+                android:id="@+id/rowDailyMinutes"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-            <Button android:id="@+id/btnDailyMinPlus"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
-                android:text="+ 分" android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
+                <Button android:id="@+id/btnDailyMinMinus"
+                    android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                    android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
+                    android:text="− 分" android:textSize="@dimen/text_body"
+                    android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                    android:focusable="true" android:clickable="true" />
+
+                <TextView android:id="@+id/tvDailyMinutes"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="00 分" android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_body" android:minWidth="70dp"
+                    android:gravity="center" />
+
+                <Button android:id="@+id/btnDailyMinPlus"
+                    android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                    android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
+                    android:text="+ 分" android:textSize="@dimen/text_body"
+                    android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                    android:focusable="true" android:clickable="true" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- ===== 答错后跳转方式 ===== -->
@@ -387,7 +408,7 @@
             <Button android:id="@+id/btnAdvanceDelay"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="160dp"
-                android:text="延时跳转"
+                android:text="延时"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
@@ -395,7 +416,7 @@
             <Button android:id="@+id/btnAdvanceManual"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="200dp"
-                android:text="任意操作跳转"
+                android:text="任意键"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
@@ -411,7 +432,7 @@
             <Button android:id="@+id/btnDelayMinus"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
-                android:text="− 1 秒"
+                android:text="- 秒"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
@@ -426,7 +447,7 @@
             <Button android:id="@+id/btnDelayPlus"
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
-                android:text="＋ 1 秒"
+                android:text="+ 秒"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
@@ -452,6 +473,7 @@
             android:layout_marginBottom="@dimen/spacing_small" />
 
         <LinearLayout
+            android:id="@+id/rowOnline"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -666,6 +688,7 @@
             android:layout_marginBottom="@dimen/spacing_small" />
 
         <LinearLayout
+            android:id="@+id/rowPermission"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -699,6 +722,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/rowAutoStart"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -800,6 +824,7 @@
             android:layout_marginBottom="@dimen/spacing_small" />
 
         <LinearLayout
+            android:id="@+id/rowWeb"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"

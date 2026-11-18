@@ -16,10 +16,7 @@ except ImportError:
     HAS_OPENPYXL = False
 
 DIR = os.path.dirname(os.path.abspath(__file__))
-BANK = os.path.join(DIR, "questions.json")
-if not os.path.exists(BANK):
-    BANK = os.path.join(DIR, "..", "app", "src", "main", "assets", "questions.json")
-BANK = os.path.abspath(BANK)
+BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
 
 BANK_LOCK = threading.Lock()
 
@@ -65,6 +62,22 @@ def _ensure_subjects(data: dict) -> dict:
 
 
 def load_bank():
+    if not os.path.exists(BANK):
+        empty = {"questions": [], "subjects": [], "meta": {}}
+        fd, tmp_path = tempfile.mkstemp(prefix="questions.", suffix=".tmp", dir=DIR)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(empty, f, ensure_ascii=False, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_path, BANK)
+        finally:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except Exception:
+                    pass
+        print("题库文件不存在，已生成空题库：%s" % BANK, flush=True)
     with open(BANK, encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
@@ -595,8 +608,8 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
       <div class="grid">
         <div class="fld">
           <label>ID（唯一标识）</label>
-          <input id="fId" placeholder="如 math_g5_q1">
-          <div class="hint" id="idHint"><span class="auto">自动生成</span>，可手动修改</div>
+          <input id="fId" placeholder="如 math_g5_q1" pattern="[a-z][a-z0-9_]*" title="只能包含小写字母、数字、下划线，且以字母开头">
+          <div class="hint" id="idHint"><span class="auto">自动生成</span>，或手动填写</div>
         </div>
         <div class="fld"><label>学科</label><select id="fSubject"></select></div>
         <div class="fld"><label>年级</label><select id="fGrade"><option value="1">小学1年级</option><option value="2">小学2年级</option><option value="3">小学3年级</option><option value="4">小学4年级</option><option value="5">小学5年级</option><option value="6">小学6年级</option><option value="7">初一</option><option value="8">初二</option><option value="9">初三</option></select></div>
@@ -1094,7 +1107,7 @@ ADMIN_HTML_PART2 = r"""<script>
     modalTitle.innerHTML = '<i class="fas fa-plus-circle"></i> 新增题目';
     rebuildSubjectSelect(); resetForm();
     $('fId').value = '';
-    $('idHint').innerHTML = '留空自动生成，或手动填写';
+    $('idHint').innerHTML = '<span class="auto">自动生成</span>，或手动填写';
     modal.classList.add('active'); $('fStem').focus();
   }
   function openEdit(id){
@@ -1115,7 +1128,7 @@ ADMIN_HTML_PART2 = r"""<script>
     $('fType').value=q.type||'choice'; $('fDifficulty').value=q.difficulty||1;
     $('fStem').value=q.stem||''; $('fAnswer').value=q.answer||'';
     $('fExplanation').value=q.explanation||'';
-    $('idHint').innerHTML = '正在编辑已有题目，ID 保持不变';
+    $('idHint').innerHTML = '正在编辑已有题目，修改不可与其他ID重复';
     optList.innerHTML='';
     const os = q.options||[];
     if(os.length===0){ addOptRow(''); addOptRow(''); } else os.forEach(o=>addOptRow(o));
@@ -1125,8 +1138,11 @@ ADMIN_HTML_PART2 = r"""<script>
 
   async function onSubmit(e){
     e.preventDefault();
+    if(!$('fSubject').value){ toast('请选择学科', true); $('fSubject').focus(); return; }
     let id = $('fId').value.trim();
+    if(editingId && !id){ toast('ID 不能为空', true); $('fId').focus(); return; }
     if(!id) id = genAutoId($('fSubject').value, Number($('fGrade').value)||0);
+    if(!/^[a-z][a-z0-9_]*$/.test(id)){ toast('ID 只能包含小写字母、数字、下划线，且以字母开头', true); $('fId').focus(); return; }
     if(!editingId && data.questions.some(q=>q.id===id)){ toast('ID 已存在', true); return; }
     if(editingId && editingId!==id && data.questions.some(q=>q.id===id)){ toast('新 ID 与已有题目冲突', true); return; }
 
@@ -1141,7 +1157,7 @@ ADMIN_HTML_PART2 = r"""<script>
       }
     } else {
       options = getOpts();
-      if(options.length === 0){ toast('请至少填写一个选项', true); return; }
+      if(options.length < 2){ toast('选择题至少需要两个选项', true); return; }
       if(!answer){ toast('答案不能为空', true); $('fAnswer').focus(); return; }
       if(!options.includes(answer)){
         toast('答案必须是选项之一：' + options.join(' / '), true);
@@ -1182,17 +1198,18 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   async function delOne(id){
-    if(!confirm('确定删除题目 "'+id+'" 吗？')) return;
+    if(!confirm('确定删除题目 '+id+' 吗？')) return;
     data.questions = data.questions.filter(q=>q.id!==id); selected.delete(id);
     const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast('已删除'); }
+    if(ok){ rebuildFilterOptions(); render(); toast('已删除题目'); }
   }
   async function delSelected(){
     if(selected.size===0) return;
-    if(!confirm('确定删除选中的 '+selected.size+' 道题目吗？')) return;
+    const n = selected.size;
+    if(!confirm('确定删除选中的 '+n+' 道题目吗？')) return;
     data.questions = data.questions.filter(q=>!selected.has(q.id)); selected.clear();
     const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast('已批量删除'); }
+    if(ok){ rebuildFilterOptions(); render(); toast('已删除 '+n+' 道题目'); }
   }
 
   function exportExcel(){ window.location.href = '/api/export.xlsx'; toast('正在生成 Excel 下载...'); }
@@ -1245,7 +1262,7 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   async function doImport(){
-    if(!pendingImportFile) return;
+    if(!pendingImportFile){ toast('请选择 ' + (pendingImportType === 'json' ? 'JSON' : 'Excel') + ' 文件', true); return; }
     const mode = document.querySelector('input[name="importMode"]:checked').value;
     const updateExisting = mode === 'update';
     const file = pendingImportFile;
@@ -1425,8 +1442,8 @@ ADMIN_HTML_PART2 = r"""<script>
     e.preventDefault();
     const name = $('sfName').value.trim();
     const prefix = $('sfPrefix').value.trim().toLowerCase();
-    if(!name || !prefix){ toast('名称和缩写词不能为空', true); return; }
-    if(!/^[a-z][a-z0-9_]*$/.test(prefix)){ toast('缩写词只能包含小写字母、数字、下划线，且以字母开头', true); return; }
+    if(!name){ toast('学科名称不能为空', true); $('sfName').focus(); return; }
+    if(!/^[a-z][a-z0-9_]*$/.test(prefix)){ toast('缩写词只能包含小写字母、数字、下划线，且以字母开头', true); $('sfPrefix').focus(); return; }
     const warn = $('subjectEditWarn'); warn.style.display = 'none';
     if(editingSubjectOldName){
       const s = subjectByName(editingSubjectOldName);
@@ -1457,9 +1474,9 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   async function deleteSubject(name){
+    if(!confirm(`确定删除学科 ${name} 吗？`)) return;
     const cnt = subjectCount(name);
-    if(cnt > 0){ toast(`学科「${name}」下还有 ${cnt} 道题目，不能删除`, true); return; }
-    if(!confirm(`确定删除学科「${name}」吗？`)) return;
+    if(cnt > 0){ toast(`学科「${name}」下仍有 ${cnt} 道题目，不能删除。请先删除或迁移这些题目。`, true); return; }
     try{
       setStatus('saving','删除中...');
       const r = await fetch('/api/subjects', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'delete', name})});
@@ -1553,11 +1570,10 @@ ADMIN_HTML_PART2 = r"""<script>
 
   $('fId').addEventListener('input', () => {
     idManuallyEdited = true;
-    if(!editingId) $('idHint').innerHTML = '已手动修改，不再自动生成';
   });
   function refreshAutoId(){
     if(editingId) return;
-    $('idHint').innerHTML = '留空自动生成，或手动填写';
+    $('idHint').innerHTML = '<span class="auto">自动生成</span>，或手动填写';
   }
   $('fSubject').addEventListener('change', refreshAutoId);
   $('fGrade').addEventListener('input', refreshAutoId);

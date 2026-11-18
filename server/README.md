@@ -30,7 +30,7 @@ pip install openpyxl
 
 ## 数据文件
 
-- `questions.json`：优先读取 `server/questions.json`；不存在时回退到 `../app/src/main/assets/questions.json`。
+- `questions.json`：固定使用 `server/questions.json`；启动时如果不存在，会自动生成一个空题库文件（`questions: []`、`subjects: []`、`meta: {}`），不再回退到 App 内置题库。
 - `mastery.json`：运行时自动生成，保存每个孩子的知识点掌握度和每日答题统计，已加入 `.gitignore`。
 
 保存采用「临时文件 + `os.replace`」原子替换，避免写入过程中损坏题库。
