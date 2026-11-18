@@ -75,6 +75,24 @@
     }
   }
 
+
+  async function remove(opts) {
+    try {
+      await opts.adapter.deleteQuestions(opts.ids, opts.bank);
+      if (opts.reload) await opts.reload();
+      if (opts.success) opts.success();
+      return true;
+    } catch (e) {
+      var msg = e && e.message ? e.message : '删除失败';
+      if (global.AdminShell) {
+        global.AdminShell.showPageWarn(msg);
+        global.AdminShell.toast(msg, true);
+      }
+      if (opts.onError) opts.onError(e);
+      return false;
+    }
+  }
+
   function render(opts) {
     var list = opts.list || [];
     var total = opts.total || 0;
@@ -139,5 +157,5 @@
     if (opts.onSelectionChange) opts.onSelectionChange();
   }
 
-  global.AdminList = { load: load, render: render, initFilters: initFilters };
+  global.AdminList = { load: load, render: render, initFilters: initFilters, remove: remove };
 })(window);

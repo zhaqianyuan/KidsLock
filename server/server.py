@@ -686,21 +686,25 @@ ADMIN_HTML_PART2 = r"""<script>
         
   async function delOne(id){
     if(!confirm(AdminCommon.confirmDeleteOne(id))) return;
-    try{
-      await AdminRepository.online.deleteQuestions([id], data);
-      await load(true);
-      toast(AdminCommon.text.deletedOne);
-    }catch(e){ toast(e.message || '删除失败', true); }
+    await AdminList.remove({
+      adapter: AdminRepository.online,
+      ids: [id],
+      bank: data,
+      reload: ()=>load(true),
+      success: ()=>toast(AdminCommon.text.deletedOne)
+    });
   }
   async function delSelected(){
     if(selected.size===0) return;
     const n = selected.size;
     if(!confirm('确定删除选中的 '+n+' 道题目吗？')) return;
-    try{
-      await AdminRepository.online.deleteQuestions(Array.from(selected), data);
-      await load(true);
-      toast(AdminCommon.deletedBatch(n));
-    }catch(e){ toast(e.message || '删除失败', true); }
+    await AdminList.remove({
+      adapter: AdminRepository.online,
+      ids: Array.from(selected),
+      bank: data,
+      reload: ()=>load(true),
+      success: ()=>toast(AdminCommon.deletedBatch(n))
+    });
   }
 
   function exportExcel(){ window.location.href = AdminRepository.online.exportUrl('excel'); toast('正在生成 Excel 下载...'); }
