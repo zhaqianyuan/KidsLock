@@ -56,7 +56,7 @@ final class BuiltinAdminPage {
           .append("const saveDupKey=AdminCommon.saveDupKey;")
           .append("function subjCount(name){return (DATA.questions||[]).filter(q=>q.subject===name).length}")
           .append("(function(){if(!DATA.subjects)DATA.subjects=[];(DATA.questions||[]).forEach(q=>{if(q.subject&&!DATA.subjects.some(s=>s.name===q.subject)){const id=q.id||'';const p=id.indexOf('_g')>0?id.substring(0,id.indexOf('_g')):('subj'+(DATA.subjects.length+1));DATA.subjects.push({name:q.subject,prefix:p});}});})();")
-          .append("function initSubjectSelect(){const sel=document.getElementById('qSubject');sel.innerHTML='';(DATA.subjects||[]).forEach(s=>{const o=document.createElement('option');o.value=s.name;o.textContent=s.name;sel.appendChild(o);});}")
+          .append("function initSubjectSelect(){const sel=document.getElementById('qSubject');if(!sel)return;sel.innerHTML='';(DATA.subjects||[]).forEach(s=>{const o=document.createElement('option');o.value=s.name;o.textContent=s.name;sel.appendChild(o);});}")
           .append("function fill(sel,values,all,cur){sel.innerHTML='<option value=\"\">'+all+'</option>';values.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;sel.appendChild(o);});sel.value=cur||'';}")
           .append("function initFilters(){fill(document.getElementById('filterSubject'),(DATA.subjects||[]).map(s=>s.name),'全部学科',filters.subject);")
           .append("fill(document.getElementById('filterGrade'),Array.from(new Set((DATA.questions||[]).map(q=>q.grade))).sort((a,b)=>a-b),'全部年级',filters.grade);")

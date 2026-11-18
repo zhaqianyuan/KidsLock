@@ -670,7 +670,7 @@ ADMIN_HTML_PART2 = r"""<script>
   }
   function subjectCount(name){ return data.questions.filter(q=>q.subject===name).length; }
   function rebuildSubjectSelect(){
-    const sel = $('fSubject'); sel.innerHTML = '';
+    const sel = $('fSubject'); if(!sel) return; sel.innerHTML = '';
     const list = data.subjects && data.subjects.length ? data.subjects : [{name:'数学', prefix:'math'}];
     list.forEach(s=>{
       const opt = document.createElement('option');
