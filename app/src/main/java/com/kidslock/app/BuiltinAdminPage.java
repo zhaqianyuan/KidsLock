@@ -23,7 +23,7 @@ final class BuiltinAdminPage {
           .append("<div id=pageWarn class=warn style='display:none'></div>");
         if (message != null && !message.isEmpty()) sb.append("<div class=msg>").append(message).append("</div>");
         sb.append("<div class=toolbar><div class=btn-group id=adminToolbar></div>")
-          .append("</div><div style='display:flex;gap:14px;align-items:center;flex-wrap:wrap'>")
+          .append("<div style='display:flex;gap:14px;align-items:center;flex-wrap:wrap'>")
           .append("<div class=filters>")
           .append("<select id=filterSubject><option value=''>全部学科</option></select>")
           .append("<select id=filterGrade><option value=''>全部年级</option></select>")
@@ -31,10 +31,10 @@ final class BuiltinAdminPage {
           .append("<select id=filterUnit><option value=''>全部单元</option></select>")
           .append("<select id=filterKnowledge><option value=''>全部知识点</option></select>")
           .append("<select id=filterDup><option value=''>全部（含重复）</option><option value=dup>仅疑似重复</option><option value=nodup>仅非重复</option></select>")
-          .append("<button id=clearFilters title='清空筛选'><i class='fas fa-filter-circle-xmark'></i></button></div>")
+          .append("<button id=clearFiltersBtn title='清空筛选'><i class='fas fa-filter-circle-xmark'></i></button></div>")
           .append("<div class=search-box><i class='fas fa-search'></i><input id=searchInput placeholder='搜索ID/学科/知识点/题目/选项/答案...'></div>")
-          .append("<span class=stats id=statsText></span></div></div>")
-          .append("<div class=table-container><div id=tableBox></div></div>")
+          .append("<span class=stats id=statsText>加载中...</span></div></div>")
+          .append("<div class=table-container id=tableBox><div class=loading><i class='fas fa-spinner fa-spin'></i> 正在加载题库...</div></div>")
           .append("<div class=footer><span class=muted>内置题库暂不支持 Excel / 在线掌握度</span></div></div>")
           
           
@@ -54,10 +54,10 @@ final class BuiltinAdminPage {
           .append("fill(document.getElementById('filterKnowledge'),Array.from(new Set((DATA.questions||[]).map(q=>q.knowledge).filter(Boolean))),'全部知识点',filters.knowledge);")
           .append("document.getElementById('filterType').value=filters.type;document.getElementById('filterDup').value=filters.dup;")
           .append("['filterSubject','filterGrade','filterType','filterUnit','filterKnowledge','filterDup'].forEach(id=>document.getElementById(id).onchange=()=>{")
-          .append("filters[id.replace('filter','').toLowerCase()]=document.getElementById(id).value;render();});")
-          .append("document.getElementById('clearFilters').onclick=()=>{filters={subject:'',grade:'',type:'',unit:'',knowledge:'',dup:''};initFilters();render();};}")
-          .append("function render(){const kw=(document.getElementById('searchInput').value||'').toLowerCase();const result=AdminCore.filterQuestions(DATA.questions||[],filters,kw,{sortDuplicates:true});const keyCount=result.keyCount;const isDup=result.isDup;const list=result.list;const totalDup=result.totalDup;document.getElementById('statsText').innerHTML='共 '+(DATA.questions||[]).length+' 题 · 显示 '+list.length+' 题'+(totalDup>0?'<span class=bad style=\"background:#fff8e6;color:#8a6d1b;border-color:#f0d58c\"><i class=\"fas fa-copy\"></i> '+totalDup+' 道疑似重复</span>':'');")
-          .append("document.getElementById('tableBox').innerHTML=AdminCore.tableHtml(list,{selected:selected,isDup:isDup,typeLabel:TYPE_LABEL,appEligible:selectable,esc:esc});")
+          .append("const v=document.getElementById(id).value;filters[id.replace('filter','').toLowerCase()]=v;document.getElementById(id).classList.toggle('active', v!=='');render();});")
+          .append("document.getElementById('clearFiltersBtn').onclick=()=>{filters={subject:'',grade:'',type:'',unit:'',knowledge:'',dup:''};initFilters();document.querySelectorAll('.filters select').forEach(s=>s.classList.remove('active'));render();};}")
+          .append("function render(){const kw=(document.getElementById('searchInput').value||'').toLowerCase();const result=AdminCore.filterQuestions(DATA.questions||[],filters,kw,{sortDuplicates:true});const keyCount=result.keyCount;const isDup=result.isDup;const list=result.list;const totalDup=result.totalDup;const hasFilter=filters.subject||filters.grade!==''||filters.type||filters.unit||filters.knowledge||filters.dup;document.getElementById('statsText').innerHTML='共 '+(DATA.questions||[]).length+' 题 · 显示 '+list.length+' 题'+(hasFilter?'（已筛选）':'')+(totalDup>0?'<span class=bad>'+totalDup+' 道疑似重复</span>':'');")
+          .append("if(list.length===0){document.getElementById('tableBox').innerHTML='<div class=empty>没有匹配的题目'+(hasFilter?'（试试清空筛选）':'')+'</div>';return;}document.getElementById('tableBox').innerHTML=AdminCore.tableHtml(list,{selected:selected,isDup:isDup,typeLabel:TYPE_LABEL,appEligible:selectable,esc:esc});")
           .append("document.querySelectorAll('.rowCk').forEach(c=>c.onchange=()=>{if(c.checked)selected.add(c.dataset.id);else selected.delete(c.dataset.id);updateDel();});")
           .append("document.querySelectorAll('.editBtn').forEach(b=>b.onclick=()=>editQuestion(b.dataset.id));")
           .append("document.querySelectorAll('.delBtn').forEach(b=>b.onclick=()=>delQuestion(b.dataset.id));")
