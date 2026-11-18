@@ -1367,22 +1367,6 @@ ADMIN_HTML_PART2 = r"""<script>
   $('subjectEditCancelBtn').addEventListener('click', ()=>subjectEditModal.classList.remove('active'));
   subjectEditModal.addEventListener('click', e=>{ if(e.target===subjectEditModal) subjectEditModal.classList.remove('active'); });
 
-  $('fAnswer').addEventListener('input', checkAnswerValidity);
-  $('optList').addEventListener('input', checkAnswerValidity);
-  $('fType').addEventListener('change', applyTypeUI);
-  $('boolTrue').addEventListener('click', ()=>setBoolAnswer('正确'));
-  $('boolFalse').addEventListener('click', ()=>setBoolAnswer('错误'));
-
-  $('fId').addEventListener('input', () => {
-    idManuallyEdited = true;
-  });
-  function refreshAutoId(){
-    if(editingId) return;
-    $('idHint').innerHTML = '<span class="auto">自动生成</span>，或手动填写';
-  }
-  $('fSubject').addEventListener('change', refreshAutoId);
-  $('fGrade').addEventListener('input', refreshAutoId);
-
   load();
 })();
 </script>
