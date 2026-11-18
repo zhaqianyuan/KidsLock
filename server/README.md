@@ -35,6 +35,7 @@ pip install openpyxl
 - `admin-common.js`：题库管理页共享校验规则和提示文案。NAS 部署时与 `server.py`、`admin.css` 放在同一目录；仓库开发时回退读取 `../shared/admin-common.js`。
 - `admin-core.js`：题库管理页共享筛选/查重核心。NAS 部署时与上述文件放在同一目录；仓库开发时回退读取 `../shared/admin-core.js`。
 - `admin-list.js`：题库管理页共享列表渲染和选择控制。NAS 部署时与上述文件放在同一目录；仓库开发时回退读取 `../shared/admin-list.js`。
+- `admin-page.js`：题库管理页面板和表单初始化。NAS 部署时与上述文件放在同一目录；仓库开发时回退读取 `../shared/admin-page.js`。
 - `admin-api.js`：题库管理页共享 API 适配层。NAS 部署时与上述文件放在同一目录；仓库开发时回退读取 `../shared/admin-api.js`。
 - `admin-question-form.js`：题库管理页共享新增/编辑题目表单。NAS 部署时与上述文件放在同一目录；仓库开发时回退读取 `../shared/admin-question-form.js`。
 - `admin-subject-panel.js`：题库管理页共享学科管理弹窗。NAS 部署时与上述文件放在同一目录；仓库开发时回退读取 `../shared/admin-subject-panel.js`。

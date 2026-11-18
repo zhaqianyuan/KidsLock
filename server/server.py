@@ -33,6 +33,10 @@ ADMIN_LIST = os.path.join(DIR, "admin-list.js")
 if not os.path.exists(ADMIN_LIST):
     ADMIN_LIST = os.path.join(DIR, "..", "shared", "admin-list.js")
 ADMIN_LIST = os.path.abspath(ADMIN_LIST)
+ADMIN_PAGE = os.path.join(DIR, "admin-page.js")
+if not os.path.exists(ADMIN_PAGE):
+    ADMIN_PAGE = os.path.join(DIR, "..", "shared", "admin-page.js")
+ADMIN_PAGE = os.path.abspath(ADMIN_PAGE)
 ADMIN_API = os.path.join(DIR, "admin-api.js")
 if not os.path.exists(ADMIN_API):
     ADMIN_API = os.path.join(DIR, "..", "shared", "admin-api.js")
@@ -472,6 +476,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <script src="/admin-common.js?v=2"></script>
 <script src="/admin-core.js?v=2"></script>
 <script src="/admin-list.js?v=2"></script>
+<script src="/admin-page.js?v=2"></script>
 <script src="/admin-api.js?v=2"></script>
 <script src="/admin-repository.js?v=2"></script>
 <script src="/admin-question-form.js?v=2"></script>
@@ -867,50 +872,17 @@ ADMIN_HTML_PART2 = r"""<script>
     if(!silent) setStatus('saved','已加载题库');
   }
 
-  function openAdd(){ AdminQuestionForm.open(null); }
-  function openEdit(id){ const q = data.questions.find(x=>x.id===id); if(q) AdminQuestionForm.open(q); }
-  function openSubjects(){ AdminSubjectPanel.open(); }
-  AdminImportPanel.init({
-    allowedTypes: ['json', 'xlsx'],
-    onImport: async (file, type, update)=>{
-      const j = await AdminRepository.online.importFile(file, type, update);
-      await load(true);
-      return j;
-    },
-    notify: (msg, isError)=>{ toast(msg, !!isError); }
-  });
-  ['importExcelBtn','importJsonBtn'].forEach(id=>{
-    const old = document.getElementById(id);
-    if(!old) return;
-    const clone = old.cloneNode(true);
-    old.parentNode.replaceChild(clone, old);
-    clone.addEventListener('click', e=>{
-      e.stopPropagation();
-      toggleImportMenu(false);
-      AdminImportPanel.open(id === 'importExcelBtn' ? 'xlsx' : 'json');
-    });
-  });
-  AdminSubjectPanel.init({
+  AdminPage.initPanels({
+    adapter: AdminRepository.online,
+    importTypes: ['json', 'xlsx'],
+    importMenu: true,
+    getBank: ()=>data,
     getSubjects: ()=>data.subjects || [],
     getQuestions: ()=>data.questions || [],
-    onSave: async (payload)=>{ await AdminRepository.online.saveSubject(payload); await load(true); },
-    onDelete: async (name)=>{ await AdminRepository.online.deleteSubject(name); await load(true); },
-    onRefresh: async ()=>{ await load(true); },
-    notify: (msg, isError)=>{ toast(msg, !!isError); }
-  });
-  AdminQuestionForm.init({
-    getSubjects: ()=>data.subjects || [],
-    getQuestions: ()=>data.questions || [],
-    onSave: async (q, isEdit)=>{
-      if(!q.id) q.id = genAutoId(q.subject, q.grade);
-      await AdminList.saveQuestion({
-        adapter: AdminRepository.online,
-        question: q,
-        bank: data,
-        reload: ()=>load(true),
-        success: ()=>toast(isEdit ? '题目已更新' : '题目已新增')
-      });
-    }
+    reload: ()=>load(true),
+    autoId: (q)=>genAutoId(q.subject, q.grade),
+    notify: (msg, isError)=>{ toast(msg, !!isError); },
+    successText: (isEdit)=>isEdit ? '题目已更新' : '题目已新增'
   });
 
   addBtn.addEventListener('click', openAdd);
@@ -993,6 +965,13 @@ class H(BaseHTTPRequestHandler):
                     js = f.read()
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "读取 admin-list.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-page.js":
+            try:
+                with open(ADMIN_PAGE, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-page.js 失败: " + str(e)})
             return self._send_binary(200, js, "application/javascript; charset=utf-8")
         if p == "/admin-api.js":
             try:

@@ -252,6 +252,10 @@ public class WebRemoteServer {
                 writeAsset(out, "admin-list.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/admin-page.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-page.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/admin-api.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-api.js", "application/javascript; charset=utf-8");
                 return;
