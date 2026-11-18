@@ -692,9 +692,9 @@ ADMIN_HTML_PART2 = r"""<script>
   async function delOne(id){
     if(!confirm(AdminCommon.confirmDeleteOne(id))) return;
     try{
-      data = await AdminRepository.online.deleteQuestions([id], data);
-      selected.delete(id);
-      rebuildFilterOptions(); render(); toast(AdminCommon.text.deletedOne);
+      await AdminRepository.online.deleteQuestions([id], data);
+      await load(true);
+      toast(AdminCommon.text.deletedOne);
     }catch(e){ toast(e.message || '删除失败', true); }
   }
   async function delSelected(){
@@ -702,9 +702,9 @@ ADMIN_HTML_PART2 = r"""<script>
     const n = selected.size;
     if(!confirm('确定删除选中的 '+n+' 道题目吗？')) return;
     try{
-      data = await AdminRepository.online.deleteQuestions(Array.from(selected), data);
-      selected.clear();
-      rebuildFilterOptions(); render(); toast(AdminCommon.deletedBatch(n));
+      await AdminRepository.online.deleteQuestions(Array.from(selected), data);
+      await load(true);
+      toast(AdminCommon.deletedBatch(n));
     }catch(e){ toast(e.message || '删除失败', true); }
   }
 
@@ -892,8 +892,8 @@ ADMIN_HTML_PART2 = r"""<script>
     getQuestions: ()=>data.questions || [],
     onSave: async (q, isEdit)=>{
       if(!q.id) q.id = genAutoId(q.subject, q.grade);
-      data = await AdminRepository.online.saveQuestion(q, data);
-      rebuildFilterOptions(); render();
+      await AdminRepository.online.saveQuestion(q, data);
+      await load(true);
       toast(isEdit ? '题目已更新' : '题目已新增');
     }
   });
