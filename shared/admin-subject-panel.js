@@ -28,9 +28,9 @@
       '<div class="modal-box">' +
       '<h2 id="asFormTitle">新增学科</h2>' +
       '<form id="asForm">' +
-      '<div class="grid">' +
+      '<div style="display:flex;flex-direction:column;gap:14px">' +
       '<div class="fld"><label>学科名称</label><input id="asName" required placeholder="如 数学"></div>' +
-      '<div class="fld"><label>缩写词</label><input id="asPrefix" required placeholder="如 math" pattern="[a-z][a-z0-9_]*" title="只能包含小写字母、数字、下划线，且以字母开头"><div class="hint">用于自动生成题目 ID，如 <code>math_g5_q1</code></div></div>' +
+      '<div class="fld"><label>缩写词（小写字母/数字/下划线，字母开头）</label><input id="asPrefix" required placeholder="如 math" pattern="[a-z][a-z0-9_]*" title="只能包含小写字母、数字、下划线，且以字母开头"><div class="hint">用于自动生成题目 ID，如 <code>math_g5_q1</code></div></div>' +
       '</div>' +
       '<div class="warn" id="asEditWarn" style="display:none"></div>' +
       '<div class="modal-acts"><button type="button" id="asCancel">取消</button><button type="submit" class="primary" id="asSave"><i class="fas fa-save"></i> 保存</button></div>' +
