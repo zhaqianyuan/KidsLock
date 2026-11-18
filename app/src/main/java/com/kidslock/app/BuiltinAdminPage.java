@@ -67,20 +67,7 @@ final class BuiltinAdminPage {
           .append("filters[id.replace('filter','').toLowerCase()]=document.getElementById(id).value;render();});")
           .append("document.getElementById('clearFilters').onclick=()=>{filters={subject:'',grade:'',type:'',unit:'',knowledge:'',dup:''};initFilters();render();};}")
           .append("function render(){const kw=(document.getElementById('searchInput').value||'').toLowerCase();const result=AdminCore.filterQuestions(DATA.questions||[],filters,kw,{sortDuplicates:true});const keyCount=result.keyCount;const isDup=result.isDup;const list=result.list;const totalDup=result.totalDup;document.getElementById('statsText').innerHTML='共 '+(DATA.questions||[]).length+' 题 · 显示 '+list.length+' 题'+(totalDup>0?'<span class=bad style=\"background:#fff8e6;color:#8a6d1b;border-color:#f0d58c\"><i class=\"fas fa-copy\"></i> '+totalDup+' 道疑似重复</span>':'');")
-          .append("let h='<table><colgroup><col style=width:34px><col style=width:96px><col style=width:64px><col style=width:48px><col style=width:84px><col style=width:74px><col style=width:130px><col style=width:220px><col style=width:130px><col style=width:70px><col style=width:84px></colgroup><thead><tr><th style=width:34px><input type=checkbox id=selAll></th><th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th></tr></thead><tbody>';")
-          .append("list.forEach(q=>{const ok=selectable(q);const dup=isDup(q);const t=q.type||'choice';const typeCls=t==='bool'?'badge type type-bool':'badge type';const ansCls=(t==='bool'&&q.answer!=='正确')?'ans ans-bad':'ans';const opts=(q.options||[]).map(x=>`<span class=opt>${esc(x)}</span>`).join('');")
-          .append("h+=`<tr data-id='${esc(q.id)}' class='${ok?'':'row-bad'}'>"
-                  + "<td><input type=checkbox class=rowCk data-id='${esc(q.id)}' ${selected.has(q.id)?'checked':''}></td>"
-                  + "<td><span class=code>${esc(q.id)}</span></td><td><span class='badge sub'>${esc(q.subject)}</span></td>"
-                  + "<td><span class='badge grade'>${esc(q.grade)}</span></td><td>${esc(q.edition||'')}</td>"
-                  + "<td><span class='${typeCls}'>${esc(TYPE_LABEL[t]||t)}</span></td>"
-                  + "<td style='max-width:180px'><div style='font-weight:500'>${esc(q.unit||'-')}</div><div style='font-size:12px;color:#5f7d91'>${esc(q.knowledge||'')}</div></td>"
-                  + "<td style='max-width:320px'>${esc(q.stem)}${!ok?'<br><span class=warn-tag><i class=\"fas fa-triangle-exclamation\"></i> App当前不可选</span>':''}</td>"
-                  + "<td><div class=opts>${opts||'<span style=\"color:#9ab0c0\">—</span>'}</div></td>"
-                  + "<td>${dup?'<span class=warn-tag style=\"color:#8a6d1b\" title=\"与其他题目内容重复\"><i class=\"fas fa-copy\"></i></span>':''}<span class='${ansCls}'>${esc(q.answer)}</span></td>"
-                  + "<td><div class=acts><button class='icon-btn editBtn' data-id='${esc(q.id)}' title=编辑><i class=\"fas fa-pen\"></i></button>"
-                  + "<button class='icon-btn danger delBtn' data-id='${esc(q.id)}' title=删除><i class=\"fas fa-trash\"></i></button></div></td></tr>`;});")
-          .append("h+='</tbody></table>';document.getElementById('tableBox').innerHTML=h;")
+          .append("document.getElementById('tableBox').innerHTML=AdminCore.tableHtml(list,{selected:selected,isDup:isDup,typeLabel:TYPE_LABEL,appEligible:selectable,esc:esc});")
           .append("document.querySelectorAll('.rowCk').forEach(c=>c.onchange=()=>{if(c.checked)selected.add(c.dataset.id);else selected.delete(c.dataset.id);updateDel();});")
           .append("document.querySelectorAll('.editBtn').forEach(b=>b.onclick=()=>editQuestion(b.dataset.id));")
           .append("document.querySelectorAll('.delBtn').forEach(b=>b.onclick=()=>delQuestion(b.dataset.id));")

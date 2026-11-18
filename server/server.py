@@ -813,46 +813,14 @@ ADMIN_HTML_PART2 = r"""<script>
       return;
     }
 
-    let h = `<table><colgroup><col style="width:34px"><col style="width:96px"><col style="width:64px"><col style="width:48px"><col style="width:84px"><col style="width:74px"><col style="width:130px"><col style="width:220px"><col style="width:130px"><col style="width:70px"><col style="width:84px"></colgroup><thead><tr>
-      <th style="width:34px"><input type="checkbox" id="selAll"></th>
-      <th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th>
-    </tr></thead><tbody>`;
-
-    filtered.forEach(q=>{
-      const ck = selected.has(q.id) ? 'checked' : '';
-      const opts = (q.options||[]).map(o=>`<span class="opt" title="${escAttr(o)}">${esc(o)}</span>`).join('');
-      const prob = answerProblem(q);
-      const isDup = isDupQ(q);
-      const rowCls = prob ? 'row-bad' : '';
-      const tForAns = q.type || 'choice'; const ansCls = (prob || (tForAns === 'bool' && q.answer === '错误')) ? 'ans ans-bad' : 'ans';
-      const warnIcon = prob ? `<span class="warn-tag" title="${escAttr(prob)}"><i class="fas fa-triangle-exclamation"></i></span>` : '';
-      const dupIcon = isDup ? `<span class="warn-tag" style="color:#8a6d1b" title="与其他题目内容重复"><i class="fas fa-copy"></i></span>` : '';
-      const ansTitle = prob ? prob : (q.answer || '');
-      const t = q.type || 'choice';
-      const typeCls = t === 'bool' ? 'badge type type-bool' : 'badge type';
-      const typeText = TYPE_LABEL[t] || t;
-      h += `<tr data-id="${escAttr(q.id)}" class="${rowCls}">
-        <td><input type="checkbox" class="rowCk" data-id="${escAttr(q.id)}" ${ck}></td>
-        <td><span class="code">${esc(q.id)}</span></td>
-        <td><span class="badge sub">${esc(q.subject)}</span></td>
-        <td><span class="badge grade">${esc(q.grade)}</span></td>
-        <td>${esc(q.edition || "")}</td>
-        <td><span class="${typeCls}">${esc(typeText)}</span></td>
-        <td style="max-width:170px">
-          <div style="font-weight:500">${esc(q.unit||'-')}</div>
-          <div style="font-size:12px;color:#5f7d91">${esc(q.knowledge||'')}</div>
-        </td>
-        <td style="max-width:300px">${esc(q.stem)}</td>
-        <td><div class="opts">${opts || '<span style="color:#9ab0c0">—</span>'}</div></td>
-        <td>${warnIcon}${dupIcon}<span class="${ansCls}" title="${escAttr(ansTitle)}">${esc(q.answer)}</span></td>
-        <td><div class="acts">
-          <button class="icon-btn editBtn" data-id="${escAttr(q.id)}" title="编辑"><i class="fas fa-pen"></i></button>
-          <button class="icon-btn danger delBtn" data-id="${escAttr(q.id)}" title="删除"><i class="fas fa-trash"></i></button>
-        </div></td>
-      </tr>`;
+    tableBox.innerHTML = AdminCore.tableHtml(filtered, {
+      selected: selected,
+      isDup: isDupQ,
+      typeLabel: TYPE_LABEL,
+      answerProblem: answerProblem,
+      esc: esc,
+      attr: escAttr
     });
-    h += `</tbody></table>`;
-    tableBox.innerHTML = h;
 
     const selAll = $('selAll');
     const allCk = document.querySelectorAll('.rowCk');
