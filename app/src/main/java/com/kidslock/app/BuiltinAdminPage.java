@@ -17,7 +17,7 @@ final class BuiltinAdminPage {
           .append("<title>内置题库 · 编辑器</title>")
           .append("<link rel=stylesheet href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css'>")
           .append("<link rel=stylesheet href='/admin.css?v=1'>")
-          .append("<script src='/admin-common.js?v=1'></script><script src='/admin-core.js?v=1'></script><script src='/admin-api.js?v=1'></script></head><body class=admin-builtin><div class=app>")
+          .append("<script src='/admin-common.js?v=1'></script><script src='/admin-core.js?v=1'></script><script src='/admin-api.js?v=1'></script><script src='/admin-question-form.js?v=1'></script></head><body class=admin-builtin><div class=app>")
           .append("<h1><i class='fas fa-book'></i> 内置题库 · 编辑器</h1>")
           .append("<div class=subhead id=subhead>正在读取内置题库...</div>")
           .append("<div id=pageWarn class=warn style='display:none'></div>");
@@ -155,7 +155,7 @@ final class BuiltinAdminPage {
           .append("async function resetBank(){if(!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？'))return;try{await AdminApi.builtin.reset();}catch(e){showWarn('pageWarn',e.message);return;}")
           .append("await reloadData();toastOk('已恢复默认题库');}")
           .append("document.getElementById('qType').addEventListener('change',updateTypeUi);document.getElementById('addOptBtn').onclick=()=>addOpt('');document.getElementById('qBoolTrue').onclick=()=>setBoolAnswer('正确');document.getElementById('qBoolFalse').onclick=()=>setBoolAnswer('错误');document.getElementById('qAnswer').addEventListener('input',validateAnswer);")
-          .append("document.getElementById('searchInput').addEventListener('input',render);updateSubhead();initSubjectSelect();initFilters();render();['qModal','sModal','sEditModal','impModal'].forEach(id=>{const m=document.getElementById(id);m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('active');});});")
+          .append("document.getElementById('searchInput').addEventListener('input',render);function openQuestion(){AdminQuestionForm.open(null);}function editQuestion(id){const q=(DATA.questions||[]).find(x=>x.id===id);if(q)AdminQuestionForm.open(q);}AdminQuestionForm.init({getSubjects:()=>DATA.subjects||[],getQuestions:()=>DATA.questions||[],onSave:async(q,isEdit)=>{await AdminApi.builtin.saveQuestion(q);await reloadData();toastOk(isEdit?'题目已更新':'题目已新增');}});updateSubhead();initSubjectSelect();initFilters();render();['qModal','sModal','sEditModal','impModal'].forEach(id=>{const m=document.getElementById(id);m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('active');});});")
           .append("</script></body></html>");
         return sb.toString();
     }

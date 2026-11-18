@@ -33,6 +33,10 @@ ADMIN_API = os.path.join(DIR, "admin-api.js")
 if not os.path.exists(ADMIN_API):
     ADMIN_API = os.path.join(DIR, "..", "shared", "admin-api.js")
 ADMIN_API = os.path.abspath(ADMIN_API)
+ADMIN_QUESTION_FORM = os.path.join(DIR, "admin-question-form.js")
+if not os.path.exists(ADMIN_QUESTION_FORM):
+    ADMIN_QUESTION_FORM = os.path.join(DIR, "..", "shared", "admin-question-form.js")
+ADMIN_QUESTION_FORM = os.path.abspath(ADMIN_QUESTION_FORM)
 
 BANK_LOCK = threading.Lock()
 
@@ -448,6 +452,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <script src="/admin-common.js?v=1"></script>
 <script src="/admin-core.js?v=1"></script>
 <script src="/admin-api.js?v=1"></script>
+<script src="/admin-question-form.js?v=1"></script>
 </head>
 <body class="admin-online">
 <div class="app">
@@ -1309,6 +1314,23 @@ ADMIN_HTML_PART2 = r"""<script>
     }
   }
 
+  function openAdd(){ AdminQuestionForm.open(null); }
+  function openEdit(id){ const q = data.questions.find(x=>x.id===id); if(q) AdminQuestionForm.open(q); }
+  AdminQuestionForm.init({
+    getSubjects: ()=>data.subjects || [],
+    getQuestions: ()=>data.questions || [],
+    onSave: async (q, isEdit)=>{
+      if(!q.id) q.id = genAutoId(q.subject, q.grade);
+      if(isEdit){
+        const i = data.questions.findIndex(x=>x.id===(q._old_id||q.id));
+        if(i>=0) data.questions[i]=q; else data.questions.push(q);
+      } else data.questions.push(q);
+      const ok = await persist();
+      if(!ok) throw new Error('保存失败');
+      rebuildFilterOptions(); render();
+      toast(isEdit ? '题目已更新' : '题目已新增');
+    }
+  });
   addBtn.addEventListener('click', openAdd);
   delSelBtn.addEventListener('click', delSelected);
   form.addEventListener('submit', onSubmit);
@@ -1437,6 +1459,13 @@ class H(BaseHTTPRequestHandler):
                     js = f.read()
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "读取 admin-api.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-question-form.js":
+            try:
+                with open(ADMIN_QUESTION_FORM, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-question-form.js 失败: " + str(e)})
             return self._send_binary(200, js, "application/javascript; charset=utf-8")
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
