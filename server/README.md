@@ -36,6 +36,7 @@ pip install openpyxl
 - `admin-core.js`：题库管理页共享筛选/查重核心。NAS 部署时与上述文件放在同一目录；仓库开发时回退读取 `../shared/admin-core.js`。
 - `admin-api.js`：题库管理页共享 API 适配层。NAS 部署时与上述文件放在同一目录；仓库开发时回退读取 `../shared/admin-api.js`。
 - `admin-question-form.js`：题库管理页共享新增/编辑题目表单。NAS 部署时与上述文件放在同一目录；仓库开发时回退读取 `../shared/admin-question-form.js`。
+- `admin-subject-panel.js`：题库管理页共享学科管理弹窗。NAS 部署时与上述文件放在同一目录；仓库开发时回退读取 `../shared/admin-subject-panel.js`。
 - `mastery.json`：运行时自动生成，保存每个孩子的知识点掌握度和每日答题统计，已加入 `.gitignore`。
 
 保存采用「临时文件 + `os.replace`」原子替换，避免写入过程中损坏题库。
