@@ -564,42 +564,6 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
   </div>
 </div>
 
-<!-- 学科管理弹窗 -->
-<div class="modal" id="subjectsModal">
-  <div class="modal-box" style="max-width:820px">
-    <h2><i class="fas fa-tags"></i> 学科管理</h2>
-    <div class="warn" id="subjectsWarn" style="display:none"></div>
-    <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
-      <button id="subjAddBtn" type="button" class="primary" style="padding:8px 16px;font-size:13px"><i class="fas fa-plus"></i> 新增学科</button>
-      <button id="subjRefreshBtn" type="button" style="padding:8px 16px;font-size:13px"><i class="fas fa-rotate"></i> 刷新</button>
-    </div>
-    <div id="subjList" class="subj-list"></div>
-    <div class="modal-acts"><button type="button" id="subjectsCloseBtn">关闭</button></div>
-  </div>
-</div>
-
-<!-- 学科编辑弹窗 -->
-<div class="modal" id="subjectEditModal">
-  <div class="modal-box" style="max-width:480px">
-    <h2 id="subjectEditTitle"><i class="fas fa-tags"></i> 新增学科</h2>
-    <form id="subjectForm">
-      <div class="grid" style="grid-template-columns:1fr">
-        <div class="fld"><label>学科名称</label><input id="sfName" required placeholder="如 数学"></div>
-        <div class="fld">
-          <label>ID 缩写词（小写字母/数字/下划线，字母开头）</label>
-          <input id="sfPrefix" required placeholder="如 math" pattern="[a-z][a-z0-9_]*">
-          <div class="hint">用于自动生成题目 ID，如 <code>math_g5_q1</code></div>
-        </div>
-      </div>
-      <div class="warn" id="subjectEditWarn" style="display:none;margin-top:14px"></div>
-      <div class="modal-acts">
-        <button type="button" id="subjectEditCancelBtn">取消</button>
-        <button type="submit" class="primary"><i class="fas fa-save"></i> 保存</button>
-      </div>
-    </form>
-  </div>
-</div>
-
 <div class="toast" id="toast"></div>
 """
 
@@ -1359,13 +1323,6 @@ ADMIN_HTML_PART2 = r"""<script>
   masteryModal.addEventListener('click', e=>{ if(e.target===masteryModal) masteryModal.classList.remove('active'); });
 
   subjectsBtn.addEventListener('click', openSubjects);
-  $('subjectsCloseBtn').addEventListener('click', ()=>subjectsModal.classList.remove('active'));
-  $('subjAddBtn').addEventListener('click', ()=>openSubjectEdit(null));
-  $('subjRefreshBtn').addEventListener('click', async ()=>{ await load(true); renderSubjects(); toast('已刷新'); });
-  subjectsModal.addEventListener('click', e=>{ if(e.target===subjectsModal) subjectsModal.classList.remove('active'); });
-  subjectForm.addEventListener('submit', submitSubjectForm);
-  $('subjectEditCancelBtn').addEventListener('click', ()=>subjectEditModal.classList.remove('active'));
-  subjectEditModal.addEventListener('click', e=>{ if(e.target===subjectEditModal) subjectEditModal.classList.remove('active'); });
 
   load();
 })();

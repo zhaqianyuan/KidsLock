@@ -47,7 +47,7 @@ final class BuiltinAdminPage {
           .append("<div class=table-container><div id=tableBox></div></div>")
           .append("<div class=footer><span class=muted>内置题库暂不支持 Excel / 在线掌握度</span></div></div>")
           .append("<input type=file id=jsonFile accept='.json,application/json' class=hidden>")
-          .append(subjectModal()).append(subjectEditModal()).append(importModal())
+          .append(importModal())
           .append("<div class=toast id=toast></div>").append("<script>const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
           .append("const TYPE_LABEL={choice:'选择题',bool:'判断题'};let filters={subject:'',grade:'',type:'',unit:'',knowledge:'',dup:''};let selected=new Set();")
           .append("function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]))}")
@@ -154,32 +154,9 @@ final class BuiltinAdminPage {
           .append("function exportJson(){toastOk('正在生成 JSON 下载...');setTimeout(()=>{window.location=AdminApi.builtin.exportUrl();},300);}async function restoreBackup(){if(!confirm('恢复最近一次备份会覆盖当前内置题库，继续？'))return;try{await AdminApi.builtin.restore();}catch(e){showWarn('pageWarn',e.message);return;}await reloadData();toastOk('已恢复备份');}")
           .append("async function resetBank(){if(!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？'))return;try{await AdminApi.builtin.reset();}catch(e){showWarn('pageWarn',e.message);return;}")
           .append("await reloadData();toastOk('已恢复默认题库');}")
-          .append("document.getElementById('searchInput').addEventListener('input',render);function pickJson(){AdminImportPanel.open('json');}AdminImportPanel.init({allowedTypes:['json'],onImport:async(file,type,update)=>{const j=await AdminApi.builtin.importJson(file,update);await reloadData();return j;},notify:(msg,isError)=>{isError?toastError(msg):toastOk(msg);}});function openSubjects(){AdminSubjectPanel.open();}AdminSubjectPanel.init({getSubjects:()=>DATA.subjects||[],getQuestions:()=>DATA.questions||[],onSave:async(payload)=>{await AdminApi.builtin.saveSubject(payload);await reloadData();},onDelete:async(name)=>{await AdminApi.builtin.deleteSubject(name);await reloadData();},onRefresh:async()=>{await reloadData();},notify:(msg,isError)=>{isError?toastError(msg):toastOk(msg);}});function openQuestion(){AdminQuestionForm.open(null);}function editQuestion(id){const q=(DATA.questions||[]).find(x=>x.id===id);if(q)AdminQuestionForm.open(q);}AdminQuestionForm.init({getSubjects:()=>DATA.subjects||[],getQuestions:()=>DATA.questions||[],onSave:async(q,isEdit)=>{await AdminApi.builtin.saveQuestion(q);await reloadData();toastOk(isEdit?'题目已更新':'题目已新增');}});updateSubhead();initSubjectSelect();initFilters();render();['sModal','sEditModal','impModal'].forEach(id=>{const m=document.getElementById(id);m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('active');});});")
+          .append("document.getElementById('searchInput').addEventListener('input',render);function pickJson(){AdminImportPanel.open('json');}AdminImportPanel.init({allowedTypes:['json'],onImport:async(file,type,update)=>{const j=await AdminApi.builtin.importJson(file,update);await reloadData();return j;},notify:(msg,isError)=>{isError?toastError(msg):toastOk(msg);}});function openSubjects(){AdminSubjectPanel.open();}AdminSubjectPanel.init({getSubjects:()=>DATA.subjects||[],getQuestions:()=>DATA.questions||[],onSave:async(payload)=>{await AdminApi.builtin.saveSubject(payload);await reloadData();},onDelete:async(name)=>{await AdminApi.builtin.deleteSubject(name);await reloadData();},onRefresh:async()=>{await reloadData();},notify:(msg,isError)=>{isError?toastError(msg):toastOk(msg);}});function openQuestion(){AdminQuestionForm.open(null);}function editQuestion(id){const q=(DATA.questions||[]).find(x=>x.id===id);if(q)AdminQuestionForm.open(q);}AdminQuestionForm.init({getSubjects:()=>DATA.subjects||[],getQuestions:()=>DATA.questions||[],onSave:async(q,isEdit)=>{await AdminApi.builtin.saveQuestion(q);await reloadData();toastOk(isEdit?'题目已更新':'题目已新增');}});updateSubhead();initSubjectSelect();initFilters();render();['impModal'].forEach(id=>{const m=document.getElementById(id);m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('active');});});")
           .append("</script></body></html>");
         return sb.toString();
-    }
-
-    private static String subjectModal() {
-        return "<div class='modal' id=sModal><div class=modal-box style='max-width:820px'><h2><i class='fas fa-tags'></i> 学科管理</h2>"
-                + "<div id=subjWarn class=warn style='display:none'></div>"
-                + "<div style='display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap'>"
-                + "<button class=primary style='padding:8px 16px;font-size:13px' onclick=\"openSubjectEdit('')\"><i class='fas fa-plus'></i> 新增学科</button>"
-                + "<button style='padding:8px 16px;font-size:13px' onclick='refreshSubjects()'><i class='fas fa-rotate'></i> 刷新</button></div>"
-                + "<div id=sList class=subj-list></div>"
-                + "<div class=modal-acts><button onclick=closeS()>关闭</button></div></div></div>";
-    }
-
-    private static String subjectEditModal() {
-        return "<div class='modal' id=sEditModal><div class=modal-box style='max-width:480px'><h2 id=sEditTitle><i class='fas fa-plus'></i> 新增学科</h2>"
-                + "<form id=sEditForm onsubmit='event.preventDefault();saveSubject()'>"
-                + "<div id=sEditWarn class=warn style='display:none'></div>"
-                + "<div class=grid style='grid-template-columns:1fr'>"
-                + "<div class=fld><label>学科名称</label><input id=sName required placeholder='如 数学'></div>"
-                + "<div class=fld><label>ID 缩写词（小写字母/数字/下划线，字母开头）</label>"
-                + "<input id=sPrefix required placeholder='如 math' pattern='[a-z][a-z0-9_]*' title='只能包含小写字母、数字、下划线，且以字母开头'>"
-                + "<div class=hint>用于自动生成题目 ID，如 <code>math_g5_q1</code></div></div></div>"
-                + "<div class=modal-acts><button type=button onclick=closeSEdit()>取消</button>"
-                + "<button type=submit class=primary><i class='fas fa-save'></i> 保存</button></div></form></div></div>";
     }
 
     private static String importModal() {
