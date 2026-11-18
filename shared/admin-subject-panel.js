@@ -25,7 +25,7 @@
       '<div class="modal-acts"><button type="button" id="asClose">关闭</button></div>' +
       '</div></div>' +
       '<div class="modal" id="asEditModal" style="z-index:1100">' +
-      '<div class="modal-box">' +
+      '<div class="modal-box" style="max-width:480px">' +
       '<h2 id="asFormTitle">新增学科</h2>' +
       '<form id="asForm">' +
       '<div style="display:flex;flex-direction:column;gap:14px">' +
