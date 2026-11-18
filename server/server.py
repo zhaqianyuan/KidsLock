@@ -472,6 +472,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <body class="admin-online">
 <div class="app">
   <div id="adminHeader"></div>
+  <div id="adminPageWarn"></div>
 
   <div class="toolbar">
     <div class="btn-group" id="adminToolbar"></div>
@@ -515,6 +516,7 @@ ADMIN_HTML_PART2 = r"""<script>
   AdminShell.mountSearchStats();
   AdminShell.mountTableFrame();
   AdminShell.mountHeader('online');
+  AdminShell.mountPageWarn();
   AdminShell.mountFooter('online');
   AdminShell.mountToast();
   let data = {meta:{}, subjects:[], questions:[]};
@@ -672,13 +674,16 @@ ADMIN_HTML_PART2 = r"""<script>
     let totalDup = 0;
     Object.values(keyCount).forEach(c=>{ if(c>1) totalDup += c; });
 
-    statsText.innerHTML = `共 ${data.questions.length} 题 · 显示 ${filtered.length} 题` +
-      (hasFilter ? '（已筛选）' : '') +
-      (totalBad > 0 ? `<span class="bad"><i class="fas fa-triangle-exclamation" style="margin-right:4px"></i>${totalBad} 道答案异常</span>` : '') +
-      (totalDup > 0 ? `<span class="bad" style="background:#fff8e6;color:#8a6d1b;border-color:#f0d58c"><i class="fas fa-copy" style="margin-right:4px"></i>${totalDup} 道疑似重复</span>` : '');
+    statsText.innerHTML = AdminCore.statsHtml({
+      total: data.questions.length,
+      shown: filtered.length,
+      hasFilter: hasFilter,
+      totalBad: totalBad,
+      totalDup: totalDup
+    });
 
     if(filtered.length === 0){
-      tableBox.innerHTML = `<div class="empty"><i class="fas fa-inbox"></i> 没有匹配的题目${hasFilter ? '（试试清空筛选）' : ''}</div>`;
+      tableBox.innerHTML = AdminCore.emptyHtml(hasFilter);
       return;
     }
 

@@ -100,11 +100,32 @@
     if (box) box.innerHTML = '<div class="toast" id="toast"></div>';
   }
 
+
+
+  function mountPageWarn() {
+    var box = document.getElementById('adminPageWarn');
+    if (box) box.innerHTML = '<div class="warn" id="pageWarn" style="display:none"></div>';
+  }
+
+  function showPageWarn(text) {
+    var el = document.getElementById('pageWarn');
+    if (!el) return;
+    el.textContent = text;
+    el.style.display = 'block';
+  }
+
+  function clearPageWarn() {
+    var el = document.getElementById('pageWarn');
+    if (!el) return;
+    el.textContent = '';
+    el.style.display = 'none';
+  }
+
   function mountToolbar(mode) {
     var box = document.getElementById('adminToolbar');
     if (!box) return;
     box.innerHTML = mode === 'builtin' ? builtin : online;
   }
 
-  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast };
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn, clearPageWarn: clearPageWarn };
 })(window);
