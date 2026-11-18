@@ -50,11 +50,23 @@
     if (box) box.innerHTML = filtersHtml;
   }
 
+
+
+  var searchStatsHtml = [
+    '<div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案..."></div>',
+    '<span class="stats" id="statsText">加载中...</span>'
+  ].join('');
+
+  function mountSearchStats() {
+    var box = document.getElementById('adminSearchStats');
+    if (box) box.innerHTML = searchStatsHtml;
+  }
+
   function mountToolbar(mode) {
     var box = document.getElementById('adminToolbar');
     if (!box) return;
     box.innerHTML = mode === 'builtin' ? builtin : online;
   }
 
-  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters };
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats };
 })(window);

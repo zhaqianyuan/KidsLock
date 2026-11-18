@@ -478,11 +478,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
     <div class="btn-group" id="adminToolbar"></div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <div class="filters" id="adminFilters"></div>
-      <div class="search-box">
-        <i class="fas fa-search"></i>
-        <input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案...">
-      </div>
-      <span class="stats" id="statsText">加载中...</span>
+      <div id="adminSearchStats" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"></div>
     </div>
   </div>
 
@@ -521,6 +517,7 @@ ADMIN_HTML_PART2 = r"""<script>
 (function(){
   AdminShell.mountToolbar('online');
   AdminShell.mountFilters();
+  AdminShell.mountSearchStats();
   let data = {meta:{}, subjects:[], questions:[]};
   let filtered = [];
   let selected = new Set();

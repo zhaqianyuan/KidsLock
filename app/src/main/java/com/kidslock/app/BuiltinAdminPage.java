@@ -25,13 +25,12 @@ final class BuiltinAdminPage {
         sb.append("<div class=toolbar><div class=btn-group id=adminToolbar></div>")
           .append("<div style='display:flex;gap:14px;align-items:center;flex-wrap:wrap'>")
           .append("<div class=filters id=adminFilters></div>")
-          .append("<div class=search-box><i class='fas fa-search'></i><input id=searchInput placeholder='搜索ID/学科/知识点/题目/选项/答案...'></div>")
-          .append("<span class=stats id=statsText>加载中...</span></div></div>")
+          .append("<div id=adminSearchStats style='display:flex;gap:14px;align-items:center;flex-wrap:wrap'></div></div></div>")
           .append("<div class=table-container id=tableBox><div class=loading><i class='fas fa-spinner fa-spin'></i> 正在加载题库...</div></div>")
           .append("<div class=footer><span class=muted>内置题库暂不支持 Excel / 在线掌握度</span></div></div>")
           
           
-          .append("<div class=toast id=toast></div>").append("<script>AdminShell.mountToolbar('builtin');AdminShell.mountFilters();const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
+          .append("<div class=toast id=toast></div>").append("<script>AdminShell.mountToolbar('builtin');AdminShell.mountFilters();AdminShell.mountSearchStats();const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
           .append("const TYPE_LABEL={choice:'选择题',bool:'判断题'};let filters={subject:'',grade:'',type:'',unit:'',knowledge:'',dup:''};let selected=new Set();")
           .append("function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]))}")
           .append("function selectable(q){const subs=(STATIC.subjects||{})[q.grade]||[];const eds=(STATIC.editions||{})[q.grade+'|'+q.subject]||[];return subs.includes(q.subject)&&eds.some(e=>q.edition&&q.edition.startsWith(e))}")
