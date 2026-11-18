@@ -4,7 +4,12 @@
   async function call(url, options) {
     var r = await fetch(url, options || {});
     var j = await r.json().catch(function () { return {}; });
-    if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    if (!r.ok || !j.ok) {
+      var e = new Error(j.error || ('HTTP ' + r.status));
+      e.code = j.code || (r.ok ? 'API_ERROR' : 'HTTP_' + r.status);
+      e.field = j.field || '';
+      throw e;
+    }
     return j;
   }
 
@@ -37,7 +42,7 @@
   };
 
   var builtin = {
-    load: async function () { var r = await fetch('/api/builtin/data', {cache:'no-store'}); var j = await r.json().catch(function(){return {};}); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; },
+    load: async function () { var r = await fetch('/api/builtin/data', {cache:'no-store'}); var j = await r.json().catch(function(){return {};}); if (!r.ok) { var e = new Error(j.error || ('HTTP ' + r.status)); e.code = j.code || ('HTTP ' + r.status); e.field = j.field || ''; throw e; } return j; },
     saveQuestion: function (q) { return jsonPost('/api/builtin/save', q); },
     deleteQuestions: function (ids) { return jsonPost('/api/builtin/delete', { ids: ids }); },
     saveSubject: function (payload) { return jsonPost('/api/builtin/subject', payload); },

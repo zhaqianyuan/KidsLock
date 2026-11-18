@@ -1274,6 +1274,10 @@ public class WebRemoteServer {
     }
 
     private void writeJson(OutputStream out, int code, String json) throws IOException {
+        if (code >= 400 && json.contains("\"ok\":false") && !json.contains("\"code\"")) {
+            String errCode = code == 401 ? "UNAUTHORIZED" : code == 404 ? "NOT_FOUND" : "API_ERROR";
+            json = json.replaceFirst("\"ok\"\\s*:\\s*false", "\"ok\":false,\"code\":\"" + errCode + "\"");
+        }
         writeBytes(out, code, "OK", "application/json; charset=utf-8", "",
                 json.getBytes(StandardCharsets.UTF_8));
     }

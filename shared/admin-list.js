@@ -65,7 +65,7 @@
     try {
       return await adapter.load();
     } catch (e) {
-      var msg = e && e.message ? e.message : '加载失败';
+      var msg = global.AdminCommon ? global.AdminCommon.errorText(e) : (e && e.message ? e.message : '加载失败');
       if (global.AdminShell) {
         global.AdminShell.setStatus('error', '加载失败');
         global.AdminShell.showPageWarn('加载失败：' + msg);
@@ -84,7 +84,7 @@
       if (opts.success) opts.success();
       return true;
     } catch (e) {
-      var msg = e && e.message ? e.message : '删除失败';
+      var msg = global.AdminCommon ? global.AdminCommon.errorText(e) : (e && e.message ? e.message : '删除失败');
       if (global.AdminShell) {
         global.AdminShell.setStatus('error', msg);
         global.AdminShell.showPageWarn(msg);
@@ -104,7 +104,7 @@
       if (opts.success) opts.success();
       return true;
     } catch (e) {
-      if (global.AdminShell) global.AdminShell.setStatus('error', e && e.message ? e.message : '保存失败');
+      if (global.AdminShell) global.AdminShell.setStatus('error', global.AdminCommon ? global.AdminCommon.errorText(e) : (e && e.message ? e.message : '保存失败'));
       throw e;
     }
   }

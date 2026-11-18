@@ -56,9 +56,36 @@
     return '确定删除学科 ' + name + ' 吗？';
   }
 
+
+  var ERROR_TEXT = {
+    BAD_JSON: '数据格式错误',
+    BAD_PARAMS: '参数错误',
+    ANSWER_INVALID: '答案校验失败',
+    DUPLICATE_QUESTION: '题目重复',
+    SAVE_FAILED: '保存失败',
+    SUBJECT_ERROR: '学科操作失败',
+    UNKNOWN_ACTION: '未知操作',
+    IMPORT_PARSE_FAILED: '文件解析失败',
+    IMPORT_EMPTY: '文件中没有有效题目',
+    IMPORT_FAILED: '导入失败',
+    OPENPYXL_MISSING: '缺少 Excel 解析组件',
+    NOT_FOUND: '接口不存在',
+    UNAUTHORIZED: '未登录',
+    API_ERROR: '操作失败',
+    NETWORK_ERROR: '网络请求失败'
+  };
+
+  function errorText(e) {
+    if (!e) return '操作失败';
+    if (e.code && ERROR_TEXT[e.code] && !e.message) return ERROR_TEXT[e.code];
+    return e.message || (e.code && ERROR_TEXT[e.code]) || '操作失败';
+  }
+
   global.AdminCommon = {
     rules: RULES,
     text: TEXT,
+    errorText: errorText,
+    errorCodes: ERROR_TEXT,
     normText: normText,
     dupKey: dupKey,
     saveDupKey: saveDupKey,

@@ -188,7 +188,7 @@
       await opts.onSave(q, !!editing);
       close();
     } catch (ex) {
-      showError('aqStem', ex.message || '保存失败');
+      showError(ex.field || 'aqStem', AdminCommon.errorText(ex));
     } finally {
       btn.disabled = false;
     }

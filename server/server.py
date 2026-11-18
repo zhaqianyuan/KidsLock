@@ -902,7 +902,29 @@ ADMIN_HTML = ADMIN_HTML_PART1 + ADMIN_HTML_PART2
 class H(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args): pass
 
+    def _error_code(self, status, msg):
+        path = urlparse(self.path).path
+        m = msg or ""
+        if status == 401: return "UNAUTHORIZED"
+        if status == 404: return "NOT_FOUND"
+        if "JSON" in m: return "BAD_JSON"
+        if "答案校验" in m: return "ANSWER_INVALID"
+        if "题目重复" in m or "重复" in m: return "DUPLICATE_QUESTION"
+        if path == "/api/save": return "SAVE_FAILED"
+        if path == "/api/subjects": return "SUBJECT_ERROR"
+        if path.startswith("/api/import"):
+            if "openpyxl" in m: return "OPENPYXL_MISSING"
+            if "解析" in m: return "IMPORT_PARSE_FAILED"
+            if "没有有效题目" in m: return "IMPORT_EMPTY"
+            if "写入" in m or "导入" in m: return "IMPORT_FAILED"
+            return "IMPORT_FAILED"
+        if path.endswith((".js", ".css")): return "STATIC_ERROR"
+        return "API_ERROR"
+
     def _send_json(self, code, obj):
+        if isinstance(obj, dict) and obj.get("ok") is False and not obj.get("code"):
+            obj = dict(obj)
+            obj["code"] = self._error_code(code, obj.get("error", ""))
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
