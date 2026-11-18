@@ -121,11 +121,24 @@
     el.style.display = 'none';
   }
 
+
+
+  var toastTimer = null;
+  function toast(text, isError) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    el.classList.toggle('error', !!isError);
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show', 'error'); }, isError ? 2600 : 2200);
+  }
+
   function mountToolbar(mode) {
     var box = document.getElementById('adminToolbar');
     if (!box) return;
     box.innerHTML = mode === 'builtin' ? builtin : online;
   }
 
-  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn, clearPageWarn: clearPageWarn };
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, toast: toast, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn, clearPageWarn: clearPageWarn };
 })(window);

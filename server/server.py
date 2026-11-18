@@ -561,13 +561,8 @@ ADMIN_HTML_PART2 = r"""<script>
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
   function escAttr(s){return String(s==null?'':s).replace(/"/g,'&quot;');}
-  function toast(msg, isErr){
-    toastEl.textContent = msg;
-    toastEl.style.background = isErr ? '#b13e3e' : '#1d4c63';
-    toastEl.classList.add('show');
-    clearTimeout(toast._t);
-    toast._t = setTimeout(()=>toastEl.classList.remove('show'), 3600);
-  }
+  function toast(msg, isErr){ AdminShell.toast(msg, !!isErr); }
+
   function setStatus(state, text){
     const c = {saving:'#e6a23c', saved:'#67c23a', error:'#f56c6c', idle:'#7f9eb3'}[state] || '#7f9eb3';
     const ico = {saving:'fa-spinner fa-spin', saved:'fa-check-circle', error:'fa-exclamation-circle', idle:'fa-circle'}[state] || 'fa-circle';
