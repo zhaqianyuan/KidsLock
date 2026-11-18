@@ -23,7 +23,7 @@ final class BuiltinAdminPage {
           .append("<div id=adminPageWarn></div>");
         if (message != null && !message.isEmpty()) sb.append("<div class=msg>").append(message).append("</div>");
         sb.append("<div class=toolbar><div class=btn-group id=adminToolbar></div>")
-          .append("<div style='display:flex;gap:14px;align-items:center;flex-wrap:wrap'>")
+          .append("<div class='toolbar-secondary'>")
           .append("<div class=filters id=adminFilters></div>")
           .append("<div id=adminSearchStats style='display:flex;gap:14px;align-items:center;flex-wrap:wrap'></div></div></div>")
           .append("<div id=adminTableFrame></div>")
@@ -42,7 +42,7 @@ final class BuiltinAdminPage {
           .append("function fill(sel,values,all,cur){sel.innerHTML='<option value=\"\">'+all+'</option>';values.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;sel.appendChild(o);});sel.value=cur||'';}")
           .append("function initFilters(){AdminList.initFilters({data:{questions:DATA.questions||[],subjects:DATA.subjects||[]},filters:filters,typeLabel:TYPE_LABEL,onChange:render});}")
           .append("function render(){const kw=(document.getElementById('searchInput').value||'').toLowerCase();const result=AdminCore.filterQuestions(DATA.questions||[],filters,kw,{sortDuplicates:true});const keyCount=result.keyCount;const isDup=result.isDup;const list=result.list;const totalDup=result.totalDup;const hasFilter=filters.subject||filters.grade!==''||filters.type||filters.unit||filters.knowledge||filters.dup;AdminList.render({tableBox:document.getElementById('tableBox'),statsText:document.getElementById('statsText'),list:list,total:(DATA.questions||[]).length,hasFilter:hasFilter,totalDup:totalDup,selected:selected,isDup:isDup,typeLabel:TYPE_LABEL,appEligible:selectable,esc:esc,onEdit:editQuestion,onDelete:delQuestion,onSelectionChange:updateDel});}")
-          .append("function updateDel(){const b=document.getElementById('delSel');if(b)b.disabled=selected.size===0;}")
+          .append("function updateDel(){const b=document.getElementById('delSel');if(!b)return;b.disabled=selected.size===0;b.innerHTML='<i class=\"fas fa-trash-alt\"></i> 删除选中'+(selected.size?' ('+selected.size+')':'');}")
           .append("async function deleteSelected(){if(selected.size===0)return;if(!confirm('确定删除选中的 '+selected.size+' 道题目吗？'))return;const ids=Array.from(selected);await AdminList.remove({adapter:AdminRepository.builtin,ids:ids,reload:reloadData,success:()=>toastOk(AdminCommon.deletedBatch(ids.length))});}")
           .append("function toastError(text){AdminShell.toast(text,true);}function toastOk(text){AdminShell.toast(text,false);}function showWarn(id,text){if(id==='pageWarn'){AdminShell.showPageWarn(text);}else{toastError(text);}}function hideWarn(id){if(id==='pageWarn'){AdminShell.clearPageWarn();}}")
           .append("async function delQuestion(id){if(!confirm(AdminCommon.confirmDeleteOne(id)))return;await AdminList.remove({adapter:AdminRepository.builtin,ids:[id],reload:reloadData,success:()=>toastOk(AdminCommon.text.deletedOne)});}")

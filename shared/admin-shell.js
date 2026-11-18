@@ -53,13 +53,28 @@
 
 
   var searchStatsHtml = [
-    '<div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案..."></div>',
+    '<div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案..."><button type="button" class="search-clear" id="searchClearBtn" title="清空搜索" aria-label="清空搜索"><i class="fas fa-times"></i></button></div>',
     '<span class="stats" id="statsText">加载中...</span>'
   ].join('');
 
+  function bindSearchClear() {
+    var input = document.getElementById('searchInput');
+    var btn = document.getElementById('searchClearBtn');
+    if (!input || !btn) return;
+    function sync() { btn.style.display = input.value ? 'flex' : 'none'; }
+    input.addEventListener('input', sync);
+    btn.onclick = function () {
+      input.value = '';
+      sync();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    };
+    sync();
+  }
+
   function mountSearchStats() {
     var box = document.getElementById('adminSearchStats');
-    if (box) box.innerHTML = searchStatsHtml;
+    if (box) { box.innerHTML = searchStatsHtml; bindSearchClear(); }
   }
 
 

@@ -491,7 +491,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 
   <div class="toolbar">
     <div class="btn-group" id="adminToolbar"></div>
-    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+    <div class="toolbar-secondary">
       <div class="filters" id="adminFilters"></div>
       <div id="adminSearchStats" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"></div>
     </div>
