@@ -270,6 +270,17 @@ public class WebRemoteServer {
                     redirect(out, "/");
                     return;
                 }
+                int saveGrade = clamp(parseInt(value(params, "grade"), pref.getGrade()), 1, 9);
+                List<String> saveSubjects = bank.gradeSubjects(saveGrade);
+                boolean hasSubject = false;
+                for (int i = 0; i < saveSubjects.size(); i++) {
+                    if (params.containsKey("sub" + i)) { hasSubject = true; break; }
+                }
+                if (!hasSubject) {
+                    setFlash(session, "\u8bf7\u81f3\u5c11\u9009\u62e9\u4e00\u4e2a\u5b66\u79d1");
+                    redirect(out, "/dashboard");
+                    return;
+                }
                 applySettings(params);
                 setFlash(session, "已保存，设置立即生效");
                 redirect(out, "/dashboard");

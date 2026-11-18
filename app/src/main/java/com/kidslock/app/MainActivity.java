@@ -1695,8 +1695,6 @@ public class MainActivity extends AppCompatActivity {
     private void applyIntervalGrid(boolean portrait) {
         GridLayout grid = findViewById(R.id.gridInterval);
         if (grid == null) return;
-        grid.setColumnCount(portrait ? 2 : 4);
-        grid.setRowCount(portrait ? 2 : 1);
         ViewGroup.LayoutParams glp = grid.getLayoutParams();
         glp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
         grid.setLayoutParams(glp);
@@ -1716,6 +1714,8 @@ public class MainActivity extends AppCompatActivity {
             lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
             b.setLayoutParams(lp);
         }
+        grid.setColumnCount(portrait ? 2 : 4);
+        grid.setRowCount(portrait ? 2 : 1);
     }
 
     private void updateStatus() {
