@@ -125,7 +125,7 @@ final class BuiltinAdminPage {
           .append("function toastOk(text){const el=document.getElementById('toast');if(!el)return;el.textContent=text;el.classList.add('show');el.classList.remove('error');if(window.__toastTimer)clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>el.classList.remove('show'),2200);}function refreshSubjects(){renderSubjects();toastOk('已刷新');}function showWarn(id,text){toastError(text);}")
           .append("function hideWarn(id){}")
           .append("async function saveQ(){const wasEdit=!!editingId;clearBad();hideWarn('qWarn');const old=editingId?((DATA.questions||[]).find(x=>x.id===editingId)||{}):{};const q=Object.assign({},old);")
-          .append("q.id=document.getElementById('qId').value.trim();if(editingId){q._old_id=editingId;if(!q.id){toastError('ID 不能为空');return;}}if(q.id&&DATA.questions.some(x=>x.id===q.id&&x.id!==editingId)){toastError(editingId?'新 ID 与已有题目冲突':'ID 已存在');return;}q.grade=parseInt(document.getElementById('qGrade').value,10);")
+          .append("q.id=document.getElementById('qId').value.trim();if(editingId){q._old_id=editingId;if(!q.id){toastError('ID 不能为空');return;}}if(q.id&&!/^[a-z][a-z0-9_]*$/.test(q.id)){bad('qId');toastError('ID 只能包含小写字母、数字、下划线，且以字母开头');return;}if(q.id&&DATA.questions.some(x=>x.id===q.id&&x.id!==editingId)){toastError(editingId?'新 ID 与已有题目冲突':'ID 已存在');return;}q.grade=parseInt(document.getElementById('qGrade').value,10);")
           .append("q.subject=document.getElementById('qSubject').value;q.edition=document.getElementById('qEdition').value.trim();")
           .append("q.unit=document.getElementById('qUnit').value.trim();q.knowledge=document.getElementById('qKnowledge').value.trim();")
           .append("q.type=document.getElementById('qType').value;q.difficulty=parseInt(document.getElementById('qDifficulty').value||'1',10);")
@@ -185,7 +185,7 @@ final class BuiltinAdminPage {
     private static String questionModal() {
         return "<div class='modal' id=qModal><div class=modal-box><h2 id=qTitle><i class='fas fa-plus-circle'></i> 新增题目</h2><form id=qForm onsubmit='event.preventDefault();saveQ()'>"
                 + "<div class=grid>"
-                + "<div class=fld><label>ID（唯一标识）</label><input id=qId placeholder='如 math_g5_q1'><div class=hint id=qIdHint><span class=auto>自动生成</span>，或手动填写</div></div>"
+                + "<div class=fld><label>ID（唯一标识）</label><input id=qId placeholder='如 math_g5_q1' pattern='[a-z][a-z0-9_]*' title='只能包含小写字母、数字、下划线，且以字母开头'><div class=hint id=qIdHint><span class=auto>自动生成</span>，或手动填写</div></div>"
                 + "<div class=fld><label>学科</label><select id=qSubject></select></div>"
                 + "<div class=fld><label>年级</label><select id=qGrade><option value=1>小学1年级</option><option value=2>小学2年级</option><option value=3>小学3年级</option><option value=4>小学4年级</option><option value=5>小学5年级</option><option value=6>小学6年级</option><option value=7>初一</option><option value=8>初二</option><option value=9>初三</option></select></div>"
                 + "<div class=fld><label>版本</label><input id=qEdition placeholder='人教版 / 译林版'></div>"
