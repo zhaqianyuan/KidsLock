@@ -25,7 +25,7 @@ final class BuiltinAdminPage {
         sb.append("<div class=toolbar><div class=btn-group id=adminToolbar></div>")
           .append("<div class='toolbar-secondary'>")
           .append("<div class=filters id=adminFilters></div>")
-          .append("<div id=adminSearchStats style='display:flex;gap:14px;align-items:center;flex-wrap:wrap'></div></div></div>")
+          .append("<div id=adminSearchStats></div></div></div>")
           .append("<div id=adminTableFrame></div>")
           .append("<div id=adminFooter></div></div>")
           
