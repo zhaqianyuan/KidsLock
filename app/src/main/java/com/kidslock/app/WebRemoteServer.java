@@ -236,8 +236,16 @@ public class WebRemoteServer {
                 }
                 return;
             }
-            if ("/builtin-admin.css".equals(path) && "GET".equals(method)) {
-                writeAsset(out, "builtin_admin.css", "text/css; charset=utf-8");
+            if (("/admin.css".equals(path) || "/builtin-admin.css".equals(path)) && "GET".equals(method)) {
+                writeAsset(out, "admin.css", "text/css; charset=utf-8");
+                return;
+            }
+            if ("/admin-common.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-common.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/admin-core.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-core.js", "application/javascript; charset=utf-8");
                 return;
             }
             if ("/builtin-admin".equals(path) && "GET".equals(method)) {

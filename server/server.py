@@ -17,6 +17,18 @@ except ImportError:
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
+ADMIN_CSS = os.path.join(DIR, "admin.css")
+if not os.path.exists(ADMIN_CSS):
+    ADMIN_CSS = os.path.join(DIR, "..", "shared", "admin.css")
+ADMIN_CSS = os.path.abspath(ADMIN_CSS)
+ADMIN_COMMON = os.path.join(DIR, "admin-common.js")
+if not os.path.exists(ADMIN_COMMON):
+    ADMIN_COMMON = os.path.join(DIR, "..", "shared", "admin-common.js")
+ADMIN_COMMON = os.path.abspath(ADMIN_COMMON)
+ADMIN_CORE = os.path.join(DIR, "admin-core.js")
+if not os.path.exists(ADMIN_CORE):
+    ADMIN_CORE = os.path.join(DIR, "..", "shared", "admin-core.js")
+ADMIN_CORE = os.path.abspath(ADMIN_CORE)
 
 BANK_LOCK = threading.Lock()
 
@@ -428,124 +440,11 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>题库后台 · 编辑器</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-<style>
-  *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Roboto,system-ui,sans-serif}
-  body{background:#f4f7fb;padding:24px 20px}
-  .app{max-width:1500px;margin:0 auto;background:#fff;border-radius:28px;box-shadow:0 20px 40px -12px rgba(0,20,30,.15);padding:28px 32px 32px}
-  h1{font-size:26px;font-weight:600;color:#0b2b3c;display:flex;align-items:center;gap:10px;margin-bottom:8px}
-  .subhead{color:#54738a;font-size:14px;margin-bottom:22px;border-left:3px solid #2f8fbb;padding:10px 16px;background:#f0f7fc;border-radius:0 12px 12px 0;line-height:1.6;word-break:break-all}
-  .toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}
-  .btn-group{display:flex;flex-wrap:wrap;gap:10px}
-  button{background:#fff;border:1px solid #cbdae6;border-radius:40px;padding:10px 18px;font-size:14px;font-weight:500;color:#1e4a62;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:.15s;box-shadow:0 2px 4px rgba(0,0,0,.02)}
-  button i{font-size:14px;color:#3e7a9b}
-  button:hover:not(:disabled){background:#e5f0f8;border-color:#7fb3d0;transform:translateY(-1px)}
-  button:disabled{opacity:.5;cursor:not-allowed}
-  button.primary{background:#1d6f9c;border-color:#1d6f9c;color:#fff}
-  button.primary i{color:#fff}
-  button.primary:hover:not(:disabled){background:#0d5277}
-  button.danger{background:#fff6f5;border-color:#f1b5b0;color:#b13e3e}
-  button.danger i{color:#b13e3e}
-  button.danger:hover:not(:disabled){background:#ffe5e2;border-color:#e0857c}
-  .search-box{display:flex;align-items:center;background:#fff;border:1px solid #cbdae6;border-radius:40px;padding:4px 8px 4px 18px;min-width:260px}
-  .search-box i{color:#7f9eb3;font-size:15px}
-  .search-box input{border:none;padding:10px 8px;font-size:14px;width:100%;outline:none;background:transparent}
-  .stats{white-space:nowrap;font-size:14px;color:#3e6a84;background:#e8f0f7;padding:6px 16px;border-radius:40px;font-weight:500}
-  .stats .bad{background:#fdecea;color:#b13e3e;border:1px solid #f1b5b0;padding:3px 10px;border-radius:20px;font-weight:600;margin-left:6px}
-  .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .filters select{width:120px;min-width:120px;padding:9px 14px;border:1px solid #cbdae6;border-radius:40px;font-size:13.5px;background:#fff;color:#1e4a62;outline:none;cursor:pointer;min-width:120px;font-family:inherit;transition:.15s}
-  .filters select:focus{border-color:#2f8fbb;outline:2px solid #a4cfeb}
-  .filters select.active{background:#e5f0f8;border-color:#7fb3d0;font-weight:600;color:#0d5277}
-  .filters button{padding:8px 12px}
-  .table-container{border-radius:18px;border:1px solid #d8e4ed;overflow:auto;background:#fff;box-shadow:0 4px 12px rgba(0,20,30,.04);margin-bottom:20px;max-height:70vh}
-  table{width:100%;border-collapse:collapse;min-width:1036px;table-layout:fixed;font-size:14px}
-  th{text-align:left;padding:14px 10px;background:#f2f8fd;font-weight:600;color:#1b4c65;border-bottom:1px solid #d0e0ec;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0;z-index:1}
-  td{padding:11px 10px;border-bottom:1px solid #e6eef5;vertical-align:middle;color:#1a3c4e}
-  tbody tr:hover{background:#f8fcff}
-  tbody tr.row-bad{background:#fff5f4}
-  tbody tr.row-bad:hover{background:#ffeae7}
-  .badge{display:inline-block;background:#daeaf3;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:500;color:#1b5777;white-space:nowrap}
-  .badge.sub{background:#c9e2f0}
-  .badge.grade{background:#e1ddf7;color:#3c2b6b}
-  .badge.type{background:#d6eef7;color:#0e5170}
-  .badge.type-bool{background:#fde6cc;color:#8a531b}
-  .opts{display:flex;flex-wrap:wrap;gap:5px;max-width:260px}
-  .opt{background:#f1f6fa;border-radius:16px;padding:3px 9px;font-size:12px;color:#1a4c69;border:1px solid #c6d9e8;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
-  .ans{background:#d4edda;color:#0d5e2e;font-weight:600;border-radius:14px;padding:3px 11px;display:inline-block;font-size:13px;border:1px solid #a9d8b6;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
-  .ans-bad{background:#fdecea;color:#b13e3e;border-color:#f1b5b0;font-weight:700}
-  .warn-tag{display:inline-flex;align-items:center;gap:4px;color:#b13e3e;font-size:11.5px;font-weight:600;margin-right:6px;vertical-align:middle}
-  .acts{display:flex;gap:6px;white-space:nowrap}
-  .icon-btn{background:transparent;border:none;padding:7px 9px;border-radius:30px;cursor:pointer;color:#4e7b97;font-size:14px;transition:.1s}
-  .icon-btn:hover{background:#e2eef8;color:#1f6285}
-  .icon-btn.danger:hover{background:#ffe2df;color:#b13e3e}
-  .code{font-size:11px;background:#f0f5f9;padding:2px 7px;border-radius:10px;font-family:ui-monospace,Menlo,Consolas,monospace}
-  .footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px}
-  .imp-exp{display:flex;gap:10px;flex-wrap:wrap}
-  .hidden{display:none}
-  .status{font-size:13px;color:#54738a;display:flex;align-items:center;gap:6px}
-  .modal{position:fixed;inset:0;background:rgba(0,20,30,.5);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;visibility:hidden;opacity:0;transition:.15s}
-  .modal.active{visibility:visible;opacity:1}
-  .modal-box{background:#fff;border-radius:28px;max-width:820px;width:92%;max-height:88vh;overflow-y:auto;padding:26px 30px;box-shadow:0 30px 50px -10px rgba(0,0,0,.3)}
-  .modal-box h2{font-size:21px;color:#0b2b3c;margin-bottom:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
-  .fld{display:flex;flex-direction:column;gap:5px}
-  .fld.full{grid-column:span 2}
-  .fld label{font-size:12.5px;font-weight:600;color:#2b5c76;letter-spacing:.2px}
-  .fld input,.fld select,.fld textarea{padding:9px 13px;border:1px solid #cbdae6;border-radius:14px;font-size:14px;background:#fbfdff;transition:.15s;font-family:inherit}
-  .fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid #a4cfeb;border-color:#2f8fbb;background:#fff}
-  .fld input.bad-input{border-color:#e0857c;outline:2px solid #f4bcb5;background:#fff6f5}
-  .fld textarea{min-height:64px;resize:vertical}
-  .fld .hint{font-size:11.5px;color:#7f9eb3;line-height:1.4}
-  .fld .hint .auto{color:#1d6f9c;font-weight:600}
-  .opt-list{display:flex;flex-direction:column;gap:7px}
-  .opt-row{display:flex;gap:7px;align-items:center}
-  .opt-row input{flex:1}
-  .modal-acts{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}
-  .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#1d4c63;color:#fff;padding:11px 26px;border-radius:60px;font-size:14px;font-weight:500;box-shadow:0 10px 25px -5px rgba(0,0,0,.3);z-index:2000;opacity:0;transition:.2s;pointer-events:none;max-width:90vw}
-  .toast.show{opacity:1}
-  .empty,.loading{text-align:center;padding:60px 20px;color:#7f9eb3;font-size:15px}
-  .loading i{margin-right:8px}
-  .import-menu-wrap{position:relative}
-  .import-menu{position:absolute;bottom:calc(100% + 8px);top:auto;left:0;background:#fff;border:1px solid #cbdae6;border-radius:16px;box-shadow:0 10px 30px -8px rgba(0,20,30,.25);padding:8px;display:none;z-index:50;min-width:220px}
-  .import-menu.show{display:block}
-  .import-menu button{display:flex;align-items:center;gap:10px;width:100%;border:none;background:transparent;box-shadow:none;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:500;color:#1e4a62;text-align:left;transform:none}
-  .import-menu button:hover{background:#e5f0f8;transform:none}
-  .import-menu button i{color:#3e7a9b;width:18px;text-align:center}
-  .m-child{border:1px solid #d8e4ed;border-radius:18px;padding:16px 18px;margin-bottom:14px;background:#fbfdff}
-  .m-child-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
-  .m-child-name{font-size:15px;font-weight:600;color:#0b2b3c;display:flex;align-items:center;gap:8px}
-  .m-child-name .dot{width:10px;height:10px;border-radius:50%;background:#2f8fbb;display:inline-block}
-  .m-child-meta{font-size:12.5px;color:#6b8a9e}
-  .m-child-actions{display:flex;gap:8px}
-  .m-avg{background:#e8f0f7;color:#1d6f9c;font-weight:600;font-size:12.5px;padding:4px 12px;border-radius:20px}
-  .m-list{display:flex;flex-direction:column;gap:7px}
-  .m-row{display:grid;grid-template-columns:minmax(120px,1.4fr) 2fr 56px;gap:10px;align-items:center;font-size:13px}
-  .m-k{color:#2b5c76;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .m-k .untrained{color:#a8bccb;font-style:italic;font-weight:400}
-  .m-bar{height:10px;border-radius:6px;background:#e6eef5;overflow:hidden;position:relative}
-  .m-bar > i{display:block;height:100%;border-radius:6px;transition:width .4s}
-  .m-val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:#1e4a62}
-  .m-empty{text-align:center;padding:40px;color:#7f9eb3;font-size:14px}
-  .m-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#54738a;margin-bottom:14px}
-  .m-legend span{display:inline-flex;align-items:center;gap:5px}
-  .m-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
-  .subj-list{display:flex;flex-direction:column;gap:10px}
-  .subj-row{display:flex;align-items:center;gap:12px;border:1px solid #d8e4ed;border-radius:16px;padding:12px 16px;background:#fbfdff}
-  .subj-row-main{flex:1;min-width:0}
-  .subj-name{font-size:15px;font-weight:600;color:#0b2b3c}
-  .subj-meta{font-size:12.5px;color:#6b8a9e;margin-top:2px}
-  .subj-prefix{background:#e8f0f7;color:#1d6f9c;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding:2px 8px;border-radius:8px;display:inline-block}
-  .subj-count{background:#e1ddf7;color:#3c2b6b;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap}
-  .subj-actions{display:flex;gap:6px}
-  .warn{background:#fff8e6;border:1px solid #f0d58c;color:#8a6d1b;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px;line-height:1.5}
-  @media(max-width:720px){.grid{grid-template-columns:1fr}.fld.full{grid-column:auto}.m-row{grid-template-columns:minmax(100px,1.4fr) 1.4fr 48px}}
-.toolbar>div:last-child{flex-wrap:nowrap!important}
-#filterDup{width:150px!important;min-width:150px!important}
-#saveStatus{display:none}
-.toolbar .import-menu{top:calc(100% + 8px);bottom:auto}
-.bool-choice{cursor:pointer;user-select:none}.bool-choice.selected-true{background:#d4edda;border-color:#7bc496;color:#0d5e2e;font-weight:700}.bool-choice.selected-false{background:#fdecea;border-color:#e0857c;color:#b13e3e;font-weight:700}
-</style>
+<link rel="stylesheet" href="/admin.css?v=1">
+<script src="/admin-common.js?v=1"></script>
+<script src="/admin-core.js?v=1"></script>
 </head>
-<body>
+<body class="admin-online">
 <div class="app">
   <h1><i class="fas fa-pen-to-square" style="color:#1d6f9c"></i> 题库后台 · 编辑器</h1>
   <div class="subhead" id="subhead"><i class="fas fa-database"></i> 正在读取题库文件...</div>
@@ -805,22 +704,9 @@ ADMIN_HTML_PART2 = r"""<script>
     });
   }
 
-  function normText(s){ return String(s==null?'':s).replace(/\s+/g,' ').trim(); }
-  function dupKeyOf(q){
-    const subject = normText(q.subject);
-    const stem = normText(q.stem);
-    const type = (q.type || 'choice').trim();
-    if(type === 'bool'){
-      return subject + '||' + stem + '||<BOOL>';
-    }
-
-    const opts = (q.options||[]).map(normText).filter(Boolean).sort();
-    return subject + '||' + stem + '||' + opts.join('|');
-  }
-
-  function saveDupKey(q){
-    return String(q.grade == null ? 0 : q.grade) + '||' + dupKeyOf(q);
-  }
+  function normText(s){ return AdminCommon.normText(s); }
+  function dupKeyOf(q){ return AdminCommon.dupKey(q); }
+  function saveDupKey(q){ return AdminCommon.saveDupKey(q); }
 
   function answerProblem(q){
     const type = q.type || 'choice';
@@ -884,19 +770,7 @@ ADMIN_HTML_PART2 = r"""<script>
     filterDup.classList.toggle('active', !!filters.dup);
   }
 
-  function genAutoId(subject, grade){
-    const pre = subjectPrefix(subject) + '_g' + (grade||0) + '_';
-    let maxN = 0;
-    const re = new RegExp('^' + pre.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '(\\d+)$');
-    data.questions.forEach(q=>{
-      const m = String(q.id||'').match(re);
-      if(m){ const n = parseInt(m[1],10); if(n>maxN) maxN=n; }
-    });
-    let cand = pre + 'q' + (maxN+1);
-    let tryN = maxN+1;
-    while(data.questions.some(q=>q.id===cand)){ tryN+=1; cand = pre+'q'+tryN; }
-    return cand;
-  }
+  function genAutoId(subject, grade){ return AdminCore.nextQuestionId(subject, grade, data.questions, data.subjects || []); }
 
   async function persist(){
     setStatus('saving','保存中...');
@@ -918,42 +792,10 @@ ADMIN_HTML_PART2 = r"""<script>
 
   function render(){
     const kw = searchInput.value.trim().toLowerCase();
-    const keyCount = {};
-    data.questions.forEach(q=>{
-      const k = dupKeyOf(q);
-      if(k) keyCount[k] = (keyCount[k]||0) + 1;
-    });
-    const isDupQ = q => (keyCount[dupKeyOf(q)]||0) > 1;
-
-    filtered = data.questions.filter(q=>{
-      if(filters.subject && q.subject !== filters.subject) return false;
-      if(filters.grade !== '' && String(q.grade) !== String(filters.grade)) return false;
-      if(filters.type && (q.type||'choice') !== filters.type) return false;
-      if(filters.unit && q.unit !== filters.unit) return false;
-      if(filters.knowledge && q.knowledge !== filters.knowledge) return false;
-      if(filters.dup === 'dup' && !isDupQ(q)) return false;
-      if(filters.dup === 'nodup' && isDupQ(q)) return false;
-      if(!kw) return true;
-      const hay = [q.id,q.subject,q.grade,q.edition,q.unit,q.knowledge,q.stem,q.answer,q.explanation||'',
-                   q.type||'', ...(q.options||[])].join(' ').toLowerCase();
-      return hay.includes(kw);
-    });
-
-    // 仅「仅疑似重复」模式：按 dupKey 把重复题目排列在一起
-    if(filters.dup === 'dup' && filtered.length > 1){
-      const firstIdx = {};
-      data.questions.forEach((q, i) => {
-        const k = dupKeyOf(q);
-        if(!(k in firstIdx)) firstIdx[k] = i;
-      });
-      filtered = filtered.slice().sort((a, b) => {
-        const ka = dupKeyOf(a), kb = dupKeyOf(b);
-        const ia = firstIdx[ka] ?? 0, ib = firstIdx[kb] ?? 0;
-        if(ia !== ib) return ia - ib;
-        return ka.localeCompare(kb);
-      });
-    }
-
+    const result = AdminCore.filterQuestions(data.questions || [], filters, kw, { sortDuplicates: true });
+    filtered = result.list;
+    const keyCount = result.keyCount;
+    const isDupQ = result.isDup;
     const hasFilter = filters.subject || filters.grade !== '' || filters.type || filters.unit || filters.knowledge || filters.dup;
 
     let totalBad = 0;
@@ -1138,13 +980,13 @@ ADMIN_HTML_PART2 = r"""<script>
 
   async function onSubmit(e){
     e.preventDefault();
-    if(!$('fSubject').value){ toast('请选择学科', true); $('fSubject').focus(); return; }
+    if(!$('fSubject').value){ toast(AdminCommon.text.subjectRequired, true); $('fSubject').focus(); return; }
     let id = $('fId').value.trim();
-    if(editingId && !id){ toast('ID 不能为空', true); $('fId').focus(); return; }
+    if(editingId && !id){ toast(AdminCommon.text.idEmpty, true); $('fId').focus(); return; }
     if(!id) id = genAutoId($('fSubject').value, Number($('fGrade').value)||0);
-    if(!/^[a-z][a-z0-9_]*$/.test(id)){ toast('ID 只能包含小写字母、数字、下划线，且以字母开头', true); $('fId').focus(); return; }
-    if(!editingId && data.questions.some(q=>q.id===id)){ toast('ID 已存在', true); return; }
-    if(editingId && editingId!==id && data.questions.some(q=>q.id===id)){ toast('新 ID 与已有题目冲突', true); return; }
+    if(!AdminCommon.isValidId(id)){ toast(AdminCommon.text.idInvalid, true); $('fId').focus(); return; }
+    if(!editingId && data.questions.some(q=>q.id===id)){ toast(AdminCommon.text.idExists, true); return; }
+    if(editingId && editingId!==id && data.questions.some(q=>q.id===id)){ toast(AdminCommon.text.idConflict, true); return; }
 
     const type = $('fType').value;
     const answer = $('fAnswer').value.trim();
@@ -1157,10 +999,10 @@ ADMIN_HTML_PART2 = r"""<script>
       }
     } else {
       options = getOpts();
-      if(options.length < 2){ toast('选择题至少需要两个选项', true); return; }
-      if(!answer){ toast('答案不能为空', true); $('fAnswer').focus(); return; }
+      if(options.length < AdminCommon.rules.minChoiceOptions){ toast(AdminCommon.text.choiceOptionsMin, true); return; }
+      if(!answer){ toast(AdminCommon.text.answerRequired, true); $('fAnswer').focus(); return; }
       if(!options.includes(answer)){
-        toast('答案必须是选项之一：' + options.join(' / '), true);
+        toast(AdminCommon.text.answerMustOption + '：' + options.join(' / '), true);
         $('fAnswer').focus(); checkAnswerValidity(); return;
       }
     }
@@ -1198,10 +1040,10 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   async function delOne(id){
-    if(!confirm('确定删除题目 '+id+' 吗？')) return;
+    if(!confirm(AdminCommon.confirmDeleteOne(id))) return;
     data.questions = data.questions.filter(q=>q.id!==id); selected.delete(id);
     const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast('已删除题目'); }
+    if(ok){ rebuildFilterOptions(); render(); toast(AdminCommon.text.deletedOne); }
   }
   async function delSelected(){
     if(selected.size===0) return;
@@ -1209,7 +1051,7 @@ ADMIN_HTML_PART2 = r"""<script>
     if(!confirm('确定删除选中的 '+n+' 道题目吗？')) return;
     data.questions = data.questions.filter(q=>!selected.has(q.id)); selected.clear();
     const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast('已删除 '+n+' 道题目'); }
+    if(ok){ rebuildFilterOptions(); render(); toast(AdminCommon.deletedBatch(n)); }
   }
 
   function exportExcel(){ window.location.href = '/api/export.xlsx'; toast('正在生成 Excel 下载...'); }
@@ -1442,8 +1284,8 @@ ADMIN_HTML_PART2 = r"""<script>
     e.preventDefault();
     const name = $('sfName').value.trim();
     const prefix = $('sfPrefix').value.trim().toLowerCase();
-    if(!name){ toast('学科名称不能为空', true); $('sfName').focus(); return; }
-    if(!/^[a-z][a-z0-9_]*$/.test(prefix)){ toast('缩写词只能包含小写字母、数字、下划线，且以字母开头', true); $('sfPrefix').focus(); return; }
+    if(!name){ toast(AdminCommon.text.subjectNameEmpty, true); $('sfName').focus(); return; }
+    if(!AdminCommon.isValidSubjectPrefix(prefix)){ toast(AdminCommon.text.subjectPrefixInvalid, true); $('sfPrefix').focus(); return; }
     const warn = $('subjectEditWarn'); warn.style.display = 'none';
     if(editingSubjectOldName){
       const s = subjectByName(editingSubjectOldName);
@@ -1465,7 +1307,7 @@ ADMIN_HTML_PART2 = r"""<script>
       await load(true);
       subjectEditModal.classList.remove('active');
       renderSubjects();
-      toast(editingSubjectOldName ? '学科已更新' : '学科已新增');
+      toast(editingSubjectOldName ? AdminCommon.text.subjectUpdated : AdminCommon.text.subjectAdded);
     }catch(err){
       setStatus('error','提交失败');
       warn.style.display = 'block'; warn.textContent = err.message;
@@ -1474,9 +1316,9 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   async function deleteSubject(name){
-    if(!confirm(`确定删除学科 ${name} 吗？`)) return;
+    if(!confirm(AdminCommon.subjectDeleteConfirm(name))) return;
     const cnt = subjectCount(name);
-    if(cnt > 0){ toast(`学科「${name}」下仍有 ${cnt} 道题目，不能删除。请先删除或迁移这些题目。`, true); return; }
+    if(cnt > 0){ toast(AdminCommon.subjectInUse(name, cnt), true); return; }
     try{
       setStatus('saving','删除中...');
       const r = await fetch('/api/subjects', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'delete', name})});
@@ -1616,6 +1458,27 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path); p = u.path
+        if p == "/admin.css":
+            try:
+                with open(ADMIN_CSS, "rb") as f:
+                    css = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin.css 失败: " + str(e)})
+            return self._send_binary(200, css, "text/css; charset=utf-8")
+        if p == "/admin-common.js":
+            try:
+                with open(ADMIN_COMMON, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-common.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-core.js":
+            try:
+                with open(ADMIN_CORE, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-core.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
         if p == "/api/questions":
