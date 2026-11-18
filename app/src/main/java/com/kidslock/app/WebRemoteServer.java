@@ -248,6 +248,22 @@ public class WebRemoteServer {
                 writeAsset(out, "admin-core.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/admin-api.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-api.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/admin-question-form.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-question-form.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/admin-subject-panel.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-subject-panel.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/admin-import-panel.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-import-panel.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/builtin-admin".equals(path) && "GET".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");

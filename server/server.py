@@ -29,6 +29,22 @@ ADMIN_CORE = os.path.join(DIR, "admin-core.js")
 if not os.path.exists(ADMIN_CORE):
     ADMIN_CORE = os.path.join(DIR, "..", "shared", "admin-core.js")
 ADMIN_CORE = os.path.abspath(ADMIN_CORE)
+ADMIN_API = os.path.join(DIR, "admin-api.js")
+if not os.path.exists(ADMIN_API):
+    ADMIN_API = os.path.join(DIR, "..", "shared", "admin-api.js")
+ADMIN_API = os.path.abspath(ADMIN_API)
+ADMIN_QUESTION_FORM = os.path.join(DIR, "admin-question-form.js")
+if not os.path.exists(ADMIN_QUESTION_FORM):
+    ADMIN_QUESTION_FORM = os.path.join(DIR, "..", "shared", "admin-question-form.js")
+ADMIN_QUESTION_FORM = os.path.abspath(ADMIN_QUESTION_FORM)
+ADMIN_SUBJECT_PANEL = os.path.join(DIR, "admin-subject-panel.js")
+if not os.path.exists(ADMIN_SUBJECT_PANEL):
+    ADMIN_SUBJECT_PANEL = os.path.join(DIR, "..", "shared", "admin-subject-panel.js")
+ADMIN_SUBJECT_PANEL = os.path.abspath(ADMIN_SUBJECT_PANEL)
+ADMIN_IMPORT_PANEL = os.path.join(DIR, "admin-import-panel.js")
+if not os.path.exists(ADMIN_IMPORT_PANEL):
+    ADMIN_IMPORT_PANEL = os.path.join(DIR, "..", "shared", "admin-import-panel.js")
+ADMIN_IMPORT_PANEL = os.path.abspath(ADMIN_IMPORT_PANEL)
 
 BANK_LOCK = threading.Lock()
 
@@ -443,6 +459,10 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <link rel="stylesheet" href="/admin.css?v=1">
 <script src="/admin-common.js?v=1"></script>
 <script src="/admin-core.js?v=1"></script>
+<script src="/admin-api.js?v=1"></script>
+<script src="/admin-question-form.js?v=1"></script>
+<script src="/admin-subject-panel.js?v=1"></script>
+<script src="/admin-import-panel.js?v=1"></script>
 </head>
 <body class="admin-online">
 <div class="app">
@@ -775,12 +795,7 @@ ADMIN_HTML_PART2 = r"""<script>
   async function persist(){
     setStatus('saving','保存中...');
     try{
-      const r = await fetch('/api/save', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify(data)
-      });
-      const j = await r.json().catch(()=>({}));
-      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
+      await AdminApi.online.saveBank(data);
       setStatus('saved','已保存到 questions.json');
       return true;
     }catch(e){
@@ -813,46 +828,14 @@ ADMIN_HTML_PART2 = r"""<script>
       return;
     }
 
-    let h = `<table><colgroup><col style="width:34px"><col style="width:96px"><col style="width:64px"><col style="width:48px"><col style="width:84px"><col style="width:74px"><col style="width:130px"><col style="width:220px"><col style="width:130px"><col style="width:70px"><col style="width:84px"></colgroup><thead><tr>
-      <th style="width:34px"><input type="checkbox" id="selAll"></th>
-      <th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th>
-    </tr></thead><tbody>`;
-
-    filtered.forEach(q=>{
-      const ck = selected.has(q.id) ? 'checked' : '';
-      const opts = (q.options||[]).map(o=>`<span class="opt" title="${escAttr(o)}">${esc(o)}</span>`).join('');
-      const prob = answerProblem(q);
-      const isDup = isDupQ(q);
-      const rowCls = prob ? 'row-bad' : '';
-      const tForAns = q.type || 'choice'; const ansCls = (prob || (tForAns === 'bool' && q.answer === '错误')) ? 'ans ans-bad' : 'ans';
-      const warnIcon = prob ? `<span class="warn-tag" title="${escAttr(prob)}"><i class="fas fa-triangle-exclamation"></i></span>` : '';
-      const dupIcon = isDup ? `<span class="warn-tag" style="color:#8a6d1b" title="与其他题目内容重复"><i class="fas fa-copy"></i></span>` : '';
-      const ansTitle = prob ? prob : (q.answer || '');
-      const t = q.type || 'choice';
-      const typeCls = t === 'bool' ? 'badge type type-bool' : 'badge type';
-      const typeText = TYPE_LABEL[t] || t;
-      h += `<tr data-id="${escAttr(q.id)}" class="${rowCls}">
-        <td><input type="checkbox" class="rowCk" data-id="${escAttr(q.id)}" ${ck}></td>
-        <td><span class="code">${esc(q.id)}</span></td>
-        <td><span class="badge sub">${esc(q.subject)}</span></td>
-        <td><span class="badge grade">${esc(q.grade)}</span></td>
-        <td>${esc(q.edition || "")}</td>
-        <td><span class="${typeCls}">${esc(typeText)}</span></td>
-        <td style="max-width:170px">
-          <div style="font-weight:500">${esc(q.unit||'-')}</div>
-          <div style="font-size:12px;color:#5f7d91">${esc(q.knowledge||'')}</div>
-        </td>
-        <td style="max-width:300px">${esc(q.stem)}</td>
-        <td><div class="opts">${opts || '<span style="color:#9ab0c0">—</span>'}</div></td>
-        <td>${warnIcon}${dupIcon}<span class="${ansCls}" title="${escAttr(ansTitle)}">${esc(q.answer)}</span></td>
-        <td><div class="acts">
-          <button class="icon-btn editBtn" data-id="${escAttr(q.id)}" title="编辑"><i class="fas fa-pen"></i></button>
-          <button class="icon-btn danger delBtn" data-id="${escAttr(q.id)}" title="删除"><i class="fas fa-trash"></i></button>
-        </div></td>
-      </tr>`;
+    tableBox.innerHTML = AdminCore.tableHtml(filtered, {
+      selected: selected,
+      isDup: isDupQ,
+      typeLabel: TYPE_LABEL,
+      answerProblem: answerProblem,
+      esc: esc,
+      attr: escAttr
     });
-    h += `</tbody></table>`;
-    tableBox.innerHTML = h;
 
     const selAll = $('selAll');
     const allCk = document.querySelectorAll('.rowCk');
@@ -1054,8 +1037,8 @@ ADMIN_HTML_PART2 = r"""<script>
     if(ok){ rebuildFilterOptions(); render(); toast(AdminCommon.deletedBatch(n)); }
   }
 
-  function exportExcel(){ window.location.href = '/api/export.xlsx'; toast('正在生成 Excel 下载...'); }
-  function exportJson(){ window.location.href = '/api/export.json'; toast('正在生成 JSON 下载...'); }
+  function exportExcel(){ window.location.href = AdminApi.online.exportUrl('excel'); toast('正在生成 Excel 下载...'); }
+  function exportJson(){ window.location.href = AdminApi.online.exportUrl('json'); toast('正在生成 JSON 下载...'); }
 
   function toggleImportMenu(show){
     if(show === undefined) importMenu.classList.toggle('show');
@@ -1114,17 +1097,7 @@ ADMIN_HTML_PART2 = r"""<script>
 
     setStatus('saving','导入中...');
     try{
-      const buf = await file.arrayBuffer();
-      const path = type === 'json'
-        ? ('/api/import.json' + (updateExisting ? '?update=1' : ''))
-        : ('/api/import.xlsx' + (updateExisting ? '?update=1' : ''));
-      const r = await fetch(path, {
-        method:'POST',
-        headers:{'Content-Type':'application/octet-stream'},
-        body: buf
-      });
-      const j = await r.json().catch(()=>({}));
-      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
+      const j = await AdminApi.online.importFile(file, type, updateExisting);
       await load(true);
       let parts = [`新增 ${j.added} 道`];
       if(updateExisting) parts.push(`更新 ${j.updated} 道`);
@@ -1301,9 +1274,7 @@ ADMIN_HTML_PART2 = r"""<script>
       const payload = editingSubjectOldName
         ? {action:'update', old_name: editingSubjectOldName, subject: {name, prefix}}
         : {action:'add', subject: {name, prefix}};
-      const r = await fetch('/api/subjects', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
-      const j = await r.json().catch(()=>({}));
-      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
+      await AdminApi.online.saveSubject(payload);
       await load(true);
       subjectEditModal.classList.remove('active');
       renderSubjects();
@@ -1321,9 +1292,7 @@ ADMIN_HTML_PART2 = r"""<script>
     if(cnt > 0){ toast(AdminCommon.subjectInUse(name, cnt), true); return; }
     try{
       setStatus('saving','删除中...');
-      const r = await fetch('/api/subjects', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'delete', name})});
-      const j = await r.json().catch(()=>({}));
-      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
+      await AdminApi.online.deleteSubject(name);
       await load(true);
       renderSubjects();
       toast('学科已删除');
@@ -1335,9 +1304,7 @@ ADMIN_HTML_PART2 = r"""<script>
 
   async function load(silent){
     try{
-      const r = await fetch('/api/questions', {cache:'no-store'});
-      const j = await r.json();
-      if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
+      const j = await AdminApi.online.load();
       data = j.data;
       if(!data.meta) data.meta = {};
       if(!Array.isArray(data.subjects)) data.subjects = [];
@@ -1357,6 +1324,52 @@ ADMIN_HTML_PART2 = r"""<script>
     }
   }
 
+  function openAdd(){ AdminQuestionForm.open(null); }
+  function openEdit(id){ const q = data.questions.find(x=>x.id===id); if(q) AdminQuestionForm.open(q); }
+  function openSubjects(){ AdminSubjectPanel.open(); }
+  AdminImportPanel.init({
+    allowedTypes: ['json', 'xlsx'],
+    onImport: async (file, type, update)=>{
+      const j = await AdminApi.online.importFile(file, type, update);
+      await load(true);
+      return j;
+    },
+    notify: (msg, isError)=>{ toast(msg, !!isError); }
+  });
+  ['importExcelBtn','importJsonBtn'].forEach(id=>{
+    const old = document.getElementById(id);
+    if(!old) return;
+    const clone = old.cloneNode(true);
+    old.parentNode.replaceChild(clone, old);
+    clone.addEventListener('click', e=>{
+      e.stopPropagation();
+      toggleImportMenu(false);
+      AdminImportPanel.open(id === 'importExcelBtn' ? 'xlsx' : 'json');
+    });
+  });
+  AdminSubjectPanel.init({
+    getSubjects: ()=>data.subjects || [],
+    getQuestions: ()=>data.questions || [],
+    onSave: async (payload)=>{ await AdminApi.online.saveSubject(payload); await load(true); },
+    onDelete: async (name)=>{ await AdminApi.online.deleteSubject(name); await load(true); },
+    onRefresh: async ()=>{ await load(true); },
+    notify: (msg, isError)=>{ toast(msg, !!isError); }
+  });
+  AdminQuestionForm.init({
+    getSubjects: ()=>data.subjects || [],
+    getQuestions: ()=>data.questions || [],
+    onSave: async (q, isEdit)=>{
+      if(!q.id) q.id = genAutoId(q.subject, q.grade);
+      if(isEdit){
+        const i = data.questions.findIndex(x=>x.id===(q._old_id||q.id));
+        if(i>=0) data.questions[i]=q; else data.questions.push(q);
+      } else data.questions.push(q);
+      const ok = await persist();
+      if(!ok) throw new Error('保存失败');
+      rebuildFilterOptions(); render();
+      toast(isEdit ? '题目已更新' : '题目已新增');
+    }
+  });
   addBtn.addEventListener('click', openAdd);
   delSelBtn.addEventListener('click', delSelected);
   form.addEventListener('submit', onSubmit);
@@ -1478,6 +1491,34 @@ class H(BaseHTTPRequestHandler):
                     js = f.read()
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "读取 admin-core.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-api.js":
+            try:
+                with open(ADMIN_API, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-api.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-question-form.js":
+            try:
+                with open(ADMIN_QUESTION_FORM, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-question-form.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-subject-panel.js":
+            try:
+                with open(ADMIN_SUBJECT_PANEL, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-subject-panel.js 失败: " + str(e)})
+            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+        if p == "/admin-import-panel.js":
+            try:
+                with open(ADMIN_IMPORT_PANEL, "rb") as f:
+                    js = f.read()
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "读取 admin-import-panel.js 失败: " + str(e)})
             return self._send_binary(200, js, "application/javascript; charset=utf-8")
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)

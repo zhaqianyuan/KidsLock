@@ -96,9 +96,63 @@
     return id;
   }
 
+
+  function tableHtml(list, opts) {
+    opts = opts || {};
+    var esc = opts.esc || function (v) { return String(v == null ? '' : v); };
+    var attr = opts.attr || esc;
+    var typeLabel = opts.typeLabel || {};
+    var selected = opts.selected || new Set();
+    var isDup = opts.isDup || function () { return false; };
+    var appEligible = opts.appEligible || null;
+    var answerProblem = opts.answerProblem || null;
+
+    var h = '<table><colgroup><col style="width:34px"><col style="width:96px"><col style="width:64px"><col style="width:48px"><col style="width:84px"><col style="width:74px"><col style="width:130px"><col style="width:220px"><col style="width:130px"><col style="width:70px"><col style="width:84px"></colgroup><thead><tr>' +
+      '<th style="width:34px"><input type="checkbox" id="selAll"></th>' +
+      '<th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th>' +
+      '</tr></thead><tbody>';
+
+    (list || []).forEach(function (q) {
+      var ok = appEligible ? !!appEligible(q) : true;
+      var prob = answerProblem ? (answerProblem(q) || '') : '';
+      var dup = !!isDup(q);
+      var rowCls = (!ok || prob) ? 'row-bad' : '';
+      var t = q.type || 'choice';
+      var typeCls = t === 'bool' ? 'badge type type-bool' : 'badge type';
+      var ansCls = (prob || (t === 'bool' && q.answer !== '正确')) ? 'ans ans-bad' : 'ans';
+      var optsHtml = (q.options || []).map(function (o) {
+        return '<span class="opt" title="' + attr(o) + '">' + esc(o) + '</span>';
+      }).join('');
+      var appWarn = !ok ? '<br><span class="warn-tag"><i class="fas fa-triangle-exclamation"></i> App当前不可选</span>' : '';
+      var probIcon = prob ? '<span class="warn-tag" title="' + attr(prob) + '"><i class="fas fa-triangle-exclamation"></i></span>' : '';
+      var dupIcon = dup ? '<span class="warn-tag" style="color:#8a6d1b" title="与其他题目内容重复"><i class="fas fa-copy"></i></span>' : '';
+      var ansTitle = prob || q.answer || '';
+
+      h += '<tr data-id="' + attr(q.id) + '" class="' + rowCls + '">' +
+        '<td><input type="checkbox" class="rowCk" data-id="' + attr(q.id) + '"' + (selected.has(q.id) ? ' checked' : '') + '></td>' +
+        '<td><span class="code">' + esc(q.id) + '</span></td>' +
+        '<td><span class="badge sub">' + esc(q.subject) + '</span></td>' +
+        '<td><span class="badge grade">' + esc(q.grade) + '</span></td>' +
+        '<td>' + esc(q.edition || '') + '</td>' +
+        '<td><span class="' + typeCls + '">' + esc(typeLabel[t] || t) + '</span></td>' +
+        '<td style="max-width:170px"><div style="font-weight:500">' + esc(q.unit || '-') + '</div>' +
+        '<div style="font-size:12px;color:#5f7d91">' + esc(q.knowledge || '') + '</div></td>' +
+        '<td style="max-width:300px">' + esc(q.stem) + appWarn + '</td>' +
+        '<td><div class="opts">' + (optsHtml || '<span style="color:#9ab0c0">—</span>') + '</div></td>' +
+        '<td>' + probIcon + dupIcon + '<span class="' + ansCls + '" title="' + attr(ansTitle) + '">' + esc(q.answer) + '</span></td>' +
+        '<td><div class="acts">' +
+        '<button class="icon-btn editBtn" data-id="' + attr(q.id) + '" title="编辑"><i class="fas fa-pen"></i></button>' +
+        '<button class="icon-btn danger delBtn" data-id="' + attr(q.id) + '" title="删除"><i class="fas fa-trash"></i></button>' +
+        '</div></td></tr>';
+    });
+
+    return h + '</tbody></table>';
+  }
+
   global.AdminCore = {
     filterQuestions: filterQuestions,
     duplicateInfo: duplicateInfo,
-    nextQuestionId: nextQuestionId
+    nextQuestionId: nextQuestionId,
+    tableHtml: tableHtml
   };
 })(window);
