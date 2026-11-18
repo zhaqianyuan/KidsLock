@@ -16,9 +16,8 @@ final class BuiltinAdminPage {
           .append("<meta name=viewport content='width=device-width,initial-scale=1'>")
           .append("<title>内置题库 · 编辑器</title>")
           .append("<link rel=stylesheet href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css'>")
-          .append("<link rel=stylesheet href='/builtin-admin.css'>")
-          .append("<style>.msg{background:#e7f6ec;border:1px solid #a9d9b8;color:#1d6b3a;padding:10px 14px;border-radius:12px;margin-bottom:14px}.muted{color:#7f9eb3;font-size:12.5px}.field-error{display:none;margin-top:5px;background:#fff;border:1px solid #e6b23c;color:#8a6d1b;border-radius:10px;padding:7px 10px;font-size:12.5px;box-shadow:0 2px 6px rgba(0,0,0,.12)}.field-error i{margin-right:5px;color:#d97706}.bool-choice{cursor:pointer;user-select:none}.bool-choice.selected-true{background:#d4edda;border-color:#7bc496;color:#0d5e2e;font-weight:700}.bool-choice.selected-false{background:#fdecea;border-color:#e0857c;color:#b13e3e;font-weight:700}</style>")
-          .append("</head><body><div class=app>")
+          .append("<link rel=stylesheet href='/admin.css?v=1'>")
+          .append("</head><body class=admin-builtin><div class=app>")
           .append("<h1><i class='fas fa-book'></i> 内置题库 · 编辑器</h1>")
           .append("<div class=subhead id=subhead>正在读取内置题库...</div>")
           .append("<div id=pageWarn class=warn style='display:none'></div>");
