@@ -1,6 +1,64 @@
 (function (global) {
   'use strict';
 
+
+  function fillSelect(id, values, allText, current, labelFn) {
+    var sel = document.getElementById(id);
+    if (!sel) return;
+    sel.innerHTML = '<option value="">' + allText + '</option>';
+    values.forEach(function (v) {
+      var o = document.createElement('option');
+      o.value = v;
+      o.textContent = labelFn ? labelFn(v) : v;
+      sel.appendChild(o);
+    });
+    sel.value = current || '';
+    sel.classList.toggle('active', current !== '' && current != null);
+  }
+
+  function initFilters(o) {
+    o = o || {};
+    var data = o.data || {};
+    var f = o.filters;
+    var qs = data.questions || [];
+    var subjects = (data.subjects || []).map(function (s) { return s.name; });
+    qs.forEach(function (q) { if (q.subject && subjects.indexOf(q.subject) < 0) subjects.push(q.subject); });
+
+    fillSelect('filterSubject', subjects, '全部学科', f.subject);
+    fillSelect('filterGrade', Array.from(new Set(qs.map(function (q) { return q.grade; }))).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; }), '全部年级', f.grade);
+    var types = ['choice', 'bool'];
+    qs.forEach(function (q) { if (q.type && types.indexOf(q.type) < 0) types.push(q.type); });
+    fillSelect('filterType', types, '全部题型', f.type, function (v) { return (o.typeLabel || {})[v] || v; });
+    fillSelect('filterUnit', Array.from(new Set(qs.map(function (q) { return q.unit; }).filter(Boolean))).sort(function (a, b) { return String(a).localeCompare(String(b), 'zh'); }), '全部单元', f.unit);
+    fillSelect('filterKnowledge', Array.from(new Set(qs.map(function (q) { return q.knowledge; }).filter(Boolean))).sort(function (a, b) { return String(a).localeCompare(String(b), 'zh'); }), '全部知识点', f.knowledge);
+
+    var dup = document.getElementById('filterDup');
+    if (dup) { dup.value = f.dup || ''; dup.classList.toggle('active', !!f.dup); }
+
+    ['filterSubject', 'filterGrade', 'filterType', 'filterUnit', 'filterKnowledge', 'filterDup'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.onchange = function () {
+        var v = el.value;
+        f[id.replace('filter', '').toLowerCase()] = v;
+        el.classList.toggle('active', v !== '');
+        if (o.onChange) o.onChange();
+      };
+    });
+
+    var clear = document.getElementById('clearFiltersBtn');
+    if (clear) {
+      clear.onclick = function () {
+        Object.keys(f).forEach(function (k) { f[k] = ''; });
+        ['filterSubject', 'filterGrade', 'filterType', 'filterUnit', 'filterKnowledge', 'filterDup'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) { el.value = ''; el.classList.remove('active'); }
+        });
+        if (o.onChange) o.onChange();
+      };
+    }
+  }
+
   function render(opts) {
     var list = opts.list || [];
     var total = opts.total || 0;
@@ -65,5 +123,5 @@
     if (opts.onSelectionChange) opts.onSelectionChange();
   }
 
-  global.AdminList = { render: render };
+  global.AdminList = { render: render, initFilters: initFilters };
 })(window);

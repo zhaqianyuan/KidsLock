@@ -626,34 +626,7 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   function rebuildFilterOptions(){
-    const subjSet = new Set();
-    (data.subjects || []).forEach(s=>subjSet.add(s.name));
-    data.questions.forEach(q=>{ if(q.subject) subjSet.add(q.subject); });
-    fillFilterSelect(filterSubject, Array.from(subjSet), '全部学科', filters.subject);
-    if(filterSubject.value !== filters.subject) filters.subject = filterSubject.value;
-
-    const gradeSet = new Set();
-    data.questions.forEach(q=>{ if(q.grade !== undefined && q.grade !== null) gradeSet.add(q.grade); });
-    fillFilterSelect(filterGrade, Array.from(gradeSet).sort((a,b)=>Number(a)-Number(b)), '全部年级', filters.grade);
-    if(filterGrade.value !== filters.grade) filters.grade = filterGrade.value;
-
-    const typeSet = new Set(['choice', 'bool']);
-    data.questions.forEach(q=>{ if(q.type) typeSet.add(q.type); });
-    fillFilterSelect(filterType, Array.from(typeSet), '全部题型', filters.type, v => TYPE_LABEL[v] || v);
-    if(filterType.value !== filters.type) filters.type = filterType.value;
-
-    const unitSet = new Set();
-    data.questions.forEach(q=>{ if(q.unit) unitSet.add(q.unit); });
-    fillFilterSelect(filterUnit, Array.from(unitSet).sort((a,b)=>String(a).localeCompare(String(b),'zh')), '全部单元', filters.unit);
-    if(filterUnit.value !== filters.unit) filters.unit = filterUnit.value;
-
-    const knSet = new Set();
-    data.questions.forEach(q=>{ if(q.knowledge) knSet.add(q.knowledge); });
-    fillFilterSelect(filterKnowledge, Array.from(knSet).sort((a,b)=>String(a).localeCompare(String(b),'zh')), '全部知识点', filters.knowledge);
-    if(filterKnowledge.value !== filters.knowledge) filters.knowledge = filterKnowledge.value;
-
-    filterDup.value = filters.dup;
-    filterDup.classList.toggle('active', !!filters.dup);
+    AdminList.initFilters({data: data, filters: filters, typeLabel: TYPE_LABEL, onChange: render});
   }
 
   function genAutoId(subject, grade){ return AdminCore.nextQuestionId(subject, grade, data.questions, data.subjects || []); }
@@ -927,22 +900,6 @@ ADMIN_HTML_PART2 = r"""<script>
   addBtn.addEventListener('click', openAdd);
   delSelBtn.addEventListener('click', delSelected);
   searchInput.addEventListener('input', render);
-
-  filterSubject.addEventListener('change', ()=>{ filters.subject = filterSubject.value; filterSubject.classList.toggle('active', !!filters.subject); render(); });
-  filterGrade.addEventListener('change', ()=>{ filters.grade = filterGrade.value; filterGrade.classList.toggle('active', filters.grade !== ''); render(); });
-  filterType.addEventListener('change', ()=>{ filters.type = filterType.value; filterType.classList.toggle('active', !!filters.type); render(); });
-  filterUnit.addEventListener('change', ()=>{ filters.unit = filterUnit.value; filterUnit.classList.toggle('active', !!filters.unit); render(); });
-  filterKnowledge.addEventListener('change', ()=>{ filters.knowledge = filterKnowledge.value; filterKnowledge.classList.toggle('active', !!filters.knowledge); render(); });
-  filterDup.addEventListener('change', ()=>{ filters.dup = filterDup.value; filterDup.classList.toggle('active', !!filters.dup); render(); });
-  clearFiltersBtn.addEventListener('click', ()=>{
-    filters = {subject:'', grade:'', type:'', unit:'', knowledge:'', dup:''};
-    filterSubject.value = ''; filterGrade.value = ''; filterType.value = '';
-    filterUnit.value = ''; filterKnowledge.value = ''; filterDup.value = '';
-    filterSubject.classList.remove('active'); filterGrade.classList.remove('active');
-    filterType.classList.remove('active'); filterUnit.classList.remove('active');
-    filterKnowledge.classList.remove('active'); filterDup.classList.remove('active');
-    render();
-  });
 
   exportJsonBtn.addEventListener('click', exportJson);
   exportBtn.addEventListener('click', exportExcel);
