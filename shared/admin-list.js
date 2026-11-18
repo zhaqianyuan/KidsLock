@@ -93,6 +93,14 @@
     }
   }
 
+
+  async function saveQuestion(opts) {
+    await opts.adapter.saveQuestion(opts.question, opts.bank);
+    if (opts.reload) await opts.reload();
+    if (opts.success) opts.success();
+    return true;
+  }
+
   function render(opts) {
     var list = opts.list || [];
     var total = opts.total || 0;
@@ -157,5 +165,5 @@
     if (opts.onSelectionChange) opts.onSelectionChange();
   }
 
-  global.AdminList = { load: load, render: render, initFilters: initFilters, remove: remove };
+  global.AdminList = { load: load, saveQuestion: saveQuestion, render: render, initFilters: initFilters, remove: remove };
 })(window);

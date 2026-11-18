@@ -903,9 +903,13 @@ ADMIN_HTML_PART2 = r"""<script>
     getQuestions: ()=>data.questions || [],
     onSave: async (q, isEdit)=>{
       if(!q.id) q.id = genAutoId(q.subject, q.grade);
-      await AdminRepository.online.saveQuestion(q, data);
-      await load(true);
-      toast(isEdit ? '题目已更新' : '题目已新增');
+      await AdminList.saveQuestion({
+        adapter: AdminRepository.online,
+        question: q,
+        bank: data,
+        reload: ()=>load(true),
+        success: ()=>toast(isEdit ? '题目已更新' : '题目已新增')
+      });
     }
   });
 
