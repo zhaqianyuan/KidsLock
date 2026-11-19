@@ -139,5 +139,5 @@
     }
   }
 
-  global.AdminMastery = { init: init, open: openMastery, refresh: loadMastery, resetAll: resetMasteryAll };
+  global.AdminMastery = { init: init };
 })(window);

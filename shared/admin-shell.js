@@ -150,14 +150,6 @@
     el.style.display = 'block';
   }
 
-  function clearPageWarn() {
-    var el = document.getElementById('pageWarn');
-    if (!el) return;
-    el.textContent = '';
-    el.style.display = 'none';
-  }
-
-
 
   var toastTimer = null;
   function toast(text, isError) {
@@ -186,5 +178,5 @@
     box.innerHTML = toolbarHtml(features);
   }
 
-  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, toast: toast, setStatus: setStatus, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn, clearPageWarn: clearPageWarn };
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, toast: toast, setStatus: setStatus, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn };
 })(window);

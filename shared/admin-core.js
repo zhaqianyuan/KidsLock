@@ -184,7 +184,6 @@
   global.AdminCore = {
     filterQuestions: filterQuestions,
     answerProblem: answerProblem,
-    duplicateInfo: duplicateInfo,
     nextQuestionId: nextQuestionId,
     tableHtml: tableHtml,
     statsHtml: statsHtml,

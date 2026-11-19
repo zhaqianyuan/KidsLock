@@ -237,5 +237,5 @@
     modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   }
 
-  global.AdminQuestionForm = { init: init, open: open, close: close };
+  global.AdminQuestionForm = { init: init, open: open };
 })(window);

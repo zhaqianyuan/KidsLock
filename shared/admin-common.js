@@ -112,8 +112,6 @@
     rules: RULES,
     text: TEXT,
     errorText: errorText,
-    errorCodes: ERROR_TEXT,
-    normText: normText,
     readFile: readFile,
     escapeHtml: escapeHtml,
     escapeAttr: escapeAttr,

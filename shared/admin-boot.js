@@ -197,5 +197,5 @@
     });
   }
 
-  global.AdminBoot = { start: start, startFromBootstrap: startFromBootstrap };
+  global.AdminBoot = { startFromBootstrap: startFromBootstrap };
 })(window);

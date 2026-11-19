@@ -2,7 +2,7 @@
 # 用法：python3 server.py [端口]       默认端口 8000
 #   答题接口：  /api/next   /api/submit
 #   编辑后台：  http://0.0.0.0:8000/admin
-import json, random, os, sys, threading, tempfile, io, re, base64
+import json, random, os, sys, threading, tempfile, io, re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
