@@ -1253,10 +1253,13 @@ public class WebRemoteServer {
                     contentKeys.add(key);
                     added++;
                 }
-                BuiltinBank.save(context, root);
-                reloadBank();
+                if (added > 0 || updated > 0) {
+                    BuiltinBank.save(context, root);
+                    reloadBank();
+                }
                 writeJson(out, 200, "{\"ok\":true,\"added\":" + added
-                        + ",\"updated\":" + updated + ",\"skipped_dup\":" + skippedDup + "}");
+                        + ",\"updated\":" + updated + ",\"skipped_dup\":" + skippedDup
+                        + ",\"count\":" + root.getJSONArray("questions").length() + "}");
                 return;
             }
             writeJson(out, 404, "{\"ok\":false,\"error\":" + JSONObject.quote(Messages.get("NOT_FOUND")) + "}");

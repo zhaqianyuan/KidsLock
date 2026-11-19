@@ -922,7 +922,7 @@ class H(BaseHTTPRequestHandler):
         existing_keys = set(_import_dup_key(q) for q in new_data["questions"])
         file_keys = set()
 
-        added = 0; updated = 0; skipped = 0; skipped_dup = 0
+        added = 0; updated = 0; skipped_dup = 0
 
         for q in imported:
             qid = q.get("id", "")
@@ -966,14 +966,13 @@ class H(BaseHTTPRequestHandler):
         elif not new_data.get("meta"):
             new_data["meta"] = {}
 
+        result = {"ok": True, "added": added, "updated": updated,
+                  "skipped_dup": skipped_dup, "count": len(new_data["questions"])}
         if added == 0 and updated == 0:
-            return {"ok": True, "added": 0, "updated": 0, "skipped": skipped,
-                    "skipped_dup": skipped_dup,
-                    "count": len(new_data["questions"]), "message": "没有可导入的新题目"}
+            return result
 
         save_bank(new_data)
-        return {"ok": True, "added": added, "updated": updated, "skipped": skipped,
-                "skipped_dup": skipped_dup, "count": len(new_data["questions"])}
+        return result
 
     def do_POST(self):
         """处理单题保存/删除、导入、学科和掌握度写入。"""

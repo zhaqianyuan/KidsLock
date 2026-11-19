@@ -78,7 +78,6 @@
   function success(j, update) {
     var parts = ['新增 ' + (j.added || 0) + ' 道'];
     if (update) parts.push('更新 ' + (j.updated || 0) + ' 道');
-    if (j.skipped) parts.push('跳过已存在 ' + j.skipped + ' 道');
     if (j.skipped_dup) parts.push('跳过重复 ' + j.skipped_dup + ' 道');
     return '导入完成：' + parts.join('，');
   }
