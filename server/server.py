@@ -37,6 +37,10 @@ ADMIN_PAGE = os.path.join(DIR, "admin-page.js")
 if not os.path.exists(ADMIN_PAGE):
     ADMIN_PAGE = os.path.join(DIR, "..", "shared", "admin-page.js")
 ADMIN_PAGE = os.path.abspath(ADMIN_PAGE)
+ADMIN_MASTERY = os.path.join(DIR, "admin-mastery.js")
+if not os.path.exists(ADMIN_MASTERY):
+    ADMIN_MASTERY = os.path.join(DIR, "..", "shared", "admin-mastery.js")
+ADMIN_MASTERY = os.path.abspath(ADMIN_MASTERY)
 ADMIN_API = os.path.join(DIR, "admin-api.js")
 if not os.path.exists(ADMIN_API):
     ADMIN_API = os.path.join(DIR, "..", "shared", "admin-api.js")
@@ -77,6 +81,11 @@ ADMIN_COMMON = _resolve_asset(ADMIN_COMMON, "admin-common.js")
 ADMIN_CORE = _resolve_asset(ADMIN_CORE, "admin-core.js")
 ADMIN_LIST = _resolve_asset(ADMIN_LIST, "admin-list.js")
 ADMIN_PAGE = _resolve_asset(ADMIN_PAGE, "admin-page.js")
+ADMIN_MASTERY = _resolve_asset(ADMIN_MASTERY, "admin-mastery.js")
+ADMIN_BOOT = os.path.join(DIR, "admin-boot.js")
+if not os.path.exists(ADMIN_BOOT):
+    ADMIN_BOOT = os.path.join(DIR, "..", "shared", "admin-boot.js")
+ADMIN_BOOT = _resolve_asset(os.path.abspath(ADMIN_BOOT), "admin-boot.js")
 ADMIN_API = _resolve_asset(ADMIN_API, "admin-api.js")
 ADMIN_QUESTION_FORM = _resolve_asset(ADMIN_QUESTION_FORM, "admin-question-form.js")
 ADMIN_SUBJECT_PANEL = _resolve_asset(ADMIN_SUBJECT_PANEL, "admin-subject-panel.js")
@@ -102,6 +111,8 @@ ASSET_FILES = {
     "/admin-core.js": ("admin-core.js", ADMIN_CORE, "application/javascript; charset=utf-8"),
     "/admin-list.js": ("admin-list.js", ADMIN_LIST, "application/javascript; charset=utf-8"),
     "/admin-page.js": ("admin-page.js", ADMIN_PAGE, "application/javascript; charset=utf-8"),
+    "/admin-mastery.js": ("admin-mastery.js", ADMIN_MASTERY, "application/javascript; charset=utf-8"),
+    "/admin-boot.js": ("admin-boot.js", ADMIN_BOOT, "application/javascript; charset=utf-8"),
     "/admin-api.js": ("admin-api.js", ADMIN_API, "application/javascript; charset=utf-8"),
     "/admin-question-form.js": ("admin-question-form.js", ADMIN_QUESTION_FORM, "application/javascript; charset=utf-8"),
     "/admin-subject-panel.js": ("admin-subject-panel.js", ADMIN_SUBJECT_PANEL, "application/javascript; charset=utf-8"),
@@ -525,6 +536,8 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <script src="/admin-core.js?v=2"></script>
 <script src="/admin-list.js?v=2"></script>
 <script src="/admin-page.js?v=2"></script>
+<script src="/admin-mastery.js?v=2"></script>
+<script src="/admin-boot.js?v=2"></script>
 <script src="/admin-api.js?v=2"></script>
 <script src="/admin-repository.js?v=2"></script>
 <script src="/admin-question-form.js?v=2"></script>
@@ -573,289 +586,17 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 
 # ---------------- HTML（后半：JS） ----------------
 ADMIN_HTML_PART2 = r"""<script>
-(function(){
-  AdminPage.mountShell('online');
-  let data = {meta:{}, subjects:[], questions:[]};
-  let filtered = [];
-  let selected = new Set();
-  let editingId = null;
-  let idManuallyEdited = false;
-  let bankPath = "";
-  let pendingImportFile = null;
-  let pendingImportType = null;
-  let editingSubjectOldName = null;
-  let filters = {subject:'', grade:'', type:'', unit:'', knowledge:'', dup:''};
-
-  const $ = id => document.getElementById(id);
-  const tableBox = $('tableBox'), statsText = $('statsText'), subhead = $('subhead');
-  const searchInput = $('searchInput'), addBtn = $('addBtn'), delSelBtn = $('delSelBtn');
-  const saveStatus = $('saveStatus'), toastEl = $('toast');
-  const masteryModal = $('masteryModal');
-  const masteryBody = $('masteryBody');
-  const masteryPath = $('masteryPath');
-  const masteryBtn = $('masteryBtn');
-  const subjectsBtn = $('subjectsBtn');
-  const filterSubject = $('filterSubject');
-  const filterGrade = $('filterGrade');
-  const filterType = $('filterType');
-  const filterUnit = $('filterUnit');
-  const filterKnowledge = $('filterKnowledge');
-  const filterDup = $('filterDup');
-  const clearFiltersBtn = $('clearFiltersBtn');
-  const importMenu = $('importMenu');
-  const TYPE_LABEL = {choice: '选择题', bool: '判断题'};
-
-  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
-  function escAttr(s){return String(s==null?'':s).replace(/"/g,'&quot;');}
-
-  function setStatus(state, text){ AdminShell.setStatus(state, text); }
-
-  function rebuildFilterOptions(){
-    AdminList.initFilters({data: data, filters: filters, typeLabel: TYPE_LABEL, onChange: render});
-  }
-
-  function render(){
-    const kw = searchInput.value.trim().toLowerCase();
-    const result = AdminCore.filterQuestions(data.questions || [], filters, kw, { sortDuplicates: true });
-    filtered = result.list;
-    const keyCount = result.keyCount;
-    const isDupQ = result.isDup;
-    const hasFilter = filters.subject || filters.grade !== '' || filters.type || filters.unit || filters.knowledge || filters.dup;
-
-    let totalBad = 0;
-    data.questions.forEach(q=>{ if(AdminCore.answerProblem(q)) totalBad++; });
-    let totalDup = 0;
-    Object.values(keyCount).forEach(c=>{ if(c>1) totalDup += c; });
-
-    AdminList.render({
-      tableBox: tableBox,
-      statsText: statsText,
-      list: filtered,
-      total: data.questions.length,
-      hasFilter: hasFilter,
-      totalBad: totalBad,
-      totalDup: totalDup,
-      selected: selected,
-      isDup: isDupQ,
-      typeLabel: TYPE_LABEL,
-      answerProblem: AdminCore.answerProblem,
-      esc: esc,
-      attr: escAttr,
-      onEdit: openEdit,
-      onDelete: (id)=>deleteQuestions([id]),
-      onSelectionChange: updateDelBtn
-    });
-  }
-
-  function updateDelBtn(){
-    delSelBtn.disabled = selected.size === 0;
-    delSelBtn.innerHTML = `<i class="fas fa-trash-alt"></i> 删除选中${selected.size ? ' ('+selected.size+')' : ''}`;
-  }
-
-  async function deleteQuestions(ids){
-    const list = Array.isArray(ids) ? ids : Array.from(selected);
-    if(list.length === 0) return;
-    const single = list.length === 1;
-    const ok = confirm(single ? AdminCommon.confirmDeleteOne(list[0]) : '确定删除选中的 '+list.length+' 道题目吗？');
-    if(!ok) return;
-    await AdminList.remove({
-      adapter: AdminRepository.online,
-      ids: list,
-      bank: data,
-      reload: ()=>load(true),
-      success: ()=>AdminShell.toast(single ? AdminCommon.text.deletedOne : AdminCommon.deletedBatch(list.length), false)
-    });
-  }
-
-  function exportExcel(){ window.location.href = AdminRepository.online.exportUrl('excel'); AdminShell.toast('正在生成 Excel 下载...'); }
-  function exportJson(){ window.location.href = AdminRepository.online.exportUrl('json'); AdminShell.toast('正在生成 JSON 下载...'); }
-
-  function toggleImportMenu(show){
-    if(show === undefined) importMenu.classList.toggle('show');
-    else if(show) importMenu.classList.add('show');
-    else importMenu.classList.remove('show');
-  }
-  $('importBtn').addEventListener('click', e=>{ e.stopPropagation(); toggleImportMenu(); });
-  const exportMenu = $('exportMenu');
-  $('exportMenuBtn').addEventListener('click', e=>{ e.stopPropagation(); exportMenu.classList.toggle('show'); });
-  document.addEventListener('click', e=>{ if(!exportMenu.contains(e.target) && e.target.id !== 'exportMenuBtn') exportMenu.classList.remove('show'); });
-
-  document.addEventListener('click', e=>{
-    if(!importMenu.contains(e.target) && e.target.id !== 'importBtn') toggleImportMenu(false);
-  });
-
-  $('importExcelBtn').addEventListener('click', ()=>{
-    toggleImportMenu(false);
-    pendingImportType = 'xlsx';
-    fileInput.value = ''; fileInput.click();
-  });
-  $('importJsonBtn').addEventListener('click', ()=>{
-    toggleImportMenu(false);
-    pendingImportType = 'json';
-    jsonFileInput.value = ''; jsonFileInput.click();
-  });
-
-    
-  function masteryColor(v){ if(v>=0.8) return '#4caf7d'; if(v>=0.6) return '#8fbe4a'; if(v>=0.4) return '#e6b23c'; return '#e07a5f'; }
-  async function openMastery(){ masteryModal.classList.add('active'); await loadMastery(); }
-  async function loadMastery(){
-    masteryBody.innerHTML = '<div class="m-empty"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>';
-    try{
-      const r = await fetch('/api/mastery', {cache:'no-store'});
-      const j = await r.json();
-      if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
-      masteryPath.textContent = j.path || '';
-      renderMastery(j.mastery || {}, j.all_knowledge || [], j.stats || {}, j.today || '');
-    }catch(e){
-      masteryBody.innerHTML = `<div class="m-empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
-    }
-  }
-  function renderMastery(mastery, allKnowledge, stats, today){
-    const kids = Object.keys(mastery).sort();
-    if(kids.length === 0){
-      masteryBody.innerHTML = '<div class="m-empty"><i class="fas fa-user-slash"></i> 暂无掌握度数据（孩子答题后自动生成）</div>';
-      return;
-    }
-    const legend = `<div class="m-legend">
-      <span><i style="background:#4caf7d"></i> 熟练 ≥80%</span>
-      <span><i style="background:#8fbe4a"></i> 较好 60-79%</span>
-      <span><i style="background:#e6b23c"></i> 一般 40-59%</span>
-      <span><i style="background:#e07a5f"></i> 薄弱 &lt;40%</span>
-      <span><i style="background:#e6eef5"></i> 未练习</span>
-    </div>`;
-    const knownSet = new Set(allKnowledge);
-    Object.values(mastery).forEach(m=>Object.keys(m||{}).forEach(k=>knownSet.add(k)));
-    const allKeys = Array.from(knownSet).sort();
-
-    let h = legend;
-    kids.forEach(cid=>{
-      const m = mastery[cid] || {};
-      const vals = Object.values(m).filter(v=>typeof v === 'number');
-      const avg = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
-      const safeId = escAttr(cid);
-      const st = ((stats[cid] || {})[today]) || null;
-      const statLine = st
-        ? `今日答题 ${st.answered || 0} 题 · 对 ${st.correct || 0} · 错 ${st.wrong || 0} · 锁屏 ${st.lock_rounds || 0} 轮 / 主动 ${st.practice_rounds || 0} 轮`
-        : '今日暂无答题数据';
-      h += `<details class="m-child">
-        <summary class="m-child-head" style="cursor:pointer">
-          <div>
-            <div class="m-child-name"><span class="dot"></span>${esc(cid || '(空ID)')}</div>
-            <div class="m-child-meta">已练习 ${vals.length} 个知识点 / 题库共 ${allKeys.length} 个<br>${statLine}</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px">
-            <span class="m-avg">平均 ${(avg*100).toFixed(0)}%</span>
-            <div class="m-child-actions">
-              <button class="icon-btn danger resetChildBtn" data-cid="${safeId}" title="清空该孩子掌握度"><i class="fas fa-trash-can"></i></button>
-            </div>
-          </div>
-        </summary>
-        <div class="m-list">`;
-      allKeys.forEach(k=>{
-        const v = typeof m[k] === 'number' ? m[k] : null;
-        const pct = v == null ? 0 : Math.round(v*100);
-        const color = v == null ? '#e6eef5' : masteryColor(v);
-        const label = v == null ? `<span class="untrained">${esc(k)}（未练习）</span>` : esc(k);
-        const valText = v == null ? '—' : pct + '%';
-        h += `<div class="m-row">
-          <div class="m-k" title="${escAttr(k)}">${label}</div>
-          <div class="m-bar"><i style="width:${v==null?0:pct}%;background:${color}"></i></div>
-          <div class="m-val" style="color:${v==null?'#a8bccb':'#1e4a62'}">${valText}</div>
-        </div>`;
-      });
-      h += `</div></details>`;
-    });
-    masteryBody.innerHTML = h;
-    document.querySelectorAll('.resetChildBtn').forEach(btn=>{
-      btn.addEventListener('click', (e)=>{
-        e.preventDefault(); e.stopPropagation();
-        resetMasteryChild(btn.dataset.cid);
-      });
-    });
-  }
-  async function resetMasteryChild(cid){
-    if(!confirm(`确定清空孩子「${cid}」的全部掌握度吗？此操作不可撤销。`)) return;
-    try{
-      const r = await fetch('/api/mastery/reset', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({child_id: cid})});
-      const j = await r.json().catch(()=>({}));
-      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
-      AdminShell.toast('已清空该孩子掌握度'); await loadMastery();
-    }catch(e){ AdminShell.toast('操作失败: '+e.message, true); }
-  }
-  async function resetMasteryAll(){
-    if(!confirm('确定清空所有孩子的掌握度数据吗？此操作不可撤销！')) return;
-    if(!confirm('再次确认：清空后所有答题记录将丢失。继续？')) return;
-    try{
-      const r = await fetch('/api/mastery/reset', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({all: true})});
-      const j = await r.json().catch(()=>({}));
-      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
-      AdminShell.toast('已清空全部掌握度'); await loadMastery();
-    }catch(e){ AdminShell.toast('操作失败: '+e.message, true); }
-  }
-
-    
-  
-  async function load(silent){
-    let j;
-    try{
-      if(window.AdminList && AdminList.load){
-        j = await AdminList.load(AdminRepository.online, {
-          onError: (e)=>{
-            tableBox.innerHTML = `<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
-            setStatus('error','加载失败');
-          }
-        });
-      }else{
-        j = await AdminRepository.online.load();
-      }
-    }catch(e){
-      tableBox.innerHTML = `<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
-      setStatus('error','加载失败');
-      AdminShell.toast('加载失败: '+e.message, true);
-      return;
-    }
-    if(!j) return;
-    data = {meta: j.meta || {}, subjects: j.subjects || [], questions: j.questions || []};
-    bankPath = j.path || '';
-    AdminPage.updateSubhead({path: bankPath, questions: data.questions.length, subjects: data.subjects.length, esc: esc});
-    selected.clear();
-    rebuildFilterOptions();
-    render();
-    addBtn.disabled = false; delSelBtn.disabled = true;
-    masteryBtn.disabled = false; subjectsBtn.disabled = false;
-    if(!silent) setStatus('saved','已加载题库');
-  }
-
-  AdminPage.initPanels({
-    adapter: AdminRepository.online,
-    importTypes: ['json', 'xlsx'],
-    importMenu: true,
-    getBank: ()=>data,
-    getSubjects: ()=>data.subjects || [],
-    getQuestions: ()=>data.questions || [],
-    reload: ()=>load(true),
-    autoId: (q)=>AdminCore.nextQuestionId(q.subject, q.grade, data.questions, data.subjects || []),
-    notify: (msg, isError)=>{ AdminShell.toast(msg, !!isError); },
-    successText: (isEdit)=>isEdit ? '题目已更新' : '题目已新增'
-  });
-
-  addBtn.addEventListener('click', openAdd);
-  delSelBtn.addEventListener('click', ()=>deleteQuestions());
-  searchInput.addEventListener('input', render);
-
-  exportJsonBtn.addEventListener('click', exportJson);
-  exportBtn.addEventListener('click', exportExcel);
-
-  masteryBtn.addEventListener('click', openMastery);
-  $('masteryCloseBtn').addEventListener('click', ()=>masteryModal.classList.remove('active'));
-  $('masteryRefreshBtn').addEventListener('click', loadMastery);
-  $('masteryResetAllBtn').addEventListener('click', resetMasteryAll);
-  masteryModal.addEventListener('click', e=>{ if(e.target===masteryModal) masteryModal.classList.remove('active'); });
-
-  subjectsBtn.addEventListener('click', openSubjects);
-
-  load();
-})();
+AdminBoot.start({
+  mode: 'online',
+  adapter: AdminRepository.online,
+  typeLabel: { choice: '选择题', bool: '判断题' },
+  autoId: (q, bank)=>AdminCore.nextQuestionId(q.subject, q.grade, bank.questions || [], bank.subjects || []),
+  importTypes: ['json', 'xlsx'],
+  importMenu: true,
+  features: { mastery: true, excel: true },
+  notify: (msg, isError)=>AdminShell.toast(msg, !!isError),
+  successText: (isEdit)=>isEdit ? '题目已更新' : '题目已新增'
+});
 </script>
 </body>
 </html>
