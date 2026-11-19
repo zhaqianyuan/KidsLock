@@ -178,13 +178,13 @@
       successText: function (isEdit) { return isEdit ? '题目已更新' : '题目已新增'; },
       onRestore: async function (reload) {
         if (!confirm('恢复最近一次备份会覆盖当前内置题库，继续？')) return;
-        try { await global.AdminApi.builtin.restore(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
+        try { await global.AdminRepository.restore(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
         await reload();
         global.AdminShell.toast('已恢复备份', false);
       },
       onReset: async function (reload) {
         if (!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？')) return;
-        try { await global.AdminApi.builtin.reset(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
+        try { await global.AdminRepository.reset(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
         await reload();
         global.AdminShell.toast('已恢复默认题库', false);
       }

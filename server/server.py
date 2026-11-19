@@ -1103,6 +1103,40 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send_json(400, {"ok": False, "error": str(e)})
 
+        if p == "/api/import":
+            query = {k: v[0] for k, v in parse_qs(u.query).items()}
+            typ = (query.get("type") or "json").lower()
+            update_existing = query.get("update", "0") in ("1", "true", "yes")
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            raw = self.rfile.read(n)
+            if typ == "xlsx":
+                if not HAS_OPENPYXL:
+                    return self._send_json(500, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": "缺少 openpyxl，请先执行：pip install openpyxl"})
+                try:
+                    imported, meta, skipped_blank = parse_xlsx_to_questions(raw)
+                except Exception as e:
+                    return self._send_json(400, {"ok": False, "error": "解析 Excel 失败: " + str(e)})
+                if not imported:
+                    return self._send_json(400, {"ok": False, "error": "Excel 中没有有效题目"})
+                try:
+                    result = self._merge_imported(imported, meta, None, update_existing)
+                    result["skipped_blank_rows"] = skipped_blank
+                    return self._send_json(200, result)
+                except Exception as e:
+                    return self._send_json(500, {"ok": False, "error": "写入题库失败: " + str(e)})
+            try:
+                imported, meta, subjects_hint, skipped_blank = parse_json_to_questions(raw)
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "error": "解析 JSON 失败: " + str(e)})
+            if not imported:
+                return self._send_json(400, {"ok": False, "error": "JSON 中没有有效题目"})
+            try:
+                result = self._merge_imported(imported, meta, subjects_hint, update_existing)
+                result["skipped_blank_rows"] = skipped_blank
+                return self._send_json(200, result)
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "写入题库失败: " + str(e)})
+
         if p == "/api/import.xlsx":
             if not HAS_OPENPYXL:
                 return self._send_json(500, {"ok": False, "error": "缺少 openpyxl，请先执行：pip install openpyxl"})
@@ -1140,6 +1174,9 @@ class H(BaseHTTPRequestHandler):
                 return self._send_json(200, result)
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "写入题库失败: " + str(e)})
+
+        if p in ("/api/restore", "/api/reset"):
+            return self._send_json(501, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": "在线题库不支持该操作"})
 
         if p == "/api/mastery/reset":
             n = int(self.headers.get("Content-Length", 0) or 0)
