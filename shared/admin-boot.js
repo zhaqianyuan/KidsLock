@@ -140,6 +140,7 @@
       global.AdminMastery.init();
     }
 
+    load();
     return { load: load, render: render, getBank: getBank, selected: state.selected };
   }
 
