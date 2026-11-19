@@ -81,9 +81,11 @@ ADMIN_COMMON = _resolve_asset(ADMIN_COMMON, "admin-common.js")
 ADMIN_CORE = _resolve_asset(ADMIN_CORE, "admin-core.js")
 ADMIN_LIST = _resolve_asset(ADMIN_LIST, "admin-list.js")
 ADMIN_PAGE = _resolve_asset(ADMIN_PAGE, "admin-page.js")
-ADMIN_PAGE_HTML = os.path.join(DIR, "admin-page.html")
-if not os.path.exists(ADMIN_PAGE_HTML):
-    ADMIN_PAGE_HTML = os.path.join(DIR, "..", "shared", "admin-page.html")
+ADMIN_PAGE_HTML = next((p for p in (
+    os.path.join(DIR, "admin-page.html"),
+    os.path.join(DIR, "shared", "admin-page.html"),
+    os.path.join(DIR, "..", "shared", "admin-page.html"),
+) if os.path.exists(p)), os.path.join(DIR, "admin-page.html"))
 ADMIN_PAGE_HTML = os.path.abspath(ADMIN_PAGE_HTML)
 ADMIN_MASTERY = _resolve_asset(ADMIN_MASTERY, "admin-mastery.js")
 ADMIN_BOOT = os.path.join(DIR, "admin-boot.js")
