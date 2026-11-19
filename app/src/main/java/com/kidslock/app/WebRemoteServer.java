@@ -935,6 +935,9 @@ public class WebRemoteServer {
                 features.put("restore", true);
                 features.put("reset", true);
                 features.put("appEligible", true);
+                features.put("backToWeb", true);
+                features.put("autoId", false);
+                features.put("importMenu", false);
                 JSONObject outJson = new JSONObject();
                 outJson.put("ok", true);
                 outJson.put("mode", "builtin");

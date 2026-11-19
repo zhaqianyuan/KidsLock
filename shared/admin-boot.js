@@ -2,7 +2,7 @@
   'use strict';
 
   function start(c) {
-    global.AdminPage.mountShell(c.mode);
+    global.AdminPage.mountShell(c.mode, c.features);
 
     var state = {
       bank: c.bank || { meta: {}, subjects: [], questions: [], path: '' },
@@ -161,18 +161,18 @@
     }
     return start({
       mode: b.mode,
-      adapter: global.AdminRepository.get(b.mode),
+      adapter: global.AdminRepository,
       bank: b.bank,
       getBank: function () { return liveBank; },
       onBank: function (x) { liveBank = x; },
       path: b.path,
       typeLabel: { choice: '选择题', bool: '判断题' },
       appEligible: appEligible,
-      autoId: b.mode === 'online' ? function (q, bank) {
+      autoId: b.features.autoId ? function (q, bank) {
         return global.AdminCore.nextQuestionId(q.subject, q.grade, bank.questions || [], bank.subjects || []);
       } : null,
       importTypes: b.features.excel ? ['json', 'xlsx'] : ['json'],
-      importMenu: b.mode === 'online',
+      importMenu: !!b.features.importMenu,
       features: b.features,
       notify: function (msg, isError) { global.AdminShell.toast(msg, !!isError); },
       successText: function (isEdit) { return isEdit ? '题目已更新' : '题目已新增'; },

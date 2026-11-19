@@ -78,7 +78,4 @@
   };
 
   global.AdminRepository = repo;
-  global.AdminRepository.online = repo;
-  global.AdminRepository.builtin = repo;
-  global.AdminRepository.get = function () { return repo; };
 })(window);

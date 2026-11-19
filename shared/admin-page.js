@@ -49,8 +49,8 @@
     else menu.classList.remove('show');
   }
 
-  function mountShell(mode) {
-    global.AdminShell.mountToolbar(mode);
+  function mountShell(mode, features) {
+    global.AdminShell.mountToolbar(features);
     global.AdminShell.mountFilters();
     global.AdminShell.mountSearchStats();
     global.AdminShell.mountHeader(mode);

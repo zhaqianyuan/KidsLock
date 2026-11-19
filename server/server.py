@@ -593,7 +593,10 @@ class H(BaseHTTPRequestHandler):
                     "excel": HAS_OPENPYXL,
                     "restore": False,
                     "reset": False,
-                    "appEligible": False
+                    "appEligible": False,
+                    "backToWeb": False,
+                    "autoId": True,
+                    "importMenu": True
                 }
             })
 

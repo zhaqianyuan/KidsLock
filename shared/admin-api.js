@@ -46,6 +46,4 @@
   };
 
   global.AdminApi = api;
-  global.AdminApi.online = api;
-  global.AdminApi.builtin = api;
 })(window);

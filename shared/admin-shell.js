@@ -1,39 +1,48 @@
 (function (global) {
   'use strict';
 
-  var online = [
-    '<button class="primary" id="addBtn" disabled><i class="fas fa-plus-circle"></i> 新增题目</button>',
-    '<button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>',
-    '<button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 学科管理</button>',
-    '<button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> 掌握度</button>',
-    '<div class="import-menu-wrap">',
-    '<button id="importBtn" title="导入题库"><i class="fas fa-file-import"></i> 导入 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
-    '<div class="import-menu" id="importMenu">',
-    '<button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>',
-    '<button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>',
-    '</div></div>',
-    '<div class="import-menu-wrap">',
-    '<button id="exportMenuBtn" title="导出题库"><i class="fas fa-file-export"></i> 导出 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
-    '<div class="import-menu" id="exportMenu">',
-    '<button id="exportBtn"><i class="fas fa-file-excel"></i> 导出 Excel</button>',
-    '<button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>',
-    '</div></div>'
-  ].join('');
-
-  var builtin = [
-    '<button class="primary" id="addBtn"><i class="fas fa-plus-circle"></i> 新增题目</button>',
-    '<button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>',
-    '<button id="subjectsBtn"><i class="fas fa-tags"></i> 学科管理</button>',
-    '<button id="importJsonBtn"><i class="fas fa-file-import"></i> 导入 JSON</button>',
-    '<button id="exportJsonBtn"><i class="fas fa-file-export"></i> 导出 JSON</button>',
-    '<button disabled title="内置题库暂不支持 Excel/在线掌握度"><i class="fas fa-file-excel"></i> Excel</button>',
-    '<button disabled title="内置题库暂不支持 Excel/在线掌握度"><i class="fas fa-chart-simple"></i> 在线掌握度</button>',
-    '<button id="restoreBtn"><i class="fas fa-clock-rotate-left"></i> 恢复备份</button>',
-    '<button class="danger" id="resetBtn"><i class="fas fa-rotate-left"></i> 恢复默认</button>',
-    '<button onclick="location.href=\'/dashboard\'"><i class="fas fa-arrow-left"></i> 返回 Web 管理</button>'
-  ].join('');
-
-
+  function toolbarHtml(features) {
+    var f = features || {};
+    var html = [
+      '<button class="primary" id="addBtn" disabled><i class="fas fa-plus-circle"></i> 新增题目</button>',
+      '<button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>',
+      '<button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 学科管理</button>'
+    ];
+    if (f.mastery) {
+      html.push('<button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> 掌握度</button>');
+    }
+    if (f.excel) {
+      html.push(
+        '<div class="import-menu-wrap">',
+        '<button id="importBtn" title="导入题库"><i class="fas fa-file-import"></i> 导入 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
+        '<div class="import-menu" id="importMenu">',
+        '<button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>',
+        '<button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>',
+        '</div></div>',
+        '<div class="import-menu-wrap">',
+        '<button id="exportMenuBtn" title="导出题库"><i class="fas fa-file-export"></i> 导出 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
+        '<div class="import-menu" id="exportMenu">',
+        '<button id="exportBtn"><i class="fas fa-file-excel"></i> 导出 Excel</button>',
+        '<button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>',
+        '</div></div>'
+      );
+    } else {
+      html.push(
+        '<button id="importJsonBtn"><i class="fas fa-file-import"></i> 导入 JSON</button>',
+        '<button id="exportJsonBtn" disabled><i class="fas fa-file-export"></i> 导出 JSON</button>'
+      );
+    }
+    if (f.restore) {
+      html.push(
+        '<button id="restoreBtn"><i class="fas fa-clock-rotate-left"></i> 恢复备份</button>',
+        '<button class="danger" id="resetBtn"><i class="fas fa-rotate-left"></i> 恢复默认</button>'
+      );
+    }
+    if (f.backToWeb) {
+      html.push('<button onclick="location.href=\'/dashboard\'"><i class="fas fa-arrow-left"></i> 返回 Web 管理</button>');
+    }
+    return html.join('');
+  }
 
   var filtersHtml = [
     '<select id="filterSubject"><option value="">全部学科</option></select>',
@@ -159,10 +168,10 @@
     el.innerHTML = '<i class="fas ' + ico + '" style="color:' + c + ';font-size:' + sz + '"></i> ' + text;
   }
 
-  function mountToolbar(mode) {
+  function mountToolbar(features) {
     var box = document.getElementById('adminToolbar');
     if (!box) return;
-    box.innerHTML = mode === 'builtin' ? builtin : online;
+    box.innerHTML = toolbarHtml(features);
   }
 
   global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, toast: toast, setStatus: setStatus, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn, clearPageWarn: clearPageWarn };
