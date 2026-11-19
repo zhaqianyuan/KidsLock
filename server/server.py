@@ -82,6 +82,10 @@ ADMIN_CORE = _resolve_asset(ADMIN_CORE, "admin-core.js")
 ADMIN_LIST = _resolve_asset(ADMIN_LIST, "admin-list.js")
 ADMIN_PAGE = _resolve_asset(ADMIN_PAGE, "admin-page.js")
 ADMIN_MASTERY = _resolve_asset(ADMIN_MASTERY, "admin-mastery.js")
+ADMIN_BOOT = os.path.join(DIR, "admin-boot.js")
+if not os.path.exists(ADMIN_BOOT):
+    ADMIN_BOOT = os.path.join(DIR, "..", "shared", "admin-boot.js")
+ADMIN_BOOT = _resolve_asset(os.path.abspath(ADMIN_BOOT), "admin-boot.js")
 ADMIN_API = _resolve_asset(ADMIN_API, "admin-api.js")
 ADMIN_QUESTION_FORM = _resolve_asset(ADMIN_QUESTION_FORM, "admin-question-form.js")
 ADMIN_SUBJECT_PANEL = _resolve_asset(ADMIN_SUBJECT_PANEL, "admin-subject-panel.js")
@@ -108,6 +112,7 @@ ASSET_FILES = {
     "/admin-list.js": ("admin-list.js", ADMIN_LIST, "application/javascript; charset=utf-8"),
     "/admin-page.js": ("admin-page.js", ADMIN_PAGE, "application/javascript; charset=utf-8"),
     "/admin-mastery.js": ("admin-mastery.js", ADMIN_MASTERY, "application/javascript; charset=utf-8"),
+    "/admin-boot.js": ("admin-boot.js", ADMIN_BOOT, "application/javascript; charset=utf-8"),
     "/admin-api.js": ("admin-api.js", ADMIN_API, "application/javascript; charset=utf-8"),
     "/admin-question-form.js": ("admin-question-form.js", ADMIN_QUESTION_FORM, "application/javascript; charset=utf-8"),
     "/admin-subject-panel.js": ("admin-subject-panel.js", ADMIN_SUBJECT_PANEL, "application/javascript; charset=utf-8"),
@@ -532,6 +537,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <script src="/admin-list.js?v=2"></script>
 <script src="/admin-page.js?v=2"></script>
 <script src="/admin-mastery.js?v=2"></script>
+<script src="/admin-boot.js?v=2"></script>
 <script src="/admin-api.js?v=2"></script>
 <script src="/admin-repository.js?v=2"></script>
 <script src="/admin-question-form.js?v=2"></script>
@@ -580,120 +586,17 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 
 # ---------------- HTML（后半：JS） ----------------
 ADMIN_HTML_PART2 = r"""<script>
-(function(){
-  AdminPage.mountShell('online');
-  let data = {meta:{}, subjects:[], questions:[]};
-  let filtered = [];
-  let selected = new Set();
-  let editingId = null;
-  let idManuallyEdited = false;
-  let bankPath = "";
-  let pendingImportFile = null;
-  let pendingImportType = null;
-  let editingSubjectOldName = null;
-  let filters = {subject:'', grade:'', type:'', unit:'', knowledge:'', dup:''};
-
-  const $ = id => document.getElementById(id);
-  const tableBox = $('tableBox'), statsText = $('statsText'), subhead = $('subhead');
-  const searchInput = $('searchInput'), addBtn = $('addBtn'), delSelBtn = $('delSelBtn');
-  const saveStatus = $('saveStatus'), toastEl = $('toast');
-  const masteryBtn = $('masteryBtn');
-  const subjectsBtn = $('subjectsBtn');
-  const filterSubject = $('filterSubject');
-  const filterGrade = $('filterGrade');
-  const filterType = $('filterType');
-  const filterUnit = $('filterUnit');
-  const filterKnowledge = $('filterKnowledge');
-  const filterDup = $('filterDup');
-  const clearFiltersBtn = $('clearFiltersBtn');
-  const importMenu = $('importMenu');
-  const TYPE_LABEL = {choice: '选择题', bool: '判断题'};
-
-
-
-  function render(){
-    AdminPage.renderQuestionList({
-      data: data,
-      filters: filters,
-      selected: selected,
-      typeLabel: TYPE_LABEL,
-      answerProblem: AdminCore.answerProblem,
-      onEdit: openEdit,
-      onDelete: (id)=>AdminPage.deleteQuestions({adapter:AdminRepository.online,ids:[id],selected:selected,bank:data,reload:()=>load(true)}),
-      onSelectionChange: ()=>AdminPage.updateDeleteButton(selected)
-    });
-  }
-
-  $('importBtn').addEventListener('click', e=>{ e.stopPropagation(); AdminPage.toggleImportMenu(); });
-  const exportMenu = $('exportMenu');
-  $('exportMenuBtn').addEventListener('click', e=>{ e.stopPropagation(); exportMenu.classList.toggle('show'); });
-  document.addEventListener('click', e=>{ if(!exportMenu.contains(e.target) && e.target.id !== 'exportMenuBtn') exportMenu.classList.remove('show'); });
-
-  document.addEventListener('click', e=>{
-    if(!importMenu.contains(e.target) && e.target.id !== 'importBtn') AdminPage.toggleImportMenu(false);
-  });
-
-  $('importExcelBtn').addEventListener('click', ()=>{
-    AdminPage.toggleImportMenu(false);
-    pendingImportType = 'xlsx';
-    fileInput.value = ''; fileInput.click();
-  });
-  $('importJsonBtn').addEventListener('click', ()=>{
-    AdminPage.toggleImportMenu(false);
-    pendingImportType = 'json';
-    jsonFileInput.value = ''; jsonFileInput.click();
-  });
-
-    
-  async function load(silent){
-    await AdminPage.loadPage({
-      adapter: AdminRepository.online,
-      getBank: ()=>data,
-      onBank: (b)=>{ data = b; bankPath = b.path || ''; },
-      filters: filters,
-      selected: selected,
-      typeLabel: TYPE_LABEL,
-      onChange: render,
-      render: render,
-      answerProblem: AdminCore.answerProblem,
-      onError: (e)=>{
-        tableBox.innerHTML = `<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${AdminCommon.escapeHtml(e.message)}</div>`;
-        AdminShell.setStatus('error','加载失败');
-      },
-      onLoaded: ()=>{
-        addBtn.disabled = false; delSelBtn.disabled = true;
-        masteryBtn.disabled = false; subjectsBtn.disabled = false;
-      },
-      silent: silent
-    });
-  }
-
-  AdminPage.initPanels({
-    adapter: AdminRepository.online,
-    importTypes: ['json', 'xlsx'],
-    importMenu: true,
-    getBank: ()=>data,
-    getSubjects: ()=>data.subjects || [],
-    getQuestions: ()=>data.questions || [],
-    reload: ()=>load(true),
-    autoId: (q)=>AdminCore.nextQuestionId(q.subject, q.grade, data.questions, data.subjects || []),
-    notify: (msg, isError)=>{ AdminShell.toast(msg, !!isError); },
-    successText: (isEdit)=>isEdit ? '题目已更新' : '题目已新增'
-  });
-
-  addBtn.addEventListener('click', openAdd);
-  delSelBtn.addEventListener('click', ()=>AdminPage.deleteQuestions({adapter:AdminRepository.online,selected:selected,bank:data,reload:()=>load(true)}));
-  searchInput.addEventListener('input', render);
-
-  exportJsonBtn.addEventListener('click', ()=>AdminPage.exportFile('json', AdminRepository.online));
-  exportBtn.addEventListener('click', ()=>AdminPage.exportFile('excel', AdminRepository.online));
-
-
-  subjectsBtn.addEventListener('click', openSubjects);
-
-  AdminMastery.init();
-  load();
-})();
+AdminBoot.start({
+  mode: 'online',
+  adapter: AdminRepository.online,
+  typeLabel: { choice: '选择题', bool: '判断题' },
+  autoId: (q, bank)=>AdminCore.nextQuestionId(q.subject, q.grade, bank.questions || [], bank.subjects || []),
+  importTypes: ['json', 'xlsx'],
+  importMenu: true,
+  features: { mastery: true, excel: true },
+  notify: (msg, isError)=>AdminShell.toast(msg, !!isError),
+  successText: (isEdit)=>isEdit ? '题目已更新' : '题目已新增'
+});
 </script>
 </body>
 </html>
