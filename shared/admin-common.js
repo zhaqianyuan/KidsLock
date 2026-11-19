@@ -92,6 +92,11 @@
     });
   }
 
+
+  function confirmDeleteBatch(n) {
+    return '确定删除选中的 ' + n + ' 道题目吗？';
+  }
+
   global.AdminCommon = {
     rules: RULES,
     text: TEXT,
@@ -105,6 +110,7 @@
     isValidSubjectPrefix: function (p) { return RULES.subjectPrefixPattern.test(p); },
     deletedBatch: deletedBatch,
     confirmDeleteOne: confirmDeleteOne,
+    confirmDeleteBatch: confirmDeleteBatch,
     subjectInUse: subjectInUse,
     subjectDeleteConfirm: subjectDeleteConfirm
   };

@@ -3,6 +3,53 @@
 
 
 
+
+  function updateDeleteButton(selected) {
+    var btn = document.getElementById('delSelBtn');
+    if (!btn) return;
+    btn.disabled = !selected || selected.size === 0;
+    btn.innerHTML = '<i class="fas fa-trash-alt"></i> 删除选中' +
+      (selected && selected.size ? ' (' + selected.size + ')' : '');
+  }
+
+  async function deleteQuestions(o) {
+    var list = Array.isArray(o.ids) ? o.ids : Array.from(o.selected || []);
+    if (list.length === 0) return;
+    var single = list.length === 1;
+    var text = single
+      ? global.AdminCommon.confirmDeleteOne(list[0])
+      : global.AdminCommon.confirmDeleteBatch(list.length);
+    if (!confirm(text)) return;
+    await global.AdminList.remove({
+      adapter: o.adapter,
+      ids: list,
+      bank: o.bank,
+      reload: o.reload,
+      success: function () {
+        global.AdminShell.toast(
+          single ? global.AdminCommon.text.deletedOne : global.AdminCommon.deletedBatch(list.length),
+          false
+        );
+      }
+    });
+  }
+
+  function exportFile(kind, adapter) {
+    var isExcel = kind === 'excel';
+    global.AdminShell.toast(isExcel ? '正在生成 Excel 下载...' : '正在生成 JSON 下载...', false);
+    setTimeout(function () {
+      window.location.href = adapter.exportUrl(kind);
+    }, 300);
+  }
+
+  function toggleImportMenu(show) {
+    var menu = document.getElementById('importMenu');
+    if (!menu) return;
+    if (show === undefined) menu.classList.toggle('show');
+    else if (show) menu.classList.add('show');
+    else menu.classList.remove('show');
+  }
+
   function mountShell(mode) {
     global.AdminShell.mountToolbar(mode);
     global.AdminShell.mountFilters();
@@ -62,7 +109,7 @@
         old.parentNode.replaceChild(clone, old);
         clone.addEventListener('click', function (e) {
           e.stopPropagation();
-          if (global.toggleImportMenu) global.toggleImportMenu(false);
+          if (global.AdminPage && global.AdminPage.toggleImportMenu) global.AdminPage.toggleImportMenu(false);
           global.AdminImportPanel.open(id === 'importExcelBtn' ? 'xlsx' : 'json');
         });
       });
@@ -102,5 +149,5 @@
     });
   }
 
-  global.AdminPage = { mountShell: mountShell, initPanels: initPanels, updateSubhead: updateSubhead };
+  global.AdminPage = { mountShell: mountShell, initPanels: initPanels, updateSubhead: updateSubhead, updateDeleteButton: updateDeleteButton, deleteQuestions: deleteQuestions, exportFile: exportFile, toggleImportMenu: toggleImportMenu };
 })(window);

@@ -22,10 +22,10 @@
 
   var builtin = [
     '<button class="primary" onclick="openQuestion()"><i class="fas fa-plus-circle"></i> 新增题目</button>',
-    '<button id="delSel" disabled onclick="deleteQuestions()"><i class="fas fa-trash-alt"></i> 删除选中</button>',
+    '<button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>',
     '<button onclick="openSubjects()"><i class="fas fa-tags"></i> 学科管理</button>',
     '<button onclick="pickJson()"><i class="fas fa-file-import"></i> 导入 JSON</button>',
-    '<button onclick="exportJson()"><i class="fas fa-file-export"></i> 导出 JSON</button>',
+    '<button id="exportJsonBtn"><i class="fas fa-file-export"></i> 导出 JSON</button>',
     '<button disabled title="内置题库暂不支持 Excel/在线掌握度"><i class="fas fa-file-excel"></i> Excel</button>',
     '<button disabled title="内置题库暂不支持 Excel/在线掌握度"><i class="fas fa-chart-simple"></i> 在线掌握度</button>',
     '<button onclick="restoreBackup()"><i class="fas fa-clock-rotate-left"></i> 恢复备份</button>',

@@ -642,55 +642,27 @@ ADMIN_HTML_PART2 = r"""<script>
       esc: esc,
       attr: escAttr,
       onEdit: openEdit,
-      onDelete: (id)=>deleteQuestions([id]),
-      onSelectionChange: updateDelBtn
+      onDelete: (id)=>AdminPage.deleteQuestions({adapter:AdminRepository.online,ids:[id],selected:selected,bank:data,reload:()=>load(true)}),
+      onSelectionChange: ()=>AdminPage.updateDeleteButton(selected)
     });
   }
 
-  function updateDelBtn(){
-    delSelBtn.disabled = selected.size === 0;
-    delSelBtn.innerHTML = `<i class="fas fa-trash-alt"></i> 删除选中${selected.size ? ' ('+selected.size+')' : ''}`;
-  }
-
-  async function deleteQuestions(ids){
-    const list = Array.isArray(ids) ? ids : Array.from(selected);
-    if(list.length === 0) return;
-    const single = list.length === 1;
-    const ok = confirm(single ? AdminCommon.confirmDeleteOne(list[0]) : '确定删除选中的 '+list.length+' 道题目吗？');
-    if(!ok) return;
-    await AdminList.remove({
-      adapter: AdminRepository.online,
-      ids: list,
-      bank: data,
-      reload: ()=>load(true),
-      success: ()=>AdminShell.toast(single ? AdminCommon.text.deletedOne : AdminCommon.deletedBatch(list.length), false)
-    });
-  }
-
-  function exportExcel(){ window.location.href = AdminRepository.online.exportUrl('excel'); AdminShell.toast('正在生成 Excel 下载...'); }
-  function exportJson(){ window.location.href = AdminRepository.online.exportUrl('json'); AdminShell.toast('正在生成 JSON 下载...'); }
-
-  function toggleImportMenu(show){
-    if(show === undefined) importMenu.classList.toggle('show');
-    else if(show) importMenu.classList.add('show');
-    else importMenu.classList.remove('show');
-  }
-  $('importBtn').addEventListener('click', e=>{ e.stopPropagation(); toggleImportMenu(); });
+  $('importBtn').addEventListener('click', e=>{ e.stopPropagation(); AdminPage.toggleImportMenu(); });
   const exportMenu = $('exportMenu');
   $('exportMenuBtn').addEventListener('click', e=>{ e.stopPropagation(); exportMenu.classList.toggle('show'); });
   document.addEventListener('click', e=>{ if(!exportMenu.contains(e.target) && e.target.id !== 'exportMenuBtn') exportMenu.classList.remove('show'); });
 
   document.addEventListener('click', e=>{
-    if(!importMenu.contains(e.target) && e.target.id !== 'importBtn') toggleImportMenu(false);
+    if(!importMenu.contains(e.target) && e.target.id !== 'importBtn') AdminPage.toggleImportMenu(false);
   });
 
   $('importExcelBtn').addEventListener('click', ()=>{
-    toggleImportMenu(false);
+    AdminPage.toggleImportMenu(false);
     pendingImportType = 'xlsx';
     fileInput.value = ''; fileInput.click();
   });
   $('importJsonBtn').addEventListener('click', ()=>{
-    toggleImportMenu(false);
+    AdminPage.toggleImportMenu(false);
     pendingImportType = 'json';
     jsonFileInput.value = ''; jsonFileInput.click();
   });
@@ -840,11 +812,11 @@ ADMIN_HTML_PART2 = r"""<script>
   });
 
   addBtn.addEventListener('click', openAdd);
-  delSelBtn.addEventListener('click', ()=>deleteQuestions());
+  delSelBtn.addEventListener('click', ()=>AdminPage.deleteQuestions({adapter:AdminRepository.online,selected:selected,bank:data,reload:()=>load(true)}));
   searchInput.addEventListener('input', render);
 
-  exportJsonBtn.addEventListener('click', exportJson);
-  exportBtn.addEventListener('click', exportExcel);
+  exportJsonBtn.addEventListener('click', ()=>AdminPage.exportFile('json', AdminRepository.online));
+  exportBtn.addEventListener('click', ()=>AdminPage.exportFile('excel', AdminRepository.online));
 
   masteryBtn.addEventListener('click', openMastery);
   $('masteryCloseBtn').addEventListener('click', ()=>masteryModal.classList.remove('active'));
