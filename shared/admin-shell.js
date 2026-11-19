@@ -88,11 +88,7 @@
 
 
 
-  function esc(value) {
-    return global.AdminCommon && global.AdminCommon.escapeHtml
-      ? global.AdminCommon.escapeHtml(value == null ? '' : String(value))
-      : String(value == null ? '' : value);
-  }
+  var esc = global.AdminCommon.escapeHtml;
 
   function mountHeader(config) {
     var c = config || {};

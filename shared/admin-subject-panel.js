@@ -4,11 +4,7 @@
   var modal = null, editModal = null, opts = null, editing = null;
   var C = global.AdminCommon;
 
-  function esc(v) {
-    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
+  var esc = global.AdminCommon.escapeHtml;
 
   function byId(id) { return document.getElementById(id); }
 

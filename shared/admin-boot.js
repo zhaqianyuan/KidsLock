@@ -143,8 +143,25 @@
   }
 
 
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      if (document.querySelector('script[data-admin-mastery]')) { resolve(); return; }
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.setAttribute('data-admin-mastery', '1');
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('掌握度模块加载失败')); };
+      document.head.appendChild(s);
+    });
+  }
+
   async function startFromBootstrap() {
-    var b = await global.AdminRepository.bootstrap();
+    var b = await global.AdminApi.bootstrap();
+    if (b.features && b.features.mastery && !global.AdminMastery) {
+      try { await loadScript('/admin-mastery.js?v=4'); }
+      catch (e) { if (global.console && console.warn) console.warn(e); }
+    }
     if (b.title) document.title = b.title;
     document.body.className = 'admin-' + b.mode;
     var liveBank = b.bank;
@@ -167,7 +184,7 @@
       subtitle: b.subtitle,
       subtitleIcon: b.subtitleIcon,
       footerNote: b.footerNote,
-      adapter: global.AdminRepository,
+      adapter: global.AdminApi,
       bank: b.bank,
       getBank: function () { return liveBank; },
       onBank: function (x) { liveBank = x; },
@@ -184,13 +201,13 @@
       successText: function (isEdit) { return isEdit ? '题目已更新' : '题目已新增'; },
       onRestore: async function (reload) {
         if (!confirm('恢复最近一次备份会覆盖当前题库，继续？')) return;
-        try { await global.AdminRepository.restore(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
+        try { await global.AdminApi.restore(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
         await reload();
         global.AdminShell.toast('已恢复备份', false);
       },
       onReset: async function (reload) {
         if (!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？')) return;
-        try { await global.AdminRepository.reset(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
+        try { await global.AdminApi.reset(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
         await reload();
         global.AdminShell.toast('已恢复默认题库', false);
       }
