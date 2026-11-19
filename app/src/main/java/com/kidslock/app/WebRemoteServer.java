@@ -1124,7 +1124,7 @@ public class WebRemoteServer {
                     for (int i = 0; i < questions.length(); i++) {
                         if (name.equals(questions.getJSONObject(i).optString("subject"))) count++;
                     }
-                    if (count > 0) throw new Exception(Messages.get("SUBJECT_IN_USE", "name", name, "count", String.valueOf(count)));
+                    if (count > 0) throw new ApiException(400, "SUBJECT_IN_USE", "name");
                     JSONArray subs = root.optJSONArray("subjects");
                     JSONArray kept = new JSONArray();
                     if (subs != null) {
@@ -1143,12 +1143,13 @@ public class WebRemoteServer {
                     return;
                 }
                 JSONObject data = req.optJSONObject("subject");
-                if (data == null) throw new Exception(Messages.get("SUBJECT_DATA_REQUIRED"));
+                if (data == null) throw new ApiException(400, "SUBJECT_DATA_REQUIRED", "");
                 String name = data.optString("name").trim();
                 String prefix = data.optString("prefix").trim().toLowerCase(Locale.US);
-                if (name.isEmpty() || prefix.isEmpty()) throw new Exception(Messages.get("SUBJECT_NAME_PREFIX_REQUIRED"));
+                if (name.isEmpty()) throw new ApiException(400, "SUBJECT_NAME_REQUIRED", "name");
+                if (prefix.isEmpty()) throw new ApiException(400, "SUBJECT_PREFIX_REQUIRED", "prefix");
                 if (!prefix.matches("[a-z][a-z0-9_]*")) {
-                    throw new Exception(Messages.get("SUBJECT_PREFIX_INVALID"));
+                    throw new ApiException(400, "SUBJECT_PREFIX_INVALID", "prefix");
                 }
                 JSONArray subs = root.optJSONArray("subjects");
                 if (subs == null) {
@@ -1163,8 +1164,8 @@ public class WebRemoteServer {
                 if ("add".equals(action)) {
                     for (int i = 0; i < subs.length(); i++) {
                         JSONObject s = subs.getJSONObject(i);
-                        if (name.equals(s.optString("name"))) throw new Exception(Messages.get("SUBJECT_EXISTS", "name", name));
-                        if (prefix.equals(s.optString("prefix"))) throw new Exception(Messages.get("SUBJECT_PREFIX_IN_USE", "prefix", prefix));
+                        if (name.equals(s.optString("name"))) throw new ApiException(400, "SUBJECT_EXISTS", "name");
+                        if (prefix.equals(s.optString("prefix"))) throw new ApiException(400, "SUBJECT_PREFIX_IN_USE", "prefix");
                     }
                     subs.put(new JSONObject().put("name", name).put("prefix", prefix));
                 } else {
@@ -1180,15 +1181,15 @@ public class WebRemoteServer {
                             break;
                         }
                     }
-                    if (idx < 0) throw new Exception(Messages.get("SUBJECT_NOT_FOUND", "name", oldName));
+                    if (idx < 0) throw new ApiException(400, "SUBJECT_NOT_FOUND", "name");
                     prefixChanged = !prefix.equals(oldPrefix);
                     for (int i = 0; i < subs.length(); i++) {
                         if (i == idx) continue;
                         JSONObject s = subs.getJSONObject(i);
                         if (!name.equals(oldName) && name.equals(s.optString("name")))
-                            throw new Exception(Messages.get("SUBJECT_EXISTS", "name", name));
+                            throw new ApiException(400, "SUBJECT_EXISTS", "name");
                         if (!prefix.equals(oldPrefix) && prefix.equals(s.optString("prefix")))
-                            throw new Exception(Messages.get("SUBJECT_PREFIX_IN_USE", "prefix", prefix));
+                            throw new ApiException(400, "SUBJECT_PREFIX_IN_USE", "prefix");
                     }
                     JSONArray questions = root.getJSONArray("questions");
                     if (!name.equals(oldName)) {
@@ -1208,7 +1209,7 @@ public class WebRemoteServer {
                             String id = q.optString("id");
                             if (!id.startsWith(oldPrefix + "_")) continue;
                             String nid = prefix + id.substring(oldPrefix.length());
-                            if (ids.contains(nid)) throw new Exception(Messages.get("ID_CONFLICT", "ids", nid));
+                            if (ids.contains(nid)) throw new ApiException(409, "ID_CONFLICT", "id");
                             ids.remove(id);
                             ids.add(nid);
                             q.put("id", nid);
@@ -1236,9 +1237,15 @@ public class WebRemoteServer {
                     JSONObject in = new JSONObject(text);
                     imported = in.optJSONArray("questions");
                 } catch (Exception e) {
-                    imported = new JSONArray(text);
+                    try {
+                        imported = new JSONArray(text);
+                    } catch (Exception e2) {
+                        throw new ApiException(400, "IMPORT_JSON_PARSE_FAILED", "",
+                                Messages.get("IMPORT_JSON_PARSE_FAILED", "detail", e2.getMessage() == null ? "" : e2.getMessage()));
+                    }
                 }
-                if (imported == null) throw new Exception(Messages.get("IMPORT_JSON_MISSING"));
+                if (imported == null) throw new ApiException(400, "IMPORT_JSON_MISSING", "");
+                if (imported.length() == 0) throw new ApiException(400, "IMPORT_JSON_EMPTY", "");
                 boolean updateExisting = "1".equals(params.get("update"));
                 int added = 0, updated = 0, skippedDup = 0, skippedBlankRows = 0;
                 JSONArray questions = root.getJSONArray("questions");
@@ -1284,7 +1291,12 @@ public class WebRemoteServer {
                     added++;
                 }
                 if (added > 0 || updated > 0) {
-                    BuiltinBank.save(context, root);
+                    try {
+                        BuiltinBank.save(context, root);
+                    } catch (Exception e) {
+                        throw new ApiException(500, "IMPORT_WRITE_FAILED", "",
+                                Messages.get("IMPORT_WRITE_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage()));
+                    }
                     reloadBank();
                 }
                 writeJson(out, 200, "{\"ok\":true,\"added\":" + added

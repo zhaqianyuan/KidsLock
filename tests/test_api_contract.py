@@ -147,6 +147,24 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertIsInstance(body["field"], str)
         self.assertIsInstance(body["error"], str)
 
+
+    def test_tv_error_stays_legacy(self):
+        status, body = self.request("GET", "/api/availability?grade=bad")
+        self.assertEqual(status, 400)
+        self.assertIn("error", body)
+        self.assertNotIn("ok", body)
+        self.assertNotIn("code", body)
+        self.assertNotIn("field", body)
+
+    def test_subject_error_code(self):
+        status, body = self.request(
+            "POST", "/api/subjects",
+            {"action": "add", "subject": {"name": "", "prefix": ""}},
+        )
+        self.assertEqual(status, 400)
+        self.assert_error_shape(body)
+        self.assertEqual(body["code"], "SUBJECT_NAME_REQUIRED")
+
     def test_error_shape_404(self):
         status, body = self.request("GET", "/api/does-not-exist")
         self.assertEqual(status, 404)

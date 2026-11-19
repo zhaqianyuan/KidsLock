@@ -226,6 +226,12 @@ paths:
       tags: [tv]
       summary: Online TV availability lookup
       responses:
+        "400":
+          description: Legacy TV error response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TvError"
         "200":
           description: Availability
           content:
@@ -236,6 +242,12 @@ paths:
       tags: [tv]
       summary: Online TV next question
       responses:
+        "400":
+          description: Legacy TV error response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TvError"
         "200":
           description: Next question
           content:
@@ -246,6 +258,12 @@ paths:
       tags: [tv]
       summary: Online TV answer submission
       responses:
+        "400":
+          description: Legacy TV error response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TvError"
         "200":
           description: Submission result
           content:
@@ -356,6 +374,11 @@ components:
           type: object
           additionalProperties:
             type: boolean
+    TvError:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
   responses:
     BadRequest:
       description: Validation error
