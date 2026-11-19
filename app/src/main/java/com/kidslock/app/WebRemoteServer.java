@@ -164,7 +164,7 @@ public class WebRemoteServer {
                     if (read < 0) break;
                     filled += read;
                 }
-                if ("POST".equals(method) && !path.startsWith("/api/builtin/")) {
+                if ("POST".equals(method) && !path.startsWith("/api/builtin/") && !path.startsWith("/api/questions/")) {
                     params.putAll(parseForm(new String(body, 0, filled, StandardCharsets.UTF_8)));
                 }
             }
@@ -296,7 +296,7 @@ public class WebRemoteServer {
                 handleBuiltinPage(out);
                 return;
             }
-            if (path.startsWith("/api/builtin/")) {
+            if (path.startsWith("/api/builtin/") || path.startsWith("/api/questions/")) {
                 if (session == null) {
                     writeJson(out, 401, "{\"ok\":false,\"error\":\"未登录\"}");
                     return;
