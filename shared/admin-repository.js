@@ -8,29 +8,31 @@
     var list = (subjects || []).map(function (s) {
       return { name: s.name, prefix: s.prefix || '' };
     });
-    var known = {};
-    list.forEach(function (s) { if (s.name) known[s.name] = s; });
-
-    qs.forEach(function (q) {
-      if (!q.subject || known[q.subject]) return;
-      var id = String(q.id || '');
-      var cut = id.indexOf('_g');
-      var prefix = cut > 0 ? id.substring(0, cut) : '';
-      if (!prefix) prefix = 'subj' + (list.length + 1);
-      var item = { name: q.subject, prefix: prefix };
-      list.push(item);
-      known[q.subject] = item;
-    });
+    var known = new Map();
+    var prefixes = new Map();
 
     list.forEach(function (s) {
-      if (s.prefix) return;
-      var q = qs.find(function (x) { return x.subject === s.name && x.id; });
-      if (q) {
-        var id = String(q.id);
+      if (s.name) known.set(s.name, s);
+    });
+
+    qs.forEach(function (q) {
+      if (!q.subject) return;
+
+      if (!prefixes.has(q.subject)) {
+        var id = String(q.id || '');
         var cut = id.indexOf('_g');
-        if (cut > 0) s.prefix = id.substring(0, cut);
+        prefixes.set(q.subject, cut > 0 ? id.substring(0, cut) : '');
       }
-      if (!s.prefix) s.prefix = 'subj' + (list.indexOf(s) + 1);
+
+      if (!known.has(q.subject)) {
+        var item = { name: q.subject, prefix: prefixes.get(q.subject) || '' };
+        list.push(item);
+        known.set(q.subject, item);
+      }
+    });
+
+    list.forEach(function (s, i) {
+      if (!s.prefix) s.prefix = prefixes.get(s.name) || ('subj' + (i + 1));
     });
 
     return list;
