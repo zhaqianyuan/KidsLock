@@ -46,6 +46,8 @@
     document.querySelectorAll('#aqOptList .aqOpt').forEach(function (el) {
       el.classList.remove('bad-input');
     });
+    var w = byId('aqWarn');
+    if (w) { w.style.display = 'none'; w.textContent = ''; }
   }
 
   function showError(field, msg, useToast, target) {
