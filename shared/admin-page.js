@@ -352,7 +352,7 @@
         old.parentNode.replaceChild(clone, old);
         clone.addEventListener('click', function (e) {
           e.stopPropagation();
-          if (global.AdminPage && global.AdminPage.toggleImportMenu) global.AdminPage.toggleImportMenu(false);
+          toggleImportMenu(false);
           global.AdminImportPanel.open(id === 'importExcelBtn' ? 'xlsx' : 'json');
         });
       });
