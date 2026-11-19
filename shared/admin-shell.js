@@ -53,13 +53,28 @@
 
 
   var searchStatsHtml = [
-    '<div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案..."></div>',
+    '<div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案..."><button type="button" class="search-clear" id="searchClearBtn" title="清空搜索" aria-label="清空搜索"><i class="fas fa-times"></i></button></div>',
     '<span class="stats" id="statsText">加载中...</span>'
   ].join('');
 
+  function bindSearchClear() {
+    var input = document.getElementById('searchInput');
+    var btn = document.getElementById('searchClearBtn');
+    if (!input || !btn) return;
+    function sync() { btn.style.display = input.value ? 'flex' : 'none'; }
+    input.addEventListener('input', sync);
+    btn.onclick = function () {
+      input.value = '';
+      sync();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    };
+    sync();
+  }
+
   function mountSearchStats() {
     var box = document.getElementById('adminSearchStats');
-    if (box) box.innerHTML = searchStatsHtml;
+    if (box) { box.innerHTML = searchStatsHtml; bindSearchClear(); }
   }
 
 
@@ -71,7 +86,7 @@
 
   var footers = {
     online: '<div class="footer"><div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div></div>',
-    builtin: '<div class="footer"><span class="muted">内置题库暂不支持 Excel / 在线掌握度</span></div>'
+    builtin: '<div class="footer"><div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div><span class="muted" style="margin-left:auto">内置题库暂不支持 Excel / 在线掌握度</span></div>'
   };
 
   function mountHeader(mode) {
@@ -121,11 +136,34 @@
     el.style.display = 'none';
   }
 
+
+
+  var toastTimer = null;
+  function toast(text, isError) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    el.classList.toggle('error', !!isError);
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show', 'error'); }, isError ? 2600 : 2200);
+  }
+
+
+  function setStatus(state, text) {
+    var el = document.getElementById('saveStatus');
+    if (!el) return;
+    var c = { saving: '#e6a23c', saved: '#67c23a', error: '#f56c6c', idle: '#7f9eb3' }[state] || '#7f9eb3';
+    var ico = { saving: 'fa-spinner fa-spin', saved: 'fa-check-circle', error: 'fa-exclamation-circle', idle: 'fa-circle' }[state] || 'fa-circle';
+    var sz = state === 'idle' ? '8px' : '14px';
+    el.innerHTML = '<i class="fas ' + ico + '" style="color:' + c + ';font-size:' + sz + '"></i> ' + text;
+  }
+
   function mountToolbar(mode) {
     var box = document.getElementById('adminToolbar');
     if (!box) return;
     box.innerHTML = mode === 'builtin' ? builtin : online;
   }
 
-  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn, clearPageWarn: clearPageWarn };
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, toast: toast, setStatus: setStatus, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn, clearPageWarn: clearPageWarn };
 })(window);

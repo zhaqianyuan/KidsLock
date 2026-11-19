@@ -248,6 +248,14 @@ public class WebRemoteServer {
                 writeAsset(out, "admin-core.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/admin-list.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-list.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/admin-page.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-page.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/admin-api.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-api.js", "application/javascript; charset=utf-8");
                 return;
@@ -266,6 +274,10 @@ public class WebRemoteServer {
             }
             if ("/admin-shell.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-shell.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/admin-repository.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-repository.js", "application/javascript; charset=utf-8");
                 return;
             }
             if ("/builtin-admin".equals(path) && "GET".equals(method)) {
@@ -1262,6 +1274,10 @@ public class WebRemoteServer {
     }
 
     private void writeJson(OutputStream out, int code, String json) throws IOException {
+        if (code >= 400 && json.contains("\"ok\":false") && !json.contains("\"code\"")) {
+            String errCode = code == 401 ? "UNAUTHORIZED" : code == 404 ? "NOT_FOUND" : "API_ERROR";
+            json = json.replaceFirst("\"ok\"\\s*:\\s*false", "\"ok\":false,\"code\":\"" + errCode + "\"");
+        }
         writeBytes(out, code, "OK", "application/json; charset=utf-8", "",
                 json.getBytes(StandardCharsets.UTF_8));
     }

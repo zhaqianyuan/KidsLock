@@ -3,36 +3,483 @@
     "name": "内置题库（默认离线）",
     "note": "架构支持全部年级，内容按单元持续扩充；亦可经 NAS 接口覆盖。答案/解析均人工核对。",
     "grade_subject_map": {
-      "primary": ["语文", "数学", "英语"],
-      "junior": ["语文", "数学", "英语", "物理", "历史", "道德与法治"]
+      "primary": [
+        "语文",
+        "数学",
+        "英语"
+      ],
+      "junior": [
+        "语文",
+        "数学",
+        "英语",
+        "物理",
+        "历史",
+        "道德与法治"
+      ]
     }
   },
+  "subjects": [
+    {
+      "name": "语文",
+      "prefix": "chinese"
+    },
+    {
+      "name": "数学",
+      "prefix": "math"
+    },
+    {
+      "name": "英语",
+      "prefix": "english"
+    }
+  ],
   "questions": [
-    {"id": "math_g5_u1_q1", "subject": "数学", "grade": 5, "edition": "人教版", "unit": "小数乘法", "knowledge": "小数乘小数", "type": "choice", "difficulty": 1, "stem": "0.25 × 0.4 = ?", "options": ["0.1", "1", "0.01", "0.4"], "answer": "0.1", "explanation": "先算 25×4=100，因数共三位小数，得 0.100，省略末尾0为 0.1。"},
-    {"id": "math_g5_u1_q2", "subject": "数学", "grade": 5, "edition": "人教版", "unit": "小数乘法", "knowledge": "小数乘小数", "type": "choice", "difficulty": 1, "stem": "3.6 × 0.5 = ?", "options": ["1.8", "18", "0.18", "2.8"], "answer": "1.8", "explanation": "36×5=180，因数共两位小数，得 1.80 = 1.8。"},
-    {"id": "math_g5_u1_q3", "subject": "数学", "grade": 5, "edition": "人教版", "unit": "小数乘法", "knowledge": "长方形面积", "type": "choice", "difficulty": 2, "stem": "长方形长 2.4 m、宽 1.5 m，面积是？", "options": ["3.6 平方米", "36 平方米", "0.36 平方米", "3.9 平方米"], "answer": "3.6 平方米", "explanation": "面积 = 长×宽 = 2.4 × 1.5 = 3.6（平方米）。"},
-    {"id": "math_g5_u2_q1", "subject": "数学", "grade": 5, "edition": "人教版", "unit": "小数除法", "knowledge": "除数是小数的除法", "type": "choice", "difficulty": 2, "stem": "1.5 ÷ 0.5 = ?", "options": ["3", "0.3", "30", "0.03"], "answer": "3", "explanation": "被除数与除数同乘 10：15 ÷ 5 = 3。"},
-    {"id": "math_g5_u2_q2", "subject": "数学", "grade": 5, "edition": "人教版", "unit": "小数除法", "knowledge": "除数是小数的除法", "type": "choice", "difficulty": 2, "stem": "7.2 ÷ 0.8 = ?", "options": ["9", "0.9", "90", "7.2"], "answer": "9", "explanation": "同乘 10：72 ÷ 8 = 9。"},
-    {"id": "math_g5_u3_q1", "subject": "数学", "grade": 5, "edition": "人教版", "unit": "简易方程", "knowledge": "解简易方程", "type": "choice", "difficulty": 2, "stem": "方程 2x + 6 = 14，x = ?", "options": ["4", "5", "3", "10"], "answer": "4", "explanation": "2x = 14 - 6 = 8，x = 4。"},
-    {"id": "math_g5_u3_q2", "subject": "数学", "grade": 5, "edition": "人教版", "unit": "简易方程", "knowledge": "方程的解", "type": "bool", "difficulty": 1, "stem": "x = 3 是方程 5x = 15 的解吗？", "options": ["正确", "错误"], "answer": "正确", "explanation": "5 × 3 = 15，等式成立，故 x=3 是其解。"},
-    {"id": "math_g5_u4_q1", "subject": "数学", "grade": 5, "edition": "人教版", "unit": "多边形的面积", "knowledge": "平行四边形面积", "type": "choice", "difficulty": 2, "stem": "平行四边形底 5 cm、高 3 cm，面积是？", "options": ["15 平方厘米", "8 平方厘米", "1.5 平方厘米", "30 平方厘米"], "answer": "15 平方厘米", "explanation": "面积 = 底×高 = 5 × 3 = 15（平方厘米）。"},
-    {"id": "math_g5_u4_q2", "subject": "数学", "grade": 5, "edition": "人教版", "unit": "多边形的面积", "knowledge": "三角形面积", "type": "choice", "difficulty": 2, "stem": "三角形底 6 cm、高 4 cm，面积是？", "options": ["12 平方厘米", "6 平方厘米", "24 平方厘米", "10 平方厘米"], "answer": "12 平方厘米", "explanation": "面积 = 底×高÷2 = 6 × 4 ÷ 2 = 12（平方厘米）。"},
-
-    {"id": "chinese_g5_u1_q1", "subject": "语文", "grade": 5, "edition": "人教版", "unit": "作家作品", "knowledge": "课文作者", "type": "choice", "difficulty": 1, "stem": "《落花生》的作者是？", "options": ["许地山", "老舍", "冰心", "叶圣陶"], "answer": "许地山", "explanation": "《落花生》是现代作家许地山（笔名落华生）的作品。"},
-    {"id": "chinese_g5_u1_q2", "subject": "语文", "grade": 5, "edition": "人教版", "unit": "词语理解", "knowledge": "近义词", "type": "choice", "difficulty": 1, "stem": "“悠然”的近义词是？", "options": ["悠闲", "紧张", "匆忙", "焦虑"], "answer": "悠闲", "explanation": "“悠然”指悠闲自在，近义词为“悠闲”。"},
-    {"id": "chinese_g5_u1_q3", "subject": "语文", "grade": 5, "edition": "人教版", "unit": "作家作品", "knowledge": "课文作者", "type": "choice", "difficulty": 1, "stem": "《少年中国说（节选）》的作者是？", "options": ["梁启超", "康有为", "谭嗣同", "胡适"], "answer": "梁启超", "explanation": "《少年中国说》是梁启超发表于1900年的散文。"},
-    {"id": "chinese_g5_u2_q1", "subject": "语文", "grade": 5, "edition": "人教版", "unit": "古诗积累", "knowledge": "古诗作者与出处", "type": "choice", "difficulty": 2, "stem": "“死去元知万事空，但悲不见九州同”出自？", "options": ["陆游《示儿》", "杜甫《春望》", "李白《静夜思》", "王安石《泊船瓜洲》"], "answer": "陆游《示儿》", "explanation": "此句出自南宋诗人陆游的绝笔诗《示儿》。"},
-    {"id": "chinese_g5_u2_q2", "subject": "语文", "grade": 5, "edition": "人教版", "unit": "古诗积累", "knowledge": "诗句默写", "type": "choice", "difficulty": 2, "stem": "《题临安邸》中“暖风熏得游人醉”的下一句是？", "options": ["直把杭州作汴州", "西湖歌舞几时休", "不拘一格降人材", "万马齐喑究可哀"], "answer": "直把杭州作汴州", "explanation": "全诗：山外青山楼外楼……暖风熏得游人醉，直把杭州作汴州。"},
-    {"id": "chinese_g5_u3_q1", "subject": "语文", "grade": 5, "edition": "人教版", "unit": "成语与典故", "knowledge": "历史人物", "type": "choice", "difficulty": 2, "stem": "成语“负荆请罪”与哪两位历史人物有关？", "options": ["廉颇、蔺相如", "刘备、诸葛亮", "项羽、刘邦", "苏武、李陵"], "answer": "廉颇、蔺相如", "explanation": "出自《将相和》，廉颇向蔺相如负荆请罪。"},
-    {"id": "chinese_g5_u3_q2", "subject": "语文", "grade": 5, "edition": "人教版", "unit": "课文理解", "knowledge": "人物指代", "type": "bool", "difficulty": 1, "stem": "《将相和》中的“将”指廉颇，“相”指蔺相如，对吗？", "options": ["正确", "错误"], "answer": "正确", "explanation": "“将”为将领廉颇，“相”为丞相蔺相如。"},
-
-    {"id": "english_g5_u1_q1", "subject": "英语", "grade": 5, "edition": "人教版PEP", "unit": "Unit 1 What's he like?", "knowledge": "特殊疑问句回答", "type": "choice", "difficulty": 1, "stem": "— Who's your English teacher? — ___", "options": ["Mr Li.", "I am ten.", "She is tall.", "It's red."], "answer": "Mr Li.", "explanation": "Who 问人，回答应是具体人物。"},
-    {"id": "english_g5_u1_q2", "subject": "英语", "grade": 5, "edition": "人教版PEP", "unit": "Unit 1 What's he like?", "knowledge": "一般疑问句回答", "type": "choice", "difficulty": 1, "stem": "— Is she strict? — No, she ___.", "options": ["isn't", "is", "aren't", "not"], "answer": "isn't", "explanation": "Is she...? 否定回答 No, she isn't."},
-    {"id": "english_g5_u2_q1", "subject": "英语", "grade": 5, "edition": "人教版PEP", "unit": "Unit 2 My week", "knowledge": "星期与课程", "type": "choice", "difficulty": 1, "stem": "— What do you have on Mondays? — ___", "options": ["We have Chinese and math.", "I like Monday.", "It's Monday.", "Yes, we do."], "answer": "We have Chinese and math.", "explanation": "问周一有什么课，回答具体课程。"},
-    {"id": "english_g5_u2_q2", "subject": "英语", "grade": 5, "edition": "人教版PEP", "unit": "Unit 2 My week", "knowledge": "文化常识", "type": "bool", "difficulty": 1, "stem": "In the Western calendar, Sunday is the first day of a week.", "options": ["正确", "错误"], "answer": "正确", "explanation": "西方日历以 Sunday 为一周第一天。"},
-    {"id": "english_g5_u3_q1", "subject": "英语", "grade": 5, "edition": "人教版PEP", "unit": "Unit 3 What would you like?", "knowledge": "点餐表达", "type": "choice", "difficulty": 1, "stem": "— What would you like to eat? — ___", "options": ["I'd like a sandwich.", "I like apples.", "I am hungry.", "A book."], "answer": "I'd like a sandwich.", "explanation": "What would you like to eat? 用 I'd like... 回答。"},
-    {"id": "english_g5_u4_q1", "subject": "英语", "grade": 5, "edition": "人教版PEP", "unit": "Unit 4 What can you do?", "knowledge": "情态动词 can", "type": "choice", "difficulty": 1, "stem": "— Can you swim? — ___", "options": ["No, I can't.", "No, I don't.", "Yes, I can't.", "I can swim."], "answer": "No, I can't.", "explanation": "Can you...? 否定回答 No, I can't."},
-    {"id": "english_g5_u5_q1", "subject": "英语", "grade": 5, "edition": "人教版PEP", "unit": "Unit 5 There is a big bed", "knowledge": "there be 句型", "type": "bool", "difficulty": 1, "stem": "“There is a book on the desk.” 表示“桌子上有一本书”。", "options": ["正确", "错误"], "answer": "正确", "explanation": "There is + 单数名词，表示某处有某物。"},
-    {"id": "english_g5_u6_q1", "subject": "英语", "grade": 5, "edition": "人教版PEP", "unit": "Unit 6 In a nature park", "knowledge": "there be 疑问", "type": "choice", "difficulty": 1, "stem": "— Is there a river in the park? — ___", "options": ["Yes, there is.", "Yes, it is.", "No, there aren't.", "Yes, there are."], "answer": "Yes, there is.", "explanation": "Is there...? 肯定回答 Yes, there is."}
+    {
+      "id": "math_g5_u1_q1",
+      "subject": "数学",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "小数乘法",
+      "knowledge": "小数乘小数",
+      "type": "choice",
+      "difficulty": 1,
+      "stem": "0.25 × 0.4 = ?",
+      "options": [
+        "0.1",
+        "1",
+        "0.01",
+        "0.4"
+      ],
+      "answer": "0.1",
+      "explanation": "先算 25×4=100，因数共三位小数，得 0.100，省略末尾0为 0.1。"
+    },
+    {
+      "id": "math_g5_u1_q2",
+      "subject": "数学",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "小数乘法",
+      "knowledge": "小数乘小数",
+      "type": "choice",
+      "difficulty": 1,
+      "stem": "3.6 × 0.5 = ?",
+      "options": [
+        "1.8",
+        "18",
+        "0.18",
+        "2.8"
+      ],
+      "answer": "1.8",
+      "explanation": "36×5=180，因数共两位小数，得 1.80 = 1.8。"
+    },
+    {
+      "id": "math_g5_u1_q3",
+      "subject": "数学",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "小数乘法",
+      "knowledge": "长方形面积",
+      "type": "choice",
+      "difficulty": 2,
+      "stem": "长方形长 2.4 m、宽 1.5 m，面积是？",
+      "options": [
+        "3.6 平方米",
+        "36 平方米",
+        "0.36 平方米",
+        "3.9 平方米"
+      ],
+      "answer": "3.6 平方米",
+      "explanation": "面积 = 长×宽 = 2.4 × 1.5 = 3.6（平方米）。"
+    },
+    {
+      "id": "math_g5_u2_q1",
+      "subject": "数学",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "小数除法",
+      "knowledge": "除数是小数的除法",
+      "type": "choice",
+      "difficulty": 2,
+      "stem": "1.5 ÷ 0.5 = ?",
+      "options": [
+        "3",
+        "0.3",
+        "30",
+        "0.03"
+      ],
+      "answer": "3",
+      "explanation": "被除数与除数同乘 10：15 ÷ 5 = 3。"
+    },
+    {
+      "id": "math_g5_u2_q2",
+      "subject": "数学",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "小数除法",
+      "knowledge": "除数是小数的除法",
+      "type": "choice",
+      "difficulty": 2,
+      "stem": "7.2 ÷ 0.8 = ?",
+      "options": [
+        "9",
+        "0.9",
+        "90",
+        "7.2"
+      ],
+      "answer": "9",
+      "explanation": "同乘 10：72 ÷ 8 = 9。"
+    },
+    {
+      "id": "math_g5_u3_q1",
+      "subject": "数学",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "简易方程",
+      "knowledge": "解简易方程",
+      "type": "choice",
+      "difficulty": 2,
+      "stem": "方程 2x + 6 = 14，x = ?",
+      "options": [
+        "4",
+        "5",
+        "3",
+        "10"
+      ],
+      "answer": "4",
+      "explanation": "2x = 14 - 6 = 8，x = 4。"
+    },
+    {
+      "id": "math_g5_u3_q2",
+      "subject": "数学",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "简易方程",
+      "knowledge": "方程的解",
+      "type": "bool",
+      "difficulty": 1,
+      "stem": "x = 3 是方程 5x = 15 的解吗？",
+      "options": [
+        "正确",
+        "错误"
+      ],
+      "answer": "正确",
+      "explanation": "5 × 3 = 15，等式成立，故 x=3 是其解。"
+    },
+    {
+      "id": "math_g5_u4_q1",
+      "subject": "数学",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "多边形的面积",
+      "knowledge": "平行四边形面积",
+      "type": "choice",
+      "difficulty": 2,
+      "stem": "平行四边形底 5 cm、高 3 cm，面积是？",
+      "options": [
+        "15 平方厘米",
+        "8 平方厘米",
+        "1.5 平方厘米",
+        "30 平方厘米"
+      ],
+      "answer": "15 平方厘米",
+      "explanation": "面积 = 底×高 = 5 × 3 = 15（平方厘米）。"
+    },
+    {
+      "id": "math_g5_u4_q2",
+      "subject": "数学",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "多边形的面积",
+      "knowledge": "三角形面积",
+      "type": "choice",
+      "difficulty": 2,
+      "stem": "三角形底 6 cm、高 4 cm，面积是？",
+      "options": [
+        "12 平方厘米",
+        "6 平方厘米",
+        "24 平方厘米",
+        "10 平方厘米"
+      ],
+      "answer": "12 平方厘米",
+      "explanation": "面积 = 底×高÷2 = 6 × 4 ÷ 2 = 12（平方厘米）。"
+    },
+    {
+      "id": "chinese_g5_u1_q1",
+      "subject": "语文",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "作家作品",
+      "knowledge": "课文作者",
+      "type": "choice",
+      "difficulty": 1,
+      "stem": "《落花生》的作者是？",
+      "options": [
+        "许地山",
+        "老舍",
+        "冰心",
+        "叶圣陶"
+      ],
+      "answer": "许地山",
+      "explanation": "《落花生》是现代作家许地山（笔名落华生）的作品。"
+    },
+    {
+      "id": "chinese_g5_u1_q2",
+      "subject": "语文",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "词语理解",
+      "knowledge": "近义词",
+      "type": "choice",
+      "difficulty": 1,
+      "stem": "“悠然”的近义词是？",
+      "options": [
+        "悠闲",
+        "紧张",
+        "匆忙",
+        "焦虑"
+      ],
+      "answer": "悠闲",
+      "explanation": "“悠然”指悠闲自在，近义词为“悠闲”。"
+    },
+    {
+      "id": "chinese_g5_u1_q3",
+      "subject": "语文",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "作家作品",
+      "knowledge": "课文作者",
+      "type": "choice",
+      "difficulty": 1,
+      "stem": "《少年中国说（节选）》的作者是？",
+      "options": [
+        "梁启超",
+        "康有为",
+        "谭嗣同",
+        "胡适"
+      ],
+      "answer": "梁启超",
+      "explanation": "《少年中国说》是梁启超发表于1900年的散文。"
+    },
+    {
+      "id": "chinese_g5_u2_q1",
+      "subject": "语文",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "古诗积累",
+      "knowledge": "古诗作者与出处",
+      "type": "choice",
+      "difficulty": 2,
+      "stem": "“死去元知万事空，但悲不见九州同”出自？",
+      "options": [
+        "陆游《示儿》",
+        "杜甫《春望》",
+        "李白《静夜思》",
+        "王安石《泊船瓜洲》"
+      ],
+      "answer": "陆游《示儿》",
+      "explanation": "此句出自南宋诗人陆游的绝笔诗《示儿》。"
+    },
+    {
+      "id": "chinese_g5_u2_q2",
+      "subject": "语文",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "古诗积累",
+      "knowledge": "诗句默写",
+      "type": "choice",
+      "difficulty": 2,
+      "stem": "《题临安邸》中“暖风熏得游人醉”的下一句是？",
+      "options": [
+        "直把杭州作汴州",
+        "西湖歌舞几时休",
+        "不拘一格降人材",
+        "万马齐喑究可哀"
+      ],
+      "answer": "直把杭州作汴州",
+      "explanation": "全诗：山外青山楼外楼……暖风熏得游人醉，直把杭州作汴州。"
+    },
+    {
+      "id": "chinese_g5_u3_q1",
+      "subject": "语文",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "成语与典故",
+      "knowledge": "历史人物",
+      "type": "choice",
+      "difficulty": 2,
+      "stem": "成语“负荆请罪”与哪两位历史人物有关？",
+      "options": [
+        "廉颇、蔺相如",
+        "刘备、诸葛亮",
+        "项羽、刘邦",
+        "苏武、李陵"
+      ],
+      "answer": "廉颇、蔺相如",
+      "explanation": "出自《将相和》，廉颇向蔺相如负荆请罪。"
+    },
+    {
+      "id": "chinese_g5_u3_q2",
+      "subject": "语文",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "课文理解",
+      "knowledge": "人物指代",
+      "type": "bool",
+      "difficulty": 1,
+      "stem": "《将相和》中的“将”指廉颇，“相”指蔺相如，对吗？",
+      "options": [
+        "正确",
+        "错误"
+      ],
+      "answer": "正确",
+      "explanation": "“将”为将领廉颇，“相”为丞相蔺相如。"
+    },
+    {
+      "id": "english_g5_u1_q1",
+      "subject": "英语",
+      "grade": 5,
+      "edition": "人教版PEP",
+      "unit": "Unit 1 What's he like?",
+      "knowledge": "特殊疑问句回答",
+      "type": "choice",
+      "difficulty": 1,
+      "stem": "— Who's your English teacher? — ___",
+      "options": [
+        "Mr Li.",
+        "I am ten.",
+        "She is tall.",
+        "It's red."
+      ],
+      "answer": "Mr Li.",
+      "explanation": "Who 问人，回答应是具体人物。"
+    },
+    {
+      "id": "english_g5_u1_q2",
+      "subject": "英语",
+      "grade": 5,
+      "edition": "人教版PEP",
+      "unit": "Unit 1 What's he like?",
+      "knowledge": "一般疑问句回答",
+      "type": "choice",
+      "difficulty": 1,
+      "stem": "— Is she strict? — No, she ___.",
+      "options": [
+        "isn't",
+        "is",
+        "aren't",
+        "not"
+      ],
+      "answer": "isn't",
+      "explanation": "Is she...? 否定回答 No, she isn't."
+    },
+    {
+      "id": "english_g5_u2_q1",
+      "subject": "英语",
+      "grade": 5,
+      "edition": "人教版PEP",
+      "unit": "Unit 2 My week",
+      "knowledge": "星期与课程",
+      "type": "choice",
+      "difficulty": 1,
+      "stem": "— What do you have on Mondays? — ___",
+      "options": [
+        "We have Chinese and math.",
+        "I like Monday.",
+        "It's Monday.",
+        "Yes, we do."
+      ],
+      "answer": "We have Chinese and math.",
+      "explanation": "问周一有什么课，回答具体课程。"
+    },
+    {
+      "id": "english_g5_u2_q2",
+      "subject": "英语",
+      "grade": 5,
+      "edition": "人教版PEP",
+      "unit": "Unit 2 My week",
+      "knowledge": "文化常识",
+      "type": "bool",
+      "difficulty": 1,
+      "stem": "In the Western calendar, Sunday is the first day of a week.",
+      "options": [
+        "正确",
+        "错误"
+      ],
+      "answer": "正确",
+      "explanation": "西方日历以 Sunday 为一周第一天。"
+    },
+    {
+      "id": "english_g5_u3_q1",
+      "subject": "英语",
+      "grade": 5,
+      "edition": "人教版PEP",
+      "unit": "Unit 3 What would you like?",
+      "knowledge": "点餐表达",
+      "type": "choice",
+      "difficulty": 1,
+      "stem": "— What would you like to eat? — ___",
+      "options": [
+        "I'd like a sandwich.",
+        "I like apples.",
+        "I am hungry.",
+        "A book."
+      ],
+      "answer": "I'd like a sandwich.",
+      "explanation": "What would you like to eat? 用 I'd like... 回答。"
+    },
+    {
+      "id": "english_g5_u4_q1",
+      "subject": "英语",
+      "grade": 5,
+      "edition": "人教版PEP",
+      "unit": "Unit 4 What can you do?",
+      "knowledge": "情态动词 can",
+      "type": "choice",
+      "difficulty": 1,
+      "stem": "— Can you swim? — ___",
+      "options": [
+        "No, I can't.",
+        "No, I don't.",
+        "Yes, I can't.",
+        "I can swim."
+      ],
+      "answer": "No, I can't.",
+      "explanation": "Can you...? 否定回答 No, I can't."
+    },
+    {
+      "id": "english_g5_u5_q1",
+      "subject": "英语",
+      "grade": 5,
+      "edition": "人教版PEP",
+      "unit": "Unit 5 There is a big bed",
+      "knowledge": "there be 句型",
+      "type": "bool",
+      "difficulty": 1,
+      "stem": "“There is a book on the desk.” 表示“桌子上有一本书”。",
+      "options": [
+        "正确",
+        "错误"
+      ],
+      "answer": "正确",
+      "explanation": "There is + 单数名词，表示某处有某物。"
+    },
+    {
+      "id": "english_g5_u6_q1",
+      "subject": "英语",
+      "grade": 5,
+      "edition": "人教版PEP",
+      "unit": "Unit 6 In a nature park",
+      "knowledge": "there be 疑问",
+      "type": "choice",
+      "difficulty": 1,
+      "stem": "— Is there a river in the park? — ___",
+      "options": [
+        "Yes, there is.",
+        "Yes, it is.",
+        "No, there aren't.",
+        "Yes, there are."
+      ],
+      "answer": "Yes, there is.",
+      "explanation": "Is there...? 肯定回答 Yes, there is."
+    }
   ]
 }

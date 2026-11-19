@@ -8,6 +8,8 @@ on:
       - '**/*.md'
       - 'docs/**'
       - 'server/**'
+      - 'scripts/**'
+      - 'dist/**'
       - 'LICENSE'
       - '.gitignore'
       - '.editorconfig'
@@ -107,6 +109,19 @@ jobs:
           echo "path=$P" >> "$GITHUB_OUTPUT"
           ls -l "$P"
 
+      - name: Package server bundles
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p dist/server dist/single
+          cp server/server.py dist/server/
+          cp -r shared dist/server/shared
+          cp server/README.md dist/server/README.md
+          (cd dist/server && zip -r "../server_${TAG}.zip" server.py shared README.md)
+          python scripts/build_single_server.py --server server/server.py --shared shared --out dist/single/server.py
+          (cd dist/single && zip "../server_${TAG}_single.zip" server.py)
+          ls -l dist/*.zip
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -119,5 +134,8 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
-          files: ${{ steps.apk.outputs.path }}
+          files: |
+            ${{ steps.apk.outputs.path }}
+            dist/server_${{ github.ref_name }}.zip
+            dist/server_${{ github.ref_name }}_single.zip
           generate_release_notes: true

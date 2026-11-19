@@ -2,7 +2,7 @@
 # 用法：python3 server.py [端口]       默认端口 8000
 #   答题接口：  /api/next   /api/submit
 #   编辑后台：  http://0.0.0.0:8000/admin
-import json, random, os, sys, threading, tempfile, io, re
+import json, random, os, sys, threading, tempfile, io, re, base64
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -29,6 +29,14 @@ ADMIN_CORE = os.path.join(DIR, "admin-core.js")
 if not os.path.exists(ADMIN_CORE):
     ADMIN_CORE = os.path.join(DIR, "..", "shared", "admin-core.js")
 ADMIN_CORE = os.path.abspath(ADMIN_CORE)
+ADMIN_LIST = os.path.join(DIR, "admin-list.js")
+if not os.path.exists(ADMIN_LIST):
+    ADMIN_LIST = os.path.join(DIR, "..", "shared", "admin-list.js")
+ADMIN_LIST = os.path.abspath(ADMIN_LIST)
+ADMIN_PAGE = os.path.join(DIR, "admin-page.js")
+if not os.path.exists(ADMIN_PAGE):
+    ADMIN_PAGE = os.path.join(DIR, "..", "shared", "admin-page.js")
+ADMIN_PAGE = os.path.abspath(ADMIN_PAGE)
 ADMIN_API = os.path.join(DIR, "admin-api.js")
 if not os.path.exists(ADMIN_API):
     ADMIN_API = os.path.join(DIR, "..", "shared", "admin-api.js")
@@ -49,6 +57,58 @@ ADMIN_SHELL = os.path.join(DIR, "admin-shell.js")
 if not os.path.exists(ADMIN_SHELL):
     ADMIN_SHELL = os.path.join(DIR, "..", "shared", "admin-shell.js")
 ADMIN_SHELL = os.path.abspath(ADMIN_SHELL)
+ADMIN_REPOSITORY = os.path.join(DIR, "admin-repository.js")
+if not os.path.exists(ADMIN_REPOSITORY):
+    ADMIN_REPOSITORY = os.path.join(DIR, "..", "shared", "admin-repository.js")
+ADMIN_REPOSITORY = os.path.abspath(ADMIN_REPOSITORY)
+
+
+def _resolve_asset(path, name):
+    if os.path.exists(path):
+        return os.path.abspath(path)
+    local = os.path.join(DIR, "shared", name)
+    if os.path.exists(local):
+        return os.path.abspath(local)
+    return path
+
+
+ADMIN_CSS = _resolve_asset(ADMIN_CSS, "admin.css")
+ADMIN_COMMON = _resolve_asset(ADMIN_COMMON, "admin-common.js")
+ADMIN_CORE = _resolve_asset(ADMIN_CORE, "admin-core.js")
+ADMIN_LIST = _resolve_asset(ADMIN_LIST, "admin-list.js")
+ADMIN_PAGE = _resolve_asset(ADMIN_PAGE, "admin-page.js")
+ADMIN_API = _resolve_asset(ADMIN_API, "admin-api.js")
+ADMIN_QUESTION_FORM = _resolve_asset(ADMIN_QUESTION_FORM, "admin-question-form.js")
+ADMIN_SUBJECT_PANEL = _resolve_asset(ADMIN_SUBJECT_PANEL, "admin-subject-panel.js")
+ADMIN_IMPORT_PANEL = _resolve_asset(ADMIN_IMPORT_PANEL, "admin-import-panel.js")
+ADMIN_SHELL = _resolve_asset(ADMIN_SHELL, "admin-shell.js")
+ADMIN_REPOSITORY = _resolve_asset(ADMIN_REPOSITORY, "admin-repository.js")
+
+# 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
+EMBEDDED_ASSETS = {}
+
+
+def read_asset(name, path):
+    data = EMBEDDED_ASSETS.get(name)
+    if data is not None:
+        return data
+    with open(path, "rb") as f:
+        return f.read()
+
+
+ASSET_FILES = {
+    "/admin.css": ("admin.css", ADMIN_CSS, "text/css; charset=utf-8"),
+    "/admin-common.js": ("admin-common.js", ADMIN_COMMON, "application/javascript; charset=utf-8"),
+    "/admin-core.js": ("admin-core.js", ADMIN_CORE, "application/javascript; charset=utf-8"),
+    "/admin-list.js": ("admin-list.js", ADMIN_LIST, "application/javascript; charset=utf-8"),
+    "/admin-page.js": ("admin-page.js", ADMIN_PAGE, "application/javascript; charset=utf-8"),
+    "/admin-api.js": ("admin-api.js", ADMIN_API, "application/javascript; charset=utf-8"),
+    "/admin-question-form.js": ("admin-question-form.js", ADMIN_QUESTION_FORM, "application/javascript; charset=utf-8"),
+    "/admin-subject-panel.js": ("admin-subject-panel.js", ADMIN_SUBJECT_PANEL, "application/javascript; charset=utf-8"),
+    "/admin-import-panel.js": ("admin-import-panel.js", ADMIN_IMPORT_PANEL, "application/javascript; charset=utf-8"),
+    "/admin-shell.js": ("admin-shell.js", ADMIN_SHELL, "application/javascript; charset=utf-8"),
+    "/admin-repository.js": ("admin-repository.js", ADMIN_REPOSITORY, "application/javascript; charset=utf-8"),
+}
 
 BANK_LOCK = threading.Lock()
 
@@ -460,14 +520,17 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>题库后台 · 编辑器</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-<link rel="stylesheet" href="/admin.css?v=1">
-<script src="/admin-common.js?v=1"></script>
-<script src="/admin-core.js?v=1"></script>
-<script src="/admin-api.js?v=1"></script>
-<script src="/admin-question-form.js?v=1"></script>
-<script src="/admin-subject-panel.js?v=1"></script>
-<script src="/admin-import-panel.js?v=1"></script>
-<script src="/admin-shell.js?v=1"></script>
+<link rel="stylesheet" href="/admin.css?v=2">
+<script src="/admin-common.js?v=2"></script>
+<script src="/admin-core.js?v=2"></script>
+<script src="/admin-list.js?v=2"></script>
+<script src="/admin-page.js?v=2"></script>
+<script src="/admin-api.js?v=2"></script>
+<script src="/admin-repository.js?v=2"></script>
+<script src="/admin-question-form.js?v=2"></script>
+<script src="/admin-subject-panel.js?v=2"></script>
+<script src="/admin-import-panel.js?v=2"></script>
+<script src="/admin-shell.js?v=2"></script>
 </head>
 <body class="admin-online">
 <div class="app">
@@ -476,9 +539,9 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 
   <div class="toolbar">
     <div class="btn-group" id="adminToolbar"></div>
-    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+    <div class="toolbar-secondary">
       <div class="filters" id="adminFilters"></div>
-      <div id="adminSearchStats" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"></div>
+      <div id="adminSearchStats"></div>
     </div>
   </div>
 
@@ -511,14 +574,7 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 # ---------------- HTML（后半：JS） ----------------
 ADMIN_HTML_PART2 = r"""<script>
 (function(){
-  AdminShell.mountToolbar('online');
-  AdminShell.mountFilters();
-  AdminShell.mountSearchStats();
-  AdminShell.mountTableFrame();
-  AdminShell.mountHeader('online');
-  AdminShell.mountPageWarn();
-  AdminShell.mountFooter('online');
-  AdminShell.mountToast();
+  AdminPage.mountShell('online');
   let data = {meta:{}, subjects:[], questions:[]};
   let filtered = [];
   let selected = new Set();
@@ -551,19 +607,9 @@ ADMIN_HTML_PART2 = r"""<script>
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
   function escAttr(s){return String(s==null?'':s).replace(/"/g,'&quot;');}
-  function toast(msg, isErr){
-    toastEl.textContent = msg;
-    toastEl.style.background = isErr ? '#b13e3e' : '#1d4c63';
-    toastEl.classList.add('show');
-    clearTimeout(toast._t);
-    toast._t = setTimeout(()=>toastEl.classList.remove('show'), 3600);
-  }
-  function setStatus(state, text){
-    const c = {saving:'#e6a23c', saved:'#67c23a', error:'#f56c6c', idle:'#7f9eb3'}[state] || '#7f9eb3';
-    const ico = {saving:'fa-spinner fa-spin', saved:'fa-check-circle', error:'fa-exclamation-circle', idle:'fa-circle'}[state] || 'fa-circle';
-    const sz = state === 'idle' ? '8px' : '14px';
-    saveStatus.innerHTML = `<i class="fas ${ico}" style="color:${c};font-size:${sz}"></i> ${esc(text)}`;
-  }
+  function toast(msg, isErr){ AdminShell.toast(msg, !!isErr); }
+
+  function setStatus(state, text){ AdminShell.setStatus(state, text); }
 
   function subjectByName(name){ return (data.subjects || []).find(s=>s.name===name); }
   function subjectPrefix(name){
@@ -616,34 +662,7 @@ ADMIN_HTML_PART2 = r"""<script>
   }
 
   function rebuildFilterOptions(){
-    const subjSet = new Set();
-    (data.subjects || []).forEach(s=>subjSet.add(s.name));
-    data.questions.forEach(q=>{ if(q.subject) subjSet.add(q.subject); });
-    fillFilterSelect(filterSubject, Array.from(subjSet), '全部学科', filters.subject);
-    if(filterSubject.value !== filters.subject) filters.subject = filterSubject.value;
-
-    const gradeSet = new Set();
-    data.questions.forEach(q=>{ if(q.grade !== undefined && q.grade !== null) gradeSet.add(q.grade); });
-    fillFilterSelect(filterGrade, Array.from(gradeSet).sort((a,b)=>Number(a)-Number(b)), '全部年级', filters.grade);
-    if(filterGrade.value !== filters.grade) filters.grade = filterGrade.value;
-
-    const typeSet = new Set(['choice', 'bool']);
-    data.questions.forEach(q=>{ if(q.type) typeSet.add(q.type); });
-    fillFilterSelect(filterType, Array.from(typeSet), '全部题型', filters.type, v => TYPE_LABEL[v] || v);
-    if(filterType.value !== filters.type) filters.type = filterType.value;
-
-    const unitSet = new Set();
-    data.questions.forEach(q=>{ if(q.unit) unitSet.add(q.unit); });
-    fillFilterSelect(filterUnit, Array.from(unitSet).sort((a,b)=>String(a).localeCompare(String(b),'zh')), '全部单元', filters.unit);
-    if(filterUnit.value !== filters.unit) filters.unit = filterUnit.value;
-
-    const knSet = new Set();
-    data.questions.forEach(q=>{ if(q.knowledge) knSet.add(q.knowledge); });
-    fillFilterSelect(filterKnowledge, Array.from(knSet).sort((a,b)=>String(a).localeCompare(String(b),'zh')), '全部知识点', filters.knowledge);
-    if(filterKnowledge.value !== filters.knowledge) filters.knowledge = filterKnowledge.value;
-
-    filterDup.value = filters.dup;
-    filterDup.classList.toggle('active', !!filters.dup);
+    AdminList.initFilters({data: data, filters: filters, typeLabel: TYPE_LABEL, onChange: render});
   }
 
   function genAutoId(subject, grade){ return AdminCore.nextQuestionId(subject, grade, data.questions, data.subjects || []); }
@@ -674,50 +693,24 @@ ADMIN_HTML_PART2 = r"""<script>
     let totalDup = 0;
     Object.values(keyCount).forEach(c=>{ if(c>1) totalDup += c; });
 
-    statsText.innerHTML = AdminCore.statsHtml({
+    AdminList.render({
+      tableBox: tableBox,
+      statsText: statsText,
+      list: filtered,
       total: data.questions.length,
-      shown: filtered.length,
       hasFilter: hasFilter,
       totalBad: totalBad,
-      totalDup: totalDup
-    });
-
-    if(filtered.length === 0){
-      tableBox.innerHTML = AdminCore.emptyHtml(hasFilter);
-      return;
-    }
-
-    tableBox.innerHTML = AdminCore.tableHtml(filtered, {
+      totalDup: totalDup,
       selected: selected,
       isDup: isDupQ,
       typeLabel: TYPE_LABEL,
       answerProblem: answerProblem,
       esc: esc,
-      attr: escAttr
+      attr: escAttr,
+      onEdit: openEdit,
+      onDelete: delOne,
+      onSelectionChange: updateDelBtn
     });
-
-    const selAll = $('selAll');
-    const allCk = document.querySelectorAll('.rowCk');
-    if(selAll && allCk.length){
-      selAll.checked = Array.from(allCk).every(c=>c.checked);
-      selAll.addEventListener('change', e=>{
-        allCk.forEach(c=>{
-          c.checked = e.target.checked;
-          const id = c.dataset.id;
-          if(e.target.checked) selected.add(id); else selected.delete(id);
-        });
-        updateDelBtn();
-      });
-    }
-    allCk.forEach(c=>c.addEventListener('change', e=>{
-      const id = e.target.dataset.id;
-      if(e.target.checked) selected.add(id); else selected.delete(id);
-      if(selAll) selAll.checked = Array.from(allCk).every(c=>c.checked);
-      updateDelBtn();
-    }));
-    document.querySelectorAll('.editBtn').forEach(b=>b.addEventListener('click',()=>openEdit(b.dataset.id)));
-    document.querySelectorAll('.delBtn').forEach(b=>b.addEventListener('click',()=>delOne(b.dataset.id)));
-    updateDelBtn();
   }
 
   function updateDelBtn(){
@@ -734,21 +727,29 @@ ADMIN_HTML_PART2 = r"""<script>
         
   async function delOne(id){
     if(!confirm(AdminCommon.confirmDeleteOne(id))) return;
-    data.questions = data.questions.filter(q=>q.id!==id); selected.delete(id);
-    const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast(AdminCommon.text.deletedOne); }
+    await AdminList.remove({
+      adapter: AdminRepository.online,
+      ids: [id],
+      bank: data,
+      reload: ()=>load(true),
+      success: ()=>toast(AdminCommon.text.deletedOne)
+    });
   }
   async function delSelected(){
     if(selected.size===0) return;
     const n = selected.size;
     if(!confirm('确定删除选中的 '+n+' 道题目吗？')) return;
-    data.questions = data.questions.filter(q=>!selected.has(q.id)); selected.clear();
-    const ok = await persist();
-    if(ok){ rebuildFilterOptions(); render(); toast(AdminCommon.deletedBatch(n)); }
+    await AdminList.remove({
+      adapter: AdminRepository.online,
+      ids: Array.from(selected),
+      bank: data,
+      reload: ()=>load(true),
+      success: ()=>toast(AdminCommon.deletedBatch(n))
+    });
   }
 
-  function exportExcel(){ window.location.href = AdminApi.online.exportUrl('excel'); toast('正在生成 Excel 下载...'); }
-  function exportJson(){ window.location.href = AdminApi.online.exportUrl('json'); toast('正在生成 JSON 下载...'); }
+  function exportExcel(){ window.location.href = AdminRepository.online.exportUrl('excel'); toast('正在生成 Excel 下载...'); }
+  function exportJson(){ window.location.href = AdminRepository.online.exportUrl('json'); toast('正在生成 JSON 下载...'); }
 
   function toggleImportMenu(show){
     if(show === undefined) importMenu.classList.toggle('show');
@@ -876,92 +877,53 @@ ADMIN_HTML_PART2 = r"""<script>
     
   
   async function load(silent){
+    let j;
     try{
-      const j = await AdminApi.online.load();
-      data = j.data;
-      if(!data.meta) data.meta = {};
-      if(!Array.isArray(data.subjects)) data.subjects = [];
-      bankPath = j.path || '';
-      subhead.innerHTML = `<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">${esc(bankPath)}</code> · ${data.questions.length} 题 · ${data.subjects.length} 学科 · 修改立即保存 · 已加载题库`;
-      selected.clear();
-      rebuildSubjectSelect();
-      rebuildFilterOptions();
-      render();
-      addBtn.disabled = false; delSelBtn.disabled = true;
-      masteryBtn.disabled = false; subjectsBtn.disabled = false;
-      if(!silent) setStatus('saved','已加载题库');
+      if(window.AdminList && AdminList.load){
+        j = await AdminList.load(AdminRepository.online, {
+          onError: (e)=>{
+            tableBox.innerHTML = `<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
+            setStatus('error','加载失败');
+          }
+        });
+      }else{
+        j = await AdminRepository.online.load();
+      }
     }catch(e){
       tableBox.innerHTML = `<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
       setStatus('error','加载失败');
       toast('加载失败: '+e.message, true);
+      return;
     }
+    if(!j) return;
+    data = {meta: j.meta || {}, subjects: j.subjects || [], questions: j.questions || []};
+    bankPath = j.path || '';
+    AdminPage.updateSubhead({path: bankPath, questions: data.questions.length, subjects: data.subjects.length, esc: esc});
+    selected.clear();
+    rebuildSubjectSelect();
+    rebuildFilterOptions();
+    render();
+    addBtn.disabled = false; delSelBtn.disabled = true;
+    masteryBtn.disabled = false; subjectsBtn.disabled = false;
+    if(!silent) setStatus('saved','已加载题库');
   }
 
-  function openAdd(){ AdminQuestionForm.open(null); }
-  function openEdit(id){ const q = data.questions.find(x=>x.id===id); if(q) AdminQuestionForm.open(q); }
-  function openSubjects(){ AdminSubjectPanel.open(); }
-  AdminImportPanel.init({
-    allowedTypes: ['json', 'xlsx'],
-    onImport: async (file, type, update)=>{
-      const j = await AdminApi.online.importFile(file, type, update);
-      await load(true);
-      return j;
-    },
-    notify: (msg, isError)=>{ toast(msg, !!isError); }
-  });
-  ['importExcelBtn','importJsonBtn'].forEach(id=>{
-    const old = document.getElementById(id);
-    if(!old) return;
-    const clone = old.cloneNode(true);
-    old.parentNode.replaceChild(clone, old);
-    clone.addEventListener('click', e=>{
-      e.stopPropagation();
-      toggleImportMenu(false);
-      AdminImportPanel.open(id === 'importExcelBtn' ? 'xlsx' : 'json');
-    });
-  });
-  AdminSubjectPanel.init({
+  AdminPage.initPanels({
+    adapter: AdminRepository.online,
+    importTypes: ['json', 'xlsx'],
+    importMenu: true,
+    getBank: ()=>data,
     getSubjects: ()=>data.subjects || [],
     getQuestions: ()=>data.questions || [],
-    onSave: async (payload)=>{ await AdminApi.online.saveSubject(payload); await load(true); },
-    onDelete: async (name)=>{ await AdminApi.online.deleteSubject(name); await load(true); },
-    onRefresh: async ()=>{ await load(true); },
-    notify: (msg, isError)=>{ toast(msg, !!isError); }
+    reload: ()=>load(true),
+    autoId: (q)=>genAutoId(q.subject, q.grade),
+    notify: (msg, isError)=>{ toast(msg, !!isError); },
+    successText: (isEdit)=>isEdit ? '题目已更新' : '题目已新增'
   });
-  AdminQuestionForm.init({
-    getSubjects: ()=>data.subjects || [],
-    getQuestions: ()=>data.questions || [],
-    onSave: async (q, isEdit)=>{
-      if(!q.id) q.id = genAutoId(q.subject, q.grade);
-      if(isEdit){
-        const i = data.questions.findIndex(x=>x.id===(q._old_id||q.id));
-        if(i>=0) data.questions[i]=q; else data.questions.push(q);
-      } else data.questions.push(q);
-      const ok = await persist();
-      if(!ok) throw new Error('保存失败');
-      rebuildFilterOptions(); render();
-      toast(isEdit ? '题目已更新' : '题目已新增');
-    }
-  });
+
   addBtn.addEventListener('click', openAdd);
   delSelBtn.addEventListener('click', delSelected);
   searchInput.addEventListener('input', render);
-
-  filterSubject.addEventListener('change', ()=>{ filters.subject = filterSubject.value; filterSubject.classList.toggle('active', !!filters.subject); render(); });
-  filterGrade.addEventListener('change', ()=>{ filters.grade = filterGrade.value; filterGrade.classList.toggle('active', filters.grade !== ''); render(); });
-  filterType.addEventListener('change', ()=>{ filters.type = filterType.value; filterType.classList.toggle('active', !!filters.type); render(); });
-  filterUnit.addEventListener('change', ()=>{ filters.unit = filterUnit.value; filterUnit.classList.toggle('active', !!filters.unit); render(); });
-  filterKnowledge.addEventListener('change', ()=>{ filters.knowledge = filterKnowledge.value; filterKnowledge.classList.toggle('active', !!filters.knowledge); render(); });
-  filterDup.addEventListener('change', ()=>{ filters.dup = filterDup.value; filterDup.classList.toggle('active', !!filters.dup); render(); });
-  clearFiltersBtn.addEventListener('click', ()=>{
-    filters = {subject:'', grade:'', type:'', unit:'', knowledge:'', dup:''};
-    filterSubject.value = ''; filterGrade.value = ''; filterType.value = '';
-    filterUnit.value = ''; filterKnowledge.value = ''; filterDup.value = '';
-    filterSubject.classList.remove('active'); filterGrade.classList.remove('active');
-    filterType.classList.remove('active'); filterUnit.classList.remove('active');
-    filterKnowledge.classList.remove('active'); filterDup.classList.remove('active');
-    render();
-  });
 
   exportJsonBtn.addEventListener('click', exportJson);
   exportBtn.addEventListener('click', exportExcel);
@@ -988,7 +950,29 @@ ADMIN_HTML = ADMIN_HTML_PART1 + ADMIN_HTML_PART2
 class H(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args): pass
 
+    def _error_code(self, status, msg):
+        path = urlparse(self.path).path
+        m = msg or ""
+        if status == 401: return "UNAUTHORIZED"
+        if status == 404: return "NOT_FOUND"
+        if "JSON" in m: return "BAD_JSON"
+        if "答案校验" in m: return "ANSWER_INVALID"
+        if "题目重复" in m or "重复" in m: return "DUPLICATE_QUESTION"
+        if path == "/api/save": return "SAVE_FAILED"
+        if path == "/api/subjects": return "SUBJECT_ERROR"
+        if path.startswith("/api/import"):
+            if "openpyxl" in m: return "OPENPYXL_MISSING"
+            if "解析" in m: return "IMPORT_PARSE_FAILED"
+            if "没有有效题目" in m: return "IMPORT_EMPTY"
+            if "写入" in m or "导入" in m: return "IMPORT_FAILED"
+            return "IMPORT_FAILED"
+        if path.endswith((".js", ".css")): return "STATIC_ERROR"
+        return "API_ERROR"
+
     def _send_json(self, code, obj):
+        if isinstance(obj, dict) and obj.get("ok") is False and not obj.get("code"):
+            obj = dict(obj)
+            obj["code"] = self._error_code(code, obj.get("error", ""))
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -1012,62 +996,14 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path); p = u.path
-        if p == "/admin.css":
+        asset = ASSET_FILES.get(p)
+        if asset:
+            name, path, content_type = asset
             try:
-                with open(ADMIN_CSS, "rb") as f:
-                    css = f.read()
+                data = read_asset(name, path)
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin.css 失败: " + str(e)})
-            return self._send_binary(200, css, "text/css; charset=utf-8")
-        if p == "/admin-common.js":
-            try:
-                with open(ADMIN_COMMON, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-common.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-core.js":
-            try:
-                with open(ADMIN_CORE, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-core.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-api.js":
-            try:
-                with open(ADMIN_API, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-api.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-question-form.js":
-            try:
-                with open(ADMIN_QUESTION_FORM, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-question-form.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-subject-panel.js":
-            try:
-                with open(ADMIN_SUBJECT_PANEL, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-subject-panel.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-import-panel.js":
-            try:
-                with open(ADMIN_IMPORT_PANEL, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-import-panel.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-shell.js":
-            try:
-                with open(ADMIN_SHELL, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-shell.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+                return self._send_json(500, {"ok": False, "error": "读取资源失败: " + str(e)})
+            return self._send_binary(200, data, content_type)
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
         if p == "/api/questions":

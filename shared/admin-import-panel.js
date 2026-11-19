@@ -22,7 +22,6 @@
       '<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="aiMode" value="new" checked> 仅新增（推荐）</label>' +
       '<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="aiMode" value="update"> 新增 + 更新（按 ID 覆盖）</label>' +
       '</div></div>' +
-      '<div class="warn" id="aiWarn" style="display:none"></div>' +
       '<div class="modal-acts"><button type="button" id="aiCancel">取消</button><button type="button" class="primary" id="aiStart"><i class="fas fa-upload"></i> 开始导入</button></div>' +
       '</div></div>';
   }
@@ -54,12 +53,10 @@
   }
 
   function showWarn(msg) {
-    var w = byId('aiWarn'); w.style.display = 'block'; w.textContent = msg;
+    if (opts.notify) opts.notify(msg, true);
   }
 
-  function hideWarn() {
-    var w = byId('aiWarn'); w.style.display = 'none'; w.textContent = '';
-  }
+  function hideWarn() {}
 
   function pick() { byId('aiFileInput').click(); }
 
@@ -97,8 +94,7 @@
       close();
       if (opts.notify) opts.notify(success(j || {}, update));
     } catch (e) {
-      showWarn(e.message || '导入失败');
-      if (opts.notify) opts.notify(e.message || '导入失败', true);
+      showWarn(e && e.message ? e.message : '导入失败');
     } finally {
       btn.disabled = false;
     }
