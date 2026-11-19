@@ -11,7 +11,7 @@
 - 单文件部署：构建脚本把 shared/ 资源写入 EMBEDDED_ASSETS。
 """
 
-import json, random, os, sys, threading, tempfile, io, re
+import json, random, os, sys, threading, tempfile, io, re, base64
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
