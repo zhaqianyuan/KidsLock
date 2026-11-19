@@ -176,7 +176,7 @@ public class WebRemoteServer {
                     if (read < 0) break;
                     filled += read;
                 }
-                if ("POST".equals(method) && !path.startsWith("/api/builtin/") && !path.startsWith("/api/questions") && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")) {
+                if ("POST".equals(method) && !path.startsWith("/api/questions") && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")) {
                     params.putAll(parseForm(new String(body, 0, filled, StandardCharsets.UTF_8)));
                 }
             }
@@ -308,7 +308,7 @@ public class WebRemoteServer {
                 handleBuiltinPage(out);
                 return;
             }
-            if (path.startsWith("/api/builtin/") || path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path)) {
+            if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path)) {
                 if (session == null) {
                     writeJson(out, 401, "{\"ok\":false,\"error\":\"未登录\"}");
                     return;
@@ -965,34 +965,29 @@ public class WebRemoteServer {
                 writeJson(out, 200, outJson.toString());
                 return;
             }
-            if ("/api/builtin/data".equals(path) && "GET".equals(method)) {
-                writeJson(out, 200, root.toString());
-                return;
-            }
-            if (("/api/builtin/export".equals(path) || "/api/export.json".equals(path)) && "GET".equals(method)) {
+            if ("/api/export.json".equals(path) && "GET".equals(method)) {
                 writeBytes(out, 200, "OK", "application/json; charset=utf-8",
                         "Content-Disposition: attachment; filename=questions.json\r\n",
                         root.toString(2).getBytes(StandardCharsets.UTF_8));
                 return;
             }
-            if (("/api/builtin/restore".equals(path) || "/api/restore".equals(path)) && "POST".equals(method)) {
+            if ("/api/restore".equals(path) && "POST".equals(method)) {
                 BuiltinBank.restore(context);
                 reloadBank();
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if (("/api/builtin/reset".equals(path) || "/api/reset".equals(path)) && "POST".equals(method)) {
+            if ("/api/reset".equals(path) && "POST".equals(method)) {
                 BuiltinBank.reset(context);
                 reloadBank();
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if (("/api/builtin/save".equals(path) || "/api/questions/save".equals(path)) && "POST".equals(method)) {
-                boolean wrapped = "/api/questions/save".equals(path);
+            if ("/api/questions/save".equals(path) && "POST".equals(method)) {
                 JSONObject payload = new JSONObject(text);
-                JSONObject q = wrapped ? payload.optJSONObject("question") : payload;
+                JSONObject q = payload.optJSONObject("question");
                 if (q == null) throw new ApiException(400, "ANSWER_INVALID", "", "缺少 question");
-                if (wrapped && payload.has("old_id") && !payload.optString("old_id").isEmpty()) {
+                if (payload.has("old_id") && !payload.optString("old_id").isEmpty()) {
                     q.put("_old_id", payload.optString("old_id"));
                 }
                 String subject = q.optString("subject").trim();
@@ -1070,7 +1065,7 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true,\"question\":" + q.toString() + "}");
                 return;
             }
-            if (("/api/builtin/delete".equals(path) || "/api/questions/delete".equals(path)) && "POST".equals(method)) {
+            if ("/api/questions/delete".equals(path) && "POST".equals(method)) {
                 JSONObject req = new JSONObject(text);
                 Set<String> removeIds = new HashSet<>();
                 JSONArray ids = req.optJSONArray("ids");
@@ -1098,7 +1093,7 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true,\"deleted\":" + deleted + "}");
                 return;
             }
-            if (("/api/builtin/subject".equals(path) || "/api/subjects".equals(path)) && "POST".equals(method)) {
+            if ("/api/subjects".equals(path) && "POST".equals(method)) {
                 JSONObject req = new JSONObject(text);
                 String action = req.optString("action");
                 if ("delete".equals(action)) {
@@ -1195,7 +1190,7 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if (("/api/builtin/import".equals(path) || "/api/import".equals(path)) && "POST".equals(method)) {
+            if ("/api/import".equals(path) && "POST".equals(method)) {
                 String importType = params.containsKey("type") ? params.get("type") : "json";
                 if (!"json".equals(importType)) {
                     writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":\"内置题库不支持 Excel 导入\"}");
