@@ -24,6 +24,8 @@
   var online = {
     load: function () { return call('/api/questions', { cache: 'no-store' }); },
     saveBank: function (data) { return jsonPost('/api/save', data); },
+    saveQuestion: function (q) { return jsonPost('/api/questions/save', { question: q, old_id: q._old_id || '' }); },
+    deleteQuestions: function (ids) { return jsonPost('/api/questions/delete', { ids: ids }); },
     saveSubject: function (payload) { return jsonPost('/api/subjects', payload); },
     deleteSubject: function (name) { return jsonPost('/api/subjects', { action: 'delete', name: name }); },
     importFile: async function (file, type, updateExisting) {
@@ -43,8 +45,8 @@
 
   var builtin = {
     load: async function () { var r = await fetch('/api/builtin/data', {cache:'no-store'}); var j = await r.json().catch(function(){return {};}); if (!r.ok) { var e = new Error(j.error || ('HTTP ' + r.status)); e.code = j.code || ('HTTP ' + r.status); e.field = j.field || ''; throw e; } return j; },
-    saveQuestion: function (q) { return jsonPost('/api/builtin/save', q); },
-    deleteQuestions: function (ids) { return jsonPost('/api/builtin/delete', { ids: ids }); },
+    saveQuestion: function (q) { return jsonPost('/api/questions/save', { question: q, old_id: q._old_id || '' }); },
+    deleteQuestions: function (ids) { return jsonPost('/api/questions/delete', { ids: ids }); },
     saveSubject: function (payload) { return jsonPost('/api/builtin/subject', payload); },
     deleteSubject: function (name) { return jsonPost('/api/builtin/subject', { action: 'delete', name: name }); },
     importJson: async function (file, updateExisting) {

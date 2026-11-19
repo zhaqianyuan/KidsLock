@@ -79,7 +79,7 @@
 
   async function remove(opts) {
     try {
-      await opts.adapter.deleteQuestions(opts.ids, opts.bank);
+      await opts.adapter.deleteQuestions(opts.ids);
       if (opts.reload) await opts.reload();
       if (opts.success) opts.success();
       return true;
@@ -98,7 +98,7 @@
 
   async function saveQuestion(opts) {
     try {
-      await opts.adapter.saveQuestion(opts.question, opts.bank);
+      await opts.adapter.saveQuestion(opts.question);
       if (opts.reload) await opts.reload();
       if (global.AdminShell) global.AdminShell.setStatus('saved', '已保存');
       if (opts.success) opts.success();

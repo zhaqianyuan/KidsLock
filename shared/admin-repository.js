@@ -56,24 +56,13 @@
       var d = j.data || {};
       return normalizeBank(d.questions, d.subjects, d.meta, j.path);
     },
-    saveQuestion: async function (q, bank) {
-      var b = clone(bank);
-      b.questions = b.questions || [];
-      var oldId = q._old_id || q.id;
-      var copy = clone(q);
-      delete copy._old_id;
-      var i = b.questions.findIndex(function (x) { return x.id === oldId; });
-      if (i >= 0) b.questions[i] = copy;
-      else b.questions.push(copy);
-      await global.AdminApi.online.saveBank(b);
-      return b;
+    saveQuestion: async function (q) {
+      await global.AdminApi.online.saveQuestion(q);
+      return null;
     },
-    deleteQuestions: async function (ids, bank) {
-      var set = new Set(ids);
-      var b = clone(bank);
-      b.questions = (b.questions || []).filter(function (q) { return !set.has(q.id); });
-      await global.AdminApi.online.saveBank(b);
-      return b;
+    deleteQuestions: async function (ids) {
+      await global.AdminApi.online.deleteQuestions(ids);
+      return null;
     },
     saveSubject: function (payload) { return global.AdminApi.online.saveSubject(payload); },
     deleteSubject: function (name) { return global.AdminApi.online.deleteSubject(name); },
