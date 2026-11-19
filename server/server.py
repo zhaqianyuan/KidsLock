@@ -81,19 +81,10 @@ ADMIN_COMMON = _resolve_asset(ADMIN_COMMON, "admin-common.js")
 ADMIN_CORE = _resolve_asset(ADMIN_CORE, "admin-core.js")
 ADMIN_LIST = _resolve_asset(ADMIN_LIST, "admin-list.js")
 ADMIN_PAGE = _resolve_asset(ADMIN_PAGE, "admin-page.js")
-_ADMIN_PAGE_HTML_CANDIDATES = (
-    os.path.join(DIR, "admin-page.html"),
-    os.path.join(DIR, "shared", "admin-page.html"),
-    os.path.join(DIR, "..", "shared", "admin-page.html"),
-)
-ADMIN_PAGE_HTML = next((p for p in _ADMIN_PAGE_HTML_CANDIDATES if os.path.exists(p)), "")
-if not ADMIN_PAGE_HTML and "admin-page.html" not in EMBEDDED_ASSETS:
-    raise RuntimeError(
-        "缺少共享模板 admin-page.html。已查找：\n  " +
-        "\n  ".join(os.path.abspath(p) for p in _ADMIN_PAGE_HTML_CANDIDATES) +
-        "\n请把 shared/admin-page.html 一起部署，或使用包含 shared/ 的完整服务端包。"
-    )
-ADMIN_PAGE_HTML = os.path.abspath(ADMIN_PAGE_HTML) if ADMIN_PAGE_HTML else ""
+ADMIN_PAGE_HTML = os.path.join(DIR, "admin-page.html")
+if not os.path.exists(ADMIN_PAGE_HTML):
+    ADMIN_PAGE_HTML = os.path.join(DIR, "..", "shared", "admin-page.html")
+ADMIN_PAGE_HTML = _resolve_asset(ADMIN_PAGE_HTML, "admin-page.html")
 ADMIN_MASTERY = _resolve_asset(ADMIN_MASTERY, "admin-mastery.js")
 ADMIN_BOOT = os.path.join(DIR, "admin-boot.js")
 if not os.path.exists(ADMIN_BOOT):
