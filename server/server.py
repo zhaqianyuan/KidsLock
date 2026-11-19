@@ -26,6 +26,7 @@ except ImportError:
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
+BANK_BAK = os.path.abspath(os.path.join(DIR, "questions.json.bak"))
 
 
 # ==================== 路径与静态资源 ====================
@@ -192,12 +193,31 @@ def _snapshot():
         return json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
 
 
-def _save_bank_unlocked(data: dict) -> None:
+def _backup_bank_unlocked() -> None:
+    """把当前题库原子复制为 questions.json.bak；调用方必须持有 BANK_LOCK。"""
+    if not os.path.exists(BANK):
+        return
+    fd, tmp_path = tempfile.mkstemp(prefix="questions.", suffix=".bak.tmp", dir=DIR)
+    try:
+        with open(BANK, "rb") as src, os.fdopen(fd, "wb") as dst:
+            dst.write(src.read())
+            dst.flush(); os.fsync(dst.fileno())
+        os.replace(tmp_path, BANK_BAK)
+    except Exception:
+        if os.path.exists(tmp_path):
+            try: os.remove(tmp_path)
+            except OSError: pass
+        raise
+
+
+def _save_bank_unlocked(data: dict, backup: bool = True) -> None:
     """写题库并更新内存；调用方必须先持有 BANK_LOCK。"""
     global BANK_DATA, QUESTIONS
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
         raise ValueError("数据格式错误：需要顶层包含 questions 数组")
     data = _ensure_subjects(data)
+    if backup:
+        _backup_bank_unlocked()
     fd, tmp_path = tempfile.mkstemp(prefix="questions.", suffix=".tmp", dir=DIR)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -213,10 +233,10 @@ def _save_bank_unlocked(data: dict) -> None:
     QUESTIONS = data["questions"]
 
 
-def save_bank(data: dict) -> None:
+def save_bank(data: dict, backup: bool = True) -> None:
     """在 BANK_LOCK 保护下保存整个题库。"""
     with BANK_LOCK:
-        _save_bank_unlocked(data)
+        _save_bank_unlocked(data, backup=backup)
 
 
 # ==================== 查重 ====================
@@ -528,6 +548,33 @@ ADMIN_HTML = render_admin_page("online", "题库后台 · 编辑器")
 
 
 # ---------------- HTTP 处理器 ----------------
+def _next_question_id(bank: dict, subject: str, grade: int) -> str:
+    """按学科前缀、年级生成下一个题目 ID。"""
+    prefix = ""
+    for s in bank.get("subjects", []):
+        if s.get("name") == subject:
+            prefix = str(s.get("prefix") or "")
+            break
+    if not prefix:
+        prefix = re.sub(r"[^a-z0-9]", "", str(subject or "q").lower()) or "q"
+        if not prefix[0].isalpha():
+            prefix = "subj" + prefix
+    head = prefix + "_g" + str(grade or 0) + "_q"
+    pattern = re.compile(r"^" + re.escape(head) + r"(\d+)$")
+    used = set()
+    max_n = 0
+    for q in bank.get("questions", []):
+        qid = str(q.get("id", ""))
+        used.add(qid)
+        m = pattern.match(qid)
+        if m:
+            max_n = max(max_n, int(m.group(1)))
+    n = max_n + 1
+    while head + str(n) in used:
+        n += 1
+    return head + str(n)
+
+
 def _question_problems(q: dict) -> list:
     """校验单题字段，返回错误信息列表。"""
     problems = []
@@ -538,6 +585,12 @@ def _question_problems(q: dict) -> list:
         problems.append("学科不能为空")
     if not str(q.get("stem", "") or "").strip():
         problems.append("题目不能为空")
+    try:
+        grade = int(q.get("grade", 0) or 0)
+    except (TypeError, ValueError):
+        grade = 0
+    if grade < 1 or grade > 9:
+        problems.append("年级必须在 1-9")
     qtype = str(q.get("type") or "choice").strip()
     ans = str(q.get("answer", "") or "").strip()
     opts = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()]
@@ -637,11 +690,11 @@ class H(BaseHTTPRequestHandler):
                 "features": {
                     "mastery": True,
                     "excel": HAS_OPENPYXL,
-                    "restore": False,
+                    "restore": True,
                     "reset": False,
                     "appEligible": False,
                     "backToWeb": False,
-                    "autoId": True,
+                    "autoId": False,
                     "importMenu": True
                 }
             })
@@ -934,6 +987,11 @@ class H(BaseHTTPRequestHandler):
             q = dict(q)
             old_id = str(payload.get("old_id") or q.pop("_old_id", "") or "")
             q.pop("_old_id", None)
+            qid = str(q.get("id", "") or "").strip()
+            if not qid:
+                qid = old_id or _next_question_id(_snapshot(), str(q.get("subject", "") or ""),
+                                                  int(q.get("grade", 0) or 0))
+                q["id"] = qid
             problems = _question_problems(q)
             if problems:
                 return self._send_json(400, {"ok": False, "code": "ANSWER_INVALID", "field": "answer" if len(problems) == 1 else "",
@@ -1118,8 +1176,22 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "写入题库失败: " + str(e)})
 
-        if p in ("/api/restore", "/api/reset"):
-            return self._send_json(501, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": "在线题库不支持该操作"})
+        if p == "/api/restore":
+            with BANK_LOCK:
+                if not os.path.exists(BANK_BAK):
+                    return self._send_json(404, {"ok": False, "code": "BACKUP_NOT_FOUND", "error": "没有可用的 questions.json.bak 备份"})
+                try:
+                    with open(BANK_BAK, encoding="utf-8") as f:
+                        restored = json.load(f)
+                    if not isinstance(restored, dict) or not isinstance(restored.get("questions"), list):
+                        raise ValueError("备份格式错误")
+                    _save_bank_unlocked(restored, backup=False)
+                except Exception as e:
+                    return self._send_json(500, {"ok": False, "code": "RESTORE_FAILED", "error": str(e)})
+            return self._send_json(200, {"ok": True})
+
+        if p == "/api/reset":
+            return self._send_json(501, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": "在线题库不支持恢复默认"})
 
         if p == "/api/mastery/reset":
             n = int(self.headers.get("Content-Length", 0) or 0)
