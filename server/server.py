@@ -81,6 +81,10 @@ ADMIN_COMMON = _resolve_asset(ADMIN_COMMON, "admin-common.js")
 ADMIN_CORE = _resolve_asset(ADMIN_CORE, "admin-core.js")
 ADMIN_LIST = _resolve_asset(ADMIN_LIST, "admin-list.js")
 ADMIN_PAGE = _resolve_asset(ADMIN_PAGE, "admin-page.js")
+ADMIN_PAGE_HTML = os.path.join(DIR, "admin-page.html")
+if not os.path.exists(ADMIN_PAGE_HTML):
+    ADMIN_PAGE_HTML = os.path.join(DIR, "..", "shared", "admin-page.html")
+ADMIN_PAGE_HTML = os.path.abspath(ADMIN_PAGE_HTML)
 ADMIN_MASTERY = _resolve_asset(ADMIN_MASTERY, "admin-mastery.js")
 ADMIN_BOOT = os.path.join(DIR, "admin-boot.js")
 if not os.path.exists(ADMIN_BOOT):
@@ -528,77 +532,15 @@ def parse_json_to_questions(raw: bytes):
     return questions, meta, subjects_hint, skipped_blank
 
 # ---------------- HTML（前半：CSS + 弹窗结构） ----------------
-ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>题库后台 · 编辑器</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-<link rel="stylesheet" href="/admin.css?v=2">
-<script src="/admin-common.js?v=2"></script>
-<script src="/admin-core.js?v=2"></script>
-<script src="/admin-list.js?v=2"></script>
-<script src="/admin-page.js?v=2"></script>
-<script src="/admin-mastery.js?v=2"></script>
-<script src="/admin-boot.js?v=2"></script>
-<script src="/admin-api.js?v=2"></script>
-<script src="/admin-repository.js?v=2"></script>
-<script src="/admin-question-form.js?v=2"></script>
-<script src="/admin-subject-panel.js?v=2"></script>
-<script src="/admin-import-panel.js?v=2"></script>
-<script src="/admin-shell.js?v=2"></script>
-</head>
-<body class="admin-online">
-<div class="app">
-  <div id="adminHeader"></div>
-  <div id="adminPageWarn"></div>
-
-  <div class="toolbar">
-    <div class="btn-group" id="adminToolbar"></div>
-    <div class="toolbar-secondary">
-      <div class="filters" id="adminFilters"></div>
-      <div id="adminSearchStats"></div>
-    </div>
-  </div>
-
-  <div id="adminTableFrame"></div>
-
-  <div id="adminFooter"></div>
-</div>
-
-<!-- 编辑题目弹窗 -->
-<!-- 导入模式弹窗 -->
-<!-- 掌握度弹窗 -->
-<div class="modal" id="masteryModal">
-  <div class="modal-box" style="max-width:900px">
-    <h2><i class="fas fa-chart-simple"></i> 掌握度数据
-      <span style="margin-left:auto;font-size:12px;font-weight:400;color:#7f9eb3;word-break:break-all" id="masteryPath"></span>
-    </h2>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
-      <button id="masteryRefreshBtn" type="button" style="padding:7px 14px;font-size:13px"><i class="fas fa-rotate"></i> 刷新</button>
-      <button id="masteryResetAllBtn" type="button" class="danger" style="padding:7px 14px;font-size:13px"><i class="fas fa-trash-can"></i> 清空全部</button>
-    </div>
-    <div id="masteryBody" style="min-height:120px"></div>
-    <div class="modal-acts"><button type="button" id="masteryCloseBtn">关闭</button></div>
-  </div>
-</div>
-
-<div id="adminToast"></div>
-"""
+def render_admin_page(mode, title):
+    template = read_asset("admin-page.html", ADMIN_PAGE_HTML).decode("utf-8")
+    return (template
+            .replace("{{TITLE}}", title)
+            .replace("{{MODE}}", mode)
+            .replace("{{BODY_CLASS}}", "admin-" + mode))
 
 
-# ---------------- HTML（后半：JS） ----------------
-ADMIN_HTML_PART2 = r"""<script>
-AdminBoot.startFromBootstrap().catch(function (e) {
-  document.getElementById('subhead').textContent = '页面启动失败：' + (e && e.message ? e.message : e);
-});
-</script>
-</body>
-</html>
-"""
-
-ADMIN_HTML = ADMIN_HTML_PART1 + ADMIN_HTML_PART2
+ADMIN_HTML = render_admin_page("online", "题库后台 · 编辑器")
 
 
 # ---------------- HTTP 处理器 ----------------

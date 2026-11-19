@@ -877,7 +877,7 @@ public class WebRemoteServer {
     private void handleBuiltinPage(OutputStream out) throws IOException {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
-            writeHtml(out, 200, "OK", BuiltinAdminPage.html(root, buildStaticMeta(), "", BuiltinBank.file(context).getAbsolutePath()));
+            writeHtml(out, 200, "OK", BuiltinAdminPage.html(readAssetText("admin-page.html"), ""));
         } catch (Exception e) {
             writeHtml(out, 500, "Error", "<html><body>内置题库读取失败: "
                     + esc(e.getMessage()) + "</body></html>");
@@ -1316,6 +1316,16 @@ public class WebRemoteServer {
         String id = head + n;
         while (used.contains(id)) id = head + (++n);
         return id;
+    }
+
+    private String readAssetText(String name) throws IOException {
+        try (InputStream is = context.getAssets().open(name)) {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) > 0) buffer.write(buf, 0, n);
+            return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+        }
     }
 
     private void writeAsset(OutputStream out, String name, String contentType) throws IOException {
