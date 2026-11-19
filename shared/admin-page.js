@@ -61,6 +61,73 @@
     global.AdminShell.mountToast();
   }
 
+
+  function renderQuestionList(o) {
+    var data = o.data || {};
+    var input = document.getElementById('searchInput');
+    var keyword = input ? input.value.trim().toLowerCase() : '';
+    var result = global.AdminCore.filterQuestions(data.questions || [], o.filters || {}, keyword, { sortDuplicates: true });
+    var hasFilter = (o.filters || {}).subject || (o.filters || {}).grade !== '' ||
+      (o.filters || {}).type || (o.filters || {}).unit ||
+      (o.filters || {}).knowledge || (o.filters || {}).dup;
+
+    var totalBad = 0;
+    if (o.answerProblem) {
+      (data.questions || []).forEach(function (q) { if (o.answerProblem(q)) totalBad++; });
+    }
+    var totalDup = 0;
+    Object.keys(result.keyCount || {}).forEach(function (k) {
+      if (result.keyCount[k] > 1) totalDup += result.keyCount[k];
+    });
+
+    global.AdminList.render({
+      tableBox: document.getElementById('tableBox'),
+      statsText: document.getElementById('statsText'),
+      list: result.list,
+      total: (data.questions || []).length,
+      hasFilter: hasFilter,
+      totalBad: totalBad,
+      totalDup: totalDup,
+      selected: o.selected,
+      isDup: result.isDup,
+      typeLabel: o.typeLabel,
+      appEligible: o.appEligible,
+      answerProblem: o.answerProblem,
+      esc: o.esc || global.AdminCommon.escapeHtml,
+      attr: o.attr || global.AdminCommon.escapeAttr,
+      onEdit: o.onEdit,
+      onDelete: o.onDelete,
+      onSelectionChange: o.onSelectionChange
+    });
+  }
+
+  async function loadPage(o) {
+    var bank = await global.AdminList.load(o.adapter, {
+      onError: o.onError
+    });
+    if (!bank) return null;
+    if (o.onBank) o.onBank(bank);
+    var data = o.getBank ? o.getBank() : bank;
+    var path = o.path != null ? o.path : (bank.path || '');
+    global.AdminPage.updateSubhead({
+      path: path,
+      questions: (data.questions || []).length,
+      subjects: (data.subjects || []).length,
+      esc: o.esc || global.AdminCommon.escapeHtml
+    });
+    if (o.selected) o.selected.clear();
+    global.AdminList.initFilters({
+      data: data,
+      filters: o.filters,
+      typeLabel: o.typeLabel,
+      onChange: o.onChange
+    });
+    if (o.render) o.render();
+    if (o.onLoaded) o.onLoaded(bank);
+    if (!o.silent) global.AdminShell.setStatus('saved', '已加载题库');
+    return bank;
+  }
+
   function updateSubhead(o) {
     var el = document.getElementById('subhead');
     if (!el) return;
@@ -149,5 +216,5 @@
     });
   }
 
-  global.AdminPage = { mountShell: mountShell, initPanels: initPanels, updateSubhead: updateSubhead, updateDeleteButton: updateDeleteButton, deleteQuestions: deleteQuestions, exportFile: exportFile, toggleImportMenu: toggleImportMenu };
+  global.AdminPage = { mountShell: mountShell, initPanels: initPanels, updateSubhead: updateSubhead, updateDeleteButton: updateDeleteButton, deleteQuestions: deleteQuestions, exportFile: exportFile, toggleImportMenu: toggleImportMenu, renderQuestionList: renderQuestionList, loadPage: loadPage };
 })(window);

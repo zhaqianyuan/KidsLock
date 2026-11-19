@@ -97,6 +97,17 @@
     return '确定删除选中的 ' + n + ' 道题目吗？';
   }
 
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function escapeAttr(s) {
+    return String(s == null ? '' : s).replace(/"/g, '&quot;');
+  }
+
   global.AdminCommon = {
     rules: RULES,
     text: TEXT,
@@ -104,6 +115,8 @@
     errorCodes: ERROR_TEXT,
     normText: normText,
     readFile: readFile,
+    escapeHtml: escapeHtml,
+    escapeAttr: escapeAttr,
     dupKey: dupKey,
     saveDupKey: saveDupKey,
     isValidId: function (id) { return RULES.idPattern.test(id); },

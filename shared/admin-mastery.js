@@ -1,0 +1,123 @@
+(function (global) {
+  'use strict';
+
+  var masteryModal = null, masteryBody = null, masteryPath = null, masteryBtn = null;
+
+  function masteryColor(v){ if(v>=0.8) return '#4caf7d'; if(v>=0.6) return '#8fbe4a'; if(v>=0.4) return '#e6b23c'; return '#e07a5f'; }
+  async function openMastery(){ masteryModal.classList.add('active'); await loadMastery(); }
+  async function loadMastery(){
+    masteryBody.innerHTML = '<div class="m-empty"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>';
+    try{
+      const r = await fetch('/api/mastery', {cache:'no-store'});
+      const j = await r.json();
+      if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
+      masteryPath.textContent = j.path || '';
+      renderMastery(j.mastery || {}, j.all_knowledge || [], j.stats || {}, j.today || '');
+    }catch(e){
+      masteryBody.innerHTML = `<div class="m-empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${AdminCommon.escapeHtml(e.message)}</div>`;
+    }
+  }
+  function renderMastery(mastery, allKnowledge, stats, today){
+    const kids = Object.keys(mastery).sort();
+    if(kids.length === 0){
+      masteryBody.innerHTML = '<div class="m-empty"><i class="fas fa-user-slash"></i> 暂无掌握度数据（孩子答题后自动生成）</div>';
+      return;
+    }
+    const legend = `<div class="m-legend">
+      <span><i style="background:#4caf7d"></i> 熟练 ≥80%</span>
+      <span><i style="background:#8fbe4a"></i> 较好 60-79%</span>
+      <span><i style="background:#e6b23c"></i> 一般 40-59%</span>
+      <span><i style="background:#e07a5f"></i> 薄弱 &lt;40%</span>
+      <span><i style="background:#e6eef5"></i> 未练习</span>
+    </div>`;
+    const knownSet = new Set(allKnowledge);
+    Object.values(mastery).forEach(m=>Object.keys(m||{}).forEach(k=>knownSet.add(k)));
+    const allKeys = Array.from(knownSet).sort();
+
+    let h = legend;
+    kids.forEach(cid=>{
+      const m = mastery[cid] || {};
+      const vals = Object.values(m).filter(v=>typeof v === 'number');
+      const avg = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+      const safeId = AdminCommon.escapeAttr(cid);
+      const st = ((stats[cid] || {})[today]) || null;
+      const statLine = st
+        ? `今日答题 ${st.answered || 0} 题 · 对 ${st.correct || 0} · 错 ${st.wrong || 0} · 锁屏 ${st.lock_rounds || 0} 轮 / 主动 ${st.practice_rounds || 0} 轮`
+        : '今日暂无答题数据';
+      h += `<details class="m-child">
+        <summary class="m-child-head" style="cursor:pointer">
+          <div>
+            <div class="m-child-name"><span class="dot"></span>${AdminCommon.escapeHtml(cid || '(空ID)')}</div>
+            <div class="m-child-meta">已练习 ${vals.length} 个知识点 / 题库共 ${allKeys.length} 个<br>${statLine}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="m-avg">平均 ${(avg*100).toFixed(0)}%</span>
+            <div class="m-child-actions">
+              <button class="icon-btn danger resetChildBtn" data-cid="${safeId}" title="清空该孩子掌握度"><i class="fas fa-trash-can"></i></button>
+            </div>
+          </div>
+        </summary>
+        <div class="m-list">`;
+      allKeys.forEach(k=>{
+        const v = typeof m[k] === 'number' ? m[k] : null;
+        const pct = v == null ? 0 : Math.round(v*100);
+        const color = v == null ? '#e6eef5' : masteryColor(v);
+        const label = v == null ? `<span class="untrained">${AdminCommon.escapeHtml(k)}（未练习）</span>` : AdminCommon.escapeHtml(k);
+        const valText = v == null ? '—' : pct + '%';
+        h += `<div class="m-row">
+          <div class="m-k" title="${AdminCommon.escapeAttr(k)}">${label}</div>
+          <div class="m-bar"><i style="width:${v==null?0:pct}%;background:${color}"></i></div>
+          <div class="m-val" style="color:${v==null?'#a8bccb':'#1e4a62'}">${valText}</div>
+        </div>`;
+      });
+      h += `</div></details>`;
+    });
+    masteryBody.innerHTML = h;
+    document.querySelectorAll('.resetChildBtn').forEach(btn=>{
+      btn.addEventListener('click', (e)=>{
+        e.preventDefault(); e.stopPropagation();
+        resetMasteryChild(btn.dataset.cid);
+      });
+    });
+  }
+  async function resetMasteryChild(cid){
+    if(!confirm(`确定清空孩子「${cid}」的全部掌握度吗？此操作不可撤销。`)) return;
+    try{
+      const r = await fetch('/api/mastery/reset', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({child_id: cid})});
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
+      AdminShell.toast('已清空该孩子掌握度'); await loadMastery();
+    }catch(e){ AdminShell.toast('操作失败: '+e.message, true); }
+  }
+  async function resetMasteryAll(){
+    if(!confirm('确定清空所有孩子的掌握度数据吗？此操作不可撤销！')) return;
+    if(!confirm('再次确认：清空后所有答题记录将丢失。继续？')) return;
+    try{
+      const r = await fetch('/api/mastery/reset', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({all: true})});
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
+      AdminShell.toast('已清空全部掌握度'); await loadMastery();
+    }catch(e){ AdminShell.toast('操作失败: '+e.message, true); }
+  }
+
+  function init() {
+    masteryModal = document.getElementById('masteryModal');
+    masteryBody = document.getElementById('masteryBody');
+    masteryPath = document.getElementById('masteryPath');
+    masteryBtn = document.getElementById('masteryBtn');
+    if (masteryBtn) masteryBtn.onclick = openMastery;
+    var close = document.getElementById('masteryCloseBtn');
+    if (close) close.onclick = function () { masteryModal.classList.remove('active'); };
+    var refresh = document.getElementById('masteryRefreshBtn');
+    if (refresh) refresh.onclick = loadMastery;
+    var reset = document.getElementById('masteryResetAllBtn');
+    if (reset) reset.onclick = resetMasteryAll;
+    if (masteryModal) {
+      masteryModal.addEventListener('click', function (e) {
+        if (e.target === masteryModal) masteryModal.classList.remove('active');
+      });
+    }
+  }
+
+  global.AdminMastery = { init: init, open: openMastery, refresh: loadMastery, resetAll: resetMasteryAll };
+})(window);
