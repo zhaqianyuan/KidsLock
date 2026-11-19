@@ -296,7 +296,7 @@ public class WebRemoteServer {
                 handleBuiltinPage(out);
                 return;
             }
-            if (path.startsWith("/api/builtin/") || path.startsWith("/api/questions/")) {
+            if (path.startsWith("/api/builtin/") || path.startsWith("/api/questions/") || path.startsWith("/api/admin/")) {
                 if (session == null) {
                     writeJson(out, 401, "{\"ok\":false,\"error\":\"未登录\"}");
                     return;
@@ -908,6 +908,25 @@ public class WebRemoteServer {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
             String text = new String(body == null ? new byte[0] : body, StandardCharsets.UTF_8);
+            if ("/api/admin/bootstrap".equals(path) && "GET".equals(method)) {
+                JSONObject meta = buildStaticMeta();
+                JSONObject features = new JSONObject();
+                features.put("mastery", false);
+                features.put("excel", false);
+                features.put("restore", true);
+                features.put("reset", true);
+                features.put("appEligible", true);
+                JSONObject outJson = new JSONObject();
+                outJson.put("ok", true);
+                outJson.put("mode", "builtin");
+                outJson.put("title", "内置题库 · 编辑器");
+                outJson.put("path", BuiltinBank.file(context).getAbsolutePath());
+                outJson.put("bank", root);
+                outJson.put("meta", meta);
+                outJson.put("features", features);
+                writeJson(out, 200, outJson.toString());
+                return;
+            }
             if ("/api/builtin/data".equals(path) && "GET".equals(method)) {
                 writeJson(out, 200, root.toString());
                 return;

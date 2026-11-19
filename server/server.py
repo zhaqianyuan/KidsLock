@@ -694,6 +694,25 @@ class H(BaseHTTPRequestHandler):
             return self._send_binary(200, data, content_type)
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
+        if p == "/api/admin/bootstrap":
+            with BANK_LOCK:
+                bank = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
+            return self._send_json(200, {
+                "ok": True,
+                "mode": "online",
+                "title": "题库后台 · 编辑器",
+                "path": BANK,
+                "bank": bank,
+                "meta": {},
+                "features": {
+                    "mastery": True,
+                    "excel": HAS_OPENPYXL,
+                    "restore": False,
+                    "reset": False,
+                    "appEligible": False
+                }
+            })
+
         if p == "/api/questions":
             with BANK_LOCK:
                 return self._send_json(200, {"ok": True, "path": BANK, "data": BANK_DATA})

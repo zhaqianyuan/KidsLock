@@ -62,5 +62,9 @@
     exportUrl: function () { return '/api/builtin/export'; }
   };
 
-  global.AdminApi = { online: online, builtin: builtin };
+  global.AdminApi = {
+    online: online,
+    builtin: builtin,
+    bootstrap: function () { return call('/api/admin/bootstrap', { cache: 'no-store' }); }
+  };
 })(window);

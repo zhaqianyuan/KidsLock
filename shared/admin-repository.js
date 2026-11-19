@@ -94,6 +94,18 @@
   global.AdminRepository = {
     online: online,
     builtin: builtin,
-    get: function (mode) { return mode === 'builtin' ? builtin : online; }
+    get: function (mode) { return mode === 'builtin' ? builtin : online; },
+    bootstrap: async function () {
+      var j = await global.AdminApi.bootstrap();
+      var bank = j.bank || {};
+      return {
+        mode: j.mode || 'online',
+        title: j.title || '',
+        path: j.path || '',
+        bank: normalizeBank(bank.questions, bank.subjects, bank.meta, j.path),
+        meta: j.meta || {},
+        features: j.features || {}
+      };
+    }
   };
 })(window);
