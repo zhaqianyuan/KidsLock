@@ -166,7 +166,7 @@ def load_bank():
     with open(BANK, encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
-        raise ValueError("questions.json 格式错误：需要顶层包含 questions 数组")
+        raise ValueError(msg("BANK_FORMAT_INVALID"))
     return _ensure_subjects(data)
 
 BANK_DATA = load_bank()
@@ -225,7 +225,7 @@ def _save_bank_unlocked(data: dict, backup: bool = True) -> None:
     """写题库并更新内存；调用方必须先持有 BANK_LOCK。"""
     global BANK_DATA, QUESTIONS
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
-        raise ValueError("数据格式错误：需要顶层包含 questions 数组")
+        raise ValueError(msg("DATA_FORMAT_INVALID"))
     data = _ensure_subjects(data)
     if backup:
         _backup_bank_unlocked()
@@ -275,12 +275,6 @@ def _import_dup_key(q: dict) -> str:
     return str(grade) + "||" + _question_dup_key(q)
 
 
-def _find_duplicates(questions: list) -> dict:
-    """返回重复题分组：key -> 题目 ID 列表。"""
-    seen = {}
-    for q in questions:
-        seen.setdefault(_import_dup_key(q), []).append(str(q.get("id", "")))
-    return {k: v for k, v in seen.items() if len(v) > 1}
 
 
 # ==================== 出题时选项乱序 ====================
@@ -391,7 +385,7 @@ HEADER_TO_FIELD = {c[0]: c[1] for c in EXCEL_COLUMNS}
 
 def export_questions_to_xlsx(data: dict) -> bytes:
     """把题库导出为 xlsx 字节流。"""
-    if not HAS_OPENPYXL: raise RuntimeError("缺少 openpyxl，请先执行：pip install openpyxl")
+    if not HAS_OPENPYXL: raise RuntimeError(msg("OPENPYXL_MISSING"))
     wb = Workbook(); ws = wb.active; ws.title = "题库"
     hf = Font(bold=True, color="FFFFFF", size=11)
     hfill = PatternFill("solid", fgColor="1D6F9C")
@@ -435,7 +429,7 @@ def export_questions_to_xlsx(data: dict) -> bytes:
 
 def parse_xlsx_to_questions(raw: bytes):
     """解析 xlsx，返回题目、meta、跳过空行数。"""
-    if not HAS_OPENPYXL: raise RuntimeError("缺少 openpyxl，请先执行：pip install openpyxl")
+    if not HAS_OPENPYXL: raise RuntimeError(msg("OPENPYXL_MISSING"))
     wb = load_workbook(io.BytesIO(raw), data_only=True)
     ws = wb.worksheets[0]
     rows = list(ws.iter_rows(values_only=True))
@@ -630,7 +624,6 @@ class H(BaseHTTPRequestHandler):
         if "JSON" in m: return "BAD_JSON"
         if "答案校验" in m: return "ANSWER_INVALID"
         if "题目重复" in m or "重复" in m: return "DUPLICATE_QUESTION"
-        if path == "/api/save": return "SAVE_FAILED"
         if path == "/api/subjects": return "SUBJECT_ERROR"
         if path.startswith("/api/import"):
             if "openpyxl" in m: return "OPENPYXL_MISSING"
@@ -678,7 +671,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 data = read_asset(name, path)
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取资源失败: " + str(e)})
+                return self._send_json(500, {"ok": False, "error": msg("READ_ASSET_FAILED", detail=e)})
             return self._send_binary(200, data, content_type)
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
@@ -755,7 +748,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 grade = int(_first("grade", "0"))
             except ValueError:
-                return self._send_json(400, {"error": "bad params"})
+                return self._send_json(400, {"error": msg("BAD_PARAMS")})
             subjects = []
             seen = set()
             for key in ("subjects", "subject"):
@@ -810,7 +803,7 @@ class H(BaseHTTPRequestHandler):
                 edition_raw = _first("edition", "")
                 edition_match = _first("edition_match", "")
             except ValueError:
-                return self._send_json(400, {"error": "bad params"})
+                return self._send_json(400, {"error": msg("BAD_PARAMS")})
             subjects = []
             seen_subjects = set()
             for key in ("subjects", "subject"):
@@ -891,7 +884,7 @@ class H(BaseHTTPRequestHandler):
             # 选择题选项乱序（判断题保持原样）
             result = [_shuffle_options_for_output(x) for x in picked]
             return self._send_json(200, {"questions": result})
-        return self._send_json(404, {"error": "not found"})
+        return self._send_json(404, {"error": msg("NOT_FOUND")})
 
     def _merge_imported(self, imported, meta, subjects_hint, update_existing):
         """把导入题目合并进题库，支持按 ID 更新。"""
@@ -929,7 +922,7 @@ class H(BaseHTTPRequestHandler):
         existing_keys = set(_import_dup_key(q) for q in new_data["questions"])
         file_keys = set()
 
-        added = 0; updated = 0; skipped = 0; skipped_dup = 0
+        added = 0; updated = 0; skipped_dup = 0
 
         for q in imported:
             qid = q.get("id", "")
@@ -973,14 +966,13 @@ class H(BaseHTTPRequestHandler):
         elif not new_data.get("meta"):
             new_data["meta"] = {}
 
+        result = {"ok": True, "added": added, "updated": updated,
+                  "skipped_dup": skipped_dup, "count": len(new_data["questions"])}
         if added == 0 and updated == 0:
-            return {"ok": True, "added": 0, "updated": 0, "skipped": skipped,
-                    "skipped_dup": skipped_dup,
-                    "count": len(new_data["questions"]), "message": "没有可导入的新题目"}
+            return result
 
         save_bank(new_data)
-        return {"ok": True, "added": added, "updated": updated, "skipped": skipped,
-                "skipped_dup": skipped_dup, "count": len(new_data["questions"])}
+        return result
 
     def do_POST(self):
         """处理单题保存/删除、导入、学科和掌握度写入。"""
@@ -1055,51 +1047,13 @@ class H(BaseHTTPRequestHandler):
                         return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": msg("SAVE_FAILED", detail=e)})
             return self._send_json(200, {"ok": True, "deleted": removed})
 
-        if p == "/api/save":
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(n)
-            try:
-                payload = json.loads(raw.decode("utf-8") or "{}")
-            except Exception as e:
-                return self._send_json(400, {"ok": False, "error": "无效 JSON: " + str(e)})
-
-            problems = []
-            for q in (payload.get("questions") or []):
-                qid = q.get("id", ""); qtype = q.get("type", "choice")
-                ans = str(q.get("answer", "")).strip()
-                opts = q.get("options") or []
-                if qtype == "bool":
-                    if ans not in ("正确", "错误"):
-                        problems.append(f"{qid}: 判断题答案必须是「正确」或「错误」")
-                elif qtype == "choice":
-                    if not opts: problems.append(f"{qid}: 选择题没有选项")
-                    elif ans not in [str(o).strip() for o in opts]:
-                        problems.append(f"{qid}: 答案「{ans}」不在选项中")
-            if problems:
-                return self._send_json(400, {"ok": False,
-                    "error": "答案校验失败：\n" + "\n".join(problems[:10]) + ("\n..." if len(problems) > 10 else "")})
-
-            dups = _find_duplicates(payload.get("questions") or [])
-            if dups:
-                msgs = []
-                for k, ids in list(dups.items())[:5]:
-                    msgs.append(" · ".join(ids) + " 内容重复")
-                extra = ("\n..." if len(dups) > 5 else "")
-                return self._send_json(400, {"ok": False,
-                    "error": "题目重复（学科/题目/选项相同）：\n" + "\n".join(msgs) + extra})
-
-            try: save_bank(payload)
-            except Exception as e:
-                return self._send_json(400, {"ok": False, "error": str(e)})
-            return self._send_json(200, {"ok": True})
-
         if p == "/api/subjects":
             n = int(self.headers.get("Content-Length", 0) or 0)
             raw = self.rfile.read(n)
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
-                return self._send_json(400, {"ok": False, "error": "无效 JSON: " + str(e)})
+                return self._send_json(400, {"ok": False, "error": msg("BAD_JSON", detail=e)})
             action = payload.get("action")
             try:
                 if action == "add":
@@ -1111,7 +1065,7 @@ class H(BaseHTTPRequestHandler):
                 elif action == "delete":
                     return self._send_json(200, {"ok": True, "result": op_delete_subject(payload.get("name"))})
                 else:
-                    return self._send_json(400, {"ok": False, "error": "未知 action: " + str(action)})
+                    return self._send_json(400, {"ok": False, "error": msg("UNKNOWN_ACTION", action=action)})
             except Exception as e:
                 return self._send_json(400, {"ok": False, "error": str(e)})
 
@@ -1210,12 +1164,12 @@ class H(BaseHTTPRequestHandler):
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
-                return self._send_json(400, {"ok": False, "error": "无效 JSON: " + str(e)})
+                return self._send_json(400, {"ok": False, "error": msg("BAD_JSON", detail=e)})
             if payload.get("all"):
                 mastery.clear(); removed = "all"
             else:
                 cid = payload.get("child_id")
-                if not cid: return self._send_json(400, {"ok": False, "error": "缺少 child_id 或 all=true"})
+                if not cid: return self._send_json(400, {"ok": False, "error": msg("MASTERY_CHILD_REQUIRED")})
                 removed = cid if cid in mastery else None
                 mastery.pop(cid, None)
                 stats_all = mastery.get("_stats", {})
@@ -1225,7 +1179,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 save_mastery()
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "写入 mastery.json 失败: " + str(e)})
+                return self._send_json(500, {"ok": False, "error": msg("MASTERY_WRITE_FAILED", detail=e)})
             return self._send_json(200, {"ok": True, "removed": removed, "count": len([k for k in mastery if k != "_stats"])})
 
         if p == "/api/submit":
@@ -1263,7 +1217,7 @@ class H(BaseHTTPRequestHandler):
             save_mastery()
             return self._send_json(200, {"ok": True})
 
-        return self._send_json(404, {"error": "not found"})
+        return self._send_json(404, {"error": msg("NOT_FOUND")})
 
 
 if __name__ == "__main__":
