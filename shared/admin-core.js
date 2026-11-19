@@ -163,8 +163,27 @@
     return '<div class="empty"><i class="fas fa-inbox"></i> 没有匹配的题目' + (hasFilter ? '（试试清空筛选）' : '') + '</div>';
   }
 
+
+  function answerProblem(q) {
+    var type = q.type || 'choice';
+    var ans = String(q.answer == null ? '' : q.answer).trim();
+    var opts = (q.options || []).map(function (o) { return String(o).trim(); });
+    if (type === 'bool') {
+      if (ans !== '正确' && ans !== '错误') return '判断题答案只能是「正确」或「错误」';
+      return null;
+    }
+    if (type === 'choice' || type === '' || type === undefined) {
+      if (opts.length === 0) return '没有选项';
+      if (!ans) return '答案为空';
+      if (opts.indexOf(ans) < 0) return '答案「' + ans + '」不在选项中';
+      return null;
+    }
+    return null;
+  }
+
   global.AdminCore = {
     filterQuestions: filterQuestions,
+    answerProblem: answerProblem,
     duplicateInfo: duplicateInfo,
     nextQuestionId: nextQuestionId,
     tableHtml: tableHtml,
