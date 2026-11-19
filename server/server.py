@@ -17,85 +17,35 @@ except ImportError:
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
-ADMIN_CSS = os.path.join(DIR, "admin.css")
-if not os.path.exists(ADMIN_CSS):
-    ADMIN_CSS = os.path.join(DIR, "..", "shared", "admin.css")
-ADMIN_CSS = os.path.abspath(ADMIN_CSS)
-ADMIN_COMMON = os.path.join(DIR, "admin-common.js")
-if not os.path.exists(ADMIN_COMMON):
-    ADMIN_COMMON = os.path.join(DIR, "..", "shared", "admin-common.js")
-ADMIN_COMMON = os.path.abspath(ADMIN_COMMON)
-ADMIN_CORE = os.path.join(DIR, "admin-core.js")
-if not os.path.exists(ADMIN_CORE):
-    ADMIN_CORE = os.path.join(DIR, "..", "shared", "admin-core.js")
-ADMIN_CORE = os.path.abspath(ADMIN_CORE)
-ADMIN_LIST = os.path.join(DIR, "admin-list.js")
-if not os.path.exists(ADMIN_LIST):
-    ADMIN_LIST = os.path.join(DIR, "..", "shared", "admin-list.js")
-ADMIN_LIST = os.path.abspath(ADMIN_LIST)
-ADMIN_PAGE = os.path.join(DIR, "admin-page.js")
-if not os.path.exists(ADMIN_PAGE):
-    ADMIN_PAGE = os.path.join(DIR, "..", "shared", "admin-page.js")
-ADMIN_PAGE = os.path.abspath(ADMIN_PAGE)
-ADMIN_MASTERY = os.path.join(DIR, "admin-mastery.js")
-if not os.path.exists(ADMIN_MASTERY):
-    ADMIN_MASTERY = os.path.join(DIR, "..", "shared", "admin-mastery.js")
-ADMIN_MASTERY = os.path.abspath(ADMIN_MASTERY)
-ADMIN_API = os.path.join(DIR, "admin-api.js")
-if not os.path.exists(ADMIN_API):
-    ADMIN_API = os.path.join(DIR, "..", "shared", "admin-api.js")
-ADMIN_API = os.path.abspath(ADMIN_API)
-ADMIN_QUESTION_FORM = os.path.join(DIR, "admin-question-form.js")
-if not os.path.exists(ADMIN_QUESTION_FORM):
-    ADMIN_QUESTION_FORM = os.path.join(DIR, "..", "shared", "admin-question-form.js")
-ADMIN_QUESTION_FORM = os.path.abspath(ADMIN_QUESTION_FORM)
-ADMIN_SUBJECT_PANEL = os.path.join(DIR, "admin-subject-panel.js")
-if not os.path.exists(ADMIN_SUBJECT_PANEL):
-    ADMIN_SUBJECT_PANEL = os.path.join(DIR, "..", "shared", "admin-subject-panel.js")
-ADMIN_SUBJECT_PANEL = os.path.abspath(ADMIN_SUBJECT_PANEL)
-ADMIN_IMPORT_PANEL = os.path.join(DIR, "admin-import-panel.js")
-if not os.path.exists(ADMIN_IMPORT_PANEL):
-    ADMIN_IMPORT_PANEL = os.path.join(DIR, "..", "shared", "admin-import-panel.js")
-ADMIN_IMPORT_PANEL = os.path.abspath(ADMIN_IMPORT_PANEL)
-ADMIN_SHELL = os.path.join(DIR, "admin-shell.js")
-if not os.path.exists(ADMIN_SHELL):
-    ADMIN_SHELL = os.path.join(DIR, "..", "shared", "admin-shell.js")
-ADMIN_SHELL = os.path.abspath(ADMIN_SHELL)
-ADMIN_REPOSITORY = os.path.join(DIR, "admin-repository.js")
-if not os.path.exists(ADMIN_REPOSITORY):
-    ADMIN_REPOSITORY = os.path.join(DIR, "..", "shared", "admin-repository.js")
-ADMIN_REPOSITORY = os.path.abspath(ADMIN_REPOSITORY)
 
 
-def _resolve_asset(path, name):
-    if os.path.exists(path):
-        return os.path.abspath(path)
-    local = os.path.join(DIR, "shared", name)
-    if os.path.exists(local):
-        return os.path.abspath(local)
-    return path
+def _asset_path(name):
+    """Resolve a shared asset next to server.py, in shared/, or in ../shared/."""
+    candidates = (
+        os.path.join(DIR, name),
+        os.path.join(DIR, "shared", name),
+        os.path.join(DIR, "..", "shared", name),
+    )
+    for candidate in candidates:
+        if os.path.exists(candidate):
+            return os.path.abspath(candidate)
+    return os.path.abspath(candidates[2])
 
 
-ADMIN_CSS = _resolve_asset(ADMIN_CSS, "admin.css")
-ADMIN_COMMON = _resolve_asset(ADMIN_COMMON, "admin-common.js")
-ADMIN_CORE = _resolve_asset(ADMIN_CORE, "admin-core.js")
-ADMIN_LIST = _resolve_asset(ADMIN_LIST, "admin-list.js")
-ADMIN_PAGE = _resolve_asset(ADMIN_PAGE, "admin-page.js")
-ADMIN_PAGE_HTML = os.path.join(DIR, "admin-page.html")
-if not os.path.exists(ADMIN_PAGE_HTML):
-    ADMIN_PAGE_HTML = os.path.join(DIR, "..", "shared", "admin-page.html")
-ADMIN_PAGE_HTML = _resolve_asset(ADMIN_PAGE_HTML, "admin-page.html")
-ADMIN_MASTERY = _resolve_asset(ADMIN_MASTERY, "admin-mastery.js")
-ADMIN_BOOT = os.path.join(DIR, "admin-boot.js")
-if not os.path.exists(ADMIN_BOOT):
-    ADMIN_BOOT = os.path.join(DIR, "..", "shared", "admin-boot.js")
-ADMIN_BOOT = _resolve_asset(os.path.abspath(ADMIN_BOOT), "admin-boot.js")
-ADMIN_API = _resolve_asset(ADMIN_API, "admin-api.js")
-ADMIN_QUESTION_FORM = _resolve_asset(ADMIN_QUESTION_FORM, "admin-question-form.js")
-ADMIN_SUBJECT_PANEL = _resolve_asset(ADMIN_SUBJECT_PANEL, "admin-subject-panel.js")
-ADMIN_IMPORT_PANEL = _resolve_asset(ADMIN_IMPORT_PANEL, "admin-import-panel.js")
-ADMIN_SHELL = _resolve_asset(ADMIN_SHELL, "admin-shell.js")
-ADMIN_REPOSITORY = _resolve_asset(ADMIN_REPOSITORY, "admin-repository.js")
+ADMIN_CSS = _asset_path("admin.css")
+ADMIN_COMMON = _asset_path("admin-common.js")
+ADMIN_CORE = _asset_path("admin-core.js")
+ADMIN_LIST = _asset_path("admin-list.js")
+ADMIN_PAGE = _asset_path("admin-page.js")
+ADMIN_PAGE_HTML = _asset_path("admin-page.html")
+ADMIN_MASTERY = _asset_path("admin-mastery.js")
+ADMIN_BOOT = _asset_path("admin-boot.js")
+ADMIN_API = _asset_path("admin-api.js")
+ADMIN_QUESTION_FORM = _asset_path("admin-question-form.js")
+ADMIN_SUBJECT_PANEL = _asset_path("admin-subject-panel.js")
+ADMIN_IMPORT_PANEL = _asset_path("admin-import-panel.js")
+ADMIN_SHELL = _asset_path("admin-shell.js")
+ADMIN_REPOSITORY = _asset_path("admin-repository.js")
 
 # 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
 EMBEDDED_ASSETS = {}
