@@ -55,14 +55,14 @@ public final class BuiltinBank {
 
     public static void reset(Context context) throws Exception {
         String asset = readAsset(context);
-        if (asset == null) throw new Exception("assets/questions.json 不可读");
+        if (asset == null) throw new Exception(Messages.get("ASSET_BANK_UNREADABLE"));
         writeRaw(context, asset, true);
     }
 
     /** 恢复最近一次 questions.json.bak（不覆盖备份本身）。 */
     public static void restore(Context context) throws Exception {
         String bak = readFile(backupFile(context));
-        if (bak == null || !isValid(bak)) throw new Exception("没有可用的 questions.json.bak 备份");
+        if (bak == null || !isValid(bak)) throw new Exception(Messages.get("BACKUP_NOT_FOUND"));
         writeRaw(context, bak, false);
     }
 

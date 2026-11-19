@@ -299,15 +299,15 @@ def _shuffle_options_for_output(q: dict) -> dict:
 def op_add_subject(name: str, prefix: str):
     """新增学科并保存题库。"""
     name = (name or "").strip(); prefix = (prefix or "").strip().lower()
-    if not name: raise ValueError("学科名称不能为空")
-    if not prefix: raise ValueError("缩写词不能为空")
+    if not name: raise ValueError(msg("SUBJECT_NAME_REQUIRED"))
+    if not prefix: raise ValueError(msg("SUBJECT_PREFIX_REQUIRED"))
     if not re.fullmatch(r'[a-z][a-z0-9_]*', prefix):
-        raise ValueError("缩写词只能包含小写字母、数字、下划线，且以字母开头")
+        raise ValueError(msg("SUBJECT_PREFIX_INVALID"))
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
     if any(s.get("name") == name for s in new_data["subjects"]):
-        raise ValueError(f"学科「{name}」已存在")
+        raise ValueError(msg("SUBJECT_EXISTS", name=name))
     if any(s.get("prefix") == prefix for s in new_data["subjects"]):
-        raise ValueError(f"缩写词「{prefix}」已被使用")
+        raise ValueError(msg("SUBJECT_PREFIX_IN_USE", prefix=prefix))
     new_data["subjects"].append({"name": name, "prefix": prefix})
     save_bank(new_data)
     return {"name": name, "prefix": prefix}
@@ -317,24 +317,24 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
     """重命名学科或修改前缀，并同步题目学科/ID。"""
     old_name = (old_name or "").strip(); new_name = (new_name or "").strip()
     new_prefix = (new_prefix or "").strip().lower()
-    if not old_name: raise ValueError("缺少原学科名称")
-    if not new_name: raise ValueError("学科名称不能为空")
-    if not new_prefix: raise ValueError("缩写词不能为空")
+    if not old_name: raise ValueError(msg("ORIGINAL_SUBJECT_REQUIRED"))
+    if not new_name: raise ValueError(msg("SUBJECT_NAME_REQUIRED"))
+    if not new_prefix: raise ValueError(msg("SUBJECT_PREFIX_REQUIRED"))
     if not re.fullmatch(r'[a-z][a-z0-9_]*', new_prefix):
-        raise ValueError("缩写词只能包含小写字母、数字、下划线，且以字母开头")
+        raise ValueError(msg("SUBJECT_PREFIX_INVALID"))
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
     idx = None
     for i, s in enumerate(new_data["subjects"]):
         if s.get("name") == old_name: idx = i; break
-    if idx is None: raise ValueError(f"学科「{old_name}」不存在")
+    if idx is None: raise ValueError(msg("SUBJECT_NOT_FOUND", name=old_name))
     old_prefix = new_data["subjects"][idx].get("prefix", "")
     name_changed = (new_name != old_name); prefix_changed = (new_prefix != old_prefix)
     for i, s in enumerate(new_data["subjects"]):
         if i == idx: continue
         if name_changed and s.get("name") == new_name:
-            raise ValueError(f"学科「{new_name}」已存在")
+            raise ValueError(msg("SUBJECT_EXISTS", name=new_name))
         if prefix_changed and s.get("prefix") == new_prefix:
-            raise ValueError(f"缩写词「{new_prefix}」已被使用")
+            raise ValueError(msg("SUBJECT_PREFIX_IN_USE", prefix=new_prefix))
     if name_changed:
         for q in new_data["questions"]:
             if q.get("subject") == old_name: q["subject"] = new_name
@@ -352,7 +352,7 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
             if nid in other_ids or nid in new_ids_set: conflicts.append(nid)
             new_ids_set.add(nid)
         if conflicts:
-            raise ValueError("ID 冲突：" + ", ".join(conflicts[:5]) + ("..." if len(conflicts) > 5 else ""))
+            raise ValueError(msg("ID_CONFLICT", ids=", ".join(conflicts[:5]) + ("..." if len(conflicts) > 5 else "")))
         for q, nid in renames: q["id"] = nid
     new_data["subjects"][idx] = {"name": new_name, "prefix": new_prefix}
     save_bank(new_data)
@@ -364,15 +364,15 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
 def op_delete_subject(name: str):
     """删除空学科；学科下仍有题目时拒绝。"""
     name = (name or "").strip()
-    if not name: raise ValueError("缺少学科名称")
+    if not name: raise ValueError(msg("SUBJECT_NAME_REQUIRED"))
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
     idx = None
     for i, s in enumerate(new_data["subjects"]):
         if s.get("name") == name: idx = i; break
-    if idx is None: raise ValueError(f"学科「{name}」不存在")
+    if idx is None: raise ValueError(msg("SUBJECT_NOT_FOUND", name=name))
     cnt = sum(1 for q in new_data["questions"] if q.get("subject") == name)
     if cnt > 0:
-        raise ValueError(f"学科「{name}」下仍有 {cnt} 道题目，不能删除。请先删除或迁移这些题目。")
+        raise ValueError(msg("SUBJECT_IN_USE", name=name, count=cnt))
     del new_data["subjects"][idx]
     save_bank(new_data)
     return {"name": name, "deleted": True}
@@ -439,12 +439,12 @@ def parse_xlsx_to_questions(raw: bytes):
     wb = load_workbook(io.BytesIO(raw), data_only=True)
     ws = wb.worksheets[0]
     rows = list(ws.iter_rows(values_only=True))
-    if not rows: raise ValueError("Excel 为空")
+    if not rows: raise ValueError(msg("IMPORT_XLSX_EMPTY_FILE"))
     header = [str(x).strip() if x is not None else "" for x in rows[0]]
     col_map = {}
     for i, h in enumerate(header):
         if h in HEADER_TO_FIELD: col_map[i] = HEADER_TO_FIELD[h]
-    if "id" not in col_map.values(): raise ValueError("Excel 缺少必需列：ID")
+    if "id" not in col_map.values(): raise ValueError(msg("IMPORT_XLSX_NO_ID"))
     questions = []; skipped_blank = 0
     for row in rows[1:]:
         if row is None or all(c is None or str(c).strip() == "" for c in row):
@@ -526,18 +526,18 @@ def parse_json_to_questions(raw: bytes):
     try:
         data = json.loads(raw.decode("utf-8-sig"))
     except Exception as e:
-        raise ValueError("JSON 解析失败: " + str(e))
+        raise ValueError(msg("IMPORT_JSON_PARSE_FAILED", detail=e))
     meta = None; subjects_hint = None
     if isinstance(data, list):
         raw_questions = data
     elif isinstance(data, dict):
         raw_questions = data.get("questions")
-        if raw_questions is None: raise ValueError("JSON 文件缺少 questions 字段")
+        if raw_questions is None: raise ValueError(msg("IMPORT_JSON_MISSING"))
         if isinstance(data.get("meta"), dict): meta = data["meta"]
         if isinstance(data.get("subjects"), list): subjects_hint = data["subjects"]
     else:
-        raise ValueError("JSON 文件格式不正确：需要对象或数组")
-    if not isinstance(raw_questions, list): raise ValueError("questions 必须是数组")
+        raise ValueError(msg("IMPORT_JSON_FORMAT"))
+    if not isinstance(raw_questions, list): raise ValueError(msg("IMPORT_JSON_ARRAY"))
     questions = []; skipped_blank = 0
     for q in raw_questions:
         if not isinstance(q, dict): skipped_blank += 1; continue
@@ -731,7 +731,7 @@ class H(BaseHTTPRequestHandler):
 
         if p == "/api/export.xlsx":
             if not HAS_OPENPYXL:
-                return self._send_json(500, {"ok": False, "error": "缺少 openpyxl，请先执行：pip install openpyxl"})
+                return self._send_json(500, {"ok": False, "error": msg("OPENPYXL_MISSING")})
             try:
                 with BANK_LOCK:
                     snapshot = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
@@ -1123,35 +1123,35 @@ class H(BaseHTTPRequestHandler):
             raw = self.rfile.read(n)
             if typ == "xlsx":
                 if not HAS_OPENPYXL:
-                    return self._send_json(500, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": "缺少 openpyxl，请先执行：pip install openpyxl"})
+                    return self._send_json(500, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": msg("OPENPYXL_MISSING")})
                 try:
                     imported, meta, skipped_blank = parse_xlsx_to_questions(raw)
                 except Exception as e:
-                    return self._send_json(400, {"ok": False, "error": "解析 Excel 失败: " + str(e)})
+                    return self._send_json(400, {"ok": False, "error": msg("IMPORT_XLSX_PARSE_FAILED", detail=e)})
                 if not imported:
-                    return self._send_json(400, {"ok": False, "error": "Excel 中没有有效题目"})
+                    return self._send_json(400, {"ok": False, "error": msg("IMPORT_XLSX_EMPTY")})
                 try:
                     result = self._merge_imported(imported, meta, None, update_existing)
                     result["skipped_blank_rows"] = skipped_blank
                     return self._send_json(200, result)
                 except Exception as e:
-                    return self._send_json(500, {"ok": False, "error": "写入题库失败: " + str(e)})
+                    return self._send_json(500, {"ok": False, "error": msg("IMPORT_WRITE_FAILED", detail=e)})
             try:
                 imported, meta, subjects_hint, skipped_blank = parse_json_to_questions(raw)
             except Exception as e:
-                return self._send_json(400, {"ok": False, "error": "解析 JSON 失败: " + str(e)})
+                return self._send_json(400, {"ok": False, "error": msg("IMPORT_JSON_PARSE_FAILED", detail=e)})
             if not imported:
-                return self._send_json(400, {"ok": False, "error": "JSON 中没有有效题目"})
+                return self._send_json(400, {"ok": False, "error": msg("IMPORT_JSON_EMPTY")})
             try:
                 result = self._merge_imported(imported, meta, subjects_hint, update_existing)
                 result["skipped_blank_rows"] = skipped_blank
                 return self._send_json(200, result)
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "写入题库失败: " + str(e)})
+                return self._send_json(500, {"ok": False, "error": msg("IMPORT_WRITE_FAILED", detail=e)})
 
         if p == "/api/import.xlsx":
             if not HAS_OPENPYXL:
-                return self._send_json(500, {"ok": False, "error": "缺少 openpyxl，请先执行：pip install openpyxl"})
+                return self._send_json(500, {"ok": False, "error": msg("OPENPYXL_MISSING")})
             query = {k: v[0] for k, v in parse_qs(u.query).items()}
             update_existing = query.get("update", "0") in ("1", "true", "yes")
             n = int(self.headers.get("Content-Length", 0) or 0)
@@ -1159,15 +1159,15 @@ class H(BaseHTTPRequestHandler):
             try:
                 imported, meta, skipped_blank = parse_xlsx_to_questions(raw)
             except Exception as e:
-                return self._send_json(400, {"ok": False, "error": "解析 Excel 失败: " + str(e)})
+                return self._send_json(400, {"ok": False, "error": msg("IMPORT_XLSX_PARSE_FAILED", detail=e)})
             if not imported:
-                return self._send_json(400, {"ok": False, "error": "Excel 中没有有效题目"})
+                return self._send_json(400, {"ok": False, "error": msg("IMPORT_XLSX_EMPTY")})
             try:
                 result = self._merge_imported(imported, meta, None, update_existing)
                 result["skipped_blank_rows"] = skipped_blank
                 return self._send_json(200, result)
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "写入题库失败: " + str(e)})
+                return self._send_json(500, {"ok": False, "error": msg("IMPORT_WRITE_FAILED", detail=e)})
 
         if p == "/api/import.json":
             query = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -1177,15 +1177,15 @@ class H(BaseHTTPRequestHandler):
             try:
                 imported, meta, subjects_hint, skipped_blank = parse_json_to_questions(raw)
             except Exception as e:
-                return self._send_json(400, {"ok": False, "error": "解析 JSON 失败: " + str(e)})
+                return self._send_json(400, {"ok": False, "error": msg("IMPORT_JSON_PARSE_FAILED", detail=e)})
             if not imported:
-                return self._send_json(400, {"ok": False, "error": "JSON 中没有有效题目"})
+                return self._send_json(400, {"ok": False, "error": msg("IMPORT_JSON_EMPTY")})
             try:
                 result = self._merge_imported(imported, meta, subjects_hint, update_existing)
                 result["skipped_blank_rows"] = skipped_blank
                 return self._send_json(200, result)
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "写入题库失败: " + str(e)})
+                return self._send_json(500, {"ok": False, "error": msg("IMPORT_WRITE_FAILED", detail=e)})
 
         if p == "/api/restore":
             with BANK_LOCK:
@@ -1195,14 +1195,14 @@ class H(BaseHTTPRequestHandler):
                     with open(BANK_BAK, encoding="utf-8") as f:
                         restored = json.load(f)
                     if not isinstance(restored, dict) or not isinstance(restored.get("questions"), list):
-                        raise ValueError("备份格式错误")
+                        raise ValueError(msg("BACKUP_INVALID"))
                     _save_bank_unlocked(restored, backup=False)
                 except Exception as e:
                     return self._send_json(500, {"ok": False, "code": "RESTORE_FAILED", "error": msg("RESTORE_FAILED", detail=e)})
             return self._send_json(200, {"ok": True})
 
         if p == "/api/reset":
-            return self._send_json(501, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": "在线题库不支持恢复默认"})
+            return self._send_json(501, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": msg("RESET_UNAVAILABLE")})
 
         if p == "/api/mastery/reset":
             n = int(self.headers.get("Content-Length", 0) or 0)
