@@ -40,12 +40,14 @@
   }
 
   function clearBad() {
-    ['aqId', 'aqSubject', 'aqStem', 'aqAnswer', 'aqOptList'].forEach(function (id) {
+    ['aqId', 'aqSubject', 'aqStem', 'aqAnswer', 'aqOptList', 'aqAddOpt'].forEach(function (id) {
       var el = byId(id); if (el) el.classList.remove('bad-input');
     });
     document.querySelectorAll('#aqOptList .aqOpt').forEach(function (el) {
       el.classList.remove('bad-input');
     });
+    var addBtn = byId('aqAddOpt');
+    if (addBtn) addBtn.classList.remove('bad-action');
     var w = byId('aqWarn');
     if (w) { w.style.display = 'none'; w.textContent = ''; }
   }
@@ -54,18 +56,9 @@
     clearBad();
     if (useToast) {
       if (global.AdminShell) global.AdminShell.toast(msg, true);
-      if (target === 'aqOptList') {
-        var box = byId('aqOptList');
-        if (box) {
-          box.classList.add('bad-input');
-          box.querySelectorAll('.aqOpt').forEach(function (el) {
-            el.classList.add('bad-input');
-          });
-          var empty = Array.prototype.find.call(box.querySelectorAll('.aqOpt'), function (el) {
-            return !el.value.trim();
-          });
-          if (empty) empty.focus();
-        }
+      if (target === 'aqAddOpt') {
+        var btn = byId('aqAddOpt');
+        if (btn) { btn.classList.add('bad-action'); btn.focus(); }
       } else {
         var focusEl = byId(field);
         if (focusEl) focusEl.focus();
@@ -189,7 +182,7 @@
     if (q.type === 'bool') {
       if (q.answer !== '正确' && q.answer !== '错误') return { field: 'aqAnswer', msg: '判断题答案只能是「正确」或「错误」' };
     } else {
-      if (q.options.length < C.rules.minChoiceOptions) return { field: 'aqOptList', msg: C.text.choiceOptionsMin, toast: true, target: 'aqOptList' };
+      if (q.options.length < C.rules.minChoiceOptions) return { field: 'aqOptList', msg: C.text.choiceOptionsMin, toast: true, target: 'aqAddOpt' };
       if (!q.answer) return { field: 'aqAnswer', msg: C.text.answerRequired };
       if (q.options.indexOf(q.answer) < 0) return { field: 'aqAnswer', msg: C.text.answerMustOption + '：' + q.options.join(' / ') };
     }
@@ -226,7 +219,7 @@
     document.body.insertAdjacentHTML('beforeend', html());
     modal = byId('aqModal');
     form = byId('aqForm');
-    byId('aqAddOpt').onclick = function () { addOption(''); };
+    byId('aqAddOpt').onclick = function () { byId('aqAddOpt').classList.remove('bad-action'); addOption(''); };
     byId('aqType').addEventListener('change', function () {
       if (byId('aqType').value === 'bool') {
         renderOptions([]);

@@ -320,3 +320,5 @@
 /* ===== 在线题库页面专用 ===== */
 .admin-online #saveStatus{display:none}
 .admin-online .toolbar .import-menu{top:calc(100% + 8px);bottom:auto}
+
+.bad-action{border-color:#e0857c!important;outline:2px solid #f4bcb5!important;background:#fff6f5!important;color:#b13e3e!important}
