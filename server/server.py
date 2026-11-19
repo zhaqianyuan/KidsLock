@@ -607,77 +607,11 @@ ADMIN_HTML_PART2 = r"""<script>
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
   function escAttr(s){return String(s==null?'':s).replace(/"/g,'&quot;');}
-  function toast(msg, isErr){ AdminShell.toast(msg, !!isErr); }
 
   function setStatus(state, text){ AdminShell.setStatus(state, text); }
 
-  function subjectByName(name){ return (data.subjects || []).find(s=>s.name===name); }
-  function subjectPrefix(name){
-    const s = subjectByName(name);
-    return s ? s.prefix : (name || 'q').toLowerCase().replace(/[^a-z0-9]/g,'') || 'q';
-  }
-  function subjectCount(name){ return data.questions.filter(q=>q.subject===name).length; }
-  function rebuildSubjectSelect(){
-    const sel = $('fSubject'); if(!sel) return; sel.innerHTML = '';
-    const list = data.subjects && data.subjects.length ? data.subjects : [{name:'数学', prefix:'math'}];
-    list.forEach(s=>{
-      const opt = document.createElement('option');
-      opt.value = s.name; opt.textContent = s.name; sel.appendChild(opt);
-    });
-  }
-
-  function normText(s){ return AdminCommon.normText(s); }
-  function dupKeyOf(q){ return AdminCommon.dupKey(q); }
-  function saveDupKey(q){ return AdminCommon.saveDupKey(q); }
-
-  function answerProblem(q){
-    const type = q.type || 'choice';
-    const ans = String(q.answer == null ? '' : q.answer).trim();
-    const opts = (q.options || []).map(o=>String(o).trim());
-    if(type === 'bool'){
-      if(ans !== '正确' && ans !== '错误') return '判断题答案只能是「正确」或「错误」';
-      return null;
-    }
-    if(type === 'choice' || type === '' || type === undefined){
-      if(opts.length === 0) return '没有选项';
-      if(!ans) return '答案为空';
-      if(!opts.includes(ans)) return `答案「${ans}」不在选项中`;
-      return null;
-    }
-    return null;
-  }
-
-  function fillFilterSelect(sel, values, placeholder, currentVal, labelFn){
-    sel.innerHTML = '';
-    const opt0 = document.createElement('option'); opt0.value = ''; opt0.textContent = placeholder; sel.appendChild(opt0);
-    values.forEach(v=>{
-      const o = document.createElement('option');
-      o.value = String(v);
-      o.textContent = labelFn ? labelFn(v) : String(v);
-      if(String(v) === String(currentVal)) o.selected = true;
-      sel.appendChild(o);
-    });
-    if(currentVal !== '' && !values.some(v=>String(v)===String(currentVal))) sel.value = '';
-    if(sel.value) sel.classList.add('active'); else sel.classList.remove('active');
-  }
-
   function rebuildFilterOptions(){
     AdminList.initFilters({data: data, filters: filters, typeLabel: TYPE_LABEL, onChange: render});
-  }
-
-  function genAutoId(subject, grade){ return AdminCore.nextQuestionId(subject, grade, data.questions, data.subjects || []); }
-
-  async function persist(){
-    setStatus('saving','保存中...');
-    try{
-      await AdminApi.online.saveBank(data);
-      setStatus('saved','已保存到 questions.json');
-      return true;
-    }catch(e){
-      setStatus('error','保存失败: '+e.message);
-      toast('保存失败: '+e.message, true);
-      return false;
-    }
   }
 
   function render(){
@@ -689,7 +623,7 @@ ADMIN_HTML_PART2 = r"""<script>
     const hasFilter = filters.subject || filters.grade !== '' || filters.type || filters.unit || filters.knowledge || filters.dup;
 
     let totalBad = 0;
-    data.questions.forEach(q=>{ if(answerProblem(q)) totalBad++; });
+    data.questions.forEach(q=>{ if(AdminCore.answerProblem(q)) totalBad++; });
     let totalDup = 0;
     Object.values(keyCount).forEach(c=>{ if(c>1) totalDup += c; });
 
@@ -704,11 +638,11 @@ ADMIN_HTML_PART2 = r"""<script>
       selected: selected,
       isDup: isDupQ,
       typeLabel: TYPE_LABEL,
-      answerProblem: answerProblem,
+      answerProblem: AdminCore.answerProblem,
       esc: esc,
       attr: escAttr,
       onEdit: openEdit,
-      onDelete: delOne,
+      onDelete: (id)=>deleteQuestions([id]),
       onSelectionChange: updateDelBtn
     });
   }
@@ -718,38 +652,23 @@ ADMIN_HTML_PART2 = r"""<script>
     delSelBtn.innerHTML = `<i class="fas fa-trash-alt"></i> 删除选中${selected.size ? ' ('+selected.size+')' : ''}`;
   }
 
-    function getOpts(){
-    return Array.from(optList.querySelectorAll('input')).map(i=>i.value.trim()).filter(Boolean);
-  }
-
-      
-  
-        
-  async function delOne(id){
-    if(!confirm(AdminCommon.confirmDeleteOne(id))) return;
+  async function deleteQuestions(ids){
+    const list = Array.isArray(ids) ? ids : Array.from(selected);
+    if(list.length === 0) return;
+    const single = list.length === 1;
+    const ok = confirm(single ? AdminCommon.confirmDeleteOne(list[0]) : '确定删除选中的 '+list.length+' 道题目吗？');
+    if(!ok) return;
     await AdminList.remove({
       adapter: AdminRepository.online,
-      ids: [id],
+      ids: list,
       bank: data,
       reload: ()=>load(true),
-      success: ()=>toast(AdminCommon.text.deletedOne)
-    });
-  }
-  async function delSelected(){
-    if(selected.size===0) return;
-    const n = selected.size;
-    if(!confirm('确定删除选中的 '+n+' 道题目吗？')) return;
-    await AdminList.remove({
-      adapter: AdminRepository.online,
-      ids: Array.from(selected),
-      bank: data,
-      reload: ()=>load(true),
-      success: ()=>toast(AdminCommon.deletedBatch(n))
+      success: ()=>AdminShell.toast(single ? AdminCommon.text.deletedOne : AdminCommon.deletedBatch(list.length), false)
     });
   }
 
-  function exportExcel(){ window.location.href = AdminRepository.online.exportUrl('excel'); toast('正在生成 Excel 下载...'); }
-  function exportJson(){ window.location.href = AdminRepository.online.exportUrl('json'); toast('正在生成 JSON 下载...'); }
+  function exportExcel(){ window.location.href = AdminRepository.online.exportUrl('excel'); AdminShell.toast('正在生成 Excel 下载...'); }
+  function exportJson(){ window.location.href = AdminRepository.online.exportUrl('json'); AdminShell.toast('正在生成 JSON 下载...'); }
 
   function toggleImportMenu(show){
     if(show === undefined) importMenu.classList.toggle('show');
@@ -860,8 +779,8 @@ ADMIN_HTML_PART2 = r"""<script>
       const r = await fetch('/api/mastery/reset', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({child_id: cid})});
       const j = await r.json().catch(()=>({}));
       if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
-      toast('已清空该孩子掌握度'); await loadMastery();
-    }catch(e){ toast('操作失败: '+e.message, true); }
+      AdminShell.toast('已清空该孩子掌握度'); await loadMastery();
+    }catch(e){ AdminShell.toast('操作失败: '+e.message, true); }
   }
   async function resetMasteryAll(){
     if(!confirm('确定清空所有孩子的掌握度数据吗？此操作不可撤销！')) return;
@@ -870,8 +789,8 @@ ADMIN_HTML_PART2 = r"""<script>
       const r = await fetch('/api/mastery/reset', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({all: true})});
       const j = await r.json().catch(()=>({}));
       if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
-      toast('已清空全部掌握度'); await loadMastery();
-    }catch(e){ toast('操作失败: '+e.message, true); }
+      AdminShell.toast('已清空全部掌握度'); await loadMastery();
+    }catch(e){ AdminShell.toast('操作失败: '+e.message, true); }
   }
 
     
@@ -892,7 +811,7 @@ ADMIN_HTML_PART2 = r"""<script>
     }catch(e){
       tableBox.innerHTML = `<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：${esc(e.message)}</div>`;
       setStatus('error','加载失败');
-      toast('加载失败: '+e.message, true);
+      AdminShell.toast('加载失败: '+e.message, true);
       return;
     }
     if(!j) return;
@@ -900,7 +819,6 @@ ADMIN_HTML_PART2 = r"""<script>
     bankPath = j.path || '';
     AdminPage.updateSubhead({path: bankPath, questions: data.questions.length, subjects: data.subjects.length, esc: esc});
     selected.clear();
-    rebuildSubjectSelect();
     rebuildFilterOptions();
     render();
     addBtn.disabled = false; delSelBtn.disabled = true;
@@ -916,13 +834,13 @@ ADMIN_HTML_PART2 = r"""<script>
     getSubjects: ()=>data.subjects || [],
     getQuestions: ()=>data.questions || [],
     reload: ()=>load(true),
-    autoId: (q)=>genAutoId(q.subject, q.grade),
-    notify: (msg, isError)=>{ toast(msg, !!isError); },
+    autoId: (q)=>AdminCore.nextQuestionId(q.subject, q.grade, data.questions, data.subjects || []),
+    notify: (msg, isError)=>{ AdminShell.toast(msg, !!isError); },
     successText: (isEdit)=>isEdit ? '题目已更新' : '题目已新增'
   });
 
   addBtn.addEventListener('click', openAdd);
-  delSelBtn.addEventListener('click', delSelected);
+  delSelBtn.addEventListener('click', ()=>deleteQuestions());
   searchInput.addEventListener('input', render);
 
   exportJsonBtn.addEventListener('click', exportJson);

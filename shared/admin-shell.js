@@ -22,7 +22,7 @@
 
   var builtin = [
     '<button class="primary" onclick="openQuestion()"><i class="fas fa-plus-circle"></i> 新增题目</button>',
-    '<button id="delSel" disabled onclick="deleteSelected()"><i class="fas fa-trash-alt"></i> 删除选中</button>',
+    '<button id="delSel" disabled onclick="deleteQuestions()"><i class="fas fa-trash-alt"></i> 删除选中</button>',
     '<button onclick="openSubjects()"><i class="fas fa-tags"></i> 学科管理</button>',
     '<button onclick="pickJson()"><i class="fas fa-file-import"></i> 导入 JSON</button>',
     '<button onclick="exportJson()"><i class="fas fa-file-export"></i> 导出 JSON</button>',
