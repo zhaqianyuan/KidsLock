@@ -1,7 +1,16 @@
-# 儿童锁屏 · 题库后台（Python 3，需 openpyxl：pip install openpyxl）
-# 用法：python3 server.py [端口]       默认端口 8000
-#   答题接口：  /api/next   /api/submit
-#   编辑后台：  http://0.0.0.0:8000/admin
+"""题库后台 Python 服务端。
+
+主要职责：
+- 提供 /admin 管理页面和共享静态资源；
+- 提供题库读写、单题保存/删除、学科管理接口；
+- 提供 JSON/Excel 导入导出；
+- 提供在线掌握度记录接口。
+
+部署方式：
+- 普通部署：server.py + shared/ 目录；
+- 单文件部署：构建脚本把 shared/ 资源写入 EMBEDDED_ASSETS。
+"""
+
 import json, random, os, sys, threading, tempfile, io, re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -19,8 +28,9 @@ DIR = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
 
 
+# ==================== 路径与静态资源 ====================
 def _asset_path(name):
-    """Resolve a shared asset next to server.py, in shared/, or in ../shared/."""
+    """按 server.py 同目录、shared/、../shared/ 的顺序查找共享资源。"""
     candidates = (
         os.path.join(DIR, name),
         os.path.join(DIR, "shared", name),
@@ -52,6 +62,7 @@ EMBEDDED_ASSETS = {}
 
 
 def read_asset(name, path):
+    """读取共享资源；单文件版优先使用 EMBEDDED_ASSETS。"""
     data = EMBEDDED_ASSETS.get(name)
     if data is not None:
         return data
@@ -75,6 +86,7 @@ ASSET_FILES = {
     "/admin-repository.js": ("admin-repository.js", ADMIN_REPOSITORY, "application/javascript; charset=utf-8"),
 }
 
+# 题库文件和内存数据共用一把锁，所有写操作必须先拿锁。
 BANK_LOCK = threading.Lock()
 
 DEFAULT_SUBJECT_PREFIX = {
@@ -84,7 +96,9 @@ DEFAULT_SUBJECT_PREFIX = {
 }
 
 
+# ==================== 学科前缀与题库结构 ====================
 def _normalize_subject_prefix(name, used):
+    """为学科生成唯一前缀；优先使用内置映射。"""
     p = DEFAULT_SUBJECT_PREFIX.get(name)
     if not p:
         p = re.sub(r'[^a-z0-9]', '', name.lower()) or 'subj'
@@ -99,6 +113,7 @@ def _normalize_subject_prefix(name, used):
 
 
 def _ensure_subjects(data: dict) -> dict:
+    """保证题库包含 subjects 数组，并根据题目补齐缺失学科。"""
     subjects = data.get("subjects")
     if isinstance(subjects, list) and subjects:
         used = {s.get("prefix") for s in subjects if s.get("prefix")}
@@ -119,6 +134,7 @@ def _ensure_subjects(data: dict) -> dict:
 
 
 def load_bank():
+    """加载 questions.json；文件不存在时创建空题库。"""
     if not os.path.exists(BANK):
         empty = {"questions": [], "subjects": [], "meta": {}}
         fd, tmp_path = tempfile.mkstemp(prefix="questions.", suffix=".tmp", dir=DIR)
@@ -150,6 +166,7 @@ MASTERY_LOCK = threading.Lock()
 
 
 def save_mastery():
+    """原子写入 mastery.json。"""
     with MASTERY_LOCK:
         fd, tmp_path = tempfile.mkstemp(prefix="mastery.", suffix=".tmp", dir=DIR)
         try:
@@ -164,15 +181,19 @@ def save_mastery():
 
 
 def today_str():
+    """返回本地日期字符串 YYYY-MM-DD。"""
     return __import__("datetime").date.today().isoformat()
 
 
+# ==================== 题库快照与持久化 ====================
 def _snapshot():
+    """在锁内返回题库深拷贝，避免调用方直接修改共享状态。"""
     with BANK_LOCK:
         return json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
 
 
 def _save_bank_unlocked(data: dict) -> None:
+    """写题库并更新内存；调用方必须先持有 BANK_LOCK。"""
     global BANK_DATA, QUESTIONS
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
         raise ValueError("数据格式错误：需要顶层包含 questions 数组")
@@ -193,6 +214,7 @@ def _save_bank_unlocked(data: dict) -> None:
 
 
 def save_bank(data: dict) -> None:
+    """在 BANK_LOCK 保护下保存整个题库。"""
     with BANK_LOCK:
         _save_bank_unlocked(data)
 
@@ -200,9 +222,11 @@ def save_bank(data: dict) -> None:
 # ==================== 查重 ====================
 _WS_RE = re.compile(r'\s+')
 def _norm_text(s) -> str:
+    """规范化用于查重的文本。"""
     return _WS_RE.sub(' ', str(s if s is not None else '').strip())
 
 def _question_dup_key(q: dict) -> str:
+    """生成单题查重键；选择题按选项集合排序。"""
     subject = _norm_text(q.get("subject", ""))
     stem = _norm_text(q.get("stem", ""))
     qtype = (q.get("type") or "choice").strip()
@@ -212,6 +236,7 @@ def _question_dup_key(q: dict) -> str:
     return subject + "||" + stem + "||" + "|".join(opts)
 
 def _import_dup_key(q: dict) -> str:
+    """生成导入查重键，在单题键前加上年级。"""
     try:
         grade = int(q.get("grade", 0) or 0)
     except (ValueError, TypeError):
@@ -220,6 +245,7 @@ def _import_dup_key(q: dict) -> str:
 
 
 def _find_duplicates(questions: list) -> dict:
+    """返回重复题分组：key -> 题目 ID 列表。"""
     seen = {}
     for q in questions:
         seen.setdefault(_import_dup_key(q), []).append(str(q.get("id", "")))
@@ -228,7 +254,7 @@ def _find_duplicates(questions: list) -> dict:
 
 # ==================== 出题时选项乱序 ====================
 def _shuffle_options_for_output(q: dict) -> dict:
-    """返回题目副本，选择题的 options 乱序；判断题保持原样。"""
+    """返回题目副本；选择题选项乱序，判断题不变。"""
     q2 = dict(q)
     qtype = (q.get("type") or "choice").strip()
     if qtype == "choice":
@@ -240,6 +266,7 @@ def _shuffle_options_for_output(q: dict) -> dict:
 
 # ==================== 学科操作 ====================
 def op_add_subject(name: str, prefix: str):
+    """新增学科并保存题库。"""
     name = (name or "").strip(); prefix = (prefix or "").strip().lower()
     if not name: raise ValueError("学科名称不能为空")
     if not prefix: raise ValueError("缩写词不能为空")
@@ -256,6 +283,7 @@ def op_add_subject(name: str, prefix: str):
 
 
 def op_update_subject(old_name: str, new_name: str, new_prefix: str):
+    """重命名学科或修改前缀，并同步题目学科/ID。"""
     old_name = (old_name or "").strip(); new_name = (new_name or "").strip()
     new_prefix = (new_prefix or "").strip().lower()
     if not old_name: raise ValueError("缺少原学科名称")
@@ -303,6 +331,7 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
 
 
 def op_delete_subject(name: str):
+    """删除空学科；学科下仍有题目时拒绝。"""
     name = (name or "").strip()
     if not name: raise ValueError("缺少学科名称")
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
@@ -330,6 +359,7 @@ HEADER_TO_FIELD = {c[0]: c[1] for c in EXCEL_COLUMNS}
 
 
 def export_questions_to_xlsx(data: dict) -> bytes:
+    """把题库导出为 xlsx 字节流。"""
     if not HAS_OPENPYXL: raise RuntimeError("缺少 openpyxl，请先执行：pip install openpyxl")
     wb = Workbook(); ws = wb.active; ws.title = "题库"
     hf = Font(bold=True, color="FFFFFF", size=11)
@@ -373,6 +403,7 @@ def export_questions_to_xlsx(data: dict) -> bytes:
 
 
 def parse_xlsx_to_questions(raw: bytes):
+    """解析 xlsx，返回题目、meta、跳过空行数。"""
     if not HAS_OPENPYXL: raise RuntimeError("缺少 openpyxl，请先执行：pip install openpyxl")
     wb = load_workbook(io.BytesIO(raw), data_only=True)
     ws = wb.worksheets[0]
@@ -432,6 +463,7 @@ def parse_xlsx_to_questions(raw: bytes):
 
 
 def normalize_imported_question(q: dict) -> dict:
+    """把导入题目规范成题库统一字段。"""
     rec = {
         "id": str(q.get("id", "")).strip(),
         "subject": str(q.get("subject", "") or "").strip(),
@@ -459,6 +491,7 @@ def normalize_imported_question(q: dict) -> dict:
 
 
 def parse_json_to_questions(raw: bytes):
+    """解析 JSON 导入文件，支持对象或题目数组。"""
     try:
         data = json.loads(raw.decode("utf-8-sig"))
     except Exception as e:
@@ -483,6 +516,7 @@ def parse_json_to_questions(raw: bytes):
 
 # ---------------- HTML（前半：CSS + 弹窗结构） ----------------
 def render_admin_page(mode, title):
+    """用共享模板渲染管理页面。"""
     template = read_asset("admin-page.html", ADMIN_PAGE_HTML).decode("utf-8")
     return (template
             .replace("{{TITLE}}", title)
@@ -495,6 +529,7 @@ ADMIN_HTML = render_admin_page("online", "题库后台 · 编辑器")
 
 # ---------------- HTTP 处理器 ----------------
 def _question_problems(q: dict) -> list:
+    """校验单题字段，返回错误信息列表。"""
     problems = []
     qid = str(q.get("id", "") or "").strip()
     if qid and not re.fullmatch(r"[a-z][a-z0-9_]*", qid):
@@ -520,9 +555,11 @@ def _question_problems(q: dict) -> list:
 
 
 class H(BaseHTTPRequestHandler):
+    """题库后台 HTTP 处理器。"""
     def log_message(self, fmt, *args): pass
 
     def _error_code(self, status, msg):
+        """把 HTTP 状态和错误文本映射成前端错误码。"""
         path = urlparse(self.path).path
         m = msg or ""
         if status == 401: return "UNAUTHORIZED"
@@ -542,6 +579,7 @@ class H(BaseHTTPRequestHandler):
         return "API_ERROR"
 
     def _send_json(self, code, obj):
+        """发送 JSON 响应，并自动补充错误码。"""
         if isinstance(obj, dict) and obj.get("ok") is False and not obj.get("code"):
             obj = dict(obj)
             obj["code"] = self._error_code(code, obj.get("error", ""))
@@ -552,6 +590,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
 
     def _send_html(self, code, html: str):
+        """发送 HTML 响应。"""
         body = html.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -559,6 +598,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
 
     def _send_binary(self, code, body: bytes, content_type: str, filename: str = None):
+        """发送二进制响应，可选附件文件名。"""
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -567,6 +607,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
 
     def do_GET(self):
+        """处理管理页面、静态资源、题库查询和导出。"""
         u = urlparse(self.path); p = u.path
         asset = ASSET_FILES.get(p)
         if asset:
@@ -790,6 +831,7 @@ class H(BaseHTTPRequestHandler):
         return self._send_json(404, {"error": "not found"})
 
     def _merge_imported(self, imported, meta, subjects_hint, update_existing):
+        """把导入题目合并进题库，支持按 ID 更新。"""
         new_data = _snapshot(); new_data = _ensure_subjects(new_data)
         used_prefixes = {s.get("prefix") for s in new_data["subjects"] if s.get("prefix")}
         if subjects_hint:
@@ -878,6 +920,7 @@ class H(BaseHTTPRequestHandler):
                 "skipped_dup": skipped_dup, "count": len(new_data["questions"])}
 
     def do_POST(self):
+        """处理单题保存/删除、导入、学科和掌握度写入。"""
         u = urlparse(self.path); p = u.path
 
         if p == "/api/questions/save":
