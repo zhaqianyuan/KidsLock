@@ -47,6 +47,14 @@
     "SUBJECT_PREFIX_REQUIRED": "缩写词不能为空",
     "BUILTIN_UNSUPPORTED": "内置题库不支持该功能",
     "BUILTIN_XLSX_UNSUPPORTED": "内置题库不支持 Excel 导入",
-    "ASSET_BANK_UNREADABLE": "assets/questions.json 不可读"
+    "ASSET_BANK_UNREADABLE": "assets/questions.json 不可读",
+    "BANK_FORMAT_INVALID": "题库文件格式错误：需要顶层包含 questions 数组",
+    "DATA_FORMAT_INVALID": "数据格式错误：需要顶层包含 questions 数组",
+    "READ_ASSET_FAILED": "读取资源失败：{detail}",
+    "UNKNOWN_ACTION": "未知操作：{action}",
+    "MASTERY_CHILD_REQUIRED": "缺少 child_id 或 all=true",
+    "MASTERY_WRITE_FAILED": "写入 mastery.json 失败：{detail}",
+    "OPERATION_FAILED": "操作失败：{detail}",
+    "BUILTIN_PAGE_LOAD_FAILED": "内置题库读取失败：{detail}"
   }
 }

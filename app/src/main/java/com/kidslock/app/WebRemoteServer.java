@@ -90,6 +90,7 @@ public class WebRemoteServer {
         this.pref = new PrefManager(this.context);
         this.bank = QuestionBank.loadFromAssets(this.context);
         Messages.init(this.context);
+        DashboardMessages.init(this.context);
     }
 
     public int getPort() {
@@ -216,14 +217,14 @@ public class WebRemoteServer {
                 }
                 String text = value(params, "message").trim();
                 if (text.isEmpty()) {
-                    setFlash(session, "消息内容不能为空");
+                    setFlash(session, DashboardMessages.get("MESSAGE_EMPTY"));
                 } else {
                     if (text.length() > 500) text = text.substring(0, 500);
                     pref.setPendingMessage(text);
                     MessageOverlay.showPending(context);
                     setFlash(session, pref.isLocked()
-                            ? "消息已排队，答完题/家长解锁后显示"
-                            : "消息已发送");
+                            ? DashboardMessages.get("MESSAGE_QUEUED")
+                            : DashboardMessages.get("MESSAGE_SENT"));
                 }
                 redirect(out, "/dashboard");
                 return;
@@ -234,7 +235,7 @@ public class WebRemoteServer {
                     return;
                 }
                 remoteChildLock();
-                setFlash(session, "已切换到孩子模式并立即锁屏");
+                setFlash(session, DashboardMessages.get("CHILD_MODE_ON"));
                 redirect(out, "/dashboard");
                 return;
             }
@@ -245,10 +246,10 @@ public class WebRemoteServer {
                 }
                 if (pref.isLocked()) {
                     remoteUnlock();
-                    setFlash(session, "已远程解锁，进入自由观看");
+                    setFlash(session, DashboardMessages.get("REMOTE_UNLOCKED"));
                     redirect(out, "/dashboard");
                 } else {
-                    setFlash(session, "当前未锁屏，无需解锁");
+                    setFlash(session, DashboardMessages.get("NOT_LOCKED"));
                     redirect(out, "/dashboard");
                 }
                 return;
@@ -342,12 +343,12 @@ public class WebRemoteServer {
                     if (params.containsKey("sub" + i)) { hasSubject = true; break; }
                 }
                 if (!hasSubject) {
-                    setFlash(session, "\u8bf7\u81f3\u5c11\u9009\u62e9\u4e00\u4e2a\u5b66\u79d1");
+                    setFlash(session, DashboardMessages.get("SUBJECT_REQUIRED"));
                     redirect(out, "/dashboard");
                     return;
                 }
                 applySettings(params);
-                setFlash(session, "已保存，设置立即生效");
+                setFlash(session, DashboardMessages.get("SAVED"));
                 redirect(out, "/dashboard");
                 return;
             }
@@ -365,7 +366,7 @@ public class WebRemoteServer {
         String pin = value(params, "pin").trim();
         if (pref.isPinLocked()) {
             long sec = Math.max(1, pref.getPinLockRemainingMillis() / 1000);
-            writeHtml(out, 200, "OK", loginPage("尝试次数过多，请 " + sec + " 秒后重试"));
+            writeHtml(out, 200, "OK", loginPage(DashboardMessages.get("PIN_RETRY", "seconds", String.valueOf(sec))));
             return;
         }
         if (pin.equals(pref.getParentPin())) {
@@ -378,7 +379,7 @@ public class WebRemoteServer {
             writeHtml(out, 302, "Found", "", cookie + "Location: /dashboard\r\n");
         } else {
             pref.recordPinFailure();
-            writeHtml(out, 200, "OK", loginPage("PIN 错误"));
+            writeHtml(out, 200, "OK", loginPage(DashboardMessages.get("PIN_WRONG")));
         }
     }
 
@@ -896,8 +897,7 @@ public class WebRemoteServer {
             JSONObject root = BuiltinBank.loadRoot(context);
             writeHtml(out, 200, "OK", BuiltinAdminPage.html(readAssetText("admin-page.html"), ""));
         } catch (Exception e) {
-            writeHtml(out, 500, "Error", "<html><body>内置题库读取失败: "
-                    + esc(e.getMessage()) + "</body></html>");
+            writeHtml(out, 500, "Error", "<html><body>" + esc(Messages.get("BUILTIN_PAGE_LOAD_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage())) + "</body></html>");
         }
     }
 
@@ -1263,7 +1263,7 @@ public class WebRemoteServer {
         } catch (ApiException e) {
             writeJson(out, e.status, "{\"ok\":false,\"code\":" + JSONObject.quote(e.code)
                     + ",\"field\":" + JSONObject.quote(e.field == null ? "" : e.field)
-                    + ",\"error\":" + JSONObject.quote(e.getMessage() == null ? "操作失败" : e.getMessage()) + "}");
+                    + ",\"error\":" + JSONObject.quote(Messages.get("API_ERROR", "detail", e.getMessage() == null ? "" : e.getMessage())) + "}");
         } catch (Exception e) {
             String detail = e.getMessage() == null ? "" : e.getMessage();
             String code = detail.contains("写") || detail.contains("save") ? "SAVE_FAILED" : "API_ERROR";
