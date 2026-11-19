@@ -147,6 +147,7 @@
     var b = await global.AdminRepository.bootstrap();
     if (b.title) document.title = b.title;
     document.body.className = 'admin-' + b.mode;
+    var liveBank = b.bank;
     var meta = b.meta || {};
     var appEligible = null;
     if (b.features.appEligible) {
@@ -162,7 +163,8 @@
       mode: b.mode,
       adapter: global.AdminRepository.get(b.mode),
       bank: b.bank,
-      getBank: function () { return b.bank; },
+      getBank: function () { return liveBank; },
+      onBank: function (x) { liveBank = x; },
       path: b.path,
       typeLabel: { choice: '选择题', bool: '判断题' },
       appEligible: appEligible,

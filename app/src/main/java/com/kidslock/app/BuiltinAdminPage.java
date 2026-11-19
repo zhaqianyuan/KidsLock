@@ -30,9 +30,7 @@ final class BuiltinAdminPage {
           .append("<div id=adminFooter></div></div>")
           
           
-          .append("<div id=adminToast></div>").append("<script>const DATA=").append(json).append(";const STATIC=").append(staticJson).append(";const BANK_PATH=").append(pathJson).append(";")
-          .append("const TYPE_LABEL={choice:'选择题',bool:'判断题'};function selectable(q){const subs=(STATIC.subjects||{})[q.grade]||[];const eds=(STATIC.editions||{})[q.grade+'|'+q.subject]||[];return subs.includes(q.subject)&&eds.some(e=>q.edition&&q.edition.startsWith(e));}")
-          .append("AdminBoot.start({mode:'builtin',adapter:AdminRepository.builtin,bank:DATA,getBank:()=>DATA,onBank:(b)=>{DATA.questions=b.questions||[];DATA.subjects=b.subjects||[];},path:BANK_PATH,typeLabel:TYPE_LABEL,appEligible:selectable,importTypes:['json'],importMenu:false,features:{restore:true},notify:(msg,isError)=>AdminShell.toast(msg,!!isError),onRestore:async(reload)=>{if(!confirm('恢复最近一次备份会覆盖当前内置题库，继续？'))return;try{await AdminApi.builtin.restore();}catch(e){AdminShell.showPageWarn(e.message);return;}await reload();AdminShell.toast('已恢复备份',false);},onReset:async(reload)=>{if(!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？'))return;try{await AdminApi.builtin.reset();}catch(e){AdminShell.showPageWarn(e.message);return;}await reload();AdminShell.toast('已恢复默认题库',false);}});")
+          .append("<div id=adminToast></div>").append("<script>AdminBoot.startFromBootstrap().catch(function(e){document.getElementById('subhead').textContent='页面启动失败：'+(e&&e.message?e.message:e);});")
           .append("</script></body></html>");
         return sb.toString();
     }

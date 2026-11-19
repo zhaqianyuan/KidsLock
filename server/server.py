@@ -590,16 +590,8 @@ ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
 
 # ---------------- HTML（后半：JS） ----------------
 ADMIN_HTML_PART2 = r"""<script>
-AdminBoot.start({
-  mode: 'online',
-  adapter: AdminRepository.online,
-  typeLabel: { choice: '选择题', bool: '判断题' },
-  autoId: (q, bank)=>AdminCore.nextQuestionId(q.subject, q.grade, bank.questions || [], bank.subjects || []),
-  importTypes: ['json', 'xlsx'],
-  importMenu: true,
-  features: { mastery: true, excel: true },
-  notify: (msg, isError)=>AdminShell.toast(msg, !!isError),
-  successText: (isEdit)=>isEdit ? '题目已更新' : '题目已新增'
+AdminBoot.startFromBootstrap().catch(function (e) {
+  document.getElementById('subhead').textContent = '页面启动失败：' + (e && e.message ? e.message : e);
 });
 </script>
 </body>
