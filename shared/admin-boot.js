@@ -2,7 +2,7 @@
   'use strict';
 
   function start(c) {
-    global.AdminPage.mountShell(c.mode, c.features);
+    global.AdminPage.mountShell(c);
 
     var state = {
       bank: c.bank || { meta: {}, subjects: [], questions: [], path: '' },
@@ -161,6 +161,12 @@
     }
     return start({
       mode: b.mode,
+      title: b.title,
+      headerIcon: b.headerIcon,
+      headerIconColor: b.headerIconColor,
+      subtitle: b.subtitle,
+      subtitleIcon: b.subtitleIcon,
+      footerNote: b.footerNote,
       adapter: global.AdminRepository,
       bank: b.bank,
       getBank: function () { return liveBank; },

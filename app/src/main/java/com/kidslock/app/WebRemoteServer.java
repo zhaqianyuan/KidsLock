@@ -942,6 +942,10 @@ public class WebRemoteServer {
                 outJson.put("ok", true);
                 outJson.put("mode", "builtin");
                 outJson.put("title", "内置题库 · 编辑器");
+                outJson.put("headerIcon", "fa-book");
+                outJson.put("subtitle", "正在读取内置题库...");
+                outJson.put("subtitleIcon", "");
+                outJson.put("footerNote", "内置题库暂不支持 Excel / 在线掌握度");
                 outJson.put("path", BuiltinBank.file(context).getAbsolutePath());
                 outJson.put("bank", root);
                 outJson.put("meta", meta);

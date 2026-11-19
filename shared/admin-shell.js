@@ -88,27 +88,39 @@
 
 
 
-  var headers = {
-    online: '<h1><i class="fas fa-pen-to-square" style="color:#1d6f9c"></i> 题库后台 · 编辑器</h1><div class="subhead" id="subhead"><i class="fas fa-database"></i> 正在读取题库文件...</div>',
-    builtin: '<h1><i class="fas fa-book"></i> 内置题库 · 编辑器</h1><div class="subhead" id="subhead">正在读取内置题库...</div>'
-  };
+  function esc(value) {
+    return global.AdminCommon && global.AdminCommon.escapeHtml
+      ? global.AdminCommon.escapeHtml(value == null ? '' : String(value))
+      : String(value == null ? '' : value);
+  }
 
-  var footers = {
-    online: '<div class="footer"><div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div></div>',
-    builtin: '<div class="footer"><div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div><span class="muted" style="margin-left:auto">内置题库暂不支持 Excel / 在线掌握度</span></div>'
-  };
-
-  function mountHeader(mode) {
+  function mountHeader(config) {
+    var c = config || {};
+    var icon = c.headerIcon || 'fa-pen-to-square';
+    var color = c.headerIconColor || '#1d6f9c';
+    var subIcon = c.subtitleIcon === undefined ? 'fa-database' : c.subtitleIcon;
+    var title = esc(c.title || '题库后台 · 编辑器');
+    var subtitle = esc(c.subtitle || '正在读取题库文件...');
     var box = document.getElementById('adminHeader');
-    if (box) box.innerHTML = headers[mode] || headers.online;
+    if (box) {
+      box.innerHTML = '<h1><i class="fas ' + icon + '" style="color:' + color + '"></i> ' + title + '</h1>' +
+        '<div class="subhead" id="subhead">' +
+        (subIcon ? '<i class="fas ' + subIcon + '"></i> ' : '') + subtitle +
+        '</div>';
+    }
   }
 
-  function mountFooter(mode) {
+  function mountFooter(config) {
+    var c = config || {};
+    var note = esc(c.footerNote || '');
     var box = document.getElementById('adminFooter');
-    if (box) box.innerHTML = footers[mode] || footers.online;
+    if (box) {
+      box.innerHTML = '<div class="footer"><div class="status" id="saveStatus">' +
+        '<i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div>' +
+        (note ? '<span class="muted" style="margin-left:auto">' + note + '</span>' : '') +
+        '</div>';
+    }
   }
-
-
 
   var tableFrameHtml = '<div class="table-container" id="tableBox"><div class="loading"><i class="fas fa-spinner fa-spin"></i> 正在加载题库...</div></div>';
 
