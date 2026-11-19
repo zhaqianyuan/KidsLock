@@ -2,7 +2,7 @@
   'use strict';
 
   function start(c) {
-    global.AdminPage.mountShell(c.mode);
+    global.AdminPage.mountShell(c);
 
     var state = {
       bank: c.bank || { meta: {}, subjects: [], questions: [], path: '' },
@@ -142,5 +142,60 @@
     return { load: load, render: render, getBank: getBank, selected: state.selected };
   }
 
-  global.AdminBoot = { start: start };
+
+  async function startFromBootstrap() {
+    var b = await global.AdminRepository.bootstrap();
+    if (b.title) document.title = b.title;
+    document.body.className = 'admin-' + b.mode;
+    var liveBank = b.bank;
+    var meta = b.meta || {};
+    var appEligible = null;
+    if (b.features.appEligible) {
+      appEligible = function (q) {
+        var subs = (meta.subjects || {})[q.grade] || [];
+        var eds = (meta.editions || {})[q.grade + '|' + q.subject] || [];
+        return subs.indexOf(q.subject) >= 0 && eds.some(function (e) {
+          return q.edition && q.edition.startsWith(e);
+        });
+      };
+    }
+    return start({
+      mode: b.mode,
+      title: b.title,
+      headerIcon: b.headerIcon,
+      headerIconColor: b.headerIconColor,
+      subtitle: b.subtitle,
+      subtitleIcon: b.subtitleIcon,
+      footerNote: b.footerNote,
+      adapter: global.AdminRepository,
+      bank: b.bank,
+      getBank: function () { return liveBank; },
+      onBank: function (x) { liveBank = x; },
+      path: b.path,
+      typeLabel: { choice: '选择题', bool: '判断题' },
+      appEligible: appEligible,
+      autoId: b.features.autoId ? function (q, bank) {
+        return global.AdminCore.nextQuestionId(q.subject, q.grade, bank.questions || [], bank.subjects || []);
+      } : null,
+      importTypes: b.features.excel ? ['json', 'xlsx'] : ['json'],
+      importMenu: !!b.features.importMenu,
+      features: b.features,
+      notify: function (msg, isError) { global.AdminShell.toast(msg, !!isError); },
+      successText: function (isEdit) { return isEdit ? '题目已更新' : '题目已新增'; },
+      onRestore: async function (reload) {
+        if (!confirm('恢复最近一次备份会覆盖当前内置题库，继续？')) return;
+        try { await global.AdminRepository.restore(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
+        await reload();
+        global.AdminShell.toast('已恢复备份', false);
+      },
+      onReset: async function (reload) {
+        if (!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？')) return;
+        try { await global.AdminRepository.reset(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
+        await reload();
+        global.AdminShell.toast('已恢复默认题库', false);
+      }
+    });
+  }
+
+  global.AdminBoot = { startFromBootstrap: startFromBootstrap };
 })(window);

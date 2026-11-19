@@ -49,13 +49,14 @@
     else menu.classList.remove('show');
   }
 
-  function mountShell(mode) {
-    global.AdminShell.mountToolbar(mode);
+  function mountShell(config) {
+    var c = config || {};
+    global.AdminShell.mountToolbar(c.features);
     global.AdminShell.mountFilters();
     global.AdminShell.mountSearchStats();
-    global.AdminShell.mountHeader(mode);
+    global.AdminShell.mountHeader(c);
     global.AdminShell.mountPageWarn();
-    global.AdminShell.mountFooter(mode);
+    global.AdminShell.mountFooter(c);
     global.AdminShell.mountTableFrame();
     global.AdminShell.mountToast();
   }

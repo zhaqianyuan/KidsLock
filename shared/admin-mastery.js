@@ -100,7 +100,27 @@
     }catch(e){ AdminShell.toast('操作失败: '+e.message, true); }
   }
 
+
+  function createModal() {
+    if (document.getElementById('masteryModal')) return;
+    var html = '' +
+      '<div class="modal" id="masteryModal">' +
+      '<div class="modal-box" style="max-width:900px">' +
+      '<h2><i class="fas fa-chart-simple"></i> 掌握度数据' +
+      '<span style="margin-left:auto;font-size:12px;font-weight:400;color:#7f9eb3;word-break:break-all" id="masteryPath"></span>' +
+      '</h2>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">' +
+      '<button id="masteryRefreshBtn" type="button" style="padding:7px 14px;font-size:13px"><i class="fas fa-rotate"></i> 刷新</button>' +
+      '<button id="masteryResetAllBtn" type="button" class="danger" style="padding:7px 14px;font-size:13px"><i class="fas fa-trash-can"></i> 清空全部</button>' +
+      '</div>' +
+      '<div id="masteryBody" style="min-height:120px"></div>' +
+      '<div class="modal-acts"><button type="button" id="masteryCloseBtn">关闭</button></div>' +
+      '</div></div>';
+    document.body.insertAdjacentHTML('beforeend', html);
+  }
+
   function init() {
+    createModal();
     masteryModal = document.getElementById('masteryModal');
     masteryBody = document.getElementById('masteryBody');
     masteryPath = document.getElementById('masteryPath');
@@ -119,5 +139,5 @@
     }
   }
 
-  global.AdminMastery = { init: init, open: openMastery, refresh: loadMastery, resetAll: resetMasteryAll };
+  global.AdminMastery = { init: init };
 })(window);

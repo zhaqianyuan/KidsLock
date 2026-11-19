@@ -1,39 +1,48 @@
 (function (global) {
   'use strict';
 
-  var online = [
-    '<button class="primary" id="addBtn" disabled><i class="fas fa-plus-circle"></i> 新增题目</button>',
-    '<button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>',
-    '<button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 学科管理</button>',
-    '<button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> 掌握度</button>',
-    '<div class="import-menu-wrap">',
-    '<button id="importBtn" title="导入题库"><i class="fas fa-file-import"></i> 导入 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
-    '<div class="import-menu" id="importMenu">',
-    '<button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>',
-    '<button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>',
-    '</div></div>',
-    '<div class="import-menu-wrap">',
-    '<button id="exportMenuBtn" title="导出题库"><i class="fas fa-file-export"></i> 导出 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
-    '<div class="import-menu" id="exportMenu">',
-    '<button id="exportBtn"><i class="fas fa-file-excel"></i> 导出 Excel</button>',
-    '<button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>',
-    '</div></div>'
-  ].join('');
-
-  var builtin = [
-    '<button class="primary" id="addBtn"><i class="fas fa-plus-circle"></i> 新增题目</button>',
-    '<button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>',
-    '<button id="subjectsBtn"><i class="fas fa-tags"></i> 学科管理</button>',
-    '<button id="importJsonBtn"><i class="fas fa-file-import"></i> 导入 JSON</button>',
-    '<button id="exportJsonBtn"><i class="fas fa-file-export"></i> 导出 JSON</button>',
-    '<button disabled title="内置题库暂不支持 Excel/在线掌握度"><i class="fas fa-file-excel"></i> Excel</button>',
-    '<button disabled title="内置题库暂不支持 Excel/在线掌握度"><i class="fas fa-chart-simple"></i> 在线掌握度</button>',
-    '<button id="restoreBtn"><i class="fas fa-clock-rotate-left"></i> 恢复备份</button>',
-    '<button class="danger" id="resetBtn"><i class="fas fa-rotate-left"></i> 恢复默认</button>',
-    '<button onclick="location.href=\'/dashboard\'"><i class="fas fa-arrow-left"></i> 返回 Web 管理</button>'
-  ].join('');
-
-
+  function toolbarHtml(features) {
+    var f = features || {};
+    var html = [
+      '<button class="primary" id="addBtn" disabled><i class="fas fa-plus-circle"></i> 新增题目</button>',
+      '<button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>',
+      '<button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 学科管理</button>'
+    ];
+    if (f.mastery) {
+      html.push('<button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> 掌握度</button>');
+    }
+    if (f.excel) {
+      html.push(
+        '<div class="import-menu-wrap">',
+        '<button id="importBtn" title="导入题库"><i class="fas fa-file-import"></i> 导入 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
+        '<div class="import-menu" id="importMenu">',
+        '<button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>',
+        '<button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>',
+        '</div></div>',
+        '<div class="import-menu-wrap">',
+        '<button id="exportMenuBtn" title="导出题库"><i class="fas fa-file-export"></i> 导出 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
+        '<div class="import-menu" id="exportMenu">',
+        '<button id="exportBtn"><i class="fas fa-file-excel"></i> 导出 Excel</button>',
+        '<button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>',
+        '</div></div>'
+      );
+    } else {
+      html.push(
+        '<button id="importJsonBtn"><i class="fas fa-file-import"></i> 导入 JSON</button>',
+        '<button id="exportJsonBtn" disabled><i class="fas fa-file-export"></i> 导出 JSON</button>'
+      );
+    }
+    if (f.restore) {
+      html.push(
+        '<button id="restoreBtn"><i class="fas fa-clock-rotate-left"></i> 恢复备份</button>',
+        '<button class="danger" id="resetBtn"><i class="fas fa-rotate-left"></i> 恢复默认</button>'
+      );
+    }
+    if (f.backToWeb) {
+      html.push('<button onclick="location.href=\'/dashboard\'"><i class="fas fa-arrow-left"></i> 返回 Web 管理</button>');
+    }
+    return html.join('');
+  }
 
   var filtersHtml = [
     '<select id="filterSubject"><option value="">全部学科</option></select>',
@@ -79,27 +88,39 @@
 
 
 
-  var headers = {
-    online: '<h1><i class="fas fa-pen-to-square" style="color:#1d6f9c"></i> 题库后台 · 编辑器</h1><div class="subhead" id="subhead"><i class="fas fa-database"></i> 正在读取题库文件...</div>',
-    builtin: '<h1><i class="fas fa-book"></i> 内置题库 · 编辑器</h1><div class="subhead" id="subhead">正在读取内置题库...</div>'
-  };
+  function esc(value) {
+    return global.AdminCommon && global.AdminCommon.escapeHtml
+      ? global.AdminCommon.escapeHtml(value == null ? '' : String(value))
+      : String(value == null ? '' : value);
+  }
 
-  var footers = {
-    online: '<div class="footer"><div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div></div>',
-    builtin: '<div class="footer"><div class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div><span class="muted" style="margin-left:auto">内置题库暂不支持 Excel / 在线掌握度</span></div>'
-  };
-
-  function mountHeader(mode) {
+  function mountHeader(config) {
+    var c = config || {};
+    var icon = c.headerIcon || 'fa-pen-to-square';
+    var color = c.headerIconColor || '#1d6f9c';
+    var subIcon = c.subtitleIcon === undefined ? 'fa-database' : c.subtitleIcon;
+    var title = esc(c.title || '题库后台 · 编辑器');
+    var subtitle = esc(c.subtitle || '正在读取题库文件...');
     var box = document.getElementById('adminHeader');
-    if (box) box.innerHTML = headers[mode] || headers.online;
+    if (box) {
+      box.innerHTML = '<h1><i class="fas ' + icon + '" style="color:' + color + '"></i> ' + title + '</h1>' +
+        '<div class="subhead" id="subhead">' +
+        (subIcon ? '<i class="fas ' + subIcon + '"></i> ' : '') + subtitle +
+        '</div>';
+    }
   }
 
-  function mountFooter(mode) {
+  function mountFooter(config) {
+    var c = config || {};
+    var note = esc(c.footerNote || '');
     var box = document.getElementById('adminFooter');
-    if (box) box.innerHTML = footers[mode] || footers.online;
+    if (box) {
+      box.innerHTML = '<div class="footer"><div class="status" id="saveStatus">' +
+        '<i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div>' +
+        (note ? '<span class="muted" style="margin-left:auto">' + note + '</span>' : '') +
+        '</div>';
+    }
   }
-
-
 
   var tableFrameHtml = '<div class="table-container" id="tableBox"><div class="loading"><i class="fas fa-spinner fa-spin"></i> 正在加载题库...</div></div>';
 
@@ -129,14 +150,6 @@
     el.style.display = 'block';
   }
 
-  function clearPageWarn() {
-    var el = document.getElementById('pageWarn');
-    if (!el) return;
-    el.textContent = '';
-    el.style.display = 'none';
-  }
-
-
 
   var toastTimer = null;
   function toast(text, isError) {
@@ -159,11 +172,11 @@
     el.innerHTML = '<i class="fas ' + ico + '" style="color:' + c + ';font-size:' + sz + '"></i> ' + text;
   }
 
-  function mountToolbar(mode) {
+  function mountToolbar(features) {
     var box = document.getElementById('adminToolbar');
     if (!box) return;
-    box.innerHTML = mode === 'builtin' ? builtin : online;
+    box.innerHTML = toolbarHtml(features);
   }
 
-  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, toast: toast, setStatus: setStatus, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn, clearPageWarn: clearPageWarn };
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, toast: toast, setStatus: setStatus, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn };
 })(window);

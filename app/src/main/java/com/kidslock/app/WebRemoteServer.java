@@ -17,7 +17,6 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -164,7 +163,7 @@ public class WebRemoteServer {
                     if (read < 0) break;
                     filled += read;
                 }
-                if ("POST".equals(method) && !path.startsWith("/api/builtin/") && !path.startsWith("/api/questions/")) {
+                if ("POST".equals(method) && !path.startsWith("/api/builtin/") && !path.startsWith("/api/questions") && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")) {
                     params.putAll(parseForm(new String(body, 0, filled, StandardCharsets.UTF_8)));
                 }
             }
@@ -296,7 +295,7 @@ public class WebRemoteServer {
                 handleBuiltinPage(out);
                 return;
             }
-            if (path.startsWith("/api/builtin/") || path.startsWith("/api/questions/")) {
+            if (path.startsWith("/api/builtin/") || path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path)) {
                 if (session == null) {
                     writeJson(out, 401, "{\"ok\":false,\"error\":\"未登录\"}");
                     return;
@@ -877,7 +876,7 @@ public class WebRemoteServer {
     private void handleBuiltinPage(OutputStream out) throws IOException {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
-            writeHtml(out, 200, "OK", BuiltinAdminPage.html(root, buildStaticMeta(), "", BuiltinBank.file(context).getAbsolutePath()));
+            writeHtml(out, 200, "OK", BuiltinAdminPage.html(readAssetText("admin-page.html"), ""));
         } catch (Exception e) {
             writeHtml(out, 500, "Error", "<html><body>内置题库读取失败: "
                     + esc(e.getMessage()) + "</body></html>");
@@ -908,23 +907,68 @@ public class WebRemoteServer {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
             String text = new String(body == null ? new byte[0] : body, StandardCharsets.UTF_8);
+            if ("/api/export.xlsx".equals(path) || "/api/mastery".equals(path)) {
+                writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":\"内置题库不支持该功能\"}");
+                return;
+            }
+            if ("/api/questions".equals(path) && "GET".equals(method)) {
+                JSONObject wrapper = new JSONObject();
+                wrapper.put("ok", true);
+                wrapper.put("path", BuiltinBank.file(context).getAbsolutePath());
+                wrapper.put("data", root);
+                writeJson(out, 200, wrapper.toString());
+                return;
+            }
+            if ("/api/subjects".equals(path) && "GET".equals(method)) {
+                JSONObject wrapper = new JSONObject();
+                wrapper.put("ok", true);
+                wrapper.put("subjects", root.optJSONArray("subjects"));
+                writeJson(out, 200, wrapper.toString());
+                return;
+            }
+            if ("/api/admin/bootstrap".equals(path) && "GET".equals(method)) {
+                JSONObject meta = buildStaticMeta();
+                JSONObject features = new JSONObject();
+                features.put("mastery", false);
+                features.put("excel", false);
+                features.put("restore", true);
+                features.put("reset", true);
+                features.put("appEligible", true);
+                features.put("backToWeb", true);
+                features.put("autoId", false);
+                features.put("importMenu", false);
+                JSONObject outJson = new JSONObject();
+                outJson.put("ok", true);
+                outJson.put("mode", "builtin");
+                outJson.put("title", "内置题库 · 编辑器");
+                outJson.put("headerIcon", "fa-book");
+                outJson.put("subtitle", "正在读取内置题库...");
+                outJson.put("subtitleIcon", "");
+                outJson.put("footerNote", "内置题库暂不支持 Excel / 在线掌握度");
+                outJson.put("path", BuiltinBank.file(context).getAbsolutePath());
+                outJson.put("bank", root);
+                outJson.put("meta", meta);
+                outJson.put("features", features);
+                writeJson(out, 200, outJson.toString());
+                return;
+            }
             if ("/api/builtin/data".equals(path) && "GET".equals(method)) {
                 writeJson(out, 200, root.toString());
                 return;
             }
-            if ("/api/builtin/export".equals(path) && "GET".equals(method)) {
+            if (("/api/builtin/export".equals(path) || "/api/export.json".equals(path)) && "GET".equals(method)) {
                 writeBytes(out, 200, "OK", "application/json; charset=utf-8",
                         "Content-Disposition: attachment; filename=questions.json\r\n",
                         root.toString(2).getBytes(StandardCharsets.UTF_8));
                 return;
             }
-            if ("/api/builtin/restore".equals(path) && "POST".equals(method)) {
+            if (("/api/builtin/restore".equals(path) || "/api/restore".equals(path)) && "POST".equals(method)) {
                 BuiltinBank.restore(context);
                 reloadBank();
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if ("/api/builtin/reset".equals(path) && "POST".equals(method)) {
+            if (("/api/builtin/reset".equals(path) || "/api/reset".equals(path)) && "POST".equals(method)) {
                 BuiltinBank.reset(context);
                 reloadBank();
                 writeJson(out, 200, "{\"ok\":true}");
@@ -1000,7 +1044,7 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if ("/api/builtin/subject".equals(path) && "POST".equals(method)) {
+            if (("/api/builtin/subject".equals(path) || "/api/subjects".equals(path)) && "POST".equals(method)) {
                 JSONObject req = new JSONObject(text);
                 String action = req.optString("action");
                 if ("delete".equals(action)) {
@@ -1097,7 +1141,12 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if ("/api/builtin/import".equals(path) && "POST".equals(method)) {
+            if (("/api/builtin/import".equals(path) || "/api/import".equals(path)) && "POST".equals(method)) {
+                String importType = params.containsKey("type") ? params.get("type") : "json";
+                if (!"json".equals(importType)) {
+                    writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":\"内置题库不支持 Excel 导入\"}");
+                    return;
+                }
                 JSONArray imported;
                 try {
                     JSONObject in = new JSONObject(text);
@@ -1275,6 +1324,16 @@ public class WebRemoteServer {
         return id;
     }
 
+    private String readAssetText(String name) throws IOException {
+        try (InputStream is = context.getAssets().open(name)) {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) > 0) buffer.write(buf, 0, n);
+            return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
     private void writeAsset(OutputStream out, String name, String contentType) throws IOException {
         try (InputStream is = context.getAssets().open(name)) {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -1371,14 +1430,6 @@ public class WebRemoteServer {
             }
         }
         return map;
-    }
-
-    private static String urlEncode(String value) {
-        try {
-            return URLEncoder.encode(value, "UTF-8");
-        } catch (UnsupportedEncodingException e) {
-            return "";
-        }
     }
 
     private static String value(Map<String, String> map, String key) {

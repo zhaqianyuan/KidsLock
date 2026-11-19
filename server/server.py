@@ -1,8 +1,17 @@
-# 儿童锁屏 · 题库后台（Python 3，需 openpyxl：pip install openpyxl）
-# 用法：python3 server.py [端口]       默认端口 8000
-#   答题接口：  /api/next   /api/submit
-#   编辑后台：  http://0.0.0.0:8000/admin
-import json, random, os, sys, threading, tempfile, io, re, base64
+"""题库后台 Python 服务端。
+
+主要职责：
+- 提供 /admin 管理页面和共享静态资源；
+- 提供题库读写、单题保存/删除、学科管理接口；
+- 提供 JSON/Excel 导入导出；
+- 提供在线掌握度记录接口。
+
+部署方式：
+- 普通部署：server.py + shared/ 目录；
+- 单文件部署：构建脚本把 shared/ 资源写入 EMBEDDED_ASSETS。
+"""
+
+import json, random, os, sys, threading, tempfile, io, re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -17,87 +26,43 @@ except ImportError:
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
-ADMIN_CSS = os.path.join(DIR, "admin.css")
-if not os.path.exists(ADMIN_CSS):
-    ADMIN_CSS = os.path.join(DIR, "..", "shared", "admin.css")
-ADMIN_CSS = os.path.abspath(ADMIN_CSS)
-ADMIN_COMMON = os.path.join(DIR, "admin-common.js")
-if not os.path.exists(ADMIN_COMMON):
-    ADMIN_COMMON = os.path.join(DIR, "..", "shared", "admin-common.js")
-ADMIN_COMMON = os.path.abspath(ADMIN_COMMON)
-ADMIN_CORE = os.path.join(DIR, "admin-core.js")
-if not os.path.exists(ADMIN_CORE):
-    ADMIN_CORE = os.path.join(DIR, "..", "shared", "admin-core.js")
-ADMIN_CORE = os.path.abspath(ADMIN_CORE)
-ADMIN_LIST = os.path.join(DIR, "admin-list.js")
-if not os.path.exists(ADMIN_LIST):
-    ADMIN_LIST = os.path.join(DIR, "..", "shared", "admin-list.js")
-ADMIN_LIST = os.path.abspath(ADMIN_LIST)
-ADMIN_PAGE = os.path.join(DIR, "admin-page.js")
-if not os.path.exists(ADMIN_PAGE):
-    ADMIN_PAGE = os.path.join(DIR, "..", "shared", "admin-page.js")
-ADMIN_PAGE = os.path.abspath(ADMIN_PAGE)
-ADMIN_MASTERY = os.path.join(DIR, "admin-mastery.js")
-if not os.path.exists(ADMIN_MASTERY):
-    ADMIN_MASTERY = os.path.join(DIR, "..", "shared", "admin-mastery.js")
-ADMIN_MASTERY = os.path.abspath(ADMIN_MASTERY)
-ADMIN_API = os.path.join(DIR, "admin-api.js")
-if not os.path.exists(ADMIN_API):
-    ADMIN_API = os.path.join(DIR, "..", "shared", "admin-api.js")
-ADMIN_API = os.path.abspath(ADMIN_API)
-ADMIN_QUESTION_FORM = os.path.join(DIR, "admin-question-form.js")
-if not os.path.exists(ADMIN_QUESTION_FORM):
-    ADMIN_QUESTION_FORM = os.path.join(DIR, "..", "shared", "admin-question-form.js")
-ADMIN_QUESTION_FORM = os.path.abspath(ADMIN_QUESTION_FORM)
-ADMIN_SUBJECT_PANEL = os.path.join(DIR, "admin-subject-panel.js")
-if not os.path.exists(ADMIN_SUBJECT_PANEL):
-    ADMIN_SUBJECT_PANEL = os.path.join(DIR, "..", "shared", "admin-subject-panel.js")
-ADMIN_SUBJECT_PANEL = os.path.abspath(ADMIN_SUBJECT_PANEL)
-ADMIN_IMPORT_PANEL = os.path.join(DIR, "admin-import-panel.js")
-if not os.path.exists(ADMIN_IMPORT_PANEL):
-    ADMIN_IMPORT_PANEL = os.path.join(DIR, "..", "shared", "admin-import-panel.js")
-ADMIN_IMPORT_PANEL = os.path.abspath(ADMIN_IMPORT_PANEL)
-ADMIN_SHELL = os.path.join(DIR, "admin-shell.js")
-if not os.path.exists(ADMIN_SHELL):
-    ADMIN_SHELL = os.path.join(DIR, "..", "shared", "admin-shell.js")
-ADMIN_SHELL = os.path.abspath(ADMIN_SHELL)
-ADMIN_REPOSITORY = os.path.join(DIR, "admin-repository.js")
-if not os.path.exists(ADMIN_REPOSITORY):
-    ADMIN_REPOSITORY = os.path.join(DIR, "..", "shared", "admin-repository.js")
-ADMIN_REPOSITORY = os.path.abspath(ADMIN_REPOSITORY)
 
 
-def _resolve_asset(path, name):
-    if os.path.exists(path):
-        return os.path.abspath(path)
-    local = os.path.join(DIR, "shared", name)
-    if os.path.exists(local):
-        return os.path.abspath(local)
-    return path
+# ==================== 路径与静态资源 ====================
+def _asset_path(name):
+    """按 server.py 同目录、shared/、../shared/ 的顺序查找共享资源。"""
+    candidates = (
+        os.path.join(DIR, name),
+        os.path.join(DIR, "shared", name),
+        os.path.join(DIR, "..", "shared", name),
+    )
+    for candidate in candidates:
+        if os.path.exists(candidate):
+            return os.path.abspath(candidate)
+    return os.path.abspath(candidates[2])
 
 
-ADMIN_CSS = _resolve_asset(ADMIN_CSS, "admin.css")
-ADMIN_COMMON = _resolve_asset(ADMIN_COMMON, "admin-common.js")
-ADMIN_CORE = _resolve_asset(ADMIN_CORE, "admin-core.js")
-ADMIN_LIST = _resolve_asset(ADMIN_LIST, "admin-list.js")
-ADMIN_PAGE = _resolve_asset(ADMIN_PAGE, "admin-page.js")
-ADMIN_MASTERY = _resolve_asset(ADMIN_MASTERY, "admin-mastery.js")
-ADMIN_BOOT = os.path.join(DIR, "admin-boot.js")
-if not os.path.exists(ADMIN_BOOT):
-    ADMIN_BOOT = os.path.join(DIR, "..", "shared", "admin-boot.js")
-ADMIN_BOOT = _resolve_asset(os.path.abspath(ADMIN_BOOT), "admin-boot.js")
-ADMIN_API = _resolve_asset(ADMIN_API, "admin-api.js")
-ADMIN_QUESTION_FORM = _resolve_asset(ADMIN_QUESTION_FORM, "admin-question-form.js")
-ADMIN_SUBJECT_PANEL = _resolve_asset(ADMIN_SUBJECT_PANEL, "admin-subject-panel.js")
-ADMIN_IMPORT_PANEL = _resolve_asset(ADMIN_IMPORT_PANEL, "admin-import-panel.js")
-ADMIN_SHELL = _resolve_asset(ADMIN_SHELL, "admin-shell.js")
-ADMIN_REPOSITORY = _resolve_asset(ADMIN_REPOSITORY, "admin-repository.js")
+ADMIN_CSS = _asset_path("admin.css")
+ADMIN_COMMON = _asset_path("admin-common.js")
+ADMIN_CORE = _asset_path("admin-core.js")
+ADMIN_LIST = _asset_path("admin-list.js")
+ADMIN_PAGE = _asset_path("admin-page.js")
+ADMIN_PAGE_HTML = _asset_path("admin-page.html")
+ADMIN_MASTERY = _asset_path("admin-mastery.js")
+ADMIN_BOOT = _asset_path("admin-boot.js")
+ADMIN_API = _asset_path("admin-api.js")
+ADMIN_QUESTION_FORM = _asset_path("admin-question-form.js")
+ADMIN_SUBJECT_PANEL = _asset_path("admin-subject-panel.js")
+ADMIN_IMPORT_PANEL = _asset_path("admin-import-panel.js")
+ADMIN_SHELL = _asset_path("admin-shell.js")
+ADMIN_REPOSITORY = _asset_path("admin-repository.js")
 
 # 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
 EMBEDDED_ASSETS = {}
 
 
 def read_asset(name, path):
+    """读取共享资源；单文件版优先使用 EMBEDDED_ASSETS。"""
     data = EMBEDDED_ASSETS.get(name)
     if data is not None:
         return data
@@ -121,6 +86,7 @@ ASSET_FILES = {
     "/admin-repository.js": ("admin-repository.js", ADMIN_REPOSITORY, "application/javascript; charset=utf-8"),
 }
 
+# 题库文件和内存数据共用一把锁，所有写操作必须先拿锁。
 BANK_LOCK = threading.Lock()
 
 DEFAULT_SUBJECT_PREFIX = {
@@ -130,7 +96,9 @@ DEFAULT_SUBJECT_PREFIX = {
 }
 
 
+# ==================== 学科前缀与题库结构 ====================
 def _normalize_subject_prefix(name, used):
+    """为学科生成唯一前缀；优先使用内置映射。"""
     p = DEFAULT_SUBJECT_PREFIX.get(name)
     if not p:
         p = re.sub(r'[^a-z0-9]', '', name.lower()) or 'subj'
@@ -145,6 +113,7 @@ def _normalize_subject_prefix(name, used):
 
 
 def _ensure_subjects(data: dict) -> dict:
+    """保证题库包含 subjects 数组，并根据题目补齐缺失学科。"""
     subjects = data.get("subjects")
     if isinstance(subjects, list) and subjects:
         used = {s.get("prefix") for s in subjects if s.get("prefix")}
@@ -165,6 +134,7 @@ def _ensure_subjects(data: dict) -> dict:
 
 
 def load_bank():
+    """加载 questions.json；文件不存在时创建空题库。"""
     if not os.path.exists(BANK):
         empty = {"questions": [], "subjects": [], "meta": {}}
         fd, tmp_path = tempfile.mkstemp(prefix="questions.", suffix=".tmp", dir=DIR)
@@ -196,6 +166,7 @@ MASTERY_LOCK = threading.Lock()
 
 
 def save_mastery():
+    """原子写入 mastery.json。"""
     with MASTERY_LOCK:
         fd, tmp_path = tempfile.mkstemp(prefix="mastery.", suffix=".tmp", dir=DIR)
         try:
@@ -210,15 +181,19 @@ def save_mastery():
 
 
 def today_str():
+    """返回本地日期字符串 YYYY-MM-DD。"""
     return __import__("datetime").date.today().isoformat()
 
 
+# ==================== 题库快照与持久化 ====================
 def _snapshot():
+    """在锁内返回题库深拷贝，避免调用方直接修改共享状态。"""
     with BANK_LOCK:
         return json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
 
 
 def _save_bank_unlocked(data: dict) -> None:
+    """写题库并更新内存；调用方必须先持有 BANK_LOCK。"""
     global BANK_DATA, QUESTIONS
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
         raise ValueError("数据格式错误：需要顶层包含 questions 数组")
@@ -239,6 +214,7 @@ def _save_bank_unlocked(data: dict) -> None:
 
 
 def save_bank(data: dict) -> None:
+    """在 BANK_LOCK 保护下保存整个题库。"""
     with BANK_LOCK:
         _save_bank_unlocked(data)
 
@@ -246,9 +222,11 @@ def save_bank(data: dict) -> None:
 # ==================== 查重 ====================
 _WS_RE = re.compile(r'\s+')
 def _norm_text(s) -> str:
+    """规范化用于查重的文本。"""
     return _WS_RE.sub(' ', str(s if s is not None else '').strip())
 
 def _question_dup_key(q: dict) -> str:
+    """生成单题查重键；选择题按选项集合排序。"""
     subject = _norm_text(q.get("subject", ""))
     stem = _norm_text(q.get("stem", ""))
     qtype = (q.get("type") or "choice").strip()
@@ -258,6 +236,7 @@ def _question_dup_key(q: dict) -> str:
     return subject + "||" + stem + "||" + "|".join(opts)
 
 def _import_dup_key(q: dict) -> str:
+    """生成导入查重键，在单题键前加上年级。"""
     try:
         grade = int(q.get("grade", 0) or 0)
     except (ValueError, TypeError):
@@ -266,6 +245,7 @@ def _import_dup_key(q: dict) -> str:
 
 
 def _find_duplicates(questions: list) -> dict:
+    """返回重复题分组：key -> 题目 ID 列表。"""
     seen = {}
     for q in questions:
         seen.setdefault(_import_dup_key(q), []).append(str(q.get("id", "")))
@@ -274,7 +254,7 @@ def _find_duplicates(questions: list) -> dict:
 
 # ==================== 出题时选项乱序 ====================
 def _shuffle_options_for_output(q: dict) -> dict:
-    """返回题目副本，选择题的 options 乱序；判断题保持原样。"""
+    """返回题目副本；选择题选项乱序，判断题不变。"""
     q2 = dict(q)
     qtype = (q.get("type") or "choice").strip()
     if qtype == "choice":
@@ -286,6 +266,7 @@ def _shuffle_options_for_output(q: dict) -> dict:
 
 # ==================== 学科操作 ====================
 def op_add_subject(name: str, prefix: str):
+    """新增学科并保存题库。"""
     name = (name or "").strip(); prefix = (prefix or "").strip().lower()
     if not name: raise ValueError("学科名称不能为空")
     if not prefix: raise ValueError("缩写词不能为空")
@@ -302,6 +283,7 @@ def op_add_subject(name: str, prefix: str):
 
 
 def op_update_subject(old_name: str, new_name: str, new_prefix: str):
+    """重命名学科或修改前缀，并同步题目学科/ID。"""
     old_name = (old_name or "").strip(); new_name = (new_name or "").strip()
     new_prefix = (new_prefix or "").strip().lower()
     if not old_name: raise ValueError("缺少原学科名称")
@@ -349,6 +331,7 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
 
 
 def op_delete_subject(name: str):
+    """删除空学科；学科下仍有题目时拒绝。"""
     name = (name or "").strip()
     if not name: raise ValueError("缺少学科名称")
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
@@ -376,6 +359,7 @@ HEADER_TO_FIELD = {c[0]: c[1] for c in EXCEL_COLUMNS}
 
 
 def export_questions_to_xlsx(data: dict) -> bytes:
+    """把题库导出为 xlsx 字节流。"""
     if not HAS_OPENPYXL: raise RuntimeError("缺少 openpyxl，请先执行：pip install openpyxl")
     wb = Workbook(); ws = wb.active; ws.title = "题库"
     hf = Font(bold=True, color="FFFFFF", size=11)
@@ -419,6 +403,7 @@ def export_questions_to_xlsx(data: dict) -> bytes:
 
 
 def parse_xlsx_to_questions(raw: bytes):
+    """解析 xlsx，返回题目、meta、跳过空行数。"""
     if not HAS_OPENPYXL: raise RuntimeError("缺少 openpyxl，请先执行：pip install openpyxl")
     wb = load_workbook(io.BytesIO(raw), data_only=True)
     ws = wb.worksheets[0]
@@ -478,6 +463,7 @@ def parse_xlsx_to_questions(raw: bytes):
 
 
 def normalize_imported_question(q: dict) -> dict:
+    """把导入题目规范成题库统一字段。"""
     rec = {
         "id": str(q.get("id", "")).strip(),
         "subject": str(q.get("subject", "") or "").strip(),
@@ -505,6 +491,7 @@ def normalize_imported_question(q: dict) -> dict:
 
 
 def parse_json_to_questions(raw: bytes):
+    """解析 JSON 导入文件，支持对象或题目数组。"""
     try:
         data = json.loads(raw.decode("utf-8-sig"))
     except Exception as e:
@@ -528,89 +515,21 @@ def parse_json_to_questions(raw: bytes):
     return questions, meta, subjects_hint, skipped_blank
 
 # ---------------- HTML（前半：CSS + 弹窗结构） ----------------
-ADMIN_HTML_PART1 = r"""<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>题库后台 · 编辑器</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-<link rel="stylesheet" href="/admin.css?v=2">
-<script src="/admin-common.js?v=2"></script>
-<script src="/admin-core.js?v=2"></script>
-<script src="/admin-list.js?v=2"></script>
-<script src="/admin-page.js?v=2"></script>
-<script src="/admin-mastery.js?v=2"></script>
-<script src="/admin-boot.js?v=2"></script>
-<script src="/admin-api.js?v=2"></script>
-<script src="/admin-repository.js?v=2"></script>
-<script src="/admin-question-form.js?v=2"></script>
-<script src="/admin-subject-panel.js?v=2"></script>
-<script src="/admin-import-panel.js?v=2"></script>
-<script src="/admin-shell.js?v=2"></script>
-</head>
-<body class="admin-online">
-<div class="app">
-  <div id="adminHeader"></div>
-  <div id="adminPageWarn"></div>
-
-  <div class="toolbar">
-    <div class="btn-group" id="adminToolbar"></div>
-    <div class="toolbar-secondary">
-      <div class="filters" id="adminFilters"></div>
-      <div id="adminSearchStats"></div>
-    </div>
-  </div>
-
-  <div id="adminTableFrame"></div>
-
-  <div id="adminFooter"></div>
-</div>
-
-<!-- 编辑题目弹窗 -->
-<!-- 导入模式弹窗 -->
-<!-- 掌握度弹窗 -->
-<div class="modal" id="masteryModal">
-  <div class="modal-box" style="max-width:900px">
-    <h2><i class="fas fa-chart-simple"></i> 掌握度数据
-      <span style="margin-left:auto;font-size:12px;font-weight:400;color:#7f9eb3;word-break:break-all" id="masteryPath"></span>
-    </h2>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
-      <button id="masteryRefreshBtn" type="button" style="padding:7px 14px;font-size:13px"><i class="fas fa-rotate"></i> 刷新</button>
-      <button id="masteryResetAllBtn" type="button" class="danger" style="padding:7px 14px;font-size:13px"><i class="fas fa-trash-can"></i> 清空全部</button>
-    </div>
-    <div id="masteryBody" style="min-height:120px"></div>
-    <div class="modal-acts"><button type="button" id="masteryCloseBtn">关闭</button></div>
-  </div>
-</div>
-
-<div id="adminToast"></div>
-"""
+def render_admin_page(mode, title):
+    """用共享模板渲染管理页面。"""
+    template = read_asset("admin-page.html", ADMIN_PAGE_HTML).decode("utf-8")
+    return (template
+            .replace("{{TITLE}}", title)
+            .replace("{{MODE}}", mode)
+            .replace("{{BODY_CLASS}}", "admin-" + mode))
 
 
-# ---------------- HTML（后半：JS） ----------------
-ADMIN_HTML_PART2 = r"""<script>
-AdminBoot.start({
-  mode: 'online',
-  adapter: AdminRepository.online,
-  typeLabel: { choice: '选择题', bool: '判断题' },
-  autoId: (q, bank)=>AdminCore.nextQuestionId(q.subject, q.grade, bank.questions || [], bank.subjects || []),
-  importTypes: ['json', 'xlsx'],
-  importMenu: true,
-  features: { mastery: true, excel: true },
-  notify: (msg, isError)=>AdminShell.toast(msg, !!isError),
-  successText: (isEdit)=>isEdit ? '题目已更新' : '题目已新增'
-});
-</script>
-</body>
-</html>
-"""
-
-ADMIN_HTML = ADMIN_HTML_PART1 + ADMIN_HTML_PART2
+ADMIN_HTML = render_admin_page("online", "题库后台 · 编辑器")
 
 
 # ---------------- HTTP 处理器 ----------------
 def _question_problems(q: dict) -> list:
+    """校验单题字段，返回错误信息列表。"""
     problems = []
     qid = str(q.get("id", "") or "").strip()
     if qid and not re.fullmatch(r"[a-z][a-z0-9_]*", qid):
@@ -636,9 +555,11 @@ def _question_problems(q: dict) -> list:
 
 
 class H(BaseHTTPRequestHandler):
+    """题库后台 HTTP 处理器。"""
     def log_message(self, fmt, *args): pass
 
     def _error_code(self, status, msg):
+        """把 HTTP 状态和错误文本映射成前端错误码。"""
         path = urlparse(self.path).path
         m = msg or ""
         if status == 401: return "UNAUTHORIZED"
@@ -658,6 +579,7 @@ class H(BaseHTTPRequestHandler):
         return "API_ERROR"
 
     def _send_json(self, code, obj):
+        """发送 JSON 响应，并自动补充错误码。"""
         if isinstance(obj, dict) and obj.get("ok") is False and not obj.get("code"):
             obj = dict(obj)
             obj["code"] = self._error_code(code, obj.get("error", ""))
@@ -668,6 +590,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
 
     def _send_html(self, code, html: str):
+        """发送 HTML 响应。"""
         body = html.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -675,6 +598,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
 
     def _send_binary(self, code, body: bytes, content_type: str, filename: str = None):
+        """发送二进制响应，可选附件文件名。"""
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -683,6 +607,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
 
     def do_GET(self):
+        """处理管理页面、静态资源、题库查询和导出。"""
         u = urlparse(self.path); p = u.path
         asset = ASSET_FILES.get(p)
         if asset:
@@ -694,6 +619,33 @@ class H(BaseHTTPRequestHandler):
             return self._send_binary(200, data, content_type)
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
+        if p == "/api/admin/bootstrap":
+            with BANK_LOCK:
+                bank = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
+            return self._send_json(200, {
+                "ok": True,
+                "mode": "online",
+                "title": "题库后台 · 编辑器",
+                "headerIcon": "fa-pen-to-square",
+                "headerIconColor": "#1d6f9c",
+                "subtitle": "正在读取题库文件...",
+                "subtitleIcon": "fa-database",
+                "footerNote": "",
+                "path": BANK,
+                "bank": bank,
+                "meta": {},
+                "features": {
+                    "mastery": True,
+                    "excel": HAS_OPENPYXL,
+                    "restore": False,
+                    "reset": False,
+                    "appEligible": False,
+                    "backToWeb": False,
+                    "autoId": True,
+                    "importMenu": True
+                }
+            })
+
         if p == "/api/questions":
             with BANK_LOCK:
                 return self._send_json(200, {"ok": True, "path": BANK, "data": BANK_DATA})
@@ -879,6 +831,7 @@ class H(BaseHTTPRequestHandler):
         return self._send_json(404, {"error": "not found"})
 
     def _merge_imported(self, imported, meta, subjects_hint, update_existing):
+        """把导入题目合并进题库，支持按 ID 更新。"""
         new_data = _snapshot(); new_data = _ensure_subjects(new_data)
         used_prefixes = {s.get("prefix") for s in new_data["subjects"] if s.get("prefix")}
         if subjects_hint:
@@ -967,6 +920,7 @@ class H(BaseHTTPRequestHandler):
                 "skipped_dup": skipped_dup, "count": len(new_data["questions"])}
 
     def do_POST(self):
+        """处理单题保存/删除、导入、学科和掌握度写入。"""
         u = urlparse(self.path); p = u.path
 
         if p == "/api/questions/save":
@@ -1092,6 +1046,40 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send_json(400, {"ok": False, "error": str(e)})
 
+        if p == "/api/import":
+            query = {k: v[0] for k, v in parse_qs(u.query).items()}
+            typ = (query.get("type") or "json").lower()
+            update_existing = query.get("update", "0") in ("1", "true", "yes")
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            raw = self.rfile.read(n)
+            if typ == "xlsx":
+                if not HAS_OPENPYXL:
+                    return self._send_json(500, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": "缺少 openpyxl，请先执行：pip install openpyxl"})
+                try:
+                    imported, meta, skipped_blank = parse_xlsx_to_questions(raw)
+                except Exception as e:
+                    return self._send_json(400, {"ok": False, "error": "解析 Excel 失败: " + str(e)})
+                if not imported:
+                    return self._send_json(400, {"ok": False, "error": "Excel 中没有有效题目"})
+                try:
+                    result = self._merge_imported(imported, meta, None, update_existing)
+                    result["skipped_blank_rows"] = skipped_blank
+                    return self._send_json(200, result)
+                except Exception as e:
+                    return self._send_json(500, {"ok": False, "error": "写入题库失败: " + str(e)})
+            try:
+                imported, meta, subjects_hint, skipped_blank = parse_json_to_questions(raw)
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "error": "解析 JSON 失败: " + str(e)})
+            if not imported:
+                return self._send_json(400, {"ok": False, "error": "JSON 中没有有效题目"})
+            try:
+                result = self._merge_imported(imported, meta, subjects_hint, update_existing)
+                result["skipped_blank_rows"] = skipped_blank
+                return self._send_json(200, result)
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": "写入题库失败: " + str(e)})
+
         if p == "/api/import.xlsx":
             if not HAS_OPENPYXL:
                 return self._send_json(500, {"ok": False, "error": "缺少 openpyxl，请先执行：pip install openpyxl"})
@@ -1129,6 +1117,9 @@ class H(BaseHTTPRequestHandler):
                 return self._send_json(200, result)
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": "写入题库失败: " + str(e)})
+
+        if p in ("/api/restore", "/api/reset"):
+            return self._send_json(501, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": "在线题库不支持该操作"})
 
         if p == "/api/mastery/reset":
             n = int(self.headers.get("Content-Length", 0) or 0)

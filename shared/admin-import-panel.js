@@ -126,5 +126,5 @@
     modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   }
 
-  global.AdminImportPanel = { init: init, open: open, close: close };
+  global.AdminImportPanel = { init: init, open: open };
 })(window);
