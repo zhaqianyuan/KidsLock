@@ -23,7 +23,6 @@
     await global.AdminList.remove({
       adapter: o.adapter,
       ids: list,
-      bank: o.bank,
       reload: o.reload,
       success: function () {
         global.AdminShell.toast(
@@ -205,7 +204,6 @@
         await global.AdminList.saveQuestion({
           adapter: o.adapter,
           question: q,
-          bank: o.getBank ? o.getBank() : null,
           reload: o.reload,
           success: function () {
             var text = o.successText ? o.successText(isEdit) : (isEdit ? '题目已更新' : '题目已新增');

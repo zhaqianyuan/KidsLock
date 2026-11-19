@@ -29,7 +29,6 @@
             adapter: c.adapter,
             ids: [id],
             selected: state.selected,
-            bank: getBank(),
             reload: function () { return load(true); }
           });
         },
@@ -99,7 +98,6 @@
       global.AdminPage.deleteQuestions({
         adapter: c.adapter,
         selected: state.selected,
-        bank: getBank(),
         reload: function () { return load(true); }
       });
     });

@@ -218,25 +218,29 @@ def _snapshot():
         return json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
 
 
-def save_bank(data: dict) -> None:
+def _save_bank_unlocked(data: dict) -> None:
     global BANK_DATA, QUESTIONS
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
         raise ValueError("数据格式错误：需要顶层包含 questions 数组")
     data = _ensure_subjects(data)
+    fd, tmp_path = tempfile.mkstemp(prefix="questions.", suffix=".tmp", dir=DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush(); os.fsync(f.fileno())
+        os.replace(tmp_path, BANK)
+    except Exception:
+        if os.path.exists(tmp_path):
+            try: os.remove(tmp_path)
+            except OSError: pass
+        raise
+    BANK_DATA = data
+    QUESTIONS = data["questions"]
+
+
+def save_bank(data: dict) -> None:
     with BANK_LOCK:
-        fd, tmp_path = tempfile.mkstemp(prefix="questions.", suffix=".tmp", dir=DIR)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
-                f.flush(); os.fsync(f.fileno())
-            os.replace(tmp_path, BANK)
-        except Exception:
-            if os.path.exists(tmp_path):
-                try: os.remove(tmp_path)
-                except OSError: pass
-            raise
-        BANK_DATA = data
-        QUESTIONS = data["questions"]
+        _save_bank_unlocked(data)
 
 
 # ==================== 查重 ====================
@@ -606,6 +610,31 @@ ADMIN_HTML = ADMIN_HTML_PART1 + ADMIN_HTML_PART2
 
 
 # ---------------- HTTP 处理器 ----------------
+def _question_problems(q: dict) -> list:
+    problems = []
+    qid = str(q.get("id", "") or "").strip()
+    if qid and not re.fullmatch(r"[a-z][a-z0-9_]*", qid):
+        problems.append("ID 只能包含小写字母、数字、下划线，且以字母开头")
+    if not str(q.get("subject", "") or "").strip():
+        problems.append("学科不能为空")
+    if not str(q.get("stem", "") or "").strip():
+        problems.append("题目不能为空")
+    qtype = str(q.get("type") or "choice").strip()
+    ans = str(q.get("answer", "") or "").strip()
+    opts = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()]
+    if qtype == "bool":
+        if ans not in ("正确", "错误"):
+            problems.append("判断题答案只能是「正确」或「错误」")
+    elif qtype in ("choice", "", "None"):
+        if len(opts) < 2:
+            problems.append("选择题至少需要两个选项")
+        elif not ans:
+            problems.append("答案不能为空")
+        elif ans not in opts:
+            problems.append("答案「" + ans + "」不在选项中")
+    return problems
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args): pass
 
@@ -939,6 +968,69 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path); p = u.path
+
+        if p == "/api/questions/save":
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            raw = self.rfile.read(n)
+            try:
+                payload = json.loads(raw.decode("utf-8") or "{}")
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": "无效 JSON: " + str(e)})
+            q = payload.get("question") if isinstance(payload.get("question"), dict) else payload
+            q = dict(q)
+            old_id = str(payload.get("old_id") or q.pop("_old_id", "") or "")
+            q.pop("_old_id", None)
+            problems = _question_problems(q)
+            if problems:
+                return self._send_json(400, {"ok": False, "code": "ANSWER_INVALID", "field": "answer" if len(problems) == 1 else "",
+                                             "error": "答案校验失败：\n" + "\n".join(problems[:10])})
+            qid = str(q.get("id", "") or "").strip()
+            with BANK_LOCK:
+                current = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
+                questions = current.get("questions") or []
+                idx = -1
+                if old_id:
+                    idx = next((i for i, x in enumerate(questions) if str(x.get("id", "")) == old_id), -1)
+                    if idx < 0:
+                        return self._send_json(404, {"ok": False, "code": "ID_NOT_FOUND", "field": "id", "error": "题目不存在"})
+                if qid and any(str(x.get("id", "")) == qid for i, x in enumerate(questions) if i != idx):
+                    return self._send_json(409, {"ok": False, "code": "ID_EXISTS", "field": "id", "error": "ID 已存在"})
+                key = _import_dup_key(q)
+                for i, x in enumerate(questions):
+                    if i != idx and _import_dup_key(x) == key:
+                        return self._send_json(409, {"ok": False, "code": "DUPLICATE_QUESTION", "field": "stem",
+                                                     "error": "题目重复（学科/题目/选项相同）：" + str(x.get("id", ""))})
+                if idx >= 0:
+                    questions[idx] = q
+                else:
+                    questions.append(q)
+                current["questions"] = questions
+                try:
+                    _save_bank_unlocked(current)
+                except Exception as e:
+                    return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": str(e)})
+            return self._send_json(200, {"ok": True, "question": q})
+
+        if p == "/api/questions/delete":
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            raw = self.rfile.read(n)
+            try:
+                payload = json.loads(raw.decode("utf-8") or "{}")
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": "无效 JSON: " + str(e)})
+            ids = payload.get("ids") if isinstance(payload.get("ids"), list) else []
+            ids = {str(x) for x in ids}
+            with BANK_LOCK:
+                current = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
+                before = len(current.get("questions") or [])
+                current["questions"] = [q for q in (current.get("questions") or []) if str(q.get("id", "")) not in ids]
+                removed = before - len(current["questions"])
+                if removed:
+                    try:
+                        _save_bank_unlocked(current)
+                    except Exception as e:
+                        return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": str(e)})
+            return self._send_json(200, {"ok": True, "deleted": removed})
 
         if p == "/api/save":
             n = int(self.headers.get("Content-Length", 0) or 0)

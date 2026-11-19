@@ -930,8 +930,14 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if ("/api/builtin/save".equals(path) && "POST".equals(method)) {
-                JSONObject q = new JSONObject(text);
+            if (("/api/builtin/save".equals(path) || "/api/questions/save".equals(path)) && "POST".equals(method)) {
+                boolean wrapped = "/api/questions/save".equals(path);
+                JSONObject payload = new JSONObject(text);
+                JSONObject q = wrapped ? payload.optJSONObject("question") : payload;
+                if (q == null) throw new Exception("缺少 question");
+                if (wrapped && payload.has("old_id") && !payload.optString("old_id").isEmpty()) {
+                    q.put("_old_id", payload.optString("old_id"));
+                }
                 String subject = q.optString("subject").trim();
                 String stem = q.optString("stem").trim();
                 int grade = q.optInt("grade", 0);
@@ -973,7 +979,7 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true,\"id\":" + JSONObject.quote(id) + "}");
                 return;
             }
-            if ("/api/builtin/delete".equals(path) && "POST".equals(method)) {
+            if (("/api/builtin/delete".equals(path) || "/api/questions/delete".equals(path)) && "POST".equals(method)) {
                 JSONObject req = new JSONObject(text);
                 Set<String> removeIds = new HashSet<>();
                 JSONArray ids = req.optJSONArray("ids");
