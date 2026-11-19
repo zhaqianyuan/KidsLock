@@ -1170,6 +1170,7 @@ public class WebRemoteServer {
                     subs.put(new JSONObject().put("name", name).put("prefix", prefix));
                 } else {
                     String oldName = req.optString("old_name").trim();
+                    if (oldName.isEmpty()) throw new ApiException(400, "ORIGINAL_SUBJECT_REQUIRED", "old_name");
                     nameChanged = !name.equals(oldName);
                     int idx = -1;
                     String oldPrefix = "";
@@ -1235,7 +1236,11 @@ public class WebRemoteServer {
                 JSONArray imported;
                 try {
                     JSONObject in = new JSONObject(text);
+                    if (!in.has("questions")) throw new ApiException(400, "IMPORT_JSON_MISSING", "");
                     imported = in.optJSONArray("questions");
+                    if (imported == null) throw new ApiException(400, "IMPORT_JSON_ARRAY", "");
+                } catch (ApiException e) {
+                    throw e;
                 } catch (Exception e) {
                     try {
                         imported = new JSONArray(text);
