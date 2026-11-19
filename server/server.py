@@ -2,7 +2,7 @@
 # 用法：python3 server.py [端口]       默认端口 8000
 #   答题接口：  /api/next   /api/submit
 #   编辑后台：  http://0.0.0.0:8000/admin
-import json, random, os, sys, threading, tempfile, io, re
+import json, random, os, sys, threading, tempfile, io, re, base64
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -61,6 +61,54 @@ ADMIN_REPOSITORY = os.path.join(DIR, "admin-repository.js")
 if not os.path.exists(ADMIN_REPOSITORY):
     ADMIN_REPOSITORY = os.path.join(DIR, "..", "shared", "admin-repository.js")
 ADMIN_REPOSITORY = os.path.abspath(ADMIN_REPOSITORY)
+
+
+def _resolve_asset(path, name):
+    if os.path.exists(path):
+        return os.path.abspath(path)
+    local = os.path.join(DIR, "shared", name)
+    if os.path.exists(local):
+        return os.path.abspath(local)
+    return path
+
+
+ADMIN_CSS = _resolve_asset(ADMIN_CSS, "admin.css")
+ADMIN_COMMON = _resolve_asset(ADMIN_COMMON, "admin-common.js")
+ADMIN_CORE = _resolve_asset(ADMIN_CORE, "admin-core.js")
+ADMIN_LIST = _resolve_asset(ADMIN_LIST, "admin-list.js")
+ADMIN_PAGE = _resolve_asset(ADMIN_PAGE, "admin-page.js")
+ADMIN_API = _resolve_asset(ADMIN_API, "admin-api.js")
+ADMIN_QUESTION_FORM = _resolve_asset(ADMIN_QUESTION_FORM, "admin-question-form.js")
+ADMIN_SUBJECT_PANEL = _resolve_asset(ADMIN_SUBJECT_PANEL, "admin-subject-panel.js")
+ADMIN_IMPORT_PANEL = _resolve_asset(ADMIN_IMPORT_PANEL, "admin-import-panel.js")
+ADMIN_SHELL = _resolve_asset(ADMIN_SHELL, "admin-shell.js")
+ADMIN_REPOSITORY = _resolve_asset(ADMIN_REPOSITORY, "admin-repository.js")
+
+# 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
+EMBEDDED_ASSETS = {}
+
+
+def read_asset(name, path):
+    data = EMBEDDED_ASSETS.get(name)
+    if data is not None:
+        return data
+    with open(path, "rb") as f:
+        return f.read()
+
+
+ASSET_FILES = {
+    "/admin.css": ("admin.css", ADMIN_CSS, "text/css; charset=utf-8"),
+    "/admin-common.js": ("admin-common.js", ADMIN_COMMON, "application/javascript; charset=utf-8"),
+    "/admin-core.js": ("admin-core.js", ADMIN_CORE, "application/javascript; charset=utf-8"),
+    "/admin-list.js": ("admin-list.js", ADMIN_LIST, "application/javascript; charset=utf-8"),
+    "/admin-page.js": ("admin-page.js", ADMIN_PAGE, "application/javascript; charset=utf-8"),
+    "/admin-api.js": ("admin-api.js", ADMIN_API, "application/javascript; charset=utf-8"),
+    "/admin-question-form.js": ("admin-question-form.js", ADMIN_QUESTION_FORM, "application/javascript; charset=utf-8"),
+    "/admin-subject-panel.js": ("admin-subject-panel.js", ADMIN_SUBJECT_PANEL, "application/javascript; charset=utf-8"),
+    "/admin-import-panel.js": ("admin-import-panel.js", ADMIN_IMPORT_PANEL, "application/javascript; charset=utf-8"),
+    "/admin-shell.js": ("admin-shell.js", ADMIN_SHELL, "application/javascript; charset=utf-8"),
+    "/admin-repository.js": ("admin-repository.js", ADMIN_REPOSITORY, "application/javascript; charset=utf-8"),
+}
 
 BANK_LOCK = threading.Lock()
 
@@ -948,83 +996,14 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path); p = u.path
-        if p == "/admin.css":
+        asset = ASSET_FILES.get(p)
+        if asset:
+            name, path, content_type = asset
             try:
-                with open(ADMIN_CSS, "rb") as f:
-                    css = f.read()
+                data = read_asset(name, path)
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin.css 失败: " + str(e)})
-            return self._send_binary(200, css, "text/css; charset=utf-8")
-        if p == "/admin-common.js":
-            try:
-                with open(ADMIN_COMMON, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-common.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-core.js":
-            try:
-                with open(ADMIN_CORE, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-core.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-list.js":
-            try:
-                with open(ADMIN_LIST, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-list.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-page.js":
-            try:
-                with open(ADMIN_PAGE, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-page.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-api.js":
-            try:
-                with open(ADMIN_API, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-api.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-question-form.js":
-            try:
-                with open(ADMIN_QUESTION_FORM, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-question-form.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-subject-panel.js":
-            try:
-                with open(ADMIN_SUBJECT_PANEL, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-subject-panel.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-import-panel.js":
-            try:
-                with open(ADMIN_IMPORT_PANEL, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-import-panel.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-shell.js":
-            try:
-                with open(ADMIN_SHELL, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-shell.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
-        if p == "/admin-repository.js":
-            try:
-                with open(ADMIN_REPOSITORY, "rb") as f:
-                    js = f.read()
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": "读取 admin-repository.js 失败: " + str(e)})
-            return self._send_binary(200, js, "application/javascript; charset=utf-8")
+                return self._send_json(500, {"ok": False, "error": "读取资源失败: " + str(e)})
+            return self._send_binary(200, data, content_type)
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
         if p == "/api/questions":
