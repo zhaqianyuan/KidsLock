@@ -260,7 +260,7 @@ components:
         ok: { type: boolean }
     Error:
       type: object
-      required: [ok, code, error]
+      required: [ok, code, field, error]
       properties:
         ok: { type: boolean, enum: [false] }
         code: { type: string }

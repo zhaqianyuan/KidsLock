@@ -1443,9 +1443,28 @@ public class WebRemoteServer {
     }
 
     private void writeJson(OutputStream out, int code, String json) throws IOException {
-        if (code >= 400 && json.contains("\"ok\":false") && !json.contains("\"code\"")) {
-            String errCode = code == 401 ? "UNAUTHORIZED" : code == 404 ? "NOT_FOUND" : "API_ERROR";
-            json = json.replaceFirst("\"ok\"\\s*:\\s*false", "\"ok\":false,\"code\":\"" + errCode + "\"");
+        try {
+            JSONObject obj = new JSONObject(json);
+            boolean isError = code >= 400 || obj.optBoolean("ok", true) == false;
+            if (isError) {
+                obj.put("ok", false);
+                String errCode = obj.optString("code", "");
+                if (errCode.isEmpty()) {
+                    if (code == 401) errCode = "UNAUTHORIZED";
+                    else if (code == 404) errCode = "NOT_FOUND";
+                    else if (code == 501) errCode = "FEATURE_UNAVAILABLE";
+                    else if (code == 409) errCode = "CONFLICT";
+                    else errCode = "API_ERROR";
+                    obj.put("code", errCode);
+                }
+                obj.put("field", obj.optString("field", ""));
+                String err = obj.optString("error", "");
+                if (err.isEmpty()) err = Messages.get(errCode);
+                obj.put("error", err);
+                json = obj.toString();
+            }
+        } catch (Exception ignore) {
+            // Keep the original JSON if it cannot be normalized.
         }
         writeBytes(out, code, "OK", "application/json; charset=utf-8", "",
                 json.getBytes(StandardCharsets.UTF_8));

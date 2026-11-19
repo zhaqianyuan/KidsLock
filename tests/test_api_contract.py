@@ -138,9 +138,38 @@ class AdminApiContractTest(unittest.TestCase):
             self.assertIsInstance(body[key], int)
         self.assertGreaterEqual(body["skipped_blank_rows"], 1)
 
-    def test_legacy_import_endpoint_removed(self):
-        status, _ = self.request("POST", "/api/import.json", {"questions": []})
+
+    def assert_error_shape(self, body):
+        for key in ("ok", "code", "field", "error"):
+            self.assertIn(key, body)
+        self.assertIs(body["ok"], False)
+        self.assertIsInstance(body["code"], str)
+        self.assertIsInstance(body["field"], str)
+        self.assertIsInstance(body["error"], str)
+
+    def test_error_shape_404(self):
+        status, body = self.request("GET", "/api/does-not-exist")
         self.assertEqual(status, 404)
+        self.assert_error_shape(body)
+
+    def test_error_shape_save(self):
+        status, body = self.request(
+            "POST", "/api/questions/save",
+            {"question": {"subject": "数学", "grade": 0, "stem": "x",
+                          "type": "choice", "options": ["1"], "answer": "1"}},
+        )
+        self.assertEqual(status, 400)
+        self.assert_error_shape(body)
+
+    def test_error_shape_import(self):
+        status, body = self.request("POST", "/api/import?type=json", {"bad": True})
+        self.assertEqual(status, 400)
+        self.assert_error_shape(body)
+
+    def test_legacy_import_endpoint_removed(self):
+        status, body = self.request("POST", "/api/import.json", {"questions": []})
+        self.assertEqual(status, 404)
+        self.assert_error_shape(body)
 
     def test_java_routes_are_present(self):
         source = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"

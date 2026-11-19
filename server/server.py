@@ -625,6 +625,8 @@ class H(BaseHTTPRequestHandler):
         if "答案校验" in m: return "ANSWER_INVALID"
         if "题目重复" in m or "重复" in m: return "DUPLICATE_QUESTION"
         if path == "/api/subjects": return "SUBJECT_ERROR"
+        if path == "/api/mastery/reset": return "MASTERY_ERROR"
+        if status == 501: return "FEATURE_UNAVAILABLE"
         if path.startswith("/api/import"):
             if "openpyxl" in m: return "OPENPYXL_MISSING"
             if "解析" in m: return "IMPORT_PARSE_FAILED"
@@ -635,10 +637,15 @@ class H(BaseHTTPRequestHandler):
         return "API_ERROR"
 
     def _send_json(self, code, obj):
-        """发送 JSON 响应，并自动补充错误码。"""
-        if isinstance(obj, dict) and obj.get("ok") is False and not obj.get("code"):
+        """发送 JSON 响应；错误响应统一补齐 ok/code/field/error。"""
+        if isinstance(obj, dict) and (code >= 400 or obj.get("ok") is False):
             obj = dict(obj)
-            obj["code"] = self._error_code(code, obj.get("error", ""))
+            obj["ok"] = False
+            text = obj.get("error")
+            text = "" if text is None else str(text)
+            obj["code"] = str(obj.get("code") or self._error_code(code, text))
+            obj["field"] = str(obj.get("field") or "")
+            obj["error"] = text or obj["code"]
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
