@@ -49,6 +49,7 @@ ADMIN_CORE = _asset_path("admin-core.js")
 ADMIN_LIST = _asset_path("admin-list.js")
 ADMIN_PAGE = _asset_path("admin-page.js")
 ADMIN_PAGE_HTML = _asset_path("admin-page.html")
+ADMIN_MESSAGES = _asset_path("admin-messages.json")
 ADMIN_MASTERY = _asset_path("admin-mastery.js")
 ADMIN_BOOT = _asset_path("admin-boot.js")
 ADMIN_API = _asset_path("admin-api.js")
@@ -69,6 +70,16 @@ def read_asset(name, path):
         return data
     with open(path, "rb") as f:
         return f.read()
+
+MESSAGES = json.loads(read_asset("admin-messages.json", ADMIN_MESSAGES).decode("utf-8")).get("errors", {})
+
+
+def msg(key: str, **kwargs) -> str:
+    """按错误码取共享文案，并替换 {name} 形式的占位符。"""
+    text = MESSAGES.get(key, key)
+    for name, value in kwargs.items():
+        text = text.replace("{" + name + "}", str(value))
+    return text
 
 
 ASSET_FILES = {
@@ -575,37 +586,36 @@ def _next_question_id(bank: dict, subject: str, grade: int) -> str:
     return head + str(n)
 
 
-def _question_problems(q: dict) -> list:
-    """校验单题字段，返回错误信息列表。"""
-    problems = []
+def _question_issues(q: dict) -> list:
+    """校验单题字段，返回 (错误码, 字段, 占位符参数) 列表。"""
+    issues = []
     qid = str(q.get("id", "") or "").strip()
     if qid and not re.fullmatch(r"[a-z][a-z0-9_]*", qid):
-        problems.append("ID 只能包含小写字母、数字、下划线，且以字母开头")
+        issues.append(("ID_INVALID", "id", {}))
     if not str(q.get("subject", "") or "").strip():
-        problems.append("学科不能为空")
+        issues.append(("SUBJECT_REQUIRED", "subject", {}))
     if not str(q.get("stem", "") or "").strip():
-        problems.append("题目不能为空")
+        issues.append(("STEM_REQUIRED", "stem", {}))
     try:
         grade = int(q.get("grade", 0) or 0)
     except (TypeError, ValueError):
         grade = 0
     if grade < 1 or grade > 9:
-        problems.append("年级必须在 1-9")
+        issues.append(("GRADE_INVALID", "grade", {}))
     qtype = str(q.get("type") or "choice").strip()
     ans = str(q.get("answer", "") or "").strip()
     opts = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()]
     if qtype == "bool":
         if ans not in ("正确", "错误"):
-            problems.append("判断题答案只能是「正确」或「错误」")
+            issues.append(("BOOL_ANSWER_INVALID", "answer", {}))
     elif qtype in ("choice", "", "None"):
         if len(opts) < 2:
-            problems.append("选择题至少需要两个选项")
+            issues.append(("CHOICE_OPTIONS_MIN", "options", {}))
         elif not ans:
-            problems.append("答案不能为空")
+            issues.append(("ANSWER_REQUIRED", "answer", {}))
         elif ans not in opts:
-            problems.append("答案「" + ans + "」不在选项中")
-    return problems
-
+            issues.append(("ANSWER_NOT_IN_OPTIONS", "answer", {"answer": ans}))
+    return issues
 
 class H(BaseHTTPRequestHandler):
     """题库后台 HTTP 处理器。"""
@@ -982,7 +992,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
-                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": "无效 JSON: " + str(e)})
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": msg("BAD_JSON", detail=e)})
             q = payload.get("question") if isinstance(payload.get("question"), dict) else payload
             q = dict(q)
             old_id = str(payload.get("old_id") or q.pop("_old_id", "") or "")
@@ -992,10 +1002,11 @@ class H(BaseHTTPRequestHandler):
                 qid = old_id or _next_question_id(_snapshot(), str(q.get("subject", "") or ""),
                                                   int(q.get("grade", 0) or 0))
                 q["id"] = qid
-            problems = _question_problems(q)
-            if problems:
-                return self._send_json(400, {"ok": False, "code": "ANSWER_INVALID", "field": "answer" if len(problems) == 1 else "",
-                                             "error": "答案校验失败：\n" + "\n".join(problems[:10])})
+            issues = _question_issues(q)
+            if issues:
+                code, field, params = issues[0]
+                return self._send_json(400, {"ok": False, "code": "ANSWER_INVALID", "field": field,
+                                             "error": msg(code, **params)})
             qid = str(q.get("id", "") or "").strip()
             with BANK_LOCK:
                 current = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
@@ -1004,14 +1015,14 @@ class H(BaseHTTPRequestHandler):
                 if old_id:
                     idx = next((i for i, x in enumerate(questions) if str(x.get("id", "")) == old_id), -1)
                     if idx < 0:
-                        return self._send_json(404, {"ok": False, "code": "ID_NOT_FOUND", "field": "id", "error": "题目不存在"})
+                        return self._send_json(404, {"ok": False, "code": "ID_NOT_FOUND", "field": "id", "error": msg("ID_NOT_FOUND")})
                 if qid and any(str(x.get("id", "")) == qid for i, x in enumerate(questions) if i != idx):
-                    return self._send_json(409, {"ok": False, "code": "ID_EXISTS", "field": "id", "error": "ID 已存在"})
+                    return self._send_json(409, {"ok": False, "code": "ID_EXISTS", "field": "id", "error": msg("ID_EXISTS")})
                 key = _import_dup_key(q)
                 for i, x in enumerate(questions):
                     if i != idx and _import_dup_key(x) == key:
                         return self._send_json(409, {"ok": False, "code": "DUPLICATE_QUESTION", "field": "stem",
-                                                     "error": "题目重复（学科/题目/选项相同）：" + str(x.get("id", ""))})
+                                                     "error": msg("DUPLICATE_QUESTION", id=x.get("id", ""))})
                 if idx >= 0:
                     questions[idx] = q
                 else:
@@ -1020,7 +1031,7 @@ class H(BaseHTTPRequestHandler):
                 try:
                     _save_bank_unlocked(current)
                 except Exception as e:
-                    return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": str(e)})
+                    return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": msg("SAVE_FAILED", detail=e)})
             return self._send_json(200, {"ok": True, "question": q})
 
         if p == "/api/questions/delete":
@@ -1029,7 +1040,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
-                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": "无效 JSON: " + str(e)})
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": msg("BAD_JSON", detail=e)})
             ids = payload.get("ids") if isinstance(payload.get("ids"), list) else []
             ids = {str(x) for x in ids}
             with BANK_LOCK:
@@ -1041,7 +1052,7 @@ class H(BaseHTTPRequestHandler):
                     try:
                         _save_bank_unlocked(current)
                     except Exception as e:
-                        return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": str(e)})
+                        return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": msg("SAVE_FAILED", detail=e)})
             return self._send_json(200, {"ok": True, "deleted": removed})
 
         if p == "/api/save":
@@ -1179,7 +1190,7 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/restore":
             with BANK_LOCK:
                 if not os.path.exists(BANK_BAK):
-                    return self._send_json(404, {"ok": False, "code": "BACKUP_NOT_FOUND", "error": "没有可用的 questions.json.bak 备份"})
+                    return self._send_json(404, {"ok": False, "code": "BACKUP_NOT_FOUND", "error": msg("BACKUP_NOT_FOUND")})
                 try:
                     with open(BANK_BAK, encoding="utf-8") as f:
                         restored = json.load(f)
@@ -1187,7 +1198,7 @@ class H(BaseHTTPRequestHandler):
                         raise ValueError("备份格式错误")
                     _save_bank_unlocked(restored, backup=False)
                 except Exception as e:
-                    return self._send_json(500, {"ok": False, "code": "RESTORE_FAILED", "error": str(e)})
+                    return self._send_json(500, {"ok": False, "code": "RESTORE_FAILED", "error": msg("RESTORE_FAILED", detail=e)})
             return self._send_json(200, {"ok": True})
 
         if p == "/api/reset":

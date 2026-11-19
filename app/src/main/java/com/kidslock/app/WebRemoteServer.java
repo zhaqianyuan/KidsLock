@@ -65,6 +65,10 @@ public class WebRemoteServer {
         final String code;
         final String field;
 
+        ApiException(int status, String code, String field) {
+            this(status, code, field, Messages.get(code));
+        }
+
         ApiException(int status, String code, String field, String message) {
             super(message);
             this.status = status;
@@ -85,6 +89,7 @@ public class WebRemoteServer {
         this.port = port;
         this.pref = new PrefManager(this.context);
         this.bank = QuestionBank.loadFromAssets(this.context);
+        Messages.init(this.context);
     }
 
     public int getPort() {
@@ -986,16 +991,16 @@ public class WebRemoteServer {
             if ("/api/questions/save".equals(path) && "POST".equals(method)) {
                 JSONObject payload = new JSONObject(text);
                 JSONObject q = payload.optJSONObject("question");
-                if (q == null) throw new ApiException(400, "ANSWER_INVALID", "", "缺少 question");
+                if (q == null) throw new ApiException(400, "QUESTION_REQUIRED", "");
                 if (payload.has("old_id") && !payload.optString("old_id").isEmpty()) {
                     q.put("_old_id", payload.optString("old_id"));
                 }
                 String subject = q.optString("subject").trim();
                 String stem = q.optString("stem").trim();
                 int grade = q.optInt("grade", 0);
-                if (subject.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "subject", "学科不能为空");
-                if (stem.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "stem", "题目不能为空");
-                if (grade < 1 || grade > 9) throw new ApiException(400, "ANSWER_INVALID", "grade", "年级必须在 1-9");
+                if (subject.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "subject", Messages.get("SUBJECT_REQUIRED"));
+                if (stem.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "stem", Messages.get("STEM_REQUIRED"));
+                if (grade < 1 || grade > 9) throw new ApiException(400, "ANSWER_INVALID", "grade", Messages.get("GRADE_INVALID"));
                 ensureSubject(root, subject);
 
                 String id = q.optString("id").trim();
@@ -1009,15 +1014,15 @@ public class WebRemoteServer {
                             break;
                         }
                     }
-                    if (existing < 0) throw new ApiException(404, "ID_NOT_FOUND", "id", "题目不存在");
+                    if (existing < 0) throw new ApiException(404, "ID_NOT_FOUND", "id");
                 }
                 if (id.isEmpty()) id = oldId.isEmpty() ? generateId(root, subject, grade) : oldId;
                 if (!id.matches("[a-z][a-z0-9_]*")) {
-                    throw new ApiException(400, "ANSWER_INVALID", "id", "ID 只能包含小写字母、数字、下划线，且以字母开头");
+                    throw new ApiException(400, "ANSWER_INVALID", "id", Messages.get("ID_INVALID"));
                 }
                 for (int i = 0; i < questions.length(); i++) {
                     if (i != existing && id.equals(questions.getJSONObject(i).optString("id"))) {
-                        throw new ApiException(409, "ID_EXISTS", "id", "ID 已存在");
+                        throw new ApiException(409, "ID_EXISTS", "id");
                     }
                 }
 
@@ -1027,7 +1032,7 @@ public class WebRemoteServer {
                 JSONArray options = q.optJSONArray("options");
                 if ("bool".equals(type)) {
                     if (!"正确".equals(answer) && !"错误".equals(answer)) {
-                        throw new ApiException(400, "ANSWER_INVALID", "answer", "判断题答案只能是正确或错误");
+                        throw new ApiException(400, "ANSWER_INVALID", "answer", Messages.get("BOOL_ANSWER_INVALID"));
                     }
                 } else if ("choice".equals(type)) {
                     int count = 0;
@@ -1040,9 +1045,9 @@ public class WebRemoteServer {
                             if (opt.equals(answer)) answerFound = true;
                         }
                     }
-                    if (count < 2) throw new ApiException(400, "ANSWER_INVALID", "options", "选择题至少需要两个选项");
-                    if (answer.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "answer", "答案不能为空");
-                    if (!answerFound) throw new ApiException(400, "ANSWER_INVALID", "answer", "答案必须在选项中");
+                    if (count < 2) throw new ApiException(400, "ANSWER_INVALID", "options", Messages.get("CHOICE_OPTIONS_MIN"));
+                    if (answer.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "answer", Messages.get("ANSWER_REQUIRED"));
+                    if (!answerFound) throw new ApiException(400, "ANSWER_INVALID", "answer", Messages.get("ANSWER_NOT_IN_OPTIONS", "answer", answer));
                 }
 
                 q.remove("_old_id");
@@ -1051,7 +1056,7 @@ public class WebRemoteServer {
                 for (int i = 0; i < questions.length(); i++) {
                     if (i != existing && contentKey.equals(questionContentKey(questions.getJSONObject(i)))) {
                         throw new ApiException(409, "DUPLICATE_QUESTION", "stem",
-                                "题目重复（学科/题目/选项相同）：" + questions.getJSONObject(i).optString("id"));
+                                Messages.get("DUPLICATE_QUESTION", "id", questions.getJSONObject(i).optString("id")));
                     }
                 }
                 if (existing >= 0) questions.put(existing, q);
@@ -1059,7 +1064,7 @@ public class WebRemoteServer {
                 try {
                     BuiltinBank.save(context, root);
                 } catch (Exception e) {
-                    throw new ApiException(500, "SAVE_FAILED", "", e.getMessage() == null ? "保存失败" : e.getMessage());
+                    throw new ApiException(500, "SAVE_FAILED", "", Messages.get("SAVE_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage()));
                 }
                 reloadBank();
                 writeJson(out, 200, "{\"ok\":true,\"question\":" + q.toString() + "}");
@@ -1086,7 +1091,7 @@ public class WebRemoteServer {
                     try {
                         BuiltinBank.save(context, root);
                     } catch (Exception e) {
-                        throw new ApiException(500, "SAVE_FAILED", "", e.getMessage() == null ? "保存失败" : e.getMessage());
+                        throw new ApiException(500, "SAVE_FAILED", "", Messages.get("SAVE_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage()));
                     }
                     reloadBank();
                 }
@@ -1260,9 +1265,10 @@ public class WebRemoteServer {
                     + ",\"field\":" + JSONObject.quote(e.field == null ? "" : e.field)
                     + ",\"error\":" + JSONObject.quote(e.getMessage() == null ? "操作失败" : e.getMessage()) + "}");
         } catch (Exception e) {
-            String err = e.getMessage() == null ? "操作失败" : e.getMessage();
-            String code = err.contains("写") || err.contains("save") ? "SAVE_FAILED" : "API_ERROR";
+            String detail = e.getMessage() == null ? "" : e.getMessage();
+            String code = detail.contains("写") || detail.contains("save") ? "SAVE_FAILED" : "API_ERROR";
             int status = "SAVE_FAILED".equals(code) ? 500 : 400;
+            String err = Messages.get(code, "detail", detail);
             writeJson(out, status, "{\"ok\":false,\"code\":" + JSONObject.quote(code)
                     + ",\"field\":\"\",\"error\":" + JSONObject.quote(err) + "}");
         }
