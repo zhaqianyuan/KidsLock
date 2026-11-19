@@ -33,10 +33,10 @@
       );
     }
     if (f.restore) {
-      html.push(
-        '<button id="restoreBtn"><i class="fas fa-clock-rotate-left"></i> 恢复备份</button>',
-        '<button class="danger" id="resetBtn"><i class="fas fa-rotate-left"></i> 恢复默认</button>'
-      );
+      html.push('<button id="restoreBtn"><i class="fas fa-clock-rotate-left"></i> 恢复备份</button>');
+    }
+    if (f.reset) {
+      html.push('<button class="danger" id="resetBtn"><i class="fas fa-rotate-left"></i> 恢复默认</button>');
     }
     if (f.backToWeb) {
       html.push('<button onclick="location.href=\'/dashboard\'"><i class="fas fa-arrow-left"></i> 返回 Web 管理</button>');

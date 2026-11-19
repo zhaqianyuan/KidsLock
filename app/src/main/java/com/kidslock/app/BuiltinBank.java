@@ -34,7 +34,9 @@ public final class BuiltinBank {
         File f = file(context);
         if (!f.exists()) {
             String asset = readAsset(context);
-            if (asset != null) writeRaw(context, asset, false);
+            if (asset != null) {
+                try { writeRaw(context, asset, false); } catch (Exception ignore) { }
+            }
         }
         String text = readFile(f);
         if (text != null && isValid(text)) return text;
@@ -74,26 +76,22 @@ public final class BuiltinBank {
         }
     }
 
-    private static void writeRaw(Context context, String text, boolean backup) {
-        try {
-            if (backup) backup(context);
-            File f = file(context);
-            File tmp = new File(context.getFilesDir(), FILE + ".tmp");
-            try (FileOutputStream out = new FileOutputStream(tmp)) {
-                out.write(text.getBytes(StandardCharsets.UTF_8));
-                out.flush();
-                out.getFD().sync();
-            }
-            if (f.exists() && !f.delete()) {
-                Log.w(TAG, "delete old bank failed");
-            }
-            if (!tmp.renameTo(f)) {
-                copy(tmp, f);
-                //noinspection ResultOfMethodCallIgnored
-                tmp.delete();
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "write bank failed", e);
+    private static void writeRaw(Context context, String text, boolean backup) throws Exception {
+        if (backup) backup(context);
+        File f = file(context);
+        File tmp = new File(context.getFilesDir(), FILE + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(text.getBytes(StandardCharsets.UTF_8));
+            out.flush();
+            out.getFD().sync();
+        }
+        if (f.exists() && !f.delete()) {
+            Log.w(TAG, "delete old bank failed");
+        }
+        if (!tmp.renameTo(f)) {
+            copy(tmp, f);
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
         }
     }
 

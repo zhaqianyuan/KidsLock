@@ -59,6 +59,19 @@ public class WebRemoteServer {
     private final int port;
     private final PrefManager pref;
     private QuestionBank bank;
+
+    static final class ApiException extends Exception {
+        final int status;
+        final String code;
+        final String field;
+
+        ApiException(int status, String code, String field, String message) {
+            super(message);
+            this.status = status;
+            this.code = code;
+            this.field = field;
+        }
+    }
     private final Map<String, Long> sessions = new HashMap<>();
     /** 一次性提示消息（session token -> msg），刷新页面后不再重复显示。 */
     private final Map<String, String> flashMessages = new HashMap<>();
@@ -163,7 +176,7 @@ public class WebRemoteServer {
                     if (read < 0) break;
                     filled += read;
                 }
-                if ("POST".equals(method) && !path.startsWith("/api/builtin/") && !path.startsWith("/api/questions") && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")) {
+                if ("POST".equals(method) && !path.startsWith("/api/questions") && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")) {
                     params.putAll(parseForm(new String(body, 0, filled, StandardCharsets.UTF_8)));
                 }
             }
@@ -295,7 +308,7 @@ public class WebRemoteServer {
                 handleBuiltinPage(out);
                 return;
             }
-            if (path.startsWith("/api/builtin/") || path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path)) {
+            if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path)) {
                 if (session == null) {
                     writeJson(out, 401, "{\"ok\":false,\"error\":\"未登录\"}");
                     return;
@@ -902,7 +915,7 @@ public class WebRemoteServer {
         return meta;
     }
 
-    private void handleBuiltinApi(OutputStream out, String path, String method,
+    private synchronized void handleBuiltinApi(OutputStream out, String path, String method,
                                   Map<String, String> params, byte[] body) throws IOException {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
@@ -952,42 +965,39 @@ public class WebRemoteServer {
                 writeJson(out, 200, outJson.toString());
                 return;
             }
-            if ("/api/builtin/data".equals(path) && "GET".equals(method)) {
-                writeJson(out, 200, root.toString());
-                return;
-            }
-            if (("/api/builtin/export".equals(path) || "/api/export.json".equals(path)) && "GET".equals(method)) {
+            if ("/api/export.json".equals(path) && "GET".equals(method)) {
                 writeBytes(out, 200, "OK", "application/json; charset=utf-8",
                         "Content-Disposition: attachment; filename=questions.json\r\n",
                         root.toString(2).getBytes(StandardCharsets.UTF_8));
                 return;
             }
-            if (("/api/builtin/restore".equals(path) || "/api/restore".equals(path)) && "POST".equals(method)) {
+            if ("/api/restore".equals(path) && "POST".equals(method)) {
                 BuiltinBank.restore(context);
                 reloadBank();
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if (("/api/builtin/reset".equals(path) || "/api/reset".equals(path)) && "POST".equals(method)) {
+            if ("/api/reset".equals(path) && "POST".equals(method)) {
                 BuiltinBank.reset(context);
                 reloadBank();
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if (("/api/builtin/save".equals(path) || "/api/questions/save".equals(path)) && "POST".equals(method)) {
-                boolean wrapped = "/api/questions/save".equals(path);
+            if ("/api/questions/save".equals(path) && "POST".equals(method)) {
                 JSONObject payload = new JSONObject(text);
-                JSONObject q = wrapped ? payload.optJSONObject("question") : payload;
-                if (q == null) throw new Exception("缺少 question");
-                if (wrapped && payload.has("old_id") && !payload.optString("old_id").isEmpty()) {
+                JSONObject q = payload.optJSONObject("question");
+                if (q == null) throw new ApiException(400, "ANSWER_INVALID", "", "缺少 question");
+                if (payload.has("old_id") && !payload.optString("old_id").isEmpty()) {
                     q.put("_old_id", payload.optString("old_id"));
                 }
                 String subject = q.optString("subject").trim();
                 String stem = q.optString("stem").trim();
                 int grade = q.optInt("grade", 0);
-                if (subject.isEmpty() || stem.isEmpty()) throw new Exception("学科和题目不能为空");
-                if (grade < 1 || grade > 9) throw new Exception("年级必须在 1-9");
+                if (subject.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "subject", "学科不能为空");
+                if (stem.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "stem", "题目不能为空");
+                if (grade < 1 || grade > 9) throw new ApiException(400, "ANSWER_INVALID", "grade", "年级必须在 1-9");
                 ensureSubject(root, subject);
+
                 String id = q.optString("id").trim();
                 String oldId = q.optString("_old_id").trim();
                 JSONArray questions = root.getJSONArray("questions");
@@ -999,31 +1009,63 @@ public class WebRemoteServer {
                             break;
                         }
                     }
-                    if (existing < 0) throw new Exception("原题目不存在，可能已被删除");
-                } else if (!id.isEmpty()) {
-                    for (int i = 0; i < questions.length(); i++) {
-                        if (id.equals(questions.getJSONObject(i).optString("id"))) {
-                            existing = i;
-                            break;
-                        }
-                    }
+                    if (existing < 0) throw new ApiException(404, "ID_NOT_FOUND", "id", "题目不存在");
                 }
-                if (id.isEmpty()) id = generateId(root, subject, grade);
+                if (id.isEmpty()) id = oldId.isEmpty() ? generateId(root, subject, grade) : oldId;
+                if (!id.matches("[a-z][a-z0-9_]*")) {
+                    throw new ApiException(400, "ANSWER_INVALID", "id", "ID 只能包含小写字母、数字、下划线，且以字母开头");
+                }
                 for (int i = 0; i < questions.length(); i++) {
                     if (i != existing && id.equals(questions.getJSONObject(i).optString("id"))) {
-                        throw new Exception("新 ID 与已有题目冲突");
+                        throw new ApiException(409, "ID_EXISTS", "id", "ID 已存在");
                     }
                 }
+
+                String type = q.optString("type", "choice").trim();
+                if (type.isEmpty()) type = "choice";
+                String answer = q.optString("answer", "").trim();
+                JSONArray options = q.optJSONArray("options");
+                if ("bool".equals(type)) {
+                    if (!"正确".equals(answer) && !"错误".equals(answer)) {
+                        throw new ApiException(400, "ANSWER_INVALID", "answer", "判断题答案只能是正确或错误");
+                    }
+                } else if ("choice".equals(type)) {
+                    int count = 0;
+                    boolean answerFound = false;
+                    if (options != null) {
+                        for (int i = 0; i < options.length(); i++) {
+                            String opt = options.optString(i).trim();
+                            if (opt.isEmpty()) continue;
+                            count++;
+                            if (opt.equals(answer)) answerFound = true;
+                        }
+                    }
+                    if (count < 2) throw new ApiException(400, "ANSWER_INVALID", "options", "选择题至少需要两个选项");
+                    if (answer.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "answer", "答案不能为空");
+                    if (!answerFound) throw new ApiException(400, "ANSWER_INVALID", "answer", "答案必须在选项中");
+                }
+
                 q.remove("_old_id");
                 q.put("id", id);
+                String contentKey = questionContentKey(q);
+                for (int i = 0; i < questions.length(); i++) {
+                    if (i != existing && contentKey.equals(questionContentKey(questions.getJSONObject(i)))) {
+                        throw new ApiException(409, "DUPLICATE_QUESTION", "stem",
+                                "题目重复（学科/题目/选项相同）：" + questions.getJSONObject(i).optString("id"));
+                    }
+                }
                 if (existing >= 0) questions.put(existing, q);
                 else questions.put(q);
-                BuiltinBank.save(context, root);
+                try {
+                    BuiltinBank.save(context, root);
+                } catch (Exception e) {
+                    throw new ApiException(500, "SAVE_FAILED", "", e.getMessage() == null ? "保存失败" : e.getMessage());
+                }
                 reloadBank();
-                writeJson(out, 200, "{\"ok\":true,\"id\":" + JSONObject.quote(id) + "}");
+                writeJson(out, 200, "{\"ok\":true,\"question\":" + q.toString() + "}");
                 return;
             }
-            if (("/api/builtin/delete".equals(path) || "/api/questions/delete".equals(path)) && "POST".equals(method)) {
+            if ("/api/questions/delete".equals(path) && "POST".equals(method)) {
                 JSONObject req = new JSONObject(text);
                 Set<String> removeIds = new HashSet<>();
                 JSONArray ids = req.optJSONArray("ids");
@@ -1038,13 +1080,20 @@ public class WebRemoteServer {
                     JSONObject q = questions.getJSONObject(i);
                     if (!removeIds.contains(q.optString("id"))) kept.put(q);
                 }
-                root.put("questions", kept);
-                BuiltinBank.save(context, root);
-                reloadBank();
-                writeJson(out, 200, "{\"ok\":true}");
+                int deleted = questions.length() - kept.length();
+                if (deleted > 0) {
+                    root.put("questions", kept);
+                    try {
+                        BuiltinBank.save(context, root);
+                    } catch (Exception e) {
+                        throw new ApiException(500, "SAVE_FAILED", "", e.getMessage() == null ? "保存失败" : e.getMessage());
+                    }
+                    reloadBank();
+                }
+                writeJson(out, 200, "{\"ok\":true,\"deleted\":" + deleted + "}");
                 return;
             }
-            if (("/api/builtin/subject".equals(path) || "/api/subjects".equals(path)) && "POST".equals(method)) {
+            if ("/api/subjects".equals(path) && "POST".equals(method)) {
                 JSONObject req = new JSONObject(text);
                 String action = req.optString("action");
                 if ("delete".equals(action)) {
@@ -1141,7 +1190,7 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true}");
                 return;
             }
-            if (("/api/builtin/import".equals(path) || "/api/import".equals(path)) && "POST".equals(method)) {
+            if ("/api/import".equals(path) && "POST".equals(method)) {
                 String importType = params.containsKey("type") ? params.get("type") : "json";
                 if (!"json".equals(importType)) {
                     writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":\"内置题库不支持 Excel 导入\"}");
@@ -1206,9 +1255,16 @@ public class WebRemoteServer {
                 return;
             }
             writeJson(out, 404, "{\"ok\":false,\"error\":\"not found\"}");
+        } catch (ApiException e) {
+            writeJson(out, e.status, "{\"ok\":false,\"code\":" + JSONObject.quote(e.code)
+                    + ",\"field\":" + JSONObject.quote(e.field == null ? "" : e.field)
+                    + ",\"error\":" + JSONObject.quote(e.getMessage() == null ? "操作失败" : e.getMessage()) + "}");
         } catch (Exception e) {
             String err = e.getMessage() == null ? "操作失败" : e.getMessage();
-            writeJson(out, 400, "{\"ok\":false,\"error\":" + JSONObject.quote(err) + "}");
+            String code = err.contains("写") || err.contains("save") ? "SAVE_FAILED" : "API_ERROR";
+            int status = "SAVE_FAILED".equals(code) ? 500 : 400;
+            writeJson(out, status, "{\"ok\":false,\"code\":" + JSONObject.quote(code)
+                    + ",\"field\":\"\",\"error\":" + JSONObject.quote(err) + "}");
         }
     }
 
