@@ -3,10 +3,44 @@
 
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
 
+  function ensureSubjects(questions, subjects) {
+    var qs = questions || [];
+    var list = (subjects || []).map(function (s) {
+      return { name: s.name, prefix: s.prefix || '' };
+    });
+    var known = {};
+    list.forEach(function (s) { if (s.name) known[s.name] = s; });
+
+    qs.forEach(function (q) {
+      if (!q.subject || known[q.subject]) return;
+      var id = String(q.id || '');
+      var cut = id.indexOf('_g');
+      var prefix = cut > 0 ? id.substring(0, cut) : '';
+      if (!prefix) prefix = 'subj' + (list.length + 1);
+      var item = { name: q.subject, prefix: prefix };
+      list.push(item);
+      known[q.subject] = item;
+    });
+
+    list.forEach(function (s) {
+      if (s.prefix) return;
+      var q = qs.find(function (x) { return x.subject === s.name && x.id; });
+      if (q) {
+        var id = String(q.id);
+        var cut = id.indexOf('_g');
+        if (cut > 0) s.prefix = id.substring(0, cut);
+      }
+      if (!s.prefix) s.prefix = 'subj' + (list.indexOf(s) + 1);
+    });
+
+    return list;
+  }
+
   function normalizeBank(questions, subjects, meta, path) {
+    var qs = questions || [];
     return {
-      questions: questions || [],
-      subjects: subjects || [],
+      questions: qs,
+      subjects: ensureSubjects(qs, subjects),
       meta: meta || {},
       path: path || ''
     };
