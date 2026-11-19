@@ -34,6 +34,9 @@ jobs:
           # 需要 tag 历史，普通构建要取「最近一次发版」的版本号
           fetch-depth: 0
 
+      - name: Run API contract tests
+        run: python3 tests/test_api_contract.py
+
       # 非 tag 构建（push main / 手动运行）使用最近一次发版 tag 的版本号
       - name: Resolve latest release tag
         if: github.ref_type != 'tag'

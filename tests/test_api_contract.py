@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""API contract smoke tests for the shared admin backend.
+
+The same test is run in CI before the APK build. Java endpoint presence is
+checked statically; Python endpoints are exercised over a real local HTTP
+server.
+"""
+import importlib.util
+import json
+import shutil
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class AdminApiContractTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = ROOT / "tests" / ".contract-runtime"
+        if cls.dir.exists():
+            shutil.rmtree(cls.dir, ignore_errors=True)
+        cls.dir.mkdir(parents=True)
+        shutil.copy(ROOT / "server" / "server.py", cls.dir / "server.py")
+        shutil.copy(ROOT / "shared" / "admin-page.html", cls.dir / "admin-page.html")
+        shutil.copy(ROOT / "shared" / "admin-messages.json", cls.dir / "admin-messages.json")
+        (cls.dir / "questions.json").write_text(
+            json.dumps({"questions": [], "subjects": [], "meta": {}}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+        spec = importlib.util.spec_from_file_location("contract_server", cls.dir / "server.py")
+        cls.server_module = importlib.util.module_from_spec(spec)
+        sys.modules["contract_server"] = cls.server_module
+        spec.loader.exec_module(cls.server_module)
+
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), cls.server_module.H)
+        cls.port = cls.httpd.server_address[1]
+        cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def request(self, method, path, body=None):
+        data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}",
+            data=data,
+            headers={"Content-Type": "application/json"},
+            method=method,
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return resp.status, json.loads(resp.read() or b"{}")
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read() or b"{}")
+
+    def test_bootstrap_shape(self):
+        status, body = self.request("GET", "/api/admin/bootstrap")
+        self.assertEqual(status, 200)
+        for key in ("ok", "mode", "title", "path", "bank", "meta", "features"):
+            self.assertIn(key, body)
+        self.assertIsInstance(body["bank"], dict)
+        self.assertIsInstance(body["features"], dict)
+        self.assertIsInstance(body["features"]["restore"], bool)
+
+    def test_subjects_shape_and_count(self):
+        status, body = self.request(
+            "POST", "/api/subjects",
+            {"action": "add", "subject": {"name": "物理", "prefix": "physics"}},
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("result", body)
+        self.assertEqual(body["result"]["name"], "物理")
+
+        status, body = self.request("GET", "/api/subjects")
+        self.assertEqual(status, 200)
+        subject = next(s for s in body["subjects"] if s["name"] == "物理")
+        self.assertIsInstance(subject["count"], int)
+
+    def test_subject_result_shape(self):
+        self.request(
+            "POST", "/api/subjects",
+            {"action": "add", "subject": {"name": "英语", "prefix": "english"}},
+        )
+        status, body = self.request(
+            "POST", "/api/subjects",
+            {"action": "delete", "name": "英语"},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["result"], {"name": "英语", "deleted": True})
+
+    def test_save_delete_shape(self):
+        status, body = self.request(
+            "POST", "/api/questions/save",
+            {
+                "question": {
+                    "subject": "数学", "grade": 5, "type": "choice",
+                    "stem": "契约测试题", "options": ["1", "2"], "answer": "2",
+                },
+                "old_id": "",
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("question", body)
+        self.assertTrue(body["question"]["id"].startswith("math_g5_q"))
+        qid = body["question"]["id"]
+
+        status, body = self.request("POST", "/api/questions/delete", {"ids": [qid]})
+        self.assertEqual(status, 200)
+        self.assertIsInstance(body["deleted"], int)
+
+    def test_import_shape(self):
+        status, body = self.request(
+            "POST", "/api/import?type=json",
+            {
+                "questions": [
+                    {"subject": "数学", "grade": 5, "stem": "导入契约题",
+                     "type": "choice", "options": ["1", "2"], "answer": "2"},
+                    "bad-row",
+                ]
+            },
+        )
+        self.assertEqual(status, 200)
+        for key in ("ok", "added", "updated", "skipped_dup", "count", "skipped_blank_rows"):
+            self.assertIn(key, body)
+        for key in ("added", "updated", "skipped_dup", "count", "skipped_blank_rows"):
+            self.assertIsInstance(body[key], int)
+        self.assertGreaterEqual(body["skipped_blank_rows"], 1)
+
+    def test_legacy_import_endpoint_removed(self):
+        status, _ = self.request("POST", "/api/import.json", {"questions": []})
+        self.assertEqual(status, 404)
+
+    def test_java_routes_are_present(self):
+        source = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
+                  / "WebRemoteServer.java").read_text(encoding="utf-8")
+        for path in (
+            "/api/admin/bootstrap", "/api/questions", "/api/questions/save",
+            "/api/questions/delete", "/api/subjects", "/api/import",
+            "/api/export.json", "/api/restore", "/api/reset", "/api/mastery/reset",
+        ):
+            self.assertIn('"' + path + '"', source, path)
+        self.assertIn("skipped_blank_rows", source)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1103,44 +1103,6 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": msg("IMPORT_WRITE_FAILED", detail=e)})
 
-        if p == "/api/import.xlsx":
-            if not HAS_OPENPYXL:
-                return self._send_json(500, {"ok": False, "error": msg("OPENPYXL_MISSING")})
-            query = {k: v[0] for k, v in parse_qs(u.query).items()}
-            update_existing = query.get("update", "0") in ("1", "true", "yes")
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(n)
-            try:
-                imported, meta, skipped_blank = parse_xlsx_to_questions(raw)
-            except Exception as e:
-                return self._send_json(400, {"ok": False, "error": msg("IMPORT_XLSX_PARSE_FAILED", detail=e)})
-            if not imported:
-                return self._send_json(400, {"ok": False, "error": msg("IMPORT_XLSX_EMPTY")})
-            try:
-                result = self._merge_imported(imported, meta, None, update_existing)
-                result["skipped_blank_rows"] = skipped_blank
-                return self._send_json(200, result)
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": msg("IMPORT_WRITE_FAILED", detail=e)})
-
-        if p == "/api/import.json":
-            query = {k: v[0] for k, v in parse_qs(u.query).items()}
-            update_existing = query.get("update", "0") in ("1", "true", "yes")
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(n)
-            try:
-                imported, meta, subjects_hint, skipped_blank = parse_json_to_questions(raw)
-            except Exception as e:
-                return self._send_json(400, {"ok": False, "error": msg("IMPORT_JSON_PARSE_FAILED", detail=e)})
-            if not imported:
-                return self._send_json(400, {"ok": False, "error": msg("IMPORT_JSON_EMPTY")})
-            try:
-                result = self._merge_imported(imported, meta, subjects_hint, update_existing)
-                result["skipped_blank_rows"] = skipped_blank
-                return self._send_json(200, result)
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": msg("IMPORT_WRITE_FAILED", detail=e)})
-
         if p == "/api/restore":
             with BANK_LOCK:
                 if not os.path.exists(BANK_BAK):

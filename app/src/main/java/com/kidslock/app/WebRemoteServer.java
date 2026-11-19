@@ -314,7 +314,7 @@ public class WebRemoteServer {
                 handleBuiltinPage(out);
                 return;
             }
-            if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path)) {
+            if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path) || "/api/mastery/reset".equals(path)) {
                 if (session == null) {
                     writeJson(out, 401, "{\"ok\":false,\"error\":" + JSONObject.quote(Messages.get("UNAUTHORIZED")) + "}");
                     return;
@@ -925,7 +925,7 @@ public class WebRemoteServer {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
             String text = new String(body == null ? new byte[0] : body, StandardCharsets.UTF_8);
-            if ("/api/export.xlsx".equals(path) || "/api/mastery".equals(path)) {
+            if ("/api/export.xlsx".equals(path) || "/api/mastery".equals(path) || "/api/mastery/reset".equals(path)) {
                 writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":" + JSONObject.quote(Messages.get("BUILTIN_UNSUPPORTED")) + "}");
                 return;
             }
@@ -938,9 +938,25 @@ public class WebRemoteServer {
                 return;
             }
             if ("/api/subjects".equals(path) && "GET".equals(method)) {
+                JSONArray counts = new JSONArray();
+                JSONArray rawSubjects = root.optJSONArray("subjects");
+                JSONArray questions = root.optJSONArray("questions");
+                if (rawSubjects != null) {
+                    for (int i = 0; i < rawSubjects.length(); i++) {
+                        JSONObject subject = new JSONObject(rawSubjects.getJSONObject(i).toString());
+                        int count = 0;
+                        if (questions != null) {
+                            for (int j = 0; j < questions.length(); j++) {
+                                if (subject.optString("name").equals(questions.getJSONObject(j).optString("subject"))) count++;
+                            }
+                        }
+                        subject.put("count", count);
+                        counts.put(subject);
+                    }
+                }
                 JSONObject wrapper = new JSONObject();
                 wrapper.put("ok", true);
-                wrapper.put("subjects", root.optJSONArray("subjects"));
+                wrapper.put("subjects", counts);
                 writeJson(out, 200, wrapper.toString());
                 return;
             }
@@ -1120,7 +1136,10 @@ public class WebRemoteServer {
                     root.put("subjects", kept);
                     BuiltinBank.save(context, root);
                     reloadBank();
-                    writeJson(out, 200, "{\"ok\":true}");
+                    JSONObject result = new JSONObject();
+                    result.put("name", name);
+                    result.put("deleted", true);
+                    writeJson(out, 200, "{\"ok\":true,\"result\":" + result.toString() + "}");
                     return;
                 }
                 JSONObject data = req.optJSONObject("subject");
@@ -1136,6 +1155,11 @@ public class WebRemoteServer {
                     subs = new JSONArray();
                     root.put("subjects", subs);
                 }
+                boolean nameChanged = false, prefixChanged = false;
+                int idUpdated = 0;
+                JSONObject result = new JSONObject();
+                result.put("name", name);
+                result.put("prefix", prefix);
                 if ("add".equals(action)) {
                     for (int i = 0; i < subs.length(); i++) {
                         JSONObject s = subs.getJSONObject(i);
@@ -1145,6 +1169,7 @@ public class WebRemoteServer {
                     subs.put(new JSONObject().put("name", name).put("prefix", prefix));
                 } else {
                     String oldName = req.optString("old_name").trim();
+                    nameChanged = !name.equals(oldName);
                     int idx = -1;
                     String oldPrefix = "";
                     for (int i = 0; i < subs.length(); i++) {
@@ -1156,6 +1181,7 @@ public class WebRemoteServer {
                         }
                     }
                     if (idx < 0) throw new Exception(Messages.get("SUBJECT_NOT_FOUND", "name", oldName));
+                    prefixChanged = !prefix.equals(oldPrefix);
                     for (int i = 0; i < subs.length(); i++) {
                         if (i == idx) continue;
                         JSONObject s = subs.getJSONObject(i);
@@ -1171,7 +1197,7 @@ public class WebRemoteServer {
                             if (oldName.equals(q.optString("subject"))) q.put("subject", name);
                         }
                     }
-                    if (!prefix.equals(oldPrefix) && !oldPrefix.isEmpty()) {
+                    if (prefixChanged && !oldPrefix.isEmpty()) {
                         Set<String> ids = new HashSet<>();
                         for (int i = 0; i < questions.length(); i++) {
                             ids.add(questions.getJSONObject(i).optString("id"));
@@ -1186,13 +1212,17 @@ public class WebRemoteServer {
                             ids.remove(id);
                             ids.add(nid);
                             q.put("id", nid);
+                            idUpdated++;
                         }
                     }
                     subs.put(idx, new JSONObject().put("name", name).put("prefix", prefix));
+                    result.put("renamed", nameChanged);
+                    result.put("prefix_changed", prefixChanged);
+                    result.put("id_updated", idUpdated);
                 }
                 BuiltinBank.save(context, root);
                 reloadBank();
-                writeJson(out, 200, "{\"ok\":true}");
+                writeJson(out, 200, "{\"ok\":true,\"result\":" + result.toString() + "}");
                 return;
             }
             if ("/api/import".equals(path) && "POST".equals(method)) {
@@ -1210,7 +1240,7 @@ public class WebRemoteServer {
                 }
                 if (imported == null) throw new Exception(Messages.get("IMPORT_JSON_MISSING"));
                 boolean updateExisting = "1".equals(params.get("update"));
-                int added = 0, updated = 0, skippedDup = 0;
+                int added = 0, updated = 0, skippedDup = 0, skippedBlankRows = 0;
                 JSONArray questions = root.getJSONArray("questions");
                 Map<String, Integer> index = new HashMap<>();
                 Set<String> contentKeys = new HashSet<>();
@@ -1220,13 +1250,13 @@ public class WebRemoteServer {
                     contentKeys.add(questionContentKey(q));
                 }
                 for (int i = 0; i < imported.length(); i++) {
-                    if (!(imported.get(i) instanceof JSONObject)) continue;
+                    if (!(imported.get(i) instanceof JSONObject)) { skippedBlankRows++; continue; }
                     JSONObject q = imported.getJSONObject(i);
                     String subject = q.optString("subject").trim();
                     String stem = q.optString("stem").trim();
-                    if (subject.isEmpty() || stem.isEmpty()) continue;
+                    if (subject.isEmpty() || stem.isEmpty()) { skippedBlankRows++; continue; }
                     int grade = q.optInt("grade", 0);
-                    if (grade < 1 || grade > 9) continue;
+                    if (grade < 1 || grade > 9) { skippedBlankRows++; continue; }
                     ensureSubject(root, subject);
                     String qid = q.optString("id").trim();
                     String key = questionContentKey(q);
@@ -1259,14 +1289,15 @@ public class WebRemoteServer {
                 }
                 writeJson(out, 200, "{\"ok\":true,\"added\":" + added
                         + ",\"updated\":" + updated + ",\"skipped_dup\":" + skippedDup
-                        + ",\"count\":" + root.getJSONArray("questions").length() + "}");
+                        + ",\"count\":" + root.getJSONArray("questions").length()
+                        + ",\"skipped_blank_rows\":" + skippedBlankRows + "}");
                 return;
             }
             writeJson(out, 404, "{\"ok\":false,\"error\":" + JSONObject.quote(Messages.get("NOT_FOUND")) + "}");
         } catch (ApiException e) {
             writeJson(out, e.status, "{\"ok\":false,\"code\":" + JSONObject.quote(e.code)
                     + ",\"field\":" + JSONObject.quote(e.field == null ? "" : e.field)
-                    + ",\"error\":" + JSONObject.quote(Messages.get("API_ERROR", "detail", e.getMessage() == null ? "" : e.getMessage())) + "}");
+                    + ",\"error\":" + JSONObject.quote(e.getMessage() == null ? Messages.get("API_ERROR", "detail", "") : e.getMessage()) + "}");
         } catch (Exception e) {
             String detail = e.getMessage() == null ? "" : e.getMessage();
             String code = detail.contains("写") || detail.contains("save") ? "SAVE_FAILED" : "API_ERROR";
