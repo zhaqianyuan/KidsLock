@@ -529,18 +529,18 @@ def parse_json_to_questions(raw: bytes):
     try:
         data = json.loads(raw.decode("utf-8-sig"))
     except Exception as e:
-        raise ValueError(msg("IMPORT_JSON_PARSE_FAILED", detail=e))
+        raise AdminError("IMPORT_JSON_PARSE_FAILED", "", detail=e)
     meta = None; subjects_hint = None
     if isinstance(data, list):
         raw_questions = data
     elif isinstance(data, dict):
         raw_questions = data.get("questions")
-        if raw_questions is None: raise ValueError(msg("IMPORT_JSON_MISSING"))
+        if raw_questions is None: raise AdminError("IMPORT_JSON_MISSING", "")
         if isinstance(data.get("meta"), dict): meta = data["meta"]
         if isinstance(data.get("subjects"), list): subjects_hint = data["subjects"]
     else:
-        raise ValueError(msg("IMPORT_JSON_FORMAT"))
-    if not isinstance(raw_questions, list): raise ValueError(msg("IMPORT_JSON_ARRAY"))
+        raise AdminError("IMPORT_JSON_FORMAT", "")
+    if not isinstance(raw_questions, list): raise AdminError("IMPORT_JSON_ARRAY", "")
     questions = []; skipped_blank = 0
     for q in raw_questions:
         if not isinstance(q, dict): skipped_blank += 1; continue
@@ -1120,6 +1120,8 @@ class H(BaseHTTPRequestHandler):
                     return self._send_json(500, {"ok": False, "code": "IMPORT_WRITE_FAILED", "field": "", "error": msg("IMPORT_WRITE_FAILED", detail=e)})
             try:
                 imported, meta, subjects_hint, skipped_blank = parse_json_to_questions(raw)
+            except AdminError as e:
+                return self._send_json(400, {"ok": False, "code": e.code, "field": e.field, "error": str(e)})
             except Exception as e:
                 return self._send_json(400, {"ok": False, "code": "IMPORT_JSON_PARSE_FAILED", "field": "", "error": msg("IMPORT_JSON_PARSE_FAILED", detail=e)})
             if not imported:
