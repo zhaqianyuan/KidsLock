@@ -82,6 +82,15 @@ def msg(key: str, **kwargs) -> str:
     return text
 
 
+class AdminError(ValueError):
+    """带错误码和字段的题库后台业务异常。"""
+    def __init__(self, code: str, field: str = "", **params):
+        super().__init__(msg(code, **params))
+        self.code = code
+        self.field = field
+        self.params = params
+
+
 ASSET_FILES = {
     "/admin.css": ("admin.css", ADMIN_CSS, "text/css; charset=utf-8"),
     "/admin-common.js": ("admin-common.js", ADMIN_COMMON, "application/javascript; charset=utf-8"),
@@ -293,15 +302,15 @@ def _shuffle_options_for_output(q: dict) -> dict:
 def op_add_subject(name: str, prefix: str):
     """新增学科并保存题库。"""
     name = (name or "").strip(); prefix = (prefix or "").strip().lower()
-    if not name: raise ValueError(msg("SUBJECT_NAME_REQUIRED"))
-    if not prefix: raise ValueError(msg("SUBJECT_PREFIX_REQUIRED"))
+    if not name: raise AdminError("SUBJECT_NAME_REQUIRED", "name")
+    if not prefix: raise AdminError("SUBJECT_PREFIX_REQUIRED", "prefix")
     if not re.fullmatch(r'[a-z][a-z0-9_]*', prefix):
-        raise ValueError(msg("SUBJECT_PREFIX_INVALID"))
+        raise AdminError("SUBJECT_PREFIX_INVALID", "prefix")
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
     if any(s.get("name") == name for s in new_data["subjects"]):
-        raise ValueError(msg("SUBJECT_EXISTS", name=name))
+        raise AdminError("SUBJECT_EXISTS", "name", name=name)
     if any(s.get("prefix") == prefix for s in new_data["subjects"]):
-        raise ValueError(msg("SUBJECT_PREFIX_IN_USE", prefix=prefix))
+        raise AdminError("SUBJECT_PREFIX_IN_USE", "prefix", prefix=prefix)
     new_data["subjects"].append({"name": name, "prefix": prefix})
     save_bank(new_data)
     return {"name": name, "prefix": prefix}
@@ -311,24 +320,24 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
     """重命名学科或修改前缀，并同步题目学科/ID。"""
     old_name = (old_name or "").strip(); new_name = (new_name or "").strip()
     new_prefix = (new_prefix or "").strip().lower()
-    if not old_name: raise ValueError(msg("ORIGINAL_SUBJECT_REQUIRED"))
-    if not new_name: raise ValueError(msg("SUBJECT_NAME_REQUIRED"))
-    if not new_prefix: raise ValueError(msg("SUBJECT_PREFIX_REQUIRED"))
+    if not old_name: raise AdminError("ORIGINAL_SUBJECT_REQUIRED", "old_name")
+    if not new_name: raise AdminError("SUBJECT_NAME_REQUIRED", "name")
+    if not new_prefix: raise AdminError("SUBJECT_PREFIX_REQUIRED", "prefix")
     if not re.fullmatch(r'[a-z][a-z0-9_]*', new_prefix):
-        raise ValueError(msg("SUBJECT_PREFIX_INVALID"))
+        raise AdminError("SUBJECT_PREFIX_INVALID", "prefix")
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
     idx = None
     for i, s in enumerate(new_data["subjects"]):
         if s.get("name") == old_name: idx = i; break
-    if idx is None: raise ValueError(msg("SUBJECT_NOT_FOUND", name=old_name))
+    if idx is None: raise AdminError("SUBJECT_NOT_FOUND", "name", name=old_name)
     old_prefix = new_data["subjects"][idx].get("prefix", "")
     name_changed = (new_name != old_name); prefix_changed = (new_prefix != old_prefix)
     for i, s in enumerate(new_data["subjects"]):
         if i == idx: continue
         if name_changed and s.get("name") == new_name:
-            raise ValueError(msg("SUBJECT_EXISTS", name=new_name))
+            raise AdminError("SUBJECT_EXISTS", "name", name=new_name)
         if prefix_changed and s.get("prefix") == new_prefix:
-            raise ValueError(msg("SUBJECT_PREFIX_IN_USE", prefix=new_prefix))
+            raise AdminError("SUBJECT_PREFIX_IN_USE", "prefix", prefix=new_prefix)
     if name_changed:
         for q in new_data["questions"]:
             if q.get("subject") == old_name: q["subject"] = new_name
@@ -346,7 +355,7 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
             if nid in other_ids or nid in new_ids_set: conflicts.append(nid)
             new_ids_set.add(nid)
         if conflicts:
-            raise ValueError(msg("ID_CONFLICT", ids=", ".join(conflicts[:5]) + ("..." if len(conflicts) > 5 else "")))
+            raise AdminError("ID_CONFLICT", "id", ids=", ".join(conflicts[:5]) + ("..." if len(conflicts) > 5 else ""))
         for q, nid in renames: q["id"] = nid
     new_data["subjects"][idx] = {"name": new_name, "prefix": new_prefix}
     save_bank(new_data)
@@ -358,15 +367,15 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
 def op_delete_subject(name: str):
     """删除空学科；学科下仍有题目时拒绝。"""
     name = (name or "").strip()
-    if not name: raise ValueError(msg("SUBJECT_NAME_REQUIRED"))
+    if not name: raise AdminError("SUBJECT_NAME_REQUIRED", "name")
     new_data = _snapshot(); new_data = _ensure_subjects(new_data)
     idx = None
     for i, s in enumerate(new_data["subjects"]):
         if s.get("name") == name: idx = i; break
-    if idx is None: raise ValueError(msg("SUBJECT_NOT_FOUND", name=name))
+    if idx is None: raise AdminError("SUBJECT_NOT_FOUND", "name", name=name)
     cnt = sum(1 for q in new_data["questions"] if q.get("subject") == name)
     if cnt > 0:
-        raise ValueError(msg("SUBJECT_IN_USE", name=name, count=cnt))
+        raise AdminError("SUBJECT_IN_USE", "name", name=name, count=cnt)
     del new_data["subjects"][idx]
     save_bank(new_data)
     return {"name": name, "deleted": True}
@@ -520,18 +529,18 @@ def parse_json_to_questions(raw: bytes):
     try:
         data = json.loads(raw.decode("utf-8-sig"))
     except Exception as e:
-        raise ValueError(msg("IMPORT_JSON_PARSE_FAILED", detail=e))
+        raise AdminError("IMPORT_JSON_PARSE_FAILED", "", detail=e)
     meta = None; subjects_hint = None
     if isinstance(data, list):
         raw_questions = data
     elif isinstance(data, dict):
         raw_questions = data.get("questions")
-        if raw_questions is None: raise ValueError(msg("IMPORT_JSON_MISSING"))
+        if raw_questions is None: raise AdminError("IMPORT_JSON_MISSING", "")
         if isinstance(data.get("meta"), dict): meta = data["meta"]
         if isinstance(data.get("subjects"), list): subjects_hint = data["subjects"]
     else:
-        raise ValueError(msg("IMPORT_JSON_FORMAT"))
-    if not isinstance(raw_questions, list): raise ValueError(msg("IMPORT_JSON_ARRAY"))
+        raise AdminError("IMPORT_JSON_FORMAT", "")
+    if not isinstance(raw_questions, list): raise AdminError("IMPORT_JSON_ARRAY", "")
     questions = []; skipped_blank = 0
     for q in raw_questions:
         if not isinstance(q, dict): skipped_blank += 1; continue
@@ -625,6 +634,8 @@ class H(BaseHTTPRequestHandler):
         if "答案校验" in m: return "ANSWER_INVALID"
         if "题目重复" in m or "重复" in m: return "DUPLICATE_QUESTION"
         if path == "/api/subjects": return "SUBJECT_ERROR"
+        if path == "/api/mastery/reset": return "MASTERY_ERROR"
+        if status == 501: return "FEATURE_UNAVAILABLE"
         if path.startswith("/api/import"):
             if "openpyxl" in m: return "OPENPYXL_MISSING"
             if "解析" in m: return "IMPORT_PARSE_FAILED"
@@ -635,10 +646,23 @@ class H(BaseHTTPRequestHandler):
         return "API_ERROR"
 
     def _send_json(self, code, obj):
-        """发送 JSON 响应，并自动补充错误码。"""
-        if isinstance(obj, dict) and obj.get("ok") is False and not obj.get("code"):
+        """发送 JSON 响应；错误响应统一补齐 ok/code/field/error。"""
+        if isinstance(obj, dict) and (code >= 400 or obj.get("ok") is False):
             obj = dict(obj)
-            obj["code"] = self._error_code(code, obj.get("error", ""))
+            obj["ok"] = False
+            text = obj.get("error")
+            text = "" if text is None else str(text)
+            obj["code"] = str(obj.get("code") or self._error_code(code, text))
+            obj["field"] = str(obj.get("field") or "")
+            obj["error"] = text or obj["code"]
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
+
+    def _send_tv_json(self, code, obj):
+        """TV API 兼容发送：保持旧响应结构，不做 admin 错误字段补全。"""
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -748,7 +772,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 grade = int(_first("grade", "0"))
             except ValueError:
-                return self._send_json(400, {"error": msg("BAD_PARAMS")})
+                return self._send_tv_json(400, {"error": msg("BAD_PARAMS")})
             subjects = []
             seen = set()
             for key in ("subjects", "subject"):
@@ -789,7 +813,7 @@ class H(BaseHTTPRequestHandler):
                     strict = list(base)
                 out.append({"subject": subject,
                             "strict": len(strict), "any": len(base)})
-            return self._send_json(200, {"subjects": out})
+            return self._send_tv_json(200, {"subjects": out})
 
         if p == "/api/next":
             q = parse_qs(u.query)
@@ -803,7 +827,7 @@ class H(BaseHTTPRequestHandler):
                 edition_raw = _first("edition", "")
                 edition_match = _first("edition_match", "")
             except ValueError:
-                return self._send_json(400, {"error": msg("BAD_PARAMS")})
+                return self._send_tv_json(400, {"error": msg("BAD_PARAMS")})
             subjects = []
             seen_subjects = set()
             for key in ("subjects", "subject"):
@@ -850,7 +874,7 @@ class H(BaseHTTPRequestHandler):
                 else:
                     pool = [x for x in pool if x.get("edition", edition_raw) == edition_raw]
             if not pool:
-                return self._send_json(200, {"questions": []})
+                return self._send_tv_json(200, {"questions": []})
             m = mastery.get(child, {})
 
             def _sort_pool(items):
@@ -883,7 +907,7 @@ class H(BaseHTTPRequestHandler):
 
             # 选择题选项乱序（判断题保持原样）
             result = [_shuffle_options_for_output(x) for x in picked]
-            return self._send_json(200, {"questions": result})
+            return self._send_tv_json(200, {"questions": result})
         return self._send_json(404, {"error": msg("NOT_FOUND")})
 
     def _merge_imported(self, imported, meta, subjects_hint, update_existing):
@@ -1053,7 +1077,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
-                return self._send_json(400, {"ok": False, "error": msg("BAD_JSON", detail=e)})
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "field": "", "error": msg("BAD_JSON", detail=e)})
             action = payload.get("action")
             try:
                 if action == "add":
@@ -1066,8 +1090,12 @@ class H(BaseHTTPRequestHandler):
                     return self._send_json(200, {"ok": True, "result": op_delete_subject(payload.get("name"))})
                 else:
                     return self._send_json(400, {"ok": False, "error": msg("UNKNOWN_ACTION", action=action)})
+            except AdminError as e:
+                return self._send_json(400, {"ok": False, "code": e.code, "field": e.field,
+                                             "error": str(e)})
             except Exception as e:
-                return self._send_json(400, {"ok": False, "error": str(e)})
+                return self._send_json(400, {"ok": False, "code": "SUBJECT_ERROR", "field": "",
+                                             "error": str(e)})
 
         if p == "/api/import":
             query = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -1081,65 +1109,29 @@ class H(BaseHTTPRequestHandler):
                 try:
                     imported, meta, skipped_blank = parse_xlsx_to_questions(raw)
                 except Exception as e:
-                    return self._send_json(400, {"ok": False, "error": msg("IMPORT_XLSX_PARSE_FAILED", detail=e)})
+                    return self._send_json(400, {"ok": False, "code": "IMPORT_XLSX_PARSE_FAILED", "field": "", "error": msg("IMPORT_XLSX_PARSE_FAILED", detail=e)})
                 if not imported:
-                    return self._send_json(400, {"ok": False, "error": msg("IMPORT_XLSX_EMPTY")})
+                    return self._send_json(400, {"ok": False, "code": "IMPORT_XLSX_EMPTY", "field": "", "error": msg("IMPORT_XLSX_EMPTY")})
                 try:
                     result = self._merge_imported(imported, meta, None, update_existing)
                     result["skipped_blank_rows"] = skipped_blank
                     return self._send_json(200, result)
                 except Exception as e:
-                    return self._send_json(500, {"ok": False, "error": msg("IMPORT_WRITE_FAILED", detail=e)})
+                    return self._send_json(500, {"ok": False, "code": "IMPORT_WRITE_FAILED", "field": "", "error": msg("IMPORT_WRITE_FAILED", detail=e)})
             try:
                 imported, meta, subjects_hint, skipped_blank = parse_json_to_questions(raw)
+            except AdminError as e:
+                return self._send_json(400, {"ok": False, "code": e.code, "field": e.field, "error": str(e)})
             except Exception as e:
-                return self._send_json(400, {"ok": False, "error": msg("IMPORT_JSON_PARSE_FAILED", detail=e)})
+                return self._send_json(400, {"ok": False, "code": "IMPORT_JSON_PARSE_FAILED", "field": "", "error": msg("IMPORT_JSON_PARSE_FAILED", detail=e)})
             if not imported:
-                return self._send_json(400, {"ok": False, "error": msg("IMPORT_JSON_EMPTY")})
+                return self._send_json(400, {"ok": False, "code": "IMPORT_JSON_EMPTY", "field": "", "error": msg("IMPORT_JSON_EMPTY")})
             try:
                 result = self._merge_imported(imported, meta, subjects_hint, update_existing)
                 result["skipped_blank_rows"] = skipped_blank
                 return self._send_json(200, result)
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": msg("IMPORT_WRITE_FAILED", detail=e)})
-
-        if p == "/api/import.xlsx":
-            if not HAS_OPENPYXL:
-                return self._send_json(500, {"ok": False, "error": msg("OPENPYXL_MISSING")})
-            query = {k: v[0] for k, v in parse_qs(u.query).items()}
-            update_existing = query.get("update", "0") in ("1", "true", "yes")
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(n)
-            try:
-                imported, meta, skipped_blank = parse_xlsx_to_questions(raw)
-            except Exception as e:
-                return self._send_json(400, {"ok": False, "error": msg("IMPORT_XLSX_PARSE_FAILED", detail=e)})
-            if not imported:
-                return self._send_json(400, {"ok": False, "error": msg("IMPORT_XLSX_EMPTY")})
-            try:
-                result = self._merge_imported(imported, meta, None, update_existing)
-                result["skipped_blank_rows"] = skipped_blank
-                return self._send_json(200, result)
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": msg("IMPORT_WRITE_FAILED", detail=e)})
-
-        if p == "/api/import.json":
-            query = {k: v[0] for k, v in parse_qs(u.query).items()}
-            update_existing = query.get("update", "0") in ("1", "true", "yes")
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(n)
-            try:
-                imported, meta, subjects_hint, skipped_blank = parse_json_to_questions(raw)
-            except Exception as e:
-                return self._send_json(400, {"ok": False, "error": msg("IMPORT_JSON_PARSE_FAILED", detail=e)})
-            if not imported:
-                return self._send_json(400, {"ok": False, "error": msg("IMPORT_JSON_EMPTY")})
-            try:
-                result = self._merge_imported(imported, meta, subjects_hint, update_existing)
-                result["skipped_blank_rows"] = skipped_blank
-                return self._send_json(200, result)
-            except Exception as e:
-                return self._send_json(500, {"ok": False, "error": msg("IMPORT_WRITE_FAILED", detail=e)})
+                return self._send_json(500, {"ok": False, "code": "IMPORT_WRITE_FAILED", "field": "", "error": msg("IMPORT_WRITE_FAILED", detail=e)})
 
         if p == "/api/restore":
             with BANK_LOCK:
@@ -1169,7 +1161,7 @@ class H(BaseHTTPRequestHandler):
                 mastery.clear(); removed = "all"
             else:
                 cid = payload.get("child_id")
-                if not cid: return self._send_json(400, {"ok": False, "error": msg("MASTERY_CHILD_REQUIRED")})
+                if not cid: return self._send_json(400, {"ok": False, "code": "MASTERY_CHILD_REQUIRED", "field": "child_id", "error": msg("MASTERY_CHILD_REQUIRED")})
                 removed = cid if cid in mastery else None
                 mastery.pop(cid, None)
                 stats_all = mastery.get("_stats", {})
@@ -1179,7 +1171,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 save_mastery()
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": msg("MASTERY_WRITE_FAILED", detail=e)})
+                return self._send_json(500, {"ok": False, "code": "MASTERY_WRITE_FAILED", "field": "", "error": msg("MASTERY_WRITE_FAILED", detail=e)})
             return self._send_json(200, {"ok": True, "removed": removed, "count": len([k for k in mastery if k != "_stats"])})
 
         if p == "/api/submit":
@@ -1215,7 +1207,7 @@ class H(BaseHTTPRequestHandler):
                 except Exception:
                     pass
             save_mastery()
-            return self._send_json(200, {"ok": True})
+            return self._send_tv_json(200, {"ok": True})
 
         return self._send_json(404, {"error": msg("NOT_FOUND")})
 

@@ -1,0 +1,402 @@
+openapi: 3.0.3
+info:
+  title: KidsLock admin and TV API
+  version: "1.5.2"
+  description: |
+    Shared HTTP contract for the online Python server and the built-in Java
+    server. Feature-only endpoints may return 501 FEATURE_UNAVAILABLE.
+servers:
+  - url: /
+tags:
+  - name: admin
+  - name: tv
+paths:
+  /api/admin/bootstrap:
+    get:
+      tags: [admin]
+      summary: Page and feature bootstrap
+      responses:
+        "200":
+          description: Bootstrap data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bootstrap"
+  /api/questions:
+    get:
+      tags: [admin]
+      summary: Load the current bank
+      responses:
+        "200":
+          description: Bank wrapper
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankResponse"
+  /api/questions/save:
+    post:
+      tags: [admin]
+      summary: Create or update one question
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveQuestionRequest"
+      responses:
+        "200":
+          description: Saved question
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaveQuestionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/questions/delete:
+    post:
+      tags: [admin]
+      summary: Delete one or more questions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  items: { type: string }
+      responses:
+        "200":
+          description: Delete count
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, deleted]
+                properties:
+                  ok: { type: boolean }
+                  deleted: { type: integer }
+  /api/subjects:
+    get:
+      tags: [admin]
+      summary: List subjects with question counts
+      responses:
+        "200":
+          description: Subject list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, subjects]
+                properties:
+                  ok: { type: boolean }
+                  subjects:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SubjectCount"
+    post:
+      tags: [admin]
+      summary: Add, update, or delete a subject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [add, update, delete] }
+                subject:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    prefix: { type: string }
+                old_name: { type: string }
+                name: { type: string }
+      responses:
+        "200":
+          description: Subject operation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubjectResponse"
+  /api/import:
+    post:
+      tags: [admin]
+      summary: Import JSON; online also supports xlsx
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [json, xlsx], default: json }
+        - name: update
+          in: query
+          schema: { type: string, enum: ["0", "1"], default: "0" }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        "501":
+          $ref: "#/components/responses/FeatureUnavailable"
+  /api/export.json:
+    get:
+      tags: [admin]
+      summary: Export the bank as JSON
+      responses:
+        "200":
+          description: JSON attachment
+          content:
+            application/json:
+              schema: { type: string, format: binary }
+  /api/export.xlsx:
+    get:
+      tags: [admin]
+      summary: Export the bank as XLSX (online only)
+      responses:
+        "200":
+          description: XLSX attachment
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "501":
+          $ref: "#/components/responses/FeatureUnavailable"
+  /api/restore:
+    post:
+      tags: [admin]
+      summary: Restore questions.json.bak
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ok" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/reset:
+    post:
+      tags: [admin]
+      summary: Reset to packaged default bank (built-in only)
+      responses:
+        "200":
+          description: Reset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ok" }
+        "501":
+          $ref: "#/components/responses/FeatureUnavailable"
+  /api/mastery:
+    get:
+      tags: [admin]
+      summary: Online mastery data
+      responses:
+        "200":
+          description: Mastery payload
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "501":
+          $ref: "#/components/responses/FeatureUnavailable"
+  /api/mastery/reset:
+    post:
+      tags: [admin]
+      summary: Reset mastery (online only)
+      responses:
+        "200":
+          description: Reset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ok" }
+        "501":
+          $ref: "#/components/responses/FeatureUnavailable"
+  /api/availability:
+    get:
+      tags: [tv]
+      summary: Online TV availability lookup
+      responses:
+        "400":
+          description: Legacy TV error response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TvError"
+        "200":
+          description: Availability
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /api/next:
+    get:
+      tags: [tv]
+      summary: Online TV next question
+      responses:
+        "400":
+          description: Legacy TV error response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TvError"
+        "200":
+          description: Next question
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /api/submit:
+    post:
+      tags: [tv]
+      summary: Online TV answer submission
+      responses:
+        "400":
+          description: Legacy TV error response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TvError"
+        "200":
+          description: Submission result
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+components:
+  schemas:
+    Ok:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+    Error:
+      type: object
+      required: [ok, code, field, error]
+      properties:
+        ok: { type: boolean, enum: [false] }
+        code: { type: string }
+        field: { type: string }
+        error: { type: string }
+    Bank:
+      type: object
+      properties:
+        questions:
+          type: array
+          items: { $ref: "#/components/schemas/Question" }
+        subjects:
+          type: array
+          items: { $ref: "#/components/schemas/Subject" }
+        meta: { type: object, additionalProperties: true }
+    Question:
+      type: object
+      required: [id, subject, grade, type, stem, options, answer]
+      properties:
+        id: { type: string }
+        subject: { type: string }
+        grade: { type: integer }
+        edition: { type: string }
+        unit: { type: string }
+        knowledge: { type: string }
+        type: { type: string, enum: [choice, bool] }
+        difficulty: { type: integer }
+        stem: { type: string }
+        options:
+          type: array
+          items: { type: string }
+        answer: { type: string }
+        explanation: { type: string }
+    Subject:
+      type: object
+      required: [name, prefix]
+      properties:
+        name: { type: string }
+        prefix: { type: string }
+    SubjectCount:
+      allOf:
+        - $ref: "#/components/schemas/Subject"
+        - type: object
+          required: [count]
+          properties:
+            count: { type: integer }
+    BankResponse:
+      type: object
+      required: [ok, path, data]
+      properties:
+        ok: { type: boolean }
+        path: { type: string }
+        data: { $ref: "#/components/schemas/Bank" }
+    SaveQuestionRequest:
+      type: object
+      required: [question]
+      properties:
+        question: { $ref: "#/components/schemas/Question" }
+        old_id: { type: string }
+    SaveQuestionResponse:
+      type: object
+      required: [ok, question]
+      properties:
+        ok: { type: boolean }
+        question: { $ref: "#/components/schemas/Question" }
+    SubjectResponse:
+      type: object
+      required: [ok, result]
+      properties:
+        ok: { type: boolean }
+        result: { type: object, additionalProperties: true }
+    ImportResult:
+      type: object
+      required: [ok, added, updated, skipped_dup, count, skipped_blank_rows]
+      properties:
+        ok: { type: boolean }
+        added: { type: integer }
+        updated: { type: integer }
+        skipped_dup: { type: integer }
+        count: { type: integer }
+        skipped_blank_rows: { type: integer }
+    Bootstrap:
+      type: object
+      required: [ok, mode, title, path, bank, meta, features]
+      properties:
+        ok: { type: boolean }
+        mode: { type: string, enum: [online, builtin] }
+        title: { type: string }
+        path: { type: string }
+        bank: { $ref: "#/components/schemas/Bank" }
+        meta: { type: object, additionalProperties: true }
+        features:
+          type: object
+          additionalProperties:
+            type: boolean
+    TvError:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: ID or duplicate conflict
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    FeatureUnavailable:
+      description: Feature not available on this backend
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
