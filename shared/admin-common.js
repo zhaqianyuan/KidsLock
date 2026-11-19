@@ -81,12 +81,24 @@
     return e.message || (e.code && ERROR_TEXT[e.code]) || '操作失败';
   }
 
+
+  function readFile(file, mode) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { reject(reader.error || new Error('读取文件失败')); };
+      if (mode === 'text') reader.readAsText(file, 'utf-8');
+      else reader.readAsArrayBuffer(file);
+    });
+  }
+
   global.AdminCommon = {
     rules: RULES,
     text: TEXT,
     errorText: errorText,
     errorCodes: ERROR_TEXT,
     normText: normText,
+    readFile: readFile,
     dupKey: dupKey,
     saveDupKey: saveDupKey,
     isValidId: function (id) { return RULES.idPattern.test(id); },

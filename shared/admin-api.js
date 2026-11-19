@@ -27,7 +27,7 @@
     saveSubject: function (payload) { return jsonPost('/api/subjects', payload); },
     deleteSubject: function (name) { return jsonPost('/api/subjects', { action: 'delete', name: name }); },
     importFile: async function (file, type, updateExisting) {
-      var buf = await file.arrayBuffer();
+      var buf = await AdminCommon.readFile(file, type === 'json' ? 'text' : 'buffer');
       var path = (type === 'json' ? '/api/import.json' : '/api/import.xlsx') +
         (updateExisting ? '?update=1' : '');
       return call(path, {
@@ -48,7 +48,7 @@
     saveSubject: function (payload) { return jsonPost('/api/builtin/subject', payload); },
     deleteSubject: function (name) { return jsonPost('/api/builtin/subject', { action: 'delete', name: name }); },
     importJson: async function (file, updateExisting) {
-      var txt = await file.text();
+      var txt = await AdminCommon.readFile(file, 'text');
       return call('/api/builtin/import?update=' + (updateExisting ? '1' : '0'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -3,6 +3,7 @@
 
   var modal = null, form = null, opts = null, editing = null;
   var C = global.AdminCommon;
+  var boolAnswer = '正确';
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -30,7 +31,7 @@
       '<div class="fld full"><label>题目</label><textarea id="aqStem" required placeholder="题目内容"></textarea></div>' +
       '<div class="fld full" id="aqOptionsBlock"><label>选项（每行一个）</label><div id="aqOptList"></div><button type="button" id="aqAddOpt" class="btn ghost" style="margin-top:8px"><i class="fas fa-plus"></i> 添加选项</button></div>' +
       '<div class="fld full" id="aqBoolBlock" style="display:none"><label>答案</label><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="bool-choice" data-answer="正确">正确</button><button type="button" class="bool-choice" data-answer="错误">错误</button></div></div>' +
-      '<div class="fld"><label>答案</label><input id="aqAnswer" placeholder="选择题填写选项内容"></div>' +
+      '<div class="fld" id="aqAnswerBlock"><label>答案</label><input id="aqAnswer" placeholder="选择题填写选项内容"></div>' +
       '<div class="fld full"><label>解析</label><textarea id="aqExplanation" placeholder="可选"></textarea></div>' +
       '</div>' +
       '<div class="warn" id="aqWarn" style="display:none"></div>' +
@@ -39,13 +40,36 @@
   }
 
   function clearBad() {
-    ['aqId', 'aqSubject', 'aqStem', 'aqAnswer'].forEach(function (id) {
+    ['aqId', 'aqSubject', 'aqStem', 'aqAnswer', 'aqOptList'].forEach(function (id) {
       var el = byId(id); if (el) el.classList.remove('bad-input');
+    });
+    document.querySelectorAll('#aqOptList .aqOpt').forEach(function (el) {
+      el.classList.remove('bad-input');
     });
   }
 
-  function showError(field, msg) {
+  function showError(field, msg, useToast, target) {
     clearBad();
+    if (useToast) {
+      if (global.AdminShell) global.AdminShell.toast(msg, true);
+      if (target === 'aqOptList') {
+        var box = byId('aqOptList');
+        if (box) {
+          box.classList.add('bad-input');
+          box.querySelectorAll('.aqOpt').forEach(function (el) {
+            el.classList.add('bad-input');
+          });
+          var empty = Array.prototype.find.call(box.querySelectorAll('.aqOpt'), function (el) {
+            return !el.value.trim();
+          });
+          if (empty) empty.focus();
+        }
+      } else {
+        var focusEl = byId(field);
+        if (focusEl) focusEl.focus();
+      }
+      return;
+    }
     var el = byId(field);
     if (el) { el.classList.add('bad-input'); el.focus(); }
     var w = byId('aqWarn');
@@ -80,7 +104,7 @@
   }
 
   function setBoolAnswer(ans) {
-    byId('aqAnswer').value = ans;
+    boolAnswer = ans;
     document.querySelectorAll('#aqBoolBlock .bool-choice').forEach(function (b) {
       b.classList.toggle('selected-true', b.dataset.answer === ans && ans === '正确');
       b.classList.toggle('selected-false', b.dataset.answer === ans && ans === '错误');
@@ -90,16 +114,16 @@
   function updateType() {
     var isBool = byId('aqType').value === 'bool';
     byId('aqOptionsBlock').style.display = isBool ? 'none' : '';
+    byId('aqAnswerBlock').style.display = isBool ? 'none' : '';
     byId('aqBoolBlock').style.display = isBool ? '' : 'none';
-    byId('aqAnswer').readOnly = isBool;
-    byId('aqAnswer').placeholder = isBool ? '点击上方正确答案' : '选择题填写选项内容';
-    if (isBool && byId('aqAnswer').value !== '正确' && byId('aqAnswer').value !== '错误') {
+    if (isBool && boolAnswer !== '正确' && boolAnswer !== '错误') {
       setBoolAnswer('正确');
     }
   }
 
   function open(q) {
     editing = q || null;
+    boolAnswer = editing && editing.type === 'bool' && (editing.answer === '正确' || editing.answer === '错误') ? editing.answer : '正确';
     clearBad();
     byId('aqWarn').style.display = 'none';
     byId('aqTitle').innerHTML = editing
@@ -122,7 +146,7 @@
     byId('aqExplanation').value = editing ? (editing.explanation || '') : '';
     renderOptions(editing && editing.type !== 'bool' ? (editing.options || []) : []);
     updateType();
-    if (editing && editing.type === 'bool') setBoolAnswer(editing.answer);
+    if (editing && editing.type === 'bool') setBoolAnswer(boolAnswer);
     modal.classList.add('active');
     setTimeout(function () { byId('aqStem').focus(); }, 50);
   }
@@ -147,7 +171,7 @@
       type: type,
       difficulty: parseInt(byId('aqDifficulty').value, 10) || 1,
       stem: byId('aqStem').value.trim(),
-      answer: byId('aqAnswer').value.trim(),
+      answer: type === 'bool' ? boolAnswer : byId('aqAnswer').value.trim(),
       explanation: byId('aqExplanation').value.trim()
     };
     if (editing) q._old_id = editing.id;
@@ -157,19 +181,19 @@
   }
 
   function validate(q) {
-    if (q.id && !C.isValidId(q.id)) return { field: 'aqId', msg: C.text.idInvalid };
+    if (q.id && !C.isValidId(q.id)) return { field: 'aqId', msg: C.text.idInvalid, toast: true };
     if (!q.subject) return { field: 'aqSubject', msg: C.text.subjectRequired };
     if (!q.stem) return { field: 'aqStem', msg: '题目不能为空' };
     if (q.type === 'bool') {
       if (q.answer !== '正确' && q.answer !== '错误') return { field: 'aqAnswer', msg: '判断题答案只能是「正确」或「错误」' };
     } else {
-      if (q.options.length < C.rules.minChoiceOptions) return { field: 'aqAnswer', msg: C.text.choiceOptionsMin };
+      if (q.options.length < C.rules.minChoiceOptions) return { field: 'aqOptList', msg: C.text.choiceOptionsMin, toast: true, target: 'aqOptList' };
       if (!q.answer) return { field: 'aqAnswer', msg: C.text.answerRequired };
       if (q.options.indexOf(q.answer) < 0) return { field: 'aqAnswer', msg: C.text.answerMustOption + '：' + q.options.join(' / ') };
     }
     var all = opts.getQuestions() || [];
     if (q.id && all.some(function (x) { return x.id === q.id && x.id !== (editing && editing.id); })) {
-      return { field: 'aqId', msg: editing ? C.text.idConflict : C.text.idExists };
+      return { field: 'aqId', msg: editing ? C.text.idConflict : C.text.idExists, toast: true };
     }
     var dup = all.find(function (x) {
       return x.id !== (editing && editing.id) && C.saveDupKey(x) === C.saveDupKey(q);
@@ -182,13 +206,13 @@
     e.preventDefault();
     var q = collect();
     var err = validate(q);
-    if (err) { showError(err.field, err.msg); return; }
+    if (err) { showError(err.field, err.msg, err.toast, err.target); return; }
     var btn = byId('aqSave'); btn.disabled = true;
     try {
       await opts.onSave(q, !!editing);
       close();
     } catch (ex) {
-      showError(ex.field || 'aqStem', AdminCommon.errorText(ex));
+      showError(ex.field || 'aqStem', AdminCommon.errorText(ex), ex.field === 'aqId');
     } finally {
       btn.disabled = false;
     }
