@@ -315,7 +315,7 @@ public class WebRemoteServer {
             }
             if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path)) {
                 if (session == null) {
-                    writeJson(out, 401, "{\"ok\":false,\"error\":\"未登录\"}");
+                    writeJson(out, 401, "{\"ok\":false,\"error\":" + JSONObject.quote(Messages.get("UNAUTHORIZED")) + "}");
                     return;
                 }
                 handleBuiltinApi(out, path, method, params, body);
@@ -926,7 +926,7 @@ public class WebRemoteServer {
             JSONObject root = BuiltinBank.loadRoot(context);
             String text = new String(body == null ? new byte[0] : body, StandardCharsets.UTF_8);
             if ("/api/export.xlsx".equals(path) || "/api/mastery".equals(path)) {
-                writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":\"内置题库不支持该功能\"}");
+                writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":" + JSONObject.quote(Messages.get("BUILTIN_UNSUPPORTED")) + "}");
                 return;
             }
             if ("/api/questions".equals(path) && "GET".equals(method)) {
@@ -1108,7 +1108,7 @@ public class WebRemoteServer {
                     for (int i = 0; i < questions.length(); i++) {
                         if (name.equals(questions.getJSONObject(i).optString("subject"))) count++;
                     }
-                    if (count > 0) throw new Exception("学科「" + name + "」下仍有 " + count + " 道题目，不能删除。请先删除或迁移这些题目。");
+                    if (count > 0) throw new Exception(Messages.get("SUBJECT_IN_USE", "name", name, "count", String.valueOf(count)));
                     JSONArray subs = root.optJSONArray("subjects");
                     JSONArray kept = new JSONArray();
                     if (subs != null) {
@@ -1124,12 +1124,12 @@ public class WebRemoteServer {
                     return;
                 }
                 JSONObject data = req.optJSONObject("subject");
-                if (data == null) throw new Exception("缺少学科数据");
+                if (data == null) throw new Exception(Messages.get("SUBJECT_DATA_REQUIRED"));
                 String name = data.optString("name").trim();
                 String prefix = data.optString("prefix").trim().toLowerCase(Locale.US);
-                if (name.isEmpty() || prefix.isEmpty()) throw new Exception("名称和缩写词不能为空");
+                if (name.isEmpty() || prefix.isEmpty()) throw new Exception(Messages.get("SUBJECT_NAME_PREFIX_REQUIRED"));
                 if (!prefix.matches("[a-z][a-z0-9_]*")) {
-                    throw new Exception("缩写词只能包含小写字母、数字、下划线，且以字母开头");
+                    throw new Exception(Messages.get("SUBJECT_PREFIX_INVALID"));
                 }
                 JSONArray subs = root.optJSONArray("subjects");
                 if (subs == null) {
@@ -1139,8 +1139,8 @@ public class WebRemoteServer {
                 if ("add".equals(action)) {
                     for (int i = 0; i < subs.length(); i++) {
                         JSONObject s = subs.getJSONObject(i);
-                        if (name.equals(s.optString("name"))) throw new Exception("学科「" + name + "」已存在");
-                        if (prefix.equals(s.optString("prefix"))) throw new Exception("缩写词「" + prefix + "」已被使用");
+                        if (name.equals(s.optString("name"))) throw new Exception(Messages.get("SUBJECT_EXISTS", "name", name));
+                        if (prefix.equals(s.optString("prefix"))) throw new Exception(Messages.get("SUBJECT_PREFIX_IN_USE", "prefix", prefix));
                     }
                     subs.put(new JSONObject().put("name", name).put("prefix", prefix));
                 } else {
@@ -1155,14 +1155,14 @@ public class WebRemoteServer {
                             break;
                         }
                     }
-                    if (idx < 0) throw new Exception("原学科不存在");
+                    if (idx < 0) throw new Exception(Messages.get("SUBJECT_NOT_FOUND", "name", oldName));
                     for (int i = 0; i < subs.length(); i++) {
                         if (i == idx) continue;
                         JSONObject s = subs.getJSONObject(i);
                         if (!name.equals(oldName) && name.equals(s.optString("name")))
-                            throw new Exception("学科「" + name + "」已存在");
+                            throw new Exception(Messages.get("SUBJECT_EXISTS", "name", name));
                         if (!prefix.equals(oldPrefix) && prefix.equals(s.optString("prefix")))
-                            throw new Exception("缩写词「" + prefix + "」已被使用");
+                            throw new Exception(Messages.get("SUBJECT_PREFIX_IN_USE", "prefix", prefix));
                     }
                     JSONArray questions = root.getJSONArray("questions");
                     if (!name.equals(oldName)) {
@@ -1182,7 +1182,7 @@ public class WebRemoteServer {
                             String id = q.optString("id");
                             if (!id.startsWith(oldPrefix + "_")) continue;
                             String nid = prefix + id.substring(oldPrefix.length());
-                            if (ids.contains(nid)) throw new Exception("ID 冲突：" + nid);
+                            if (ids.contains(nid)) throw new Exception(Messages.get("ID_CONFLICT", "ids", nid));
                             ids.remove(id);
                             ids.add(nid);
                             q.put("id", nid);
@@ -1198,7 +1198,7 @@ public class WebRemoteServer {
             if ("/api/import".equals(path) && "POST".equals(method)) {
                 String importType = params.containsKey("type") ? params.get("type") : "json";
                 if (!"json".equals(importType)) {
-                    writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":\"内置题库不支持 Excel 导入\"}");
+                    writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":" + JSONObject.quote(Messages.get("BUILTIN_XLSX_UNSUPPORTED")) + "}");
                     return;
                 }
                 JSONArray imported;
@@ -1208,7 +1208,7 @@ public class WebRemoteServer {
                 } catch (Exception e) {
                     imported = new JSONArray(text);
                 }
-                if (imported == null) throw new Exception("JSON 中缺少 questions 数组");
+                if (imported == null) throw new Exception(Messages.get("IMPORT_JSON_MISSING"));
                 boolean updateExisting = "1".equals(params.get("update"));
                 int added = 0, updated = 0, skippedDup = 0;
                 JSONArray questions = root.getJSONArray("questions");
@@ -1259,7 +1259,7 @@ public class WebRemoteServer {
                         + ",\"updated\":" + updated + ",\"skipped_dup\":" + skippedDup + "}");
                 return;
             }
-            writeJson(out, 404, "{\"ok\":false,\"error\":\"not found\"}");
+            writeJson(out, 404, "{\"ok\":false,\"error\":" + JSONObject.quote(Messages.get("NOT_FOUND")) + "}");
         } catch (ApiException e) {
             writeJson(out, e.status, "{\"ok\":false,\"code\":" + JSONObject.quote(e.code)
                     + ",\"field\":" + JSONObject.quote(e.field == null ? "" : e.field)
