@@ -609,6 +609,14 @@ public class WebRemoteServer {
         }
         pref.setTitleBlockEnabled(titleBlock);
         pref.setTitleBlockKeywords(value(p, "title_keywords"));
+        Set<String> titleApps = new HashSet<>();
+        for (String key : p.keySet()) {
+            if (key != null && key.startsWith("titleapp_")) {
+                String pkg = key.substring("titleapp_".length());
+                if (!pkg.isEmpty()) titleApps.add(pkg);
+            }
+        }
+        pref.setTitleBlockApps(titleApps);
         if (pref.isChildMode()) {
             if (wasDailyLocked) {
                 if (!pref.isDailyLimitReached()) {
@@ -640,13 +648,7 @@ public class WebRemoteServer {
     }
 
     private boolean isAccessibilityEnabled() {
-        try {
-            String enabled = Settings.Secure.getString(context.getContentResolver(),
-                    "enabled_accessibility_services");
-            return enabled != null && enabled.contains("com.kidslock.app/.GuardAccessibilityService");
-        } catch (Exception e) {
-            return false;
-        }
+        return AccessibilityUtils.isEnabled(context);
     }
 
     private boolean isNotificationAccessEnabled() {
@@ -698,8 +700,6 @@ public class WebRemoteServer {
     }
 
     private String dashboardPage(int grade, String msg) {
-        if (!isAccessibilityEnabled() && pref.isAppBlockEnabled()) pref.setAppBlockEnabled(false);
-        if (!isNotificationAccessEnabled() && pref.isTitleBlockEnabled()) pref.setTitleBlockEnabled(false);
         StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · Web 远程设置"));
         sb.append("<h1>儿童锁屏 · Web 远程设置</h1>");
         if (msg != null && !msg.isEmpty()) {
@@ -722,6 +722,8 @@ public class WebRemoteServer {
         boolean uiFallback = false;
         if ((playingTitle == null || playingTitle.trim().isEmpty())
                 && pref.getUiTitle() != null && !pref.getUiTitle().trim().isEmpty()
+                && pref.getUiTitlePackage().equals(pref.getForegroundPackage())
+                && !pref.getUiTitlePackage().equals(defaultHomePackage())
                 && System.currentTimeMillis() - pref.getUiTitleAt() <= 60_000L) {
             playingTitle = pref.getUiTitle();
             playingPkg = pref.getUiTitlePackage();
@@ -1009,6 +1011,34 @@ public class WebRemoteServer {
         sb.append("<label>限制关键词（多个用空格分隔）<input type=text name=title_keywords value=\"")
                 .append(esc(pref.getTitleBlockKeywords()))
                 .append("\" placeholder=\"例如：动画 游戏\"></label>");
+        Set<String> titleApps = pref.getTitleBlockApps();
+        sb.append("<h3>标题关键词限制应用</h3>");
+        sb.append("<p class=hint>仅选中的应用参与标题关键词限制；未选择时该限制不生效。</p>");
+        sb.append("<div style=\"max-height:220px;overflow:auto;border:1px solid #d6e4ee;")
+                .append("border-radius:8px;padding:8px;margin:8px 0\">");
+        String titleHomePkg = defaultHomePackage();
+        for (ResolveInfo info : webLauncherApps()) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            if (pkg.equals(context.getPackageName()) || pkg.equals(titleHomePkg)) continue;
+            String label;
+            try {
+                label = context.getPackageManager()
+                        .getApplicationLabel(context.getPackageManager().getApplicationInfo(pkg, 0))
+                        .toString();
+            } catch (Exception e) {
+                label = pkg;
+            }
+            sb.append("<label style=\"display:block;padding:4px 0\"><input type=checkbox name=titleapp_")
+                    .append(esc(pkg)).append(" value=1")
+                    .append(titleApps.contains(pkg) ? " checked" : "")
+                    .append("> <img src=\"/app-icon?pkg=").append(esc(pkg))
+                    .append("&v=").append(appIconVersion(pkg))
+                    .append("\" loading=lazy style=\"width:20px;height:20px;vertical-align:middle;")
+                    .append("border-radius:4px;margin-right:6px\"> ")
+                    .append(esc(label)).append("</label>");
+        }
+        sb.append("</div>");
 
         sb.append("<button type=submit>保存设置</button>");
         sb.append("</form>");

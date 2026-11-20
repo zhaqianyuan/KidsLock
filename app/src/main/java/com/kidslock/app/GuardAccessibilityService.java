@@ -191,6 +191,7 @@ public class GuardAccessibilityService extends AccessibilityService {
 
     private void maybeCaptureUiTitle(String pkg) {
         if (pkg == null || pkg.isEmpty()) return;
+        if (isExcludedTitlePackage(pkg)) return;
         long now = System.currentTimeMillis();
         if (now - lastUiTitleScanAt < 1000L) return;
         lastUiTitleScanAt = now;
@@ -209,7 +210,7 @@ public class GuardAccessibilityService extends AccessibilityService {
                 if (nodes == null) continue;
                 for (AccessibilityNodeInfo node : nodes) {
                     String text = nodeText(node);
-                    if (node.isVisibleToUser() && text.length() >= 2) {
+                    if (node.isVisibleToUser() && isLikelyTitle(text, pkg)) {
                         pref.setUiTitle(pkg, text);
                         return;
                     }
@@ -240,11 +241,42 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (text == null) return false;
         String value = text.trim();
         if (value.length() < 2 || value.length() > 120) return false;
-        if (value.matches("^\\d{1,2}:\\d{2}$")) return false;
-        if (value.contains("/") && value.matches(".*\\d{1,2}:\\d{2}.*")) return false;
+        String compact = value.replaceAll("\\s+", "");
+        if (compact.matches("^\\d{1,2}:\\d{2}$")) return false;
+        if (compact.matches(".*(上午|下午|AM|PM).*\\d{1,2}:\\d{2}.*")) return false;
+        if (compact.matches(".*\\d{1,2}:\\d{2}.*")) return false;
+        if (compact.matches(".*\\d{4}[-/年].*")) return false;
+        if (compact.matches(".*\\d{1,2}月\\d{1,2}日.*")) return false;
         if (value.matches(".*(高清|超清|蓝光|HDR|4K).*")) return false;
         if (value.equals(pkg)) return false;
+        try {
+            String label = getPackageManager()
+                    .getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
+            if (value.equals(label)) return false;
+        } catch (Exception ignore) {
+        }
         return true;
+    }
+
+    private boolean isExcludedTitlePackage(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return true;
+        if (getPackageName().equals(pkg)) return true;
+        if (isDefaultHomePackage(pkg)) return true;
+        return pkg.equals("com.android.systemui")
+                || pkg.equals("com.android.settings")
+                || pkg.equals("com.android.tv.settings")
+                || pkg.equals("com.google.android.tvlauncher")
+                || pkg.equals("com.android.launcher3");
+    }
+
+    private boolean isDefaultHomePackage(String pkg) {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo info = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            return info != null && info.activityInfo != null && pkg.equals(info.activityInfo.packageName);
+        } catch (Exception ignore) {
+            return false;
+        }
     }
 
     private String nodeText(AccessibilityNodeInfo node) {
@@ -303,8 +335,9 @@ public class GuardAccessibilityService extends AccessibilityService {
     private boolean shouldBlockTitle(String pkg) {
         if (pkg == null || pkg.isEmpty()) return false;
         if (!pref.isChildMode() || !pref.isTitleBlockEnabled() || pref.isLocked()) return false;
-        if (getPackageName().equals(pkg)) return false;
+        if (isExcludedTitlePackage(pkg)) return false;
         if (MessageOverlay.isBlocking()) return false;
+        if (!pref.isTitleBlockApp(pkg)) return false;
 
         String title = "";
         String playingPkg = pref.getNowPlayingPackage();

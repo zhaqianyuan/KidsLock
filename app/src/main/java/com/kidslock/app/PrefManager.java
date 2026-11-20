@@ -87,6 +87,7 @@ public class PrefManager {
     private static final String KEY_APP_BLOCK_ENABLED = "app_block_enabled";
     private static final String KEY_TITLE_BLOCK_ENABLED = "title_block_enabled";
     private static final String KEY_TITLE_BLOCK_KEYWORDS = "title_block_keywords";
+    private static final String KEY_TITLE_BLOCK_APPS = "title_block_apps";
     private static final String KEY_BLOCKED_APPS = "blocked_apps";
     private static final String KEY_NOW_PLAYING_PACKAGE = "now_playing_package";
     private static final String KEY_NOW_PLAYING_TITLE = "now_playing_title";
@@ -436,7 +437,8 @@ public class PrefManager {
                 || KEY_NOW_PLAYING_PACKAGE.equals(key)
                 || KEY_NOW_PLAYING_TITLE.equals(key)
                 || KEY_UI_TITLE.equals(key)
-                || KEY_UI_TITLE_PACKAGE.equals(key);
+                || KEY_UI_TITLE_PACKAGE.equals(key)
+                || KEY_TITLE_BLOCK_APPS.equals(key);
     }
 
     // --- 应用使用限制 ---
@@ -481,6 +483,36 @@ public class PrefManager {
 
     public void setTitleBlockEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_TITLE_BLOCK_ENABLED, enabled).apply();
+    }
+
+    public Set<String> getTitleBlockApps() {
+        Set<String> out = new HashSet<>();
+        try {
+            JSONArray arr = new JSONArray(prefs.getString(KEY_TITLE_BLOCK_APPS, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                String p = arr.optString(i, "");
+                if (!p.isEmpty()) out.add(p);
+            }
+        } catch (Exception ignore) {
+        }
+        return out;
+    }
+
+    public void setTitleBlockApps(Set<String> packages) {
+        JSONArray arr = new JSONArray();
+        if (packages != null) {
+            for (String p : packages) {
+                if (p != null && !p.isEmpty()) arr.put(p);
+            }
+        }
+        prefs.edit().putString(KEY_TITLE_BLOCK_APPS, arr.toString()).apply();
+    }
+
+    /**
+     * 未选择任何应用时，标题关键词限制不生效（避免默认限制所有应用）。
+     */
+    public boolean isTitleBlockApp(String pkg) {
+        return pkg != null && !pkg.isEmpty() && getTitleBlockApps().contains(pkg);
     }
 
     public String getTitleBlockKeywords() {

@@ -65,6 +65,7 @@ public class MainActivity extends AppCompatActivity {
     private String lastSubjectScopeSignature;
 
     private TextView tvStatus, tvRemaining, tvMode, tvGrade, tvSubjects, tvInterval, tvUnlockCount;
+    private TextView tvNotificationAccessStatus, tvAppBlockStatus;
     private Button btnQuizOrientation;
     private static final String[] QUIZ_ORIENTATION_VALUES = {
             PrefManager.QUIZ_ORIENTATION_AUTO,
@@ -106,7 +107,6 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout layoutAppFilterSection, layoutAppFilter;
     private TextView tvAppFilterStatus;
     private Button btnAppFilterAll, btnAppFilterNone, btnAppFilterChoose;
-    private TextView tvForegroundNow, tvNowPlaying, tvNotificationAccessStatus, tvAppBlockStatus;
     private Button btnNotificationAccess, btnAppBlockToggle, btnAppBlockChoose, btnTitleBlockToggle;
     private AlertDialog appBlockDialog;
     private TextView tvTitleBlockStatus;
@@ -285,8 +285,6 @@ public class MainActivity extends AppCompatActivity {
         btnAppFilterAll = findViewById(R.id.btnAppFilterAll);
         btnAppFilterNone = findViewById(R.id.btnAppFilterNone);
         btnAppFilterChoose = findViewById(R.id.btnAppFilterChoose);
-        tvForegroundNow = findViewById(R.id.tvForegroundNow);
-        tvNowPlaying = findViewById(R.id.tvNowPlaying);
         tvNotificationAccessStatus = findViewById(R.id.tvNotificationAccessStatus);
         tvAppBlockStatus = findViewById(R.id.tvAppBlockStatus);
         btnNotificationAccess = findViewById(R.id.btnNotificationAccess);
@@ -708,12 +706,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean requireEditMode() {
-        if (!editMode) {
-            toast("配置只读：请先点「进入设置模式」并验证 PIN");
-            return false;
+        if (editMode) {
+            resetEditTimeout();
+            return true;
         }
-        resetEditTimeout();
-        return true;
+        verifyParentPin("进入设置模式：请验证 PIN", this::enterEditMode);
+        return false;
     }
 
     // ==================== 设置模式（家长模式 + 再次验证 PIN，30 秒无操作自动退出） ====================
@@ -753,18 +751,21 @@ public class MainActivity extends AppCompatActivity {
 
     /** 设置模式状态与按钮文案。 */
     private void updateEditModeUi(boolean child) {
-        btnEditMode.setEnabled(true);
-        btnEditMode.setAlpha(1f);
+        if (btnEditMode != null) {
+            btnEditMode.setVisibility(View.GONE);
+            btnEditMode.setEnabled(true);
+            btnEditMode.setAlpha(1f);
+        }
         if (editMode) {
             long remaining = Math.max(0, (editModeDeadline - System.currentTimeMillis() + 999) / 1000);
-            btnEditMode.setText("退出设置模式");
+            if (btnEditMode != null) btnEditMode.setText("退出设置模式");
             tvEditModeStatus.setText("设置模式：剩余 " + remaining + " 秒（修改立即生效，锁屏计时继续）");
             tvEditModeStatus.setTextColor(getResources().getColor(R.color.correct_green));
         } else {
-            btnEditMode.setText("进入设置模式（需PIN）");
+            if (btnEditMode != null) btnEditMode.setText("进入设置模式（需PIN）");
             tvEditModeStatus.setText(child
-                    ? "孩子模式：配置只读 · 验证 PIN 后可修改（计时继续）"
-                    : "家长模式：配置只读 · 验证 PIN 后可修改");
+                    ? "孩子模式：配置只读 · 点击任意灰色按钮验证 PIN 后可修改（计时继续）"
+                    : "家长模式：配置只读 · 点击任意灰色按钮验证 PIN 后可修改");
             tvEditModeStatus.setTextColor(getResources().getColor(R.color.text_secondary));
         }
     }
@@ -820,7 +821,7 @@ public class MainActivity extends AppCompatActivity {
         boolean owner = isDeviceOwner();
         boolean on = pref.isUninstallBlocked() && owner;
         btnUninstallBlock.setText("禁止卸载：" + (on ? "开" : "关"));
-        btnUninstallBlock.setEnabled(editable);
+        btnUninstallBlock.setEnabled(true);
         btnUninstallBlock.setAlpha(editable ? 1f : 0.4f);
         if (owner) {
             tvUninstallStatus.setText("设备所有者：已设置 · 电视上无法卸载（adb 卸载需先移除设备所有者）");
@@ -831,7 +832,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (btnReleaseOwner != null) {
             btnReleaseOwner.setVisibility(owner ? View.VISIBLE : View.GONE);
-            btnReleaseOwner.setEnabled(editable && owner);
+            btnReleaseOwner.setEnabled(owner);
             btnReleaseOwner.setAlpha(editable && owner ? 1f : 0.4f);
         }
     }
@@ -855,17 +856,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** 无障碍「锁屏守护」是否已开启。 */
     private boolean isAccessibilityEnabled() {
-        try {
-            String enabled = Settings.Secure.getString(getContentResolver(),
-                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            if (enabled == null) return false;
-            ComponentName cn = new ComponentName(this, GuardAccessibilityService.class);
-            String full = cn.flattenToString();
-            String shortForm = getPackageName() + "/." + GuardAccessibilityService.class.getSimpleName();
-            return enabled.contains(full) || enabled.contains(shortForm);
-        } catch (Exception e) {
-            return false;
-        }
+        return AccessibilityUtils.isEnabled(this);
     }
 
     private boolean isOverlayGranted() {
@@ -881,14 +872,14 @@ public class MainActivity extends AppCompatActivity {
         tvAccessibilityStatus.setTextColor(getResources().getColor(
                 acc ? R.color.correct_green : R.color.text_secondary));
         btnAccessibilitySettings.setText(acc ? "锁屏守护：已开启" : "锁屏守护：未开启");
-        btnAccessibilitySettings.setEnabled(editable);
+        btnAccessibilitySettings.setEnabled(true);
         btnAccessibilitySettings.setAlpha(editable ? 1f : 0.4f);
 
         tvOverlayStatus.setText("悬浮窗权限：" + (overlay ? "已开启" : "未开启"));
         tvOverlayStatus.setTextColor(getResources().getColor(
                 overlay ? R.color.correct_green : R.color.text_secondary));
         btnOverlaySettings.setText(overlay ? "悬浮窗权限：已开启" : "悬浮窗权限：未开启");
-        btnOverlaySettings.setEnabled(editable);
+        btnOverlaySettings.setEnabled(true);
         btnOverlaySettings.setAlpha(editable ? 1f : 0.4f);
     }
 
@@ -998,7 +989,7 @@ public class MainActivity extends AppCompatActivity {
         tvBatteryStatus.setTextColor(getResources().getColor(
                 ignoringBattery ? R.color.correct_green : R.color.warning_orange));
         btnBatteryOptimization.setText(ignoringBattery ? "电池优化：已忽略" : "加入电池优化白名单");
-        btnBatteryOptimization.setEnabled(editable);
+        btnBatteryOptimization.setEnabled(true);
         btnBatteryOptimization.setAlpha(editable ? 1f : 0.4f);
 
         // 通知权限（Android 13+）
@@ -1012,7 +1003,7 @@ public class MainActivity extends AppCompatActivity {
             tvNotifyStatus.setTextColor(getResources().getColor(
                     notify ? R.color.correct_green : R.color.warning_orange));
             btnNotificationPermission.setText(notify ? "通知权限已开启" : "允许通知");
-            btnNotificationPermission.setEnabled(editable && !notify);
+            btnNotificationPermission.setEnabled(!notify);
             btnNotificationPermission.setAlpha(!editable ? 0.4f : (notify ? 0.6f : 1f));
         } else {
             tvNotifyStatus.setVisibility(View.GONE);
@@ -1029,14 +1020,14 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // 应用信息页（厂商自启动管理的入口）+ 开机自动锁屏开关
-        btnAppDetails.setEnabled(editable);
+        btnAppDetails.setEnabled(true);
         btnAppDetails.setAlpha(editable ? 1f : 0.4f);
         btnAutoStartToggle.setText("开机自动锁屏：" + (autoStart ? "开" : "关"));
-        btnAutoStartToggle.setEnabled(editable);
+        btnAutoStartToggle.setEnabled(true);
         btnAutoStartToggle.setAlpha(editable ? 1f : 0.4f);
-        btnBootTest.setEnabled(editable);
+        btnBootTest.setEnabled(true);
         btnBootTest.setAlpha(editable ? 1f : 0.4f);
-        btnSetHome.setEnabled(editable);
+        btnSetHome.setEnabled(true);
         btnSetHome.setAlpha(editable ? 1f : 0.4f);
 
         // 桌面模式：显示当前默认桌面是否本应用
@@ -1542,10 +1533,10 @@ public class MainActivity extends AppCompatActivity {
         if (tvWebStatus == null) return;
         boolean on = pref.isWebRemoteEnabled();
         btnWebToggle.setText("Web 远程管理：" + (on ? "开" : "关"));
-        btnWebToggle.setEnabled(editable);
+        btnWebToggle.setEnabled(true);
         btnWebToggle.setAlpha(editable ? 1f : 0.4f);
         btnWebPort.setText("端口：" + pref.getWebPort());
-        btnWebPort.setEnabled(editable);
+        btnWebPort.setEnabled(true);
         btnWebPort.setAlpha(editable ? 1f : 0.4f);
 
         if (on) {
@@ -1580,14 +1571,14 @@ public class MainActivity extends AppCompatActivity {
         tvDailyHours.setText(hours + " 小时");
         tvDailyMinutes.setText(String.format(Locale.CHINA, "%02d 分", minutes));
         btnDailyLimitToggle.setText("每日总时长限制：" + (on ? "开" : "关"));
-        btnDailyLimitToggle.setEnabled(editable);
+        btnDailyLimitToggle.setEnabled(true);
         btnDailyLimitToggle.setAlpha(editable ? 1f : 0.4f);
         int[] ids = {R.id.btnDailyHourMinus, R.id.btnDailyHourPlus,
                 R.id.btnDailyMinMinus, R.id.btnDailyMinPlus};
         for (int id : ids) {
             View v = findViewById(id);
             if (v != null) {
-                v.setEnabled(editable);
+                v.setEnabled(true);
                 v.setAlpha(editable ? 1f : 0.4f);
             }
         }
@@ -1787,48 +1778,16 @@ public class MainActivity extends AppCompatActivity {
 
     /** 桌面模式应用筛选区的显示与可编辑状态。 */
     private void updateAppMonitorUi(boolean editable) {
-        if (tvForegroundNow == null) return;
-        String fg = pref.getForegroundPackage();
-        if (fg == null || fg.isEmpty()) {
-            tvForegroundNow.setText("当前前台：未知");
-        } else {
-            tvForegroundNow.setText("当前前台：" + appLabel(fg) + "\n" + fg);
-        }
-
-        String npPkg = pref.getNowPlayingPackage();
-        String npTitle = pref.getNowPlayingTitle();
-        String npArtist = pref.getNowPlayingArtist();
-        if ((npTitle == null || npTitle.trim().isEmpty())
-                && pref.getUiTitle() != null && !pref.getUiTitle().trim().isEmpty()
-                && System.currentTimeMillis() - pref.getUiTitleAt() <= 60_000L) {
-            npTitle = pref.getUiTitle();
-            npPkg = pref.getUiTitlePackage();
-            npArtist = "";
-        }
-        if (npTitle == null || npTitle.trim().isEmpty()) {
-            tvNowPlaying.setText(npPkg == null || npPkg.isEmpty()
-                    ? "正在播放：未检测到可读标题"
-                    : "正在播放：无法读取标题 · " + appLabel(npPkg));
-        } else {
-            String line = "正在播放：" + npTitle;
-            if (npArtist != null && !npArtist.trim().isEmpty()) line += " · " + npArtist;
-            if (npPkg != null && !npPkg.isEmpty()) line += "\n" + appLabel(npPkg);
-            boolean uiFallback = pref.getUiTitle() != null
-                    && npTitle.equals(pref.getUiTitle())
-                    && System.currentTimeMillis() - pref.getUiTitleAt() <= 60_000L;
-            if (uiFallback) line += "（界面识别）";
-            tvNowPlaying.setText(line);
-        }
-
         boolean access = isNotificationAccessEnabled();
         if (!access && pref.isTitleBlockEnabled()) pref.setTitleBlockEnabled(false);
         if (!isAccessibilityEnabled() && pref.isAppBlockEnabled()) pref.setAppBlockEnabled(false);
+
         tvNotificationAccessStatus.setText(access
                 ? "通知使用权：已开启，可读取播放器标题"
                 : "通知使用权：未开启，播放器标题不可用");
         if (btnNotificationAccess != null) {
             btnNotificationAccess.setText(access ? "通知使用权：已开启" : "开启通知使用权（读取播放器标题）");
-            btnNotificationAccess.setEnabled(editable);
+            btnNotificationAccess.setEnabled(true);
             btnNotificationAccess.setAlpha(editable ? 1f : 0.4f);
         }
 
@@ -1838,28 +1797,34 @@ public class MainActivity extends AppCompatActivity {
                 + " · 已选 " + count + " 个应用");
         if (btnAppBlockToggle != null) {
             btnAppBlockToggle.setText(block ? "应用使用限制：开" : "应用使用限制：关");
-            btnAppBlockToggle.setEnabled(editable);
+            btnAppBlockToggle.setEnabled(true);
             btnAppBlockToggle.setAlpha(editable ? 1f : 0.4f);
         }
         if (btnAppBlockChoose != null) {
             btnAppBlockChoose.setText("选择受限应用 (" + count + ")");
-            btnAppBlockChoose.setEnabled(editable);
+            btnAppBlockChoose.setEnabled(true);
             btnAppBlockChoose.setAlpha(editable ? 1f : 0.4f);
         }
+
         boolean titleBlock = pref.isTitleBlockEnabled();
         String keywords = pref.getTitleBlockKeywords();
+        String titleSuffix;
+        if (keywords == null || keywords.trim().isEmpty()) {
+            titleSuffix = " · 尚未在 Web 设置关键词";
+        } else if (pref.getTitleBlockApps().isEmpty()) {
+            titleSuffix = " · 尚未在 Web 选择应用";
+        } else {
+            titleSuffix = " · " + keywords;
+        }
         if (tvTitleBlockStatus != null) {
-            tvTitleBlockStatus.setText("标题关键词限制：" + (titleBlock ? "开" : "关")
-                    + (keywords == null || keywords.trim().isEmpty()
-                    ? " · 尚未在 Web 设置关键词" : " · " + keywords));
+            tvTitleBlockStatus.setText("标题关键词限制：" + (titleBlock ? "开" : "关") + titleSuffix);
         }
         if (btnTitleBlockToggle != null) {
             btnTitleBlockToggle.setText(titleBlock ? "标题关键词限制：开" : "标题关键词限制：关");
-            btnTitleBlockToggle.setEnabled(editable);
+            btnTitleBlockToggle.setEnabled(true);
             btnTitleBlockToggle.setAlpha(editable ? 1f : 0.4f);
         }
     }
-
     private String appLabel(String pkg) {
         if (pkg == null || pkg.isEmpty()) return "未知应用";
         String cached = appLabelCache.get(pkg);
@@ -2081,23 +2046,23 @@ public class MainActivity extends AppCompatActivity {
         Set<String> selected = currentAppSelection();
         for (int i = 0; i < appFilterTiles.size(); i++) {
             View tile = appFilterTiles.get(i);
-            tile.setEnabled(editable);
+            tile.setEnabled(true);
             boolean on = i < appFilterPackages.size() && selected.contains(appFilterPackages.get(i));
             tile.setAlpha(editable ? (on ? 1f : 0.45f) : 0.4f);
             TextView check = tile.findViewById(R.id.tvFilterCheck);
             if (check != null) check.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
         }
         if (btnAppFilterAll != null) {
-            btnAppFilterAll.setEnabled(editable);
+            btnAppFilterAll.setEnabled(true);
             btnAppFilterAll.setAlpha(editable ? 1f : 0.4f);
         }
         if (btnAppFilterNone != null) {
-            btnAppFilterNone.setEnabled(editable);
+            btnAppFilterNone.setEnabled(true);
             btnAppFilterNone.setAlpha(editable ? 1f : 0.4f);
         }
         if (btnAppFilterChoose != null) {
             btnAppFilterChoose.setText("选择桌面显示应用 (" + selected.size() + ")");
-            btnAppFilterChoose.setEnabled(editable);
+            btnAppFilterChoose.setEnabled(true);
             btnAppFilterChoose.setAlpha(editable ? 1f : 0.4f);
         }
 
@@ -2259,7 +2224,7 @@ public class MainActivity extends AppCompatActivity {
         for (int id : configIds) {
             View v = findViewById(id);
             if (v == null) continue;
-            v.setEnabled(editable);
+            v.setEnabled(true);
             v.setAlpha(editable ? 1f : 0.4f);
         }
         updateQuizOrientationButton();
@@ -2405,8 +2370,8 @@ public class MainActivity extends AppCompatActivity {
         btnAdvanceManual.setText((!delay ? "✓ " : "○ ") + "任意键");
         btnAdvanceDelay.setAlpha(editable ? (delay ? 1f : 0.45f) : 0.4f);
         btnAdvanceManual.setAlpha(editable ? (delay ? 0.45f : 1f) : 0.4f);
-        btnAdvanceDelay.setEnabled(editable);
-        btnAdvanceManual.setEnabled(editable);
+        btnAdvanceDelay.setEnabled(true);
+        btnAdvanceManual.setEnabled(true);
         tvDelaySeconds.setText("延时 " + pref.getWrongDelaySeconds() + " 秒");
         tvDelaySeconds.setAlpha(editable ? (delay ? 1f : 0.4f) : 0.4f);
         boolean delayEditable = editable && delay;
