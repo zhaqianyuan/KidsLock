@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.os.UserManager;
 import android.provider.Settings;
@@ -29,6 +31,26 @@ public class GuardAccessibilityService extends AccessibilityService {
     private static final long BOOT_WINDOW_MS = 10 * 60 * 1000L;
 
     private PrefManager pref;
+    private final Handler guardHandler = new Handler(Looper.getMainLooper());
+    private final Runnable guardTick = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                if (pref != null && !pref.isLocked() && !MessageOverlay.isBlocking()) {
+                    String pkg = pref.getForegroundPackage();
+                    if (pkg != null && !pkg.isEmpty()) {
+                        if (shouldBlockApp(pkg)) {
+                            blockApp(pkg, false);
+                        } else if (shouldBlockTitle(pkg)) {
+                            blockApp(pkg, true);
+                        }
+                    }
+                }
+            } catch (Exception ignore) {
+            }
+            guardHandler.postDelayed(this, 1000L);
+        }
+    };
 
     @Override
     protected void onServiceConnected() {
@@ -43,6 +65,8 @@ public class GuardAccessibilityService extends AccessibilityService {
                 }
             }
             pref = new PrefManager(this);
+            guardHandler.removeCallbacks(guardTick);
+            guardHandler.postDelayed(guardTick, 1000L);
 
             // 重启后 elapsedRealtime 归零，先按 wall clock 重建计时基准
             if (pref.isChildMode()) {
@@ -219,6 +243,13 @@ public class GuardAccessibilityService extends AccessibilityService {
     }
 
     @Override
+    public void onDestroy() {
+        guardHandler.removeCallbacks(guardTick);
+        super.onDestroy();
+    }
+
+    @Override
     public void onInterrupt() {
+        guardHandler.removeCallbacks(guardTick);
     }
 }

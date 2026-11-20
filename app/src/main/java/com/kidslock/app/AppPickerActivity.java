@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.GridView;
@@ -39,6 +40,7 @@ public class AppPickerActivity extends AppCompatActivity {
     private final List<AppEntry> apps = new ArrayList<>();
     private Set<String> selected = new HashSet<>();
     private AppGridAdapter adapter;
+    private View lastSelectedView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,6 +64,20 @@ public class AppPickerActivity extends AppCompatActivity {
             if (selected.contains(entry.pkg)) selected.remove(entry.pkg);
             else selected.add(entry.pkg);
             adapter.notifyDataSetChanged();
+        });
+        grid.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (lastSelectedView != null) lastSelectedView.setActivated(false);
+                lastSelectedView = view;
+                if (view != null) view.setActivated(true);
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+                if (lastSelectedView != null) lastSelectedView.setActivated(false);
+                lastSelectedView = null;
+            }
         });
 
         Button all = findViewById(R.id.btnPickAll);
@@ -216,6 +232,8 @@ public class AppPickerActivity extends AppCompatActivity {
             if (check != null) {
                 check.setVisibility(selected.contains(entry.pkg) ? View.VISIBLE : View.INVISIBLE);
             }
+            tile.setBackgroundResource(R.drawable.app_picker_item_bg);
+            tile.setSelected(selected.contains(entry.pkg));
             tile.setFocusable(false);
             tile.setClickable(false);
             return tile;
