@@ -119,6 +119,13 @@ public final class MessageOverlay {
                             | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
+            if (shouldRotateForQuizOrientation(app, pref)) {
+                DisplayMetrics dm = app.getResources().getDisplayMetrics();
+                root.setRotation(90f);
+                lp.width = dm.heightPixels;
+                lp.height = dm.widthPixels;
+                lp.gravity = Gravity.CENTER;
+            }
             windowManager.addView(root, lp);
             overlayView = root;
             blocking = block;
@@ -162,6 +169,18 @@ public final class MessageOverlay {
             pref.setMessageVisible(false);
             pref.clearPendingMessage();
         }
+    }
+
+    private static boolean shouldRotateForQuizOrientation(Context app, PrefManager pref) {
+        String orientation = pref.getQuizOrientation();
+        int physical = app.getResources().getConfiguration().orientation;
+        if (PrefManager.QUIZ_ORIENTATION_PORTRAIT.equals(orientation)) {
+            return physical == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        }
+        if (PrefManager.QUIZ_ORIENTATION_LANDSCAPE.equals(orientation)) {
+            return physical == android.content.res.Configuration.ORIENTATION_PORTRAIT;
+        }
+        return false;
     }
 
     private static void goHome(Context app) {

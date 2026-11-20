@@ -1,5 +1,6 @@
 package com.kidslock.app;
 
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -16,6 +17,7 @@ public class MessageActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         pref = new PrefManager(this);
+        applyQuizOrientation();
         boolean blocked = getIntent().getBooleanExtra("blocked", false);
         String text = getIntent().getStringExtra("message_text");
         if (text == null || text.trim().isEmpty()) text = pref.getPendingMessage();
@@ -31,6 +33,17 @@ public class MessageActivity extends AppCompatActivity {
         Button exit = findViewById(R.id.btnMessageExit);
         if (blocked) exit.setText("返回桌面");
         exit.setOnClickListener(v -> finish());
+    }
+
+    private void applyQuizOrientation() {
+        String orientation = pref.getQuizOrientation();
+        if (PrefManager.QUIZ_ORIENTATION_PORTRAIT.equals(orientation)) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        } else if (PrefManager.QUIZ_ORIENTATION_LANDSCAPE.equals(orientation)) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        } else {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
     }
 
     @Override
