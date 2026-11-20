@@ -3,6 +3,9 @@ package com.kidslock.app;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.util.Log;
@@ -11,6 +14,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -82,6 +88,8 @@ public class WebRemoteServer {
     private final Map<String, Long> sessions = new HashMap<>();
     /** 一次性提示消息（session token -> msg），刷新页面后不再重复显示。 */
     private final Map<String, String> flashMessages = new HashMap<>();
+    private final Map<String, byte[]> appIconMemory = new HashMap<>();
+    private File appIconDir;
 
     private ServerSocket serverSocket;
     private Thread acceptThread;
@@ -345,6 +353,19 @@ public class WebRemoteServer {
                 applySettings(params);
                 setFlash(session, DashboardMessages.get("SAVED"));
                 redirect(out, "/dashboard");
+                return;
+            }
+            if ("/app-icon".equals(path) && "GET".equals(method)) {
+                if (session == null) {
+                    writeHtml(out, 404, "Not Found", "");
+                    return;
+                }
+                byte[] icon = appIcon(value(params, "pkg"));
+                if (icon == null) {
+                    writeHtml(out, 404, "Not Found", "");
+                } else {
+                    writePng(out, icon);
+                }
                 return;
             }
             if ("/favicon.ico".equals(path)) {
@@ -889,7 +910,11 @@ public class WebRemoteServer {
                     .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=blocked_")
                     .append(esc(pkg)).append(" value=1")
                     .append(blockedApps.contains(pkg) ? " checked" : "")
-                    .append("> ").append(esc(label)).append("</label>");
+                    .append("> <img src=\"/app-icon?pkg=").append(esc(pkg))
+                    .append("&v=").append(appIconVersion(pkg))
+                    .append("\" loading=lazy style=\"width:24px;height:24px;vertical-align:middle;")
+                    .append("border-radius:4px;margin-right:6px\"> ")
+                    .append(esc(label)).append("</label>");
         }
         sb.append("</div>");
         sb.append("<h2>标题关键词限制</h2>");
@@ -964,6 +989,93 @@ public class WebRemoteServer {
         } catch (Exception e) {
             return "";
         }
+    }
+
+    private long appIconVersion(String pkg) {
+        try {
+            return context.getPackageManager().getPackageInfo(pkg, 0).lastUpdateTime;
+        } catch (Exception e) {
+            return 0L;
+        }
+    }
+
+    private synchronized byte[] appIcon(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return null;
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(pkg, 0);
+            long version = info.lastUpdateTime;
+            int size = Math.max(32, (int) (40 * context.getResources().getDisplayMetrics().density));
+            String key = pkg + "_" + version + "_" + size;
+            byte[] cached = appIconMemory.get(key);
+            if (cached != null) return cached;
+
+            File dir = appIconDir;
+            if (dir == null) {
+                dir = new File(context.getFilesDir(), "app_icons");
+                if (!dir.exists()) dir.mkdirs();
+                appIconDir = dir;
+            }
+            String safe = pkg.replaceAll("[^a-zA-Z0-9._-]", "_");
+            File file = new File(dir, safe + "_" + version + "_" + size + ".png");
+            if (file.isFile()) {
+                byte[] disk = readFile(file);
+                if (disk != null) {
+                    appIconMemory.put(key, disk);
+                    return disk;
+                }
+            }
+
+            Drawable drawable = context.getPackageManager().getApplicationIcon(pkg);
+            Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            drawable.setBounds(0, 0, size, size);
+            drawable.draw(canvas);
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
+            bitmap.recycle();
+            byte[] png = output.toByteArray();
+            try {
+                File tmp = new File(dir, file.getName() + ".tmp");
+                FileOutputStream fos = new FileOutputStream(tmp);
+                fos.write(png);
+                fos.close();
+                if (!tmp.renameTo(file)) {
+                    file.delete();
+                    tmp.renameTo(file);
+                }
+            } catch (Exception ignore) {
+            }
+            if (appIconMemory.size() > 300) appIconMemory.clear();
+            appIconMemory.put(key, png);
+            return png;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static byte[] readFile(File file) {
+        try {
+            FileInputStream in = new FileInputStream(file);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int n;
+            while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            in.close();
+            return out.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void writePng(OutputStream out, byte[] body) throws IOException {
+        String head = "HTTP/1.1 200 OK\r\n"
+                + "Content-Type: image/png\r\n"
+                + "Content-Length: " + body.length + "\r\n"
+                + "Cache-Control: private, max-age=86400\r\n"
+                + "Connection: close\r\n\r\n";
+        out.write(head.getBytes(StandardCharsets.UTF_8));
+        out.write(body);
+        out.flush();
     }
 
     private String versionText() {

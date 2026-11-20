@@ -117,7 +117,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean appFilterBuilt;
     /** 应用筛选宫格每行数量。 */
     private static final int FILTER_COLUMNS = 10;
-    /** 设置模式：家长模式下再次验证 PIN 才能改配置，1 分钟无修改自动退出。 */
+    /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无操作自动退出。 */
     private boolean editMode;
     private long editModeDeadline;
     private boolean openingAppPicker;
@@ -186,6 +186,12 @@ public class MainActivity extends AppCompatActivity {
             startWebService();
         }
         handler.post(updateRunnable);
+    }
+
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        if (editMode) resetEditTimeout();
     }
 
     @Override
@@ -658,8 +664,14 @@ public class MainActivity extends AppCompatActivity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_APP_PICKER) {
             openingAppPicker = false;
-            editMode = true;
-            resetEditTimeout();
+            if (data != null && data.getBooleanExtra(AppPickerActivity.EXTRA_IDLE_TIMEOUT, false)) {
+                editMode = false;
+                handler.removeCallbacks(editTimeoutRunnable);
+                toast("30 秒无操作，已退出设置模式，选择未保存");
+            } else {
+                editMode = true;
+                resetEditTimeout();
+            }
             updateStatus();
         }
     }
@@ -673,12 +685,12 @@ public class MainActivity extends AppCompatActivity {
         return true;
     }
 
-    // ==================== 设置模式（家长模式 + 再次验证 PIN，1 分钟无修改自动退出） ====================
+    // ==================== 设置模式（家长模式 + 再次验证 PIN，30 秒无操作自动退出） ====================
 
     private void enterEditMode() {
         editMode = true;
         resetEditTimeout();
-        toast("已进入设置模式（1 分钟无修改自动退出，锁屏计时继续）");
+        toast("已进入设置模式（30 秒无操作自动退出，锁屏计时继续）");
         updateStatus();
     }
 
@@ -689,21 +701,21 @@ public class MainActivity extends AppCompatActivity {
         updateStatus();
     }
 
-    /** 每次修改配置后重新计时 1 分钟。 */
+    /** 每次操作后重新计时 30 秒。 */
     private void resetEditTimeout() {
         editModeDeadline = System.currentTimeMillis() + EDIT_MODE_TIMEOUT_MS;
         handler.removeCallbacks(editTimeoutRunnable);
         handler.postDelayed(editTimeoutRunnable, EDIT_MODE_TIMEOUT_MS);
     }
 
-    private static final long EDIT_MODE_TIMEOUT_MS = 60_000L;
+    private static final long EDIT_MODE_TIMEOUT_MS = 30_000L;
 
     private final Runnable editTimeoutRunnable = new Runnable() {
         @Override
         public void run() {
             if (!editMode) return;
             editMode = false;
-            toast("设置模式已超时退出（1 分钟无修改）");
+            toast("设置模式已超时退出（30 秒无操作）");
             updateStatus();
         }
     };

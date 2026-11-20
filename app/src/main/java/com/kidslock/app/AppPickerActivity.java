@@ -6,6 +6,8 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,6 +36,8 @@ import java.util.Set;
  */
 public class AppPickerActivity extends AppCompatActivity {
     public static final String EXTRA_FROM_SETTINGS = "from_settings";
+    public static final String EXTRA_IDLE_TIMEOUT = "idle_timeout";
+    private static final long IDLE_TIMEOUT_MS = 30_000L;
 
     private PrefManager pref;
     private GridView grid;
@@ -41,6 +45,16 @@ public class AppPickerActivity extends AppCompatActivity {
     private Set<String> selected = new HashSet<>();
     private AppGridAdapter adapter;
     private View lastSelectedView;
+    private final Handler idleHandler = new Handler(Looper.getMainLooper());
+    private final Runnable idleTimeout = new Runnable() {
+        @Override
+        public void run() {
+            Intent result = new Intent();
+            result.putExtra(EXTRA_IDLE_TIMEOUT, true);
+            setResult(RESULT_CANCELED, result);
+            finish();
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -98,6 +112,24 @@ public class AppPickerActivity extends AppCompatActivity {
             finish();
         });
         all.requestFocus();
+        resetIdleTimer();
+    }
+
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        resetIdleTimer();
+    }
+
+    private void resetIdleTimer() {
+        idleHandler.removeCallbacks(idleTimeout);
+        idleHandler.postDelayed(idleTimeout, IDLE_TIMEOUT_MS);
+    }
+
+    @Override
+    protected void onDestroy() {
+        idleHandler.removeCallbacks(idleTimeout);
+        super.onDestroy();
     }
 
     private void loadApps() {
@@ -229,9 +261,7 @@ public class AppPickerActivity extends AppCompatActivity {
             } catch (Exception ignore) {
             }
             name.setText(entry.label);
-            if (check != null) {
-                check.setVisibility(selected.contains(entry.pkg) ? View.VISIBLE : View.INVISIBLE);
-            }
+            if (check != null) check.setVisibility(View.GONE);
             tile.setBackgroundResource(R.drawable.app_picker_item_bg);
             tile.setSelected(selected.contains(entry.pkg));
             tile.setFocusable(false);

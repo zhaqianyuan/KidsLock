@@ -414,6 +414,26 @@ public class PrefManager {
         return getAppFilter().contains(pkg);
     }
 
+    /** 监听限制相关配置变化（无障碍服务用于实时拦截）。 */
+    public void registerPreferenceChangeListener(SharedPreferences.OnSharedPreferenceChangeListener listener) {
+        prefs.registerOnSharedPreferenceChangeListener(listener);
+    }
+
+    public void unregisterPreferenceChangeListener(SharedPreferences.OnSharedPreferenceChangeListener listener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener);
+    }
+
+    public static boolean isRestrictionRelatedKey(String key) {
+        return KEY_MODE.equals(key)
+                || KEY_IS_LOCKED.equals(key)
+                || KEY_APP_BLOCK_ENABLED.equals(key)
+                || KEY_BLOCKED_APPS.equals(key)
+                || KEY_TITLE_BLOCK_ENABLED.equals(key)
+                || KEY_TITLE_BLOCK_KEYWORDS.equals(key)
+                || KEY_NOW_PLAYING_PACKAGE.equals(key)
+                || KEY_NOW_PLAYING_TITLE.equals(key);
+    }
+
     // --- 应用使用限制 ---
     public boolean isAppBlockEnabled() {
         return prefs.getBoolean(KEY_APP_BLOCK_ENABLED, false);

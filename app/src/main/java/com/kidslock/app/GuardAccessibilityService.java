@@ -2,6 +2,7 @@ package com.kidslock.app;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Build;
@@ -32,25 +33,28 @@ public class GuardAccessibilityService extends AccessibilityService {
 
     private PrefManager pref;
     private final Handler guardHandler = new Handler(Looper.getMainLooper());
-    private final Runnable guardTick = new Runnable() {
+    private static final long FALLBACK_MS = 30_000L;
+    private final Runnable fallbackTick = new Runnable() {
         @Override
         public void run() {
-            try {
-                if (pref != null && !pref.isLocked() && !MessageOverlay.isBlocking()) {
-                    String pkg = pref.getForegroundPackage();
-                    if (pkg != null && !pkg.isEmpty()) {
-                        if (shouldBlockApp(pkg)) {
-                            blockApp(pkg, false);
-                        } else if (shouldBlockTitle(pkg)) {
-                            blockApp(pkg, true);
-                        }
-                    }
-                }
-            } catch (Exception ignore) {
+            checkCurrentForeground();
+            if (isRestrictionActive()) {
+                guardHandler.postDelayed(this, FALLBACK_MS);
             }
-            guardHandler.postDelayed(this, 1000L);
         }
     };
+    private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener =
+            new SharedPreferences.OnSharedPreferenceChangeListener() {
+                @Override
+                public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+                    if (PrefManager.isRestrictionRelatedKey(key)) {
+                        guardHandler.post(() -> {
+                            checkCurrentForeground();
+                            updateFallback();
+                        });
+                    }
+                }
+            };
 
     @Override
     protected void onServiceConnected() {
@@ -65,8 +69,8 @@ public class GuardAccessibilityService extends AccessibilityService {
                 }
             }
             pref = new PrefManager(this);
-            guardHandler.removeCallbacks(guardTick);
-            guardHandler.postDelayed(guardTick, 1000L);
+            pref.registerPreferenceChangeListener(preferenceListener);
+            updateFallback();
 
             // 重启后 elapsedRealtime 归零，先按 wall clock 重建计时基准
             if (pref.isChildMode()) {
@@ -175,6 +179,32 @@ public class GuardAccessibilityService extends AccessibilityService {
         pullLockScreen();
     }
 
+    private boolean isRestrictionActive() {
+        return pref != null && pref.isChildMode() && !pref.isLocked()
+                && (pref.isAppBlockEnabled() || pref.isTitleBlockEnabled());
+    }
+
+    private void updateFallback() {
+        guardHandler.removeCallbacks(fallbackTick);
+        if (isRestrictionActive()) {
+            guardHandler.postDelayed(fallbackTick, FALLBACK_MS);
+        }
+    }
+
+    private void checkCurrentForeground() {
+        try {
+            if (pref == null || pref.isLocked() || MessageOverlay.isBlocking()) return;
+            String pkg = pref.getForegroundPackage();
+            if (pkg == null || pkg.isEmpty()) return;
+            if (shouldBlockApp(pkg)) {
+                blockApp(pkg, false);
+            } else if (shouldBlockTitle(pkg)) {
+                blockApp(pkg, true);
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
     private boolean shouldBlockApp(String pkg) {
         if (pkg == null || pkg.isEmpty()) return false;
         if (!pref.isChildMode() || !pref.isAppBlockEnabled() || pref.isLocked()) return false;
@@ -244,12 +274,14 @@ public class GuardAccessibilityService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
-        guardHandler.removeCallbacks(guardTick);
+        guardHandler.removeCallbacks(fallbackTick);
+        if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
         super.onDestroy();
     }
 
     @Override
     public void onInterrupt() {
-        guardHandler.removeCallbacks(guardTick);
+        guardHandler.removeCallbacks(fallbackTick);
+        if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
     }
 }
