@@ -57,6 +57,12 @@ public class AppPickerActivity extends AppCompatActivity {
         grid.setAdapter(adapter);
         grid.setClipToPadding(false);
         grid.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        grid.setOnItemClickListener((parent, view, position, id) -> {
+            AppEntry entry = apps.get(position);
+            if (selected.contains(entry.pkg)) selected.remove(entry.pkg);
+            else selected.add(entry.pkg);
+            adapter.notifyDataSetChanged();
+        });
 
         Button all = findViewById(R.id.btnPickAll);
         Button none = findViewById(R.id.btnPickNone);
@@ -75,6 +81,7 @@ public class AppPickerActivity extends AppCompatActivity {
             setResult(RESULT_OK);
             finish();
         });
+        all.requestFocus();
     }
 
     private void loadApps() {
@@ -209,11 +216,8 @@ public class AppPickerActivity extends AppCompatActivity {
             if (check != null) {
                 check.setVisibility(selected.contains(entry.pkg) ? View.VISIBLE : View.INVISIBLE);
             }
-            tile.setOnClickListener(v -> {
-                if (selected.contains(entry.pkg)) selected.remove(entry.pkg);
-                else selected.add(entry.pkg);
-                notifyDataSetChanged();
-            });
+            tile.setFocusable(false);
+            tile.setClickable(false);
             return tile;
         }
     }
