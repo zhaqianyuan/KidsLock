@@ -96,10 +96,11 @@
     var color = c.headerIconColor || '#1d6f9c';
     var subIcon = c.subtitleIcon === undefined ? 'fa-database' : c.subtitleIcon;
     var title = esc(c.title || '题库后台 · 编辑器');
+    var version = c.version ? ' <span class="admin-version">' + esc(c.version) + '</span>' : '';
     var subtitle = esc(c.subtitle || '正在读取题库文件...');
     var box = document.getElementById('adminHeader');
     if (box) {
-      box.innerHTML = '<h1><i class="fas ' + icon + '" style="color:' + color + '"></i> ' + title + '</h1>' +
+      box.innerHTML = '<h1><i class="fas ' + icon + '" style="color:' + color + '"></i> ' + title + version + '</h1>' +
         '<div class="subhead" id="subhead">' +
         (subIcon ? '<i class="fas ' + subIcon + '"></i> ' : '') + subtitle +
         ' <span class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</span>' +

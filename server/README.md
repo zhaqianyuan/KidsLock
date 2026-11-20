@@ -14,6 +14,8 @@
 ```bash
 python3 server.py          # 默认 8000 端口
 python3 server.py 8080     # 指定端口
+
+发布包会在 `server.py` 同目录附带 `VERSION` 文件，用于页面标题显示发布版本；开发环境缺少该文件时显示 `dev`。
 ```
 
 启动后：

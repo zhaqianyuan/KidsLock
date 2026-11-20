@@ -362,11 +362,12 @@ components:
         skipped_blank_rows: { type: integer }
     Bootstrap:
       type: object
-      required: [ok, mode, title, path, bank, meta, features]
+      required: [ok, mode, title, version, path, bank, meta, features]
       properties:
         ok: { type: boolean }
         mode: { type: string, enum: [online, builtin] }
         title: { type: string }
+        version: { type: string, description: "Admin build version, e.g. v1.5.2" }
         path: { type: string }
         bank: { $ref: "#/components/schemas/Bank" }
         meta: { type: object, additionalProperties: true }

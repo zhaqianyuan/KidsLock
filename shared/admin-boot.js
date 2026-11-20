@@ -161,7 +161,9 @@
       try { await loadScript('/admin-mastery.js?v=6'); }
       catch (e) { if (global.console && console.warn) console.warn(e); }
     }
-    if (b.title) document.title = b.title;
+    var pageTitle = b.title || '';
+    if (b.version) pageTitle += ' ' + b.version;
+    if (pageTitle) document.title = pageTitle;
     document.body.className = 'admin-' + b.mode;
     var liveBank = b.bank;
     var meta = b.meta || {};
@@ -178,6 +180,7 @@
     return start({
       mode: b.mode,
       title: b.title,
+      version: b.version,
       headerIcon: b.headerIcon,
       headerIconColor: b.headerIconColor,
       subtitle: b.subtitle,

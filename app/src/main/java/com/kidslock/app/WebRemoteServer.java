@@ -967,6 +967,7 @@ public class WebRemoteServer {
                 outJson.put("ok", true);
                 outJson.put("mode", "builtin");
                 outJson.put("title", "内置题库 · 编辑器");
+                outJson.put("version", versionText());
                 outJson.put("headerIcon", "fa-book");
                 outJson.put("subtitle", "正在读取内置题库...");
                 outJson.put("subtitleIcon", "");

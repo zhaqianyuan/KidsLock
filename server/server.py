@@ -29,6 +29,24 @@ BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
 BANK_BAK = os.path.abspath(os.path.join(DIR, "questions.json.bak"))
 
 
+def _detect_version():
+    """优先使用发布时注入的 VERSION 文件，开发环境回退 dev。"""
+    env = os.environ.get("KIDSLOCK_VERSION", "").strip()
+    if env:
+        return env
+    try:
+        with open(os.path.join(DIR, "VERSION"), encoding="utf-8") as f:
+            value = f.read().strip()
+            if value:
+                return value
+    except Exception:
+        pass
+    return "dev"
+
+
+VERSION = _detect_version()
+
+
 # ==================== 路径与静态资源 ====================
 def _asset_path(name):
     """按 server.py 同目录、shared/、../shared/ 的顺序查找共享资源。"""
@@ -702,6 +720,7 @@ class H(BaseHTTPRequestHandler):
                 "ok": True,
                 "mode": "online",
                 "title": "题库后台 · 编辑器",
+                "version": VERSION,
                 "headerIcon": "fa-pen-to-square",
                 "headerIconColor": "#1d6f9c",
                 "subtitle": "正在读取题库文件...",
