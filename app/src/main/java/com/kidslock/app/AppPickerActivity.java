@@ -36,6 +36,9 @@ import java.util.Set;
  */
 public class AppPickerActivity extends AppCompatActivity {
     public static final String EXTRA_FROM_SETTINGS = "from_settings";
+    public static final String EXTRA_MODE = "mode";
+    public static final String MODE_BLOCKED = "blocked";
+    public static final String MODE_DESKTOP = "desktop";
     public static final String EXTRA_IDLE_TIMEOUT = "idle_timeout";
     private static final long IDLE_TIMEOUT_MS = 30_000L;
 
@@ -43,6 +46,8 @@ public class AppPickerActivity extends AppCompatActivity {
     private GridView grid;
     private final List<AppEntry> apps = new ArrayList<>();
     private Set<String> selected = new HashSet<>();
+    private Set<String> initialSelected = new HashSet<>();
+    private String mode = MODE_BLOCKED;
     private AppGridAdapter adapter;
     private View lastSelectedView;
     private final Handler idleHandler = new Handler(Looper.getMainLooper());
@@ -64,10 +69,23 @@ public class AppPickerActivity extends AppCompatActivity {
             return;
         }
         pref = new PrefManager(this);
-        selected = new HashSet<>(pref.getBlockedApps());
+        mode = getIntent().getStringExtra(EXTRA_MODE);
+        if (!MODE_DESKTOP.equals(mode)) mode = MODE_BLOCKED;
         setContentView(R.layout.activity_app_picker);
+        TextView pickerTitle = findViewById(R.id.tvPickerTitle);
+        if (pickerTitle != null) {
+            pickerTitle.setText(MODE_DESKTOP.equals(mode)
+                    ? "选择桌面显示应用" : "选择受限应用");
+        }
         grid = findViewById(R.id.gridApps);
         loadApps();
+        if (MODE_DESKTOP.equals(mode)) {
+            if (pref.isAppFilterConfigured()) selected = new HashSet<>(pref.getAppFilter());
+            else for (AppEntry entry : apps) selected.add(entry.pkg);
+        } else {
+            selected = new HashSet<>(pref.getBlockedApps());
+        }
+        initialSelected = new HashSet<>(selected);
         applyColumns();
         adapter = new AppGridAdapter();
         grid.setAdapter(adapter);
@@ -82,14 +100,26 @@ public class AppPickerActivity extends AppCompatActivity {
         grid.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (lastSelectedView != null) lastSelectedView.setActivated(false);
+                if (lastSelectedView != null) {
+                    lastSelectedView.setActivated(false);
+                    lastSelectedView.setScaleX(1f);
+                    lastSelectedView.setScaleY(1f);
+                }
                 lastSelectedView = view;
-                if (view != null) view.setActivated(true);
+                if (view != null) {
+                    view.setActivated(true);
+                    view.setScaleX(1.04f);
+                    view.setScaleY(1.04f);
+                }
             }
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {
-                if (lastSelectedView != null) lastSelectedView.setActivated(false);
+                if (lastSelectedView != null) {
+                    lastSelectedView.setActivated(false);
+                    lastSelectedView.setScaleX(1f);
+                    lastSelectedView.setScaleY(1f);
+                }
                 lastSelectedView = null;
             }
         });
@@ -109,7 +139,11 @@ public class AppPickerActivity extends AppCompatActivity {
             adapter.notifyDataSetChanged();
         });
         View.OnClickListener save = v -> {
-            pref.setBlockedApps(new HashSet<>(selected));
+            if (MODE_DESKTOP.equals(mode)) {
+                pref.setAppFilter(new HashSet<>(selected));
+            } else {
+                pref.setBlockedApps(new HashSet<>(selected));
+            }
             setResult(RESULT_OK);
             finish();
         };
@@ -212,7 +246,7 @@ public class AppPickerActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        if (selected.equals(pref.getBlockedApps())) {
+        if (selected.equals(initialSelected)) {
             finish();
             return;
         }

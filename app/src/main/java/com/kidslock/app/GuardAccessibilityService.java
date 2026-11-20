@@ -13,6 +13,9 @@ import android.os.UserManager;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import java.util.List;
 
 /**
  * 锁屏守护（无障碍）：锁屏状态下，一旦检测到前台切到其他应用（桌面、设置等），
@@ -32,6 +35,7 @@ public class GuardAccessibilityService extends AccessibilityService {
     private static final long BOOT_WINDOW_MS = 10 * 60 * 1000L;
 
     private PrefManager pref;
+    private long lastUiTitleScanAt;
     private final Handler guardHandler = new Handler(Looper.getMainLooper());
     private static final long FALLBACK_MS = 30_000L;
     private final Runnable fallbackTick = new Runnable() {
@@ -149,7 +153,9 @@ public class GuardAccessibilityService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event == null) return;
-        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        int type = event.getEventType();
+        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return;
         if (pref == null) pref = new PrefManager(this);
 
         // 记录前台应用，供 LockService 排除桌面/设置页时间
@@ -160,6 +166,9 @@ public class GuardAccessibilityService extends AccessibilityService {
 
         if (!pref.isLocked()) {
             CharSequence pkg = event.getPackageName();
+            if (pkg != null && type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+                maybeCaptureUiTitle(pkg.toString());
+            }
             if (pkg != null && shouldBlockApp(pkg.toString())) {
                 blockApp(pkg.toString(), false);
                 return;
@@ -172,11 +181,78 @@ public class GuardAccessibilityService extends AccessibilityService {
             return;
         }
 
+        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         CharSequence pkg = event.getPackageName();
         if (pkg == null || getPackageName().contentEquals(pkg)) return;
 
         // 锁屏中切到了别的应用：把答题界面拉回前台
         pullLockScreen();
+    }
+
+    private void maybeCaptureUiTitle(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastUiTitleScanAt < 1000L) return;
+        lastUiTitleScanAt = now;
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null) return;
+            String[] ids = new String[]{
+                    pkg + ":id/video_name",
+                    pkg + ":id/video_title",
+                    pkg + ":id/title",
+                    pkg + ":id/program_name",
+                    pkg + ":id/channel_name"
+            };
+            for (String id : ids) {
+                List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByViewId(id);
+                if (nodes == null) continue;
+                for (AccessibilityNodeInfo node : nodes) {
+                    String text = nodeText(node);
+                    if (node.isVisibleToUser() && text.length() >= 2) {
+                        pref.setUiTitle(pkg, text);
+                        return;
+                    }
+                }
+            }
+            String fallback = findBestVisibleText(root, 0, pkg);
+            if (fallback != null && fallback.length() >= 2) {
+                pref.setUiTitle(pkg, fallback);
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
+    private String findBestVisibleText(AccessibilityNodeInfo node, int depth, String pkg) {
+        if (node == null || depth > 12) return null;
+        if (node.isVisibleToUser()) {
+            String text = nodeText(node);
+            if (isLikelyTitle(text, pkg)) return text;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            String found = findBestVisibleText(node.getChild(i), depth + 1, pkg);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private boolean isLikelyTitle(String text, String pkg) {
+        if (text == null) return false;
+        String value = text.trim();
+        if (value.length() < 2 || value.length() > 120) return false;
+        if (value.matches("^\\d{1,2}:\\d{2}$")) return false;
+        if (value.contains("/") && value.matches(".*\\d{1,2}:\\d{2}.*")) return false;
+        if (value.matches(".*(高清|超清|蓝光|HDR|4K).*")) return false;
+        if (value.equals(pkg)) return false;
+        return true;
+    }
+
+    private String nodeText(AccessibilityNodeInfo node) {
+        if (node == null) return "";
+        CharSequence text = node.getText();
+        if (text != null && text.length() > 0) return text.toString().trim();
+        CharSequence desc = node.getContentDescription();
+        return desc == null ? "" : desc.toString().trim();
     }
 
     private boolean isRestrictionActive() {
@@ -229,10 +305,19 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (!pref.isChildMode() || !pref.isTitleBlockEnabled() || pref.isLocked()) return false;
         if (getPackageName().equals(pkg)) return false;
         if (MessageOverlay.isBlocking()) return false;
-        String title = pref.getNowPlayingTitle();
+
+        String title = "";
         String playingPkg = pref.getNowPlayingPackage();
-        if (title == null || title.trim().isEmpty() || playingPkg == null
-                || !pkg.equals(playingPkg)) return false;
+        if (pkg.equals(playingPkg)) {
+            title = pref.getNowPlayingTitle();
+        }
+        if (title == null || title.trim().isEmpty()) {
+            if (pkg.equals(pref.getUiTitlePackage())
+                    && System.currentTimeMillis() - pref.getUiTitleAt() <= 15_000L) {
+                title = pref.getUiTitle();
+            }
+        }
+        if (title == null || title.trim().isEmpty()) return false;
         String lowerTitle = title.toLowerCase(java.util.Locale.ROOT);
         String keywords = pref.getTitleBlockKeywords();
         if (keywords == null || keywords.trim().isEmpty()) return false;

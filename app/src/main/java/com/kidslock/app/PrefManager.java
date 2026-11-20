@@ -92,6 +92,9 @@ public class PrefManager {
     private static final String KEY_NOW_PLAYING_TITLE = "now_playing_title";
     private static final String KEY_NOW_PLAYING_ARTIST = "now_playing_artist";
     private static final String KEY_NOW_PLAYING_AT = "now_playing_at";
+    private static final String KEY_UI_TITLE = "ui_title";
+    private static final String KEY_UI_TITLE_PACKAGE = "ui_title_package";
+    private static final String KEY_UI_TITLE_AT = "ui_title_at";
     /** 桌面模式应用顺序：JSON 数组存包名（自定义排序，未列出的排后面）。 */
     private static final String KEY_APP_ORDER = "app_order";
 
@@ -431,7 +434,9 @@ public class PrefManager {
                 || KEY_TITLE_BLOCK_ENABLED.equals(key)
                 || KEY_TITLE_BLOCK_KEYWORDS.equals(key)
                 || KEY_NOW_PLAYING_PACKAGE.equals(key)
-                || KEY_NOW_PLAYING_TITLE.equals(key);
+                || KEY_NOW_PLAYING_TITLE.equals(key)
+                || KEY_UI_TITLE.equals(key)
+                || KEY_UI_TITLE_PACKAGE.equals(key);
     }
 
     // --- 应用使用限制 ---
@@ -503,6 +508,34 @@ public class PrefManager {
                 .remove(KEY_NOW_PLAYING_TITLE)
                 .remove(KEY_NOW_PLAYING_ARTIST)
                 .remove(KEY_NOW_PLAYING_AT)
+                .apply();
+    }
+
+    public void setUiTitle(String pkg, String title) {
+        prefs.edit()
+                .putString(KEY_UI_TITLE_PACKAGE, pkg == null ? "" : pkg)
+                .putString(KEY_UI_TITLE, title == null ? "" : title)
+                .putLong(KEY_UI_TITLE_AT, System.currentTimeMillis())
+                .apply();
+    }
+
+    public String getUiTitle() {
+        return prefs.getString(KEY_UI_TITLE, "");
+    }
+
+    public String getUiTitlePackage() {
+        return prefs.getString(KEY_UI_TITLE_PACKAGE, "");
+    }
+
+    public long getUiTitleAt() {
+        return prefs.getLong(KEY_UI_TITLE_AT, 0L);
+    }
+
+    public void clearUiTitle() {
+        prefs.edit()
+                .remove(KEY_UI_TITLE)
+                .remove(KEY_UI_TITLE_PACKAGE)
+                .remove(KEY_UI_TITLE_AT)
                 .apply();
     }
 

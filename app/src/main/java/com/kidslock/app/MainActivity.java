@@ -105,7 +105,7 @@ public class MainActivity extends AppCompatActivity {
     // 桌面模式应用筛选
     private LinearLayout layoutAppFilterSection, layoutAppFilter;
     private TextView tvAppFilterStatus;
-    private Button btnAppFilterAll, btnAppFilterNone;
+    private Button btnAppFilterAll, btnAppFilterNone, btnAppFilterChoose;
     private TextView tvForegroundNow, tvNowPlaying, tvNotificationAccessStatus, tvAppBlockStatus;
     private Button btnNotificationAccess, btnAppBlockToggle, btnAppBlockChoose, btnTitleBlockToggle;
     private AlertDialog appBlockDialog;
@@ -122,6 +122,7 @@ public class MainActivity extends AppCompatActivity {
     private long editModeDeadline;
     private boolean openingAppPicker;
     private static final int REQ_APP_PICKER = 0x51;
+    private static final int REQ_DESKTOP_PICKER = 0x52;
 
     private final Runnable updateRunnable = new Runnable() {
         @Override
@@ -283,6 +284,7 @@ public class MainActivity extends AppCompatActivity {
         tvAppFilterStatus = findViewById(R.id.tvAppFilterStatus);
         btnAppFilterAll = findViewById(R.id.btnAppFilterAll);
         btnAppFilterNone = findViewById(R.id.btnAppFilterNone);
+        btnAppFilterChoose = findViewById(R.id.btnAppFilterChoose);
         tvForegroundNow = findViewById(R.id.tvForegroundNow);
         tvNowPlaying = findViewById(R.id.tvNowPlaying);
         tvNotificationAccessStatus = findViewById(R.id.tvNotificationAccessStatus);
@@ -418,6 +420,12 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
+        if (btnAppFilterChoose != null) {
+            btnAppFilterChoose.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                openDesktopAppPicker();
+            });
+        }
         btnAppFilterAll.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             pref.setAppFilter(new HashSet<>(appFilterPackages));
@@ -667,10 +675,25 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void openDesktopAppPicker() {
+        openingAppPicker = true;
+        handler.removeCallbacks(editTimeoutRunnable);
+        Intent intent = new Intent(this, AppPickerActivity.class);
+        intent.putExtra(AppPickerActivity.EXTRA_FROM_SETTINGS, true);
+        intent.putExtra(AppPickerActivity.EXTRA_MODE, AppPickerActivity.MODE_DESKTOP);
+        try {
+            startActivityForResult(intent, REQ_DESKTOP_PICKER);
+        } catch (Exception e) {
+            openingAppPicker = false;
+            resetEditTimeout();
+            toast("无法打开应用选择页");
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_APP_PICKER) {
+        if (requestCode == REQ_APP_PICKER || requestCode == REQ_DESKTOP_PICKER) {
             openingAppPicker = false;
             if (data != null && data.getBooleanExtra(AppPickerActivity.EXTRA_IDLE_TIMEOUT, false)) {
                 editMode = false;
@@ -1775,14 +1798,25 @@ public class MainActivity extends AppCompatActivity {
         String npPkg = pref.getNowPlayingPackage();
         String npTitle = pref.getNowPlayingTitle();
         String npArtist = pref.getNowPlayingArtist();
+        if ((npTitle == null || npTitle.trim().isEmpty())
+                && pref.getUiTitle() != null && !pref.getUiTitle().trim().isEmpty()
+                && System.currentTimeMillis() - pref.getUiTitleAt() <= 60_000L) {
+            npTitle = pref.getUiTitle();
+            npPkg = pref.getUiTitlePackage();
+            npArtist = "";
+        }
         if (npTitle == null || npTitle.trim().isEmpty()) {
             tvNowPlaying.setText(npPkg == null || npPkg.isEmpty()
-                    ? "正在播放：未检测到 MediaSession 标题"
+                    ? "正在播放：未检测到可读标题"
                     : "正在播放：无法读取标题 · " + appLabel(npPkg));
         } else {
             String line = "正在播放：" + npTitle;
             if (npArtist != null && !npArtist.trim().isEmpty()) line += " · " + npArtist;
             if (npPkg != null && !npPkg.isEmpty()) line += "\n" + appLabel(npPkg);
+            boolean uiFallback = pref.getUiTitle() != null
+                    && npTitle.equals(pref.getUiTitle())
+                    && System.currentTimeMillis() - pref.getUiTitleAt() <= 60_000L;
+            if (uiFallback) line += "（界面识别）";
             tvNowPlaying.setText(line);
         }
 
@@ -2053,10 +2087,19 @@ public class MainActivity extends AppCompatActivity {
             TextView check = tile.findViewById(R.id.tvFilterCheck);
             if (check != null) check.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
         }
-        btnAppFilterAll.setEnabled(editable);
-        btnAppFilterAll.setAlpha(editable ? 1f : 0.4f);
-        btnAppFilterNone.setEnabled(editable);
-        btnAppFilterNone.setAlpha(editable ? 1f : 0.4f);
+        if (btnAppFilterAll != null) {
+            btnAppFilterAll.setEnabled(editable);
+            btnAppFilterAll.setAlpha(editable ? 1f : 0.4f);
+        }
+        if (btnAppFilterNone != null) {
+            btnAppFilterNone.setEnabled(editable);
+            btnAppFilterNone.setAlpha(editable ? 1f : 0.4f);
+        }
+        if (btnAppFilterChoose != null) {
+            btnAppFilterChoose.setText("选择桌面显示应用 (" + selected.size() + ")");
+            btnAppFilterChoose.setEnabled(editable);
+            btnAppFilterChoose.setAlpha(editable ? 1f : 0.4f);
+        }
 
         int total = appFilterPackages.size();
         int count = selected.size();
@@ -2211,7 +2254,7 @@ public class MainActivity extends AppCompatActivity {
                 R.id.btnIntervalMinus10, R.id.btnIntervalMinus1,
                 R.id.btnIntervalPlus1, R.id.btnIntervalPlus10,
                 R.id.btnUnlock3, R.id.btnUnlock5, R.id.btnUnlock10,
-                R.id.btnConfigOnline, R.id.btnToggleOnline, R.id.btnQuizOrientation, R.id.btnAppBlockToggle, R.id.btnAppBlockChoose, R.id.btnTitleBlockToggle
+                R.id.btnConfigOnline, R.id.btnToggleOnline, R.id.btnQuizOrientation, R.id.btnAppBlockToggle, R.id.btnAppBlockChoose, R.id.btnTitleBlockToggle, R.id.btnAppFilterChoose
         };
         for (int id : configIds) {
             View v = findViewById(id);

@@ -3,6 +3,7 @@ package com.kidslock.app;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.provider.Settings;
 import android.graphics.Bitmap;
@@ -88,6 +89,7 @@ public class WebRemoteServer {
         }
     }
     private final Map<String, Long> sessions = new HashMap<>();
+    private final SharedPreferences sessionPrefs;
     /** 一次性提示消息（session token -> msg），刷新页面后不再重复显示。 */
     private final Map<String, String> flashMessages = new HashMap<>();
     private final Map<String, byte[]> appIconMemory = new HashMap<>();
@@ -101,6 +103,8 @@ public class WebRemoteServer {
         this.context = context.getApplicationContext();
         this.port = port;
         this.pref = new PrefManager(this.context);
+        this.sessionPrefs = this.context.getSharedPreferences("kidslock_web_sessions", Context.MODE_PRIVATE);
+        loadSessions();
         this.bank = QuestionBank.loadFromAssets(this.context);
         Messages.init(this.context);
         DashboardMessages.init(this.context);
@@ -216,6 +220,7 @@ public class WebRemoteServer {
                     synchronized (sessions) {
                         sessions.remove(session);
                     }
+                    removePersistedSession(session);
                     synchronized (flashMessages) {
                         flashMessages.remove(session);
                     }
@@ -390,10 +395,12 @@ public class WebRemoteServer {
         if (pin.equals(pref.getParentPin())) {
             pref.resetPinFailures();
             String token = UUID.randomUUID().toString().replace("-", "");
+            long expireAt = System.currentTimeMillis() + SESSION_MS;
             synchronized (sessions) {
-                sessions.put(token, System.currentTimeMillis() + SESSION_MS);
+                sessions.put(token, expireAt);
             }
-            String cookie = "Set-Cookie: KIDSWEB=" + token + "; Path=/; HttpOnly; Max-Age=1800\r\n";
+            persistSession(token, expireAt);
+            String cookie = "Set-Cookie: KIDSWEB=" + token + "; Path=/; HttpOnly; Max-Age=86400\r\n";
             writeHtml(out, 302, "Found", "", cookie + "Location: /dashboard\r\n");
         } else {
             pref.recordPinFailure();
@@ -418,6 +425,30 @@ public class WebRemoteServer {
         }
     }
 
+    private void loadSessions() {
+        long now = System.currentTimeMillis();
+        Map<String, ?> all = sessionPrefs.getAll();
+        synchronized (sessions) {
+            for (Map.Entry<String, ?> entry : all.entrySet()) {
+                if (!(entry.getValue() instanceof Long)) continue;
+                long expire = (Long) entry.getValue();
+                if (expire > now) {
+                    sessions.put(entry.getKey(), expire);
+                } else {
+                    sessionPrefs.edit().remove(entry.getKey()).apply();
+                }
+            }
+        }
+    }
+
+    private void persistSession(String token, long expireAt) {
+        sessionPrefs.edit().putLong(token, expireAt).apply();
+    }
+
+    private void removePersistedSession(String token) {
+        sessionPrefs.edit().remove(token).apply();
+    }
+
     private String sessionToken(Map<String, String> headers) {
         String cookie = value(headers, "cookie");
         if (cookie.isEmpty()) return null;
@@ -433,10 +464,13 @@ public class WebRemoteServer {
         synchronized (sessions) {
             Long expire = sessions.get(token);
             if (expire != null && expire > System.currentTimeMillis()) {
-                sessions.put(token, System.currentTimeMillis() + SESSION_MS);
+                long renewed = System.currentTimeMillis() + SESSION_MS;
+                sessions.put(token, renewed);
+                persistSession(token, renewed);
                 return token;
             }
             sessions.remove(token);
+            removePersistedSession(token);
         }
         return null;
     }
@@ -683,19 +717,29 @@ public class WebRemoteServer {
             sb.append("<div>当前前台：未知</div>");
         }
         String playingTitle = pref.getNowPlayingTitle();
+        String artist = pref.getNowPlayingArtist();
+        String playingPkg = pref.getNowPlayingPackage();
+        boolean uiFallback = false;
+        if ((playingTitle == null || playingTitle.trim().isEmpty())
+                && pref.getUiTitle() != null && !pref.getUiTitle().trim().isEmpty()
+                && System.currentTimeMillis() - pref.getUiTitleAt() <= 60_000L) {
+            playingTitle = pref.getUiTitle();
+            playingPkg = pref.getUiTitlePackage();
+            artist = "";
+            uiFallback = true;
+        }
         if (playingTitle != null && !playingTitle.trim().isEmpty()) {
             sb.append("<div>正在播放：").append(esc(playingTitle));
-            String artist = pref.getNowPlayingArtist();
             if (artist != null && !artist.trim().isEmpty()) {
                 sb.append(" · ").append(esc(artist));
             }
-            String playingPkg = pref.getNowPlayingPackage();
             if (playingPkg != null && !playingPkg.isEmpty()) {
                 sb.append(" · ").append(esc(appLabel(playingPkg)));
             }
+            if (uiFallback) sb.append(" · 界面识别");
             sb.append("</div>");
         } else {
-            sb.append("<div>正在播放：未检测到 MediaSession 标题</div>");
+            sb.append("<div>正在播放：未检测到可读标题</div>");
         }
         if (pref.isLocked()) {
             if (pref.isDailyLimitReached()) {
@@ -925,9 +969,8 @@ public class WebRemoteServer {
         Set<String> blockedApps = pref.getBlockedApps();
         sb.append("<label><input type=checkbox name=app_block value=1")
                 .append(pref.isAppBlockEnabled() ? " checked" : "")
-                .append("> 启用应用使用限制</label>");
-        sb.append("<span class=hint style=\"display:block;margin:4px 0 8px\">已受限应用：")
-                .append(blockedApps.size()).append(" 个</span>");
+                .append("> 启用应用使用限制 <span class=hint>已受限应用：")
+                .append(blockedApps.size()).append(" 个</span></label>");
         sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
                 .append("oninput=\"filterBlockedApps(this.value)\" ")
                 .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
