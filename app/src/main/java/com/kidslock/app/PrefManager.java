@@ -41,6 +41,11 @@ public class PrefManager {
     private static final String KEY_WATCH_LIMIT_MIN = "watch_limit_min"; // 兼容保留
     private static final String KEY_INTERVAL_MIN = "interval_min";
     private static final String KEY_UNLOCK_COUNT = "unlock_count";
+    private static final String KEY_QUIZ_ORIENTATION = "quiz_orientation";
+
+    public static final String QUIZ_ORIENTATION_AUTO = "auto";
+    public static final String QUIZ_ORIENTATION_LANDSCAPE = "landscape";
+    public static final String QUIZ_ORIENTATION_PORTRAIT = "portrait";
     private static final String KEY_IS_LOCKED = "is_locked";
     private static final String KEY_TIMER_ACTIVE = "timer_active";
     private static final String KEY_TIMER_END_TIME = "timer_end_time";
@@ -702,6 +707,25 @@ public class PrefManager {
 
     public void setUnlockCount(int count) {
         prefs.edit().putInt(KEY_UNLOCK_COUNT, count).apply();
+    }
+
+    /** 答题界面方向：auto / landscape / portrait，默认保持原有横屏。 */
+    public String getQuizOrientation() {
+        String value = prefs.getString(KEY_QUIZ_ORIENTATION, QUIZ_ORIENTATION_LANDSCAPE);
+        if (QUIZ_ORIENTATION_AUTO.equals(value)
+                || QUIZ_ORIENTATION_PORTRAIT.equals(value)
+                || QUIZ_ORIENTATION_LANDSCAPE.equals(value)) {
+            return value;
+        }
+        return QUIZ_ORIENTATION_LANDSCAPE;
+    }
+
+    public void setQuizOrientation(String value) {
+        String normalized = QUIZ_ORIENTATION_LANDSCAPE;
+        if (QUIZ_ORIENTATION_AUTO.equals(value) || QUIZ_ORIENTATION_PORTRAIT.equals(value)) {
+            normalized = value;
+        }
+        prefs.edit().putString(KEY_QUIZ_ORIENTATION, normalized).apply();
     }
 
     // --- 答错后跳转方式（延时自动 / 任意操作）---

@@ -165,6 +165,7 @@
         android:orientation="vertical"
         android:gravity="center"
         android:padding="@dimen/tv_margin_h"
+        android:layout_gravity="center"
         android:visibility="gone">
 
         <TextView

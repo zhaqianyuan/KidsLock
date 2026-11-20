@@ -260,6 +260,7 @@
                 android:focusable="true" android:clickable="true" />
         </GridLayout>
 
+
         <TextView
             android:id="@+id/tvUnlockCount"
             android:layout_width="wrap_content"
@@ -293,6 +294,20 @@
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
         </LinearLayout>
+
+        <Button
+            android:id="@+id/btnQuizOrientation"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:layout_marginBottom="@dimen/spacing_medium"
+            android:minWidth="280dp"
+            android:text="答题方向：横屏"
+            android:textSize="18sp"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
 
         <!-- ===== 每日自由观看总时长限制 ===== -->
         <TextView
@@ -400,22 +415,22 @@
             android:layout_marginTop="@dimen/spacing_medium" />
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
             <Button android:id="@+id/btnAdvanceDelay"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="160dp"
+                android:layout_width="0dp" android:layout_height="@dimen/btn_height"
+                android:layout_weight="1" android:layout_margin="@dimen/btn_margin"
                 android:text="延时"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
 
             <Button android:id="@+id/btnAdvanceManual"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="200dp"
+                android:layout_width="0dp" android:layout_height="@dimen/btn_height"
+                android:layout_weight="1" android:layout_margin="@dimen/btn_margin"
                 android:text="任意键"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
