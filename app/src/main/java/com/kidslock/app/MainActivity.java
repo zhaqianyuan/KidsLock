@@ -107,10 +107,6 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvForegroundNow, tvNowPlaying, tvNotificationAccessStatus, tvAppBlockStatus;
     private Button btnNotificationAccess, btnAppBlockToggle, btnAppBlockChoose, btnTitleBlockToggle;
     private TextView tvTitleBlockStatus;
-    private LinearLayout layoutAppBlock;
-    private final List<View> appBlockTiles = new ArrayList<>();
-    private final List<String> appBlockPackages = new ArrayList<>();
-    private boolean appBlockBuilt;
     private final Map<String, String> appLabelCache = new HashMap<>();
     private final List<View> appFilterTiles = new ArrayList<>();
     private final List<String> appFilterPackages = new ArrayList<>();
@@ -279,7 +275,6 @@ public class MainActivity extends AppCompatActivity {
         btnAppBlockChoose = findViewById(R.id.btnAppBlockChoose);
         btnTitleBlockToggle = findViewById(R.id.btnTitleBlockToggle);
         tvTitleBlockStatus = findViewById(R.id.tvTitleBlockStatus);
-        layoutAppBlock = findViewById(R.id.layoutAppBlock);
     }
 
     private void setupListeners() {
@@ -1959,79 +1954,6 @@ public class MainActivity extends AppCompatActivity {
                 check.setVisibility(selected.contains(packages.get(i)) ? View.VISIBLE : View.INVISIBLE);
             }
         }
-    }
-
-    private void ensureAppBlockBuilt() {
-        if (appBlockBuilt || layoutAppBlock == null) return;
-        ensureAppFilterBuilt();
-        appBlockBuilt = true;
-        appBlockTiles.clear();
-        appBlockPackages.clear();
-        layoutAppBlock.removeAllViews();
-
-        LayoutInflater inflater = LayoutInflater.from(this);
-        int columns = FILTER_COLUMNS;
-        LinearLayout row = null;
-        int column = 0;
-        for (int i = 0; i < appFilterPackages.size(); i++) {
-            final String pkg = appFilterPackages.get(i);
-            if (getPackageName().equals(pkg) || isDefaultHomePackage(pkg)) continue;
-            if (row == null || column == columns) {
-                row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_HORIZONTAL);
-                layoutAppBlock.addView(row, new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT));
-                column = 0;
-            }
-            View tile = inflater.inflate(R.layout.item_app_filter, row, false);
-            ImageView icon = tile.findViewById(R.id.imgFilterIcon);
-            TextView name = tile.findViewById(R.id.tvFilterName);
-            try {
-                icon.setImageDrawable(getPackageManager().getApplicationIcon(pkg));
-            } catch (Exception ignore) {
-            }
-            name.setText(appFilterLabels.get(i));
-            tile.setTag(pkg);
-            tile.setOnClickListener(v -> {
-                if (!requireEditMode()) return;
-                toggleBlockedApp(pkg);
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            int margin = dp(3);
-            lp.setMargins(margin, margin, margin, margin);
-            row.addView(tile, lp);
-            appBlockTiles.add(tile);
-            appBlockPackages.add(pkg);
-            column++;
-        }
-        if (row != null && column != 0) {
-            for (int k = column; k < columns; k++) {
-                View spacer = new View(this);
-                row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-            }
-        }
-        refreshAppBlockTiles();
-    }
-
-    private void refreshAppBlockTiles() {
-        Set<String> selected = pref.getBlockedApps();
-        for (int i = 0; i < appBlockTiles.size(); i++) {
-            boolean on = selected.contains(appBlockPackages.get(i));
-            TextView check = appBlockTiles.get(i).findViewById(R.id.tvFilterCheck);
-            if (check != null) check.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
-        }
-    }
-
-    private void toggleBlockedApp(String pkg) {
-        Set<String> selected = new HashSet<>(pref.getBlockedApps());
-        if (selected.contains(pkg)) selected.remove(pkg);
-        else selected.add(pkg);
-        pref.setBlockedApps(selected);
-        refreshAppBlockTiles();
-        updateStatus();
     }
 
     private boolean isDefaultHomePackage(String pkg) {
