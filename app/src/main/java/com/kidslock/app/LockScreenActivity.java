@@ -53,10 +53,13 @@ public class LockScreenActivity extends AppCompatActivity {
     /** Web 远程管理解锁后广播，用于关闭锁屏页。 */
     public static final String ACTION_REMOTE_UNLOCK = "com.kidslock.app.action.REMOTE_UNLOCK";
 
+    /** Web 端切换家长模式时，强制关闭当前锁屏或主动答题页。 */
+    public static final String EXTRA_REMOTE_FORCE_FINISH = "com.kidslock.app.extra.REMOTE_FORCE_FINISH";
+
     private final BroadcastReceiver remoteUnlockReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (practiceMode) return;
+            if (practiceMode && !intent.getBooleanExtra(EXTRA_REMOTE_FORCE_FINISH, false)) return;
             finishAffinity();
         }
     };
