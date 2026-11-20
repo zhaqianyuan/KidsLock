@@ -544,6 +544,13 @@ public class WebRemoteServer {
                 context.stopService(new Intent(context, LockService.class));
             } catch (Exception ignore) {
             }
+            try {
+                Intent intent = new Intent(LockScreenActivity.ACTION_REMOTE_UNLOCK);
+                intent.setPackage(context.getPackageName());
+                intent.putExtra(LockScreenActivity.EXTRA_REMOTE_FORCE_FINISH, true);
+                context.sendBroadcast(intent);
+            } catch (Exception ignore) {
+            }
         }
     }
 
