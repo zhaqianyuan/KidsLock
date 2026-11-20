@@ -801,14 +801,14 @@ public class MainActivity extends AppCompatActivity {
         tvAccessibilityStatus.setText("锁屏守护（无障碍）：" + (acc ? "已开启" : "未开启"));
         tvAccessibilityStatus.setTextColor(getResources().getColor(
                 acc ? R.color.correct_green : R.color.text_secondary));
-        btnAccessibilitySettings.setText(acc ? "锁屏守护已开启 · 点击关闭" : "开启锁屏守护（无障碍）");
+        btnAccessibilitySettings.setText(acc ? "锁屏守护已开启" : "开启锁屏守护（无障碍）");
         btnAccessibilitySettings.setEnabled(editable);
         btnAccessibilitySettings.setAlpha(editable ? 1f : 0.4f);
 
         tvOverlayStatus.setText("悬浮窗权限：" + (overlay ? "已开启" : "未开启"));
         tvOverlayStatus.setTextColor(getResources().getColor(
                 overlay ? R.color.correct_green : R.color.text_secondary));
-        btnOverlaySettings.setText(overlay ? "悬浮窗权限已开启 · 点击关闭" : "开启悬浮窗权限");
+        btnOverlaySettings.setText(overlay ? "悬浮窗权限已开启" : "开启悬浮窗权限");
         btnOverlaySettings.setEnabled(editable);
         btnOverlaySettings.setAlpha(editable ? 1f : 0.4f);
     }
@@ -918,7 +918,7 @@ public class MainActivity extends AppCompatActivity {
                 : "电池优化：未忽略（可能被系统清理）");
         tvBatteryStatus.setTextColor(getResources().getColor(
                 ignoringBattery ? R.color.correct_green : R.color.warning_orange));
-        btnBatteryOptimization.setText(ignoringBattery ? "电池优化：已忽略 · 点击关闭" : "加入电池优化白名单");
+        btnBatteryOptimization.setText(ignoringBattery ? "电池优化：已忽略" : "加入电池优化白名单");
         btnBatteryOptimization.setEnabled(editable);
         btnBatteryOptimization.setAlpha(editable ? 1f : 0.4f);
 
@@ -1735,7 +1735,7 @@ public class MainActivity extends AppCompatActivity {
                 ? "通知使用权：已开启，可读取播放器标题"
                 : "通知使用权：未开启，播放器标题不可用");
         if (btnNotificationAccess != null) {
-            btnNotificationAccess.setText(access ? "通知使用权：已开启 · 点击关闭" : "开启通知使用权（读取播放器标题）");
+            btnNotificationAccess.setText(access ? "通知使用权：已开启" : "开启通知使用权（读取播放器标题）");
             btnNotificationAccess.setEnabled(editable);
             btnNotificationAccess.setAlpha(editable ? 1f : 0.4f);
         }
@@ -1873,9 +1873,11 @@ public class MainActivity extends AppCompatActivity {
                 LinearLayout.LayoutParams.MATCH_PARENT, maxHeight));
         content.addView(scroll);
 
-        final boolean portrait = getResources().getConfiguration().orientation
+        boolean portrait = getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_PORTRAIT;
-        final int columns = portrait ? 5 : 10;
+        int availableWidth = getResources().getDisplayMetrics().widthPixels - dp(32);
+        int columns = Math.max(4, availableWidth / dp(64));
+        columns = Math.min(columns, portrait ? 8 : 30);
         LayoutInflater inflater = LayoutInflater.from(this);
         LinearLayout row = null;
         int column = 0;
