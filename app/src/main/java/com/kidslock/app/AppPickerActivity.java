@@ -14,7 +14,6 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
-import android.widget.GridLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -95,11 +94,11 @@ public class AppPickerActivity extends AppCompatActivity {
             }
         });
 
-        GridLayout actions = findViewById(R.id.gridPickActions);
         Button all = findViewById(R.id.btnPickAll);
         Button none = findViewById(R.id.btnPickNone);
         Button done = findViewById(R.id.btnPickDone);
-        applyActionLayout(actions, all, none, done);
+        Button donePortrait = findViewById(R.id.btnPickDonePortrait);
+        applyActionLayout(done, donePortrait);
         all.setOnClickListener(v -> {
             selected.clear();
             for (AppEntry entry : apps) selected.add(entry.pkg);
@@ -109,34 +108,23 @@ public class AppPickerActivity extends AppCompatActivity {
             selected.clear();
             adapter.notifyDataSetChanged();
         });
-        done.setOnClickListener(v -> {
+        View.OnClickListener save = v -> {
             pref.setBlockedApps(new HashSet<>(selected));
             setResult(RESULT_OK);
             finish();
-        });
+        };
+        done.setOnClickListener(save);
+        donePortrait.setOnClickListener(save);
         all.requestFocus();
         resetIdleTimer();
     }
 
-    private void applyActionLayout(GridLayout actions, Button all, Button none, Button done) {
-        if (actions == null || all == null || none == null || done == null) return;
+    private void applyActionLayout(Button doneLandscape, Button donePortrait) {
+        if (doneLandscape == null || donePortrait == null) return;
         boolean portrait = getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_PORTRAIT;
-        actions.setColumnCount(portrait ? 2 : 3);
-        setActionSpec(all, 0, 0, 1);
-        setActionSpec(none, 0, 1, 1);
-        if (portrait) {
-            setActionSpec(done, 1, 0, 2);
-        } else {
-            setActionSpec(done, 0, 2, 1);
-        }
-    }
-
-    private void setActionSpec(Button button, int row, int column, int span) {
-        GridLayout.LayoutParams lp = (GridLayout.LayoutParams) button.getLayoutParams();
-        lp.rowSpec = GridLayout.spec(row);
-        lp.columnSpec = GridLayout.spec(column, span);
-        button.setLayoutParams(lp);
+        doneLandscape.setVisibility(portrait ? View.GONE : View.VISIBLE);
+        donePortrait.setVisibility(portrait ? View.VISIBLE : View.GONE);
     }
 
     @Override
@@ -218,10 +206,8 @@ public class AppPickerActivity extends AppCompatActivity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         applyColumns();
-        applyActionLayout(findViewById(R.id.gridPickActions),
-                findViewById(R.id.btnPickAll),
-                findViewById(R.id.btnPickNone),
-                findViewById(R.id.btnPickDone));
+        applyActionLayout(findViewById(R.id.btnPickDone),
+                findViewById(R.id.btnPickDonePortrait));
     }
 
     @Override
@@ -290,8 +276,11 @@ public class AppPickerActivity extends AppCompatActivity {
             }
             name.setText(entry.label);
             if (check != null) check.setVisibility(View.GONE);
-            tile.setBackgroundResource(R.drawable.app_picker_item_bg);
-            tile.setSelected(selected.contains(entry.pkg));
+            boolean isSelected = selected.contains(entry.pkg);
+            tile.setBackgroundResource(isSelected
+                    ? R.drawable.app_picker_selected_bg
+                    : R.drawable.app_picker_item_bg);
+            tile.setSelected(isSelected);
             tile.setFocusable(false);
             tile.setClickable(false);
             return tile;

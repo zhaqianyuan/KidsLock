@@ -922,10 +922,12 @@ public class WebRemoteServer {
                 .append(esc(pref.getChildId())).append("\"></label>");
 
         sb.append("<h2>应用使用限制</h2>");
+        Set<String> blockedApps = pref.getBlockedApps();
         sb.append("<label><input type=checkbox name=app_block value=1")
                 .append(pref.isAppBlockEnabled() ? " checked" : "")
-                .append("> 启用受限应用检查</label>");
-        Set<String> blockedApps = pref.getBlockedApps();
+                .append("> 启用应用使用限制</label>");
+        sb.append("<span class=hint style=\"display:block;margin:4px 0 8px\">已受限应用：")
+                .append(blockedApps.size()).append(" 个</span>");
         sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
                 .append("oninput=\"filterBlockedApps(this.value)\" ")
                 .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
