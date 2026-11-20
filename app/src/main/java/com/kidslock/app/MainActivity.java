@@ -103,7 +103,12 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvAppFilterStatus;
     private Button btnAppFilterAll, btnAppFilterNone;
     private TextView tvForegroundNow, tvNowPlaying, tvNotificationAccessStatus, tvAppBlockStatus;
-    private Button btnNotificationAccess, btnAppBlockToggle, btnAppBlockList;
+    private Button btnNotificationAccess, btnAppBlockToggle, btnAppBlockAll, btnAppBlockNone, btnTitleBlockToggle;
+    private TextView tvTitleBlockStatus;
+    private LinearLayout layoutAppBlock;
+    private final List<View> appBlockTiles = new ArrayList<>();
+    private final List<String> appBlockPackages = new ArrayList<>();
+    private boolean appBlockBuilt;
     private final Map<String, String> appLabelCache = new HashMap<>();
     private final List<View> appFilterTiles = new ArrayList<>();
     private final List<String> appFilterPackages = new ArrayList<>();
@@ -111,7 +116,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean appFilterBuilt;
     /** 应用筛选宫格每行数量。 */
     private static final int FILTER_COLUMNS = 10;
-    /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无修改自动退出。 */
+    /** 设置模式：家长模式下再次验证 PIN 才能改配置，1 分钟无修改自动退出。 */
     private boolean editMode;
     private long editModeDeadline;
 
@@ -269,7 +274,11 @@ public class MainActivity extends AppCompatActivity {
         tvAppBlockStatus = findViewById(R.id.tvAppBlockStatus);
         btnNotificationAccess = findViewById(R.id.btnNotificationAccess);
         btnAppBlockToggle = findViewById(R.id.btnAppBlockToggle);
-        btnAppBlockList = findViewById(R.id.btnAppBlockList);
+        btnAppBlockAll = findViewById(R.id.btnAppBlockAll);
+        btnAppBlockNone = findViewById(R.id.btnAppBlockNone);
+        btnTitleBlockToggle = findViewById(R.id.btnTitleBlockToggle);
+        tvTitleBlockStatus = findViewById(R.id.tvTitleBlockStatus);
+        layoutAppBlock = findViewById(R.id.layoutAppBlock);
     }
 
     private void setupListeners() {
@@ -364,10 +373,33 @@ public class MainActivity extends AppCompatActivity {
                 toast(enabled ? "应用使用限制已开启" : "应用使用限制已关闭");
             });
         }
-        if (btnAppBlockList != null) {
-            btnAppBlockList.setOnClickListener(v -> {
+        if (btnTitleBlockToggle != null) {
+            btnTitleBlockToggle.setOnClickListener(v -> {
                 if (!requireEditMode()) return;
-                showAppBlockDialog();
+                boolean enabled = !pref.isTitleBlockEnabled();
+                pref.setTitleBlockEnabled(enabled);
+                updateStatus();
+                toast(enabled ? "标题关键词限制已开启" : "标题关键词限制已关闭");
+            });
+        }
+        if (btnAppBlockAll != null) {
+            btnAppBlockAll.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                ensureAppBlockBuilt();
+                Set<String> all = new HashSet<>(appBlockPackages);
+                pref.setBlockedApps(all);
+                refreshAppBlockTiles();
+                updateStatus();
+                toast("已全选受限应用");
+            });
+        }
+        if (btnAppBlockNone != null) {
+            btnAppBlockNone.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                pref.setBlockedApps(new HashSet<String>());
+                refreshAppBlockTiles();
+                updateStatus();
+                toast("已清空受限应用");
             });
         }
 
@@ -606,7 +638,7 @@ public class MainActivity extends AppCompatActivity {
 
     }
 
-    /** 设置模式校验：验证过 PIN 且在 30 秒有效期内（孩子/家长模式都可以）。 */
+    /** 设置模式校验：验证过 PIN 且在 1 分钟有效期内（孩子/家长模式都可以）。 */
     private boolean requireEditMode() {
         if (!editMode) {
             toast("配置只读：请先点「进入设置模式」并验证 PIN");
@@ -616,12 +648,12 @@ public class MainActivity extends AppCompatActivity {
         return true;
     }
 
-    // ==================== 设置模式（家长模式 + 再次验证 PIN，30 秒无修改自动退出） ====================
+    // ==================== 设置模式（家长模式 + 再次验证 PIN，1 分钟无修改自动退出） ====================
 
     private void enterEditMode() {
         editMode = true;
         resetEditTimeout();
-        toast("已进入设置模式（30 秒无修改自动退出，锁屏计时继续）");
+        toast("已进入设置模式（1 分钟无修改自动退出，锁屏计时继续）");
         updateStatus();
     }
 
@@ -632,21 +664,21 @@ public class MainActivity extends AppCompatActivity {
         updateStatus();
     }
 
-    /** 每次修改配置后重新计时 30 秒。 */
+    /** 每次修改配置后重新计时 1 分钟。 */
     private void resetEditTimeout() {
         editModeDeadline = System.currentTimeMillis() + EDIT_MODE_TIMEOUT_MS;
         handler.removeCallbacks(editTimeoutRunnable);
         handler.postDelayed(editTimeoutRunnable, EDIT_MODE_TIMEOUT_MS);
     }
 
-    private static final long EDIT_MODE_TIMEOUT_MS = 30_000L;
+    private static final long EDIT_MODE_TIMEOUT_MS = 60_000L;
 
     private final Runnable editTimeoutRunnable = new Runnable() {
         @Override
         public void run() {
             if (!editMode) return;
             editMode = false;
-            toast("设置模式已超时退出（30 秒无修改）");
+            toast("设置模式已超时退出（1 分钟无修改）");
             updateStatus();
         }
     };
@@ -1689,10 +1721,35 @@ public class MainActivity extends AppCompatActivity {
             btnAppBlockToggle.setEnabled(editable);
             btnAppBlockToggle.setAlpha(editable ? 1f : 0.4f);
         }
-        if (btnAppBlockList != null) {
-            btnAppBlockList.setText("选择受限应用 (" + count + ")");
-            btnAppBlockList.setEnabled(editable);
-            btnAppBlockList.setAlpha(editable ? 1f : 0.4f);
+        ensureAppBlockBuilt();
+        for (int i = 0; i < appBlockTiles.size(); i++) {
+            View tile = appBlockTiles.get(i);
+            boolean on = i < appBlockPackages.size()
+                    && pref.getBlockedApps().contains(appBlockPackages.get(i));
+            tile.setEnabled(editable);
+            tile.setAlpha(editable ? 1f : 0.4f);
+            TextView check = tile.findViewById(R.id.tvFilterCheck);
+            if (check != null) check.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+        }
+        if (btnAppBlockAll != null) {
+            btnAppBlockAll.setEnabled(editable);
+            btnAppBlockAll.setAlpha(editable ? 1f : 0.4f);
+        }
+        if (btnAppBlockNone != null) {
+            btnAppBlockNone.setEnabled(editable);
+            btnAppBlockNone.setAlpha(editable ? 1f : 0.4f);
+        }
+        boolean titleBlock = pref.isTitleBlockEnabled();
+        String keywords = pref.getTitleBlockKeywords();
+        if (tvTitleBlockStatus != null) {
+            tvTitleBlockStatus.setText("标题关键词限制：" + (titleBlock ? "开" : "关")
+                    + (keywords == null || keywords.trim().isEmpty()
+                    ? " · 尚未在 Web 设置关键词" : " · " + keywords));
+        }
+        if (btnTitleBlockToggle != null) {
+            btnTitleBlockToggle.setText(titleBlock ? "标题关键词限制：开" : "标题关键词限制：关");
+            btnTitleBlockToggle.setEnabled(editable);
+            btnTitleBlockToggle.setAlpha(editable ? 1f : 0.4f);
         }
     }
 
@@ -1750,44 +1807,77 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void showAppBlockDialog() {
+    private void ensureAppBlockBuilt() {
+        if (appBlockBuilt || layoutAppBlock == null) return;
         ensureAppFilterBuilt();
-        Set<String> selected = pref.getBlockedApps();
-        final List<String> packages = new ArrayList<>();
-        final List<String> labels = new ArrayList<>();
+        appBlockBuilt = true;
+        appBlockTiles.clear();
+        appBlockPackages.clear();
+        layoutAppBlock.removeAllViews();
+
+        LayoutInflater inflater = LayoutInflater.from(this);
+        int columns = FILTER_COLUMNS;
+        LinearLayout row = null;
+        int column = 0;
         for (int i = 0; i < appFilterPackages.size(); i++) {
-            String pkg = appFilterPackages.get(i);
+            final String pkg = appFilterPackages.get(i);
             if (getPackageName().equals(pkg) || isDefaultHomePackage(pkg)) continue;
-            packages.add(pkg);
-            labels.add(appFilterLabels.get(i));
+            if (row == null || column == columns) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_HORIZONTAL);
+                layoutAppBlock.addView(row, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT));
+                column = 0;
+            }
+            View tile = inflater.inflate(R.layout.item_app_filter, row, false);
+            ImageView icon = tile.findViewById(R.id.imgFilterIcon);
+            TextView name = tile.findViewById(R.id.tvFilterName);
+            try {
+                icon.setImageDrawable(getPackageManager().getApplicationIcon(pkg));
+            } catch (Exception ignore) {
+            }
+            name.setText(appFilterLabels.get(i));
+            tile.setTag(pkg);
+            tile.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                toggleBlockedApp(pkg);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            int margin = dp(3);
+            lp.setMargins(margin, margin, margin, margin);
+            row.addView(tile, lp);
+            appBlockTiles.add(tile);
+            appBlockPackages.add(pkg);
+            column++;
         }
-        if (packages.isEmpty()) {
-            toast("没有可选择的应用");
-            return;
+        if (row != null && column != 0) {
+            for (int k = column; k < columns; k++) {
+                View spacer = new View(this);
+                row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+            }
         }
-        final boolean[] checked = new boolean[packages.size()];
-        for (int i = 0; i < packages.size(); i++) checked[i] = selected.contains(packages.get(i));
-        final Set<String> chosen = new HashSet<>(selected);
-        new AlertDialog.Builder(this)
-                .setTitle("选择受限应用")
-                .setMultiChoiceItems(labels.toArray(new String[0]), checked,
-                        (dialog, which, isChecked) -> {
-                            if (isChecked) chosen.add(packages.get(which));
-                            else chosen.remove(packages.get(which));
-                        })
-                .setPositiveButton("保存", (dialog, which) -> {
-                    pref.setBlockedApps(chosen);
-                    updateStatus();
-                    toast("已保存受限应用：" + chosen.size() + " 个");
-                })
-                .setNeutralButton("清空", (dialog, which) -> {
-                    pref.setBlockedApps(new HashSet<String>());
-                    pref.setAppBlockEnabled(false);
-                    updateStatus();
-                    toast("已清空受限应用并关闭限制");
-                })
-                .setNegativeButton("取消", null)
-                .show();
+        refreshAppBlockTiles();
+    }
+
+    private void refreshAppBlockTiles() {
+        Set<String> selected = pref.getBlockedApps();
+        for (int i = 0; i < appBlockTiles.size(); i++) {
+            boolean on = selected.contains(appBlockPackages.get(i));
+            TextView check = appBlockTiles.get(i).findViewById(R.id.tvFilterCheck);
+            if (check != null) check.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+        }
+    }
+
+    private void toggleBlockedApp(String pkg) {
+        Set<String> selected = new HashSet<>(pref.getBlockedApps());
+        if (selected.contains(pkg)) selected.remove(pkg);
+        else selected.add(pkg);
+        pref.setBlockedApps(selected);
+        refreshAppBlockTiles();
+        updateStatus();
     }
 
     private boolean isDefaultHomePackage(String pkg) {
@@ -1969,7 +2059,7 @@ public class MainActivity extends AppCompatActivity {
                 R.id.btnIntervalMinus10, R.id.btnIntervalMinus1,
                 R.id.btnIntervalPlus1, R.id.btnIntervalPlus10,
                 R.id.btnUnlock3, R.id.btnUnlock5, R.id.btnUnlock10,
-                R.id.btnConfigOnline, R.id.btnToggleOnline, R.id.btnQuizOrientation, R.id.btnAppBlockToggle, R.id.btnAppBlockList
+                R.id.btnConfigOnline, R.id.btnToggleOnline, R.id.btnQuizOrientation, R.id.btnAppBlockToggle, R.id.btnAppBlockAll, R.id.btnAppBlockNone, R.id.btnTitleBlockToggle
         };
         for (int id : configIds) {
             View v = findViewById(id);

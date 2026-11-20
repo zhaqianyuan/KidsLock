@@ -3,6 +3,8 @@ package com.kidslock.app;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -24,6 +26,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -525,6 +528,17 @@ public class WebRemoteServer {
         }
 
         pref.setMode(parent ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD);
+        pref.setAppBlockEnabled(p.containsKey("app_block"));
+        Set<String> blocked = new HashSet<>();
+        for (String key : p.keySet()) {
+            if (key != null && key.startsWith("blocked_")) {
+                String pkg = key.substring("blocked_".length());
+                if (!pkg.isEmpty()) blocked.add(pkg);
+            }
+        }
+        pref.setBlockedApps(blocked);
+        pref.setTitleBlockEnabled(p.containsKey("title_block"));
+        pref.setTitleBlockKeywords(value(p, "title_keywords"));
         if (pref.isChildMode()) {
             if (wasDailyLocked) {
                 if (!pref.isDailyLimitReached()) {
@@ -844,6 +858,40 @@ public class WebRemoteServer {
         sb.append("<label>孩子ID<input type=text name=child_id value=\"")
                 .append(esc(pref.getChildId())).append("\"></label>");
 
+        sb.append("<h2>应用使用限制</h2>");
+        sb.append("<label><input type=checkbox name=app_block value=1")
+                .append(pref.isAppBlockEnabled() ? " checked" : "")
+                .append("> 启用受限应用检查</label>");
+        Set<String> blockedApps = pref.getBlockedApps();
+        sb.append("<div style=\"max-height:260px;overflow:auto;border:1px solid #d6e4ee;")
+                .append("border-radius:8px;padding:8px;margin:8px 0\">");
+        String homePkg = defaultHomePackage();
+        for (ResolveInfo info : webLauncherApps()) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            if (pkg.equals(context.getPackageName()) || pkg.equals(homePkg)) continue;
+            String label;
+            try {
+                label = context.getPackageManager()
+                        .getApplicationLabel(context.getPackageManager().getApplicationInfo(pkg, 0))
+                        .toString();
+            } catch (Exception e) {
+                label = pkg;
+            }
+            sb.append("<label style=\"display:block;padding:4px 0\"><input type=checkbox name=blocked_")
+                    .append(esc(pkg)).append(" value=1")
+                    .append(blockedApps.contains(pkg) ? " checked" : "")
+                    .append("> ").append(esc(label)).append("</label>");
+        }
+        sb.append("</div>");
+        sb.append("<h2>标题关键词限制</h2>");
+        sb.append("<label><input type=checkbox name=title_block value=1")
+                .append(pref.isTitleBlockEnabled() ? " checked" : "")
+                .append("> 启用标题关键词限制（仅对当前播放器生效）</label>");
+        sb.append("<label>限制关键词（多个用空格分隔）<input type=text name=title_keywords value=\"")
+                .append(esc(pref.getTitleBlockKeywords()))
+                .append("\" placeholder=\"例如：动画 游戏\"></label>");
+
         sb.append("<button type=submit>保存设置</button>");
         sb.append("</form>");
         sb.append("<p class=hint><a href=/logout style=color:#778da9>退出登录</a></p>");
@@ -868,6 +916,40 @@ public class WebRemoteServer {
                     .toString();
         } catch (Exception e) {
             return pkg;
+        }
+    }
+
+    private List<ResolveInfo> webLauncherApps() {
+        Map<String, ResolveInfo> unique = new LinkedHashMap<>();
+        String[] categories = new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER};
+        for (String category : categories) {
+            try {
+                Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(category);
+                for (ResolveInfo info : context.getPackageManager().queryIntentActivities(intent, 0)) {
+                    if (info.activityInfo != null && !unique.containsKey(info.activityInfo.packageName)) {
+                        unique.put(info.activityInfo.packageName, info);
+                    }
+                }
+            } catch (Exception ignore) {
+            }
+        }
+        List<ResolveInfo> list = new ArrayList<>(unique.values());
+        Collections.sort(list, (a, b) -> {
+            String la = a.activityInfo == null ? "" : String.valueOf(a.loadLabel(context.getPackageManager()));
+            String lb = b.activityInfo == null ? "" : String.valueOf(b.loadLabel(context.getPackageManager()));
+            return la.compareToIgnoreCase(lb);
+        });
+        return list;
+    }
+
+    private String defaultHomePackage() {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo info = context.getPackageManager()
+                    .resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            return info == null || info.activityInfo == null ? "" : info.activityInfo.packageName;
+        } catch (Exception e) {
+            return "";
         }
     }
 

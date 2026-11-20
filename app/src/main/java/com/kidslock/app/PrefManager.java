@@ -85,6 +85,8 @@ public class PrefManager {
     /** 桌面模式应用列表筛选：JSON 数组存包名；不存在表示「未配置 = 全部显示」。 */
     private static final String KEY_APP_FILTER = "app_filter";
     private static final String KEY_APP_BLOCK_ENABLED = "app_block_enabled";
+    private static final String KEY_TITLE_BLOCK_ENABLED = "title_block_enabled";
+    private static final String KEY_TITLE_BLOCK_KEYWORDS = "title_block_keywords";
     private static final String KEY_BLOCKED_APPS = "blocked_apps";
     private static final String KEY_NOW_PLAYING_PACKAGE = "now_playing_package";
     private static final String KEY_NOW_PLAYING_TITLE = "now_playing_title";
@@ -446,6 +448,23 @@ public class PrefManager {
 
     public boolean isAppBlocked(String pkg) {
         return pkg != null && !pkg.isEmpty() && getBlockedApps().contains(pkg);
+    }
+
+    public boolean isTitleBlockEnabled() {
+        return prefs.getBoolean(KEY_TITLE_BLOCK_ENABLED, false);
+    }
+
+    public void setTitleBlockEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_TITLE_BLOCK_ENABLED, enabled).apply();
+    }
+
+    public String getTitleBlockKeywords() {
+        return prefs.getString(KEY_TITLE_BLOCK_KEYWORDS, "");
+    }
+
+    public void setTitleBlockKeywords(String keywords) {
+        prefs.edit().putString(KEY_TITLE_BLOCK_KEYWORDS,
+                keywords == null ? "" : keywords.trim()).apply();
     }
 
     // --- 当前播放器（MediaSession） ---

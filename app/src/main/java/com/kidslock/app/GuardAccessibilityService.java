@@ -133,7 +133,11 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (!pref.isLocked()) {
             CharSequence pkg = event.getPackageName();
             if (pkg != null && shouldBlockApp(pkg.toString())) {
-                blockApp(pkg.toString());
+                blockApp(pkg.toString(), false);
+                return;
+            }
+            if (pkg != null && shouldBlockTitle(pkg.toString())) {
+                blockApp(pkg.toString(), true);
                 return;
             }
             MessageOverlay.showPending(this);
@@ -166,7 +170,26 @@ public class GuardAccessibilityService extends AccessibilityService {
         return true;
     }
 
-    private void blockApp(String pkg) {
+    private boolean shouldBlockTitle(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        if (!pref.isChildMode() || !pref.isTitleBlockEnabled() || pref.isLocked()) return false;
+        if (getPackageName().equals(pkg)) return false;
+        if (MessageOverlay.isBlocking()) return false;
+        String title = pref.getNowPlayingTitle();
+        String playingPkg = pref.getNowPlayingPackage();
+        if (title == null || title.trim().isEmpty() || playingPkg == null
+                || !pkg.equals(playingPkg)) return false;
+        String lowerTitle = title.toLowerCase(java.util.Locale.ROOT);
+        String keywords = pref.getTitleBlockKeywords();
+        if (keywords == null || keywords.trim().isEmpty()) return false;
+        for (String raw : keywords.trim().split("[\\s\\u3000]+")) {
+            String keyword = raw.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!keyword.isEmpty() && lowerTitle.contains(keyword)) return true;
+        }
+        return false;
+    }
+
+    private void blockApp(String pkg, boolean titleBlock) {
         String label;
         try {
             PackageManager pm = getPackageManager();
@@ -174,7 +197,10 @@ public class GuardAccessibilityService extends AccessibilityService {
         } catch (Exception e) {
             label = pkg;
         }
-        MessageOverlay.showBlocked(this, "「" + label + "」已被限制使用\n请返回桌面");
+        String message = titleBlock
+                ? "当前内容标题包含限制关键词\n请返回桌面"
+                : "「" + label + "」已被限制使用\n请返回桌面";
+        MessageOverlay.showBlocked(this, message);
         try {
             performGlobalAction(GLOBAL_ACTION_HOME);
         } catch (Exception ignore) {
