@@ -106,6 +106,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnAppFilterAll, btnAppFilterNone;
     private TextView tvForegroundNow, tvNowPlaying, tvNotificationAccessStatus, tvAppBlockStatus;
     private Button btnNotificationAccess, btnAppBlockToggle, btnAppBlockChoose, btnTitleBlockToggle;
+    private AlertDialog appBlockDialog;
     private TextView tvTitleBlockStatus;
     private final Map<String, String> appLabelCache = new HashMap<>();
     private final List<View> appFilterTiles = new ArrayList<>();
@@ -801,14 +802,14 @@ public class MainActivity extends AppCompatActivity {
         tvAccessibilityStatus.setText("锁屏守护（无障碍）：" + (acc ? "已开启" : "未开启"));
         tvAccessibilityStatus.setTextColor(getResources().getColor(
                 acc ? R.color.correct_green : R.color.text_secondary));
-        btnAccessibilitySettings.setText(acc ? "锁屏守护已开启" : "开启锁屏守护（无障碍）");
+        btnAccessibilitySettings.setText(acc ? "锁屏守护：已开启" : "锁屏守护：未开启");
         btnAccessibilitySettings.setEnabled(editable);
         btnAccessibilitySettings.setAlpha(editable ? 1f : 0.4f);
 
         tvOverlayStatus.setText("悬浮窗权限：" + (overlay ? "已开启" : "未开启"));
         tvOverlayStatus.setTextColor(getResources().getColor(
                 overlay ? R.color.correct_green : R.color.text_secondary));
-        btnOverlaySettings.setText(overlay ? "悬浮窗权限已开启" : "开启悬浮窗权限");
+        btnOverlaySettings.setText(overlay ? "悬浮窗权限：已开启" : "悬浮窗权限：未开启");
         btnOverlaySettings.setEnabled(editable);
         btnOverlaySettings.setAlpha(editable ? 1f : 0.4f);
     }
@@ -1828,6 +1829,14 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
+    private boolean isAppBlockPortrait() {
+        String orientation = pref.getQuizOrientation();
+        if (PrefManager.QUIZ_ORIENTATION_PORTRAIT.equals(orientation)) return true;
+        if (PrefManager.QUIZ_ORIENTATION_LANDSCAPE.equals(orientation)) return false;
+        return getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_PORTRAIT;
+    }
+
     private void showAppBlockPicker() {
         ensureAppFilterBuilt();
         final List<String> packages = new ArrayList<>();
@@ -1864,6 +1873,9 @@ public class MainActivity extends AppCompatActivity {
         content.addView(actions);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(grid, new ScrollView.LayoutParams(
@@ -1873,8 +1885,7 @@ public class MainActivity extends AppCompatActivity {
                 LinearLayout.LayoutParams.MATCH_PARENT, maxHeight));
         content.addView(scroll);
 
-        boolean portrait = getResources().getConfiguration().orientation
-                == Configuration.ORIENTATION_PORTRAIT;
+        boolean portrait = isAppBlockPortrait();
         int availableWidth = getResources().getDisplayMetrics().widthPixels - dp(32);
         int columns = Math.max(4, availableWidth / dp(64));
         columns = Math.min(columns, portrait ? 8 : 30);
@@ -1887,6 +1898,7 @@ public class MainActivity extends AppCompatActivity {
                 row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_HORIZONTAL);
+                row.setWeightSum(columns);
                 grid.addView(row, new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -1938,6 +1950,11 @@ public class MainActivity extends AppCompatActivity {
                 .setView(content)
                 .setNegativeButton("完成", (d, w) -> updateStatus())
                 .create();
+        appBlockDialog = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (appBlockDialog == d) appBlockDialog = null;
+            updateStatus();
+        });
         dialog.show();
         try {
             Window window = dialog.getWindow();
@@ -2012,6 +2029,11 @@ public class MainActivity extends AppCompatActivity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         applyResponsiveLayout();
+        if (appBlockDialog != null && appBlockDialog.isShowing()) {
+            appBlockDialog.dismiss();
+            appBlockDialog = null;
+            handler.post(this::showAppBlockPicker);
+        }
     }
 
     /** 手机竖屏时把拥挤的按钮行改为纵向；横屏恢复原布局。 */

@@ -16,21 +16,27 @@ public class MessageActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         pref = new PrefManager(this);
-        String text = pref.getPendingMessage();
+        boolean blocked = getIntent().getBooleanExtra("blocked", false);
+        String text = getIntent().getStringExtra("message_text");
+        if (text == null || text.trim().isEmpty()) text = pref.getPendingMessage();
         if (text == null || text.trim().isEmpty()) {
             finish();
             return;
         }
         setContentView(R.layout.activity_message);
+        TextView title = findViewById(R.id.tvMessageTitle);
+        if (title != null && blocked) title.setText("应用受限");
         TextView tv = findViewById(R.id.tvMessageText);
         tv.setText(text);
         Button exit = findViewById(R.id.btnMessageExit);
+        if (blocked) exit.setText("返回桌面");
         exit.setOnClickListener(v -> finish());
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (getIntent().getBooleanExtra("blocked", false)) return;
         pref.setMessageVisible(true);
         if (pref.isTimerActive() && !pref.isTimerPaused()) {
             pref.pauseTimer();

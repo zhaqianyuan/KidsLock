@@ -198,7 +198,7 @@ public class GuardAccessibilityService extends AccessibilityService {
             label = pkg;
         }
         String message = titleBlock
-                ? "当前内容标题包含限制关键词\n请返回桌面"
+                ? "当前播放内容受限\n请返回桌面"
                 : "「" + label + "」已被限制使用\n请返回桌面";
         MessageOverlay.showBlocked(this, message);
         try {

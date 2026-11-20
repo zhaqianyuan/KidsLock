@@ -863,7 +863,11 @@ public class WebRemoteServer {
                 .append(pref.isAppBlockEnabled() ? " checked" : "")
                 .append("> 启用受限应用检查</label>");
         Set<String> blockedApps = pref.getBlockedApps();
-        sb.append("<div style=\"max-height:260px;overflow:auto;border:1px solid #d6e4ee;")
+        sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
+                .append("oninput=\"filterBlockedApps(this.value)\" ")
+                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
+                .append("border:1px solid #d6e4ee;border-radius:8px\">");
+        sb.append("<div id=blockedApps style=\"max-height:260px;overflow:auto;border:1px solid #d6e4ee;")
                 .append("border-radius:8px;padding:8px;margin:8px 0\">");
         String homePkg = defaultHomePackage();
         for (ResolveInfo info : webLauncherApps()) {
@@ -878,7 +882,9 @@ public class WebRemoteServer {
             } catch (Exception e) {
                 label = pkg;
             }
-            sb.append("<label style=\"display:block;padding:4px 0\"><input type=checkbox name=blocked_")
+            String searchText = (label + " " + pkg).toLowerCase(Locale.ROOT);
+            sb.append("<label data-name=\"").append(esc(searchText))
+                    .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=blocked_")
                     .append(esc(pkg)).append(" value=1")
                     .append(blockedApps.contains(pkg) ? " checked" : "")
                     .append("> ").append(esc(label)).append("</label>");
@@ -895,6 +901,11 @@ public class WebRemoteServer {
         sb.append("<button type=submit>保存设置</button>");
         sb.append("</form>");
         sb.append("<p class=hint><a href=/logout style=color:#778da9>退出登录</a></p>");
+        sb.append("<script>function filterBlockedApps(q){q=(q||'').toLowerCase();")
+                .append("var box=document.getElementById('blockedApps');if(!box)return;")
+                .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
+                .append("var name=labels[i].getAttribute('data-name')||'';")
+                .append("labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>");
         sb.append("<script>(function(){var el=document.getElementById('countdown');if(!el)return;"
                 + "var remain=parseInt(el.getAttribute('data-remain')||'0',10);if(!remain)return;"
                 + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);return;}"

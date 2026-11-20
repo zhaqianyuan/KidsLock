@@ -54,24 +54,28 @@ public final class MessageOverlay {
         PrefManager pref = new PrefManager(app);
         if (pref.isLocked()) return;
         if (overlayView != null) {
+            TextView title = overlayView.findViewById(R.id.tvMessageTitle);
             TextView tv = overlayView.findViewById(R.id.tvMessageText);
+            if (title != null && block) title.setText("应用受限");
             if (tv != null) tv.setText(text);
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(app)) {
-            showActivityOrNotification(app, text);
+            showActivityOrNotification(app, text, block);
             return;
         }
         try {
             windowManager = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
             if (windowManager == null) {
-                showActivityOrNotification(app, text);
+                showActivityOrNotification(app, text, block);
                 return;
             }
             Context themed = new ContextThemeWrapper(app, R.style.Theme_KidsLock);
             View root = LayoutInflater.from(themed).inflate(R.layout.activity_message, null);
+            TextView title = root.findViewById(R.id.tvMessageTitle);
             TextView message = root.findViewById(R.id.tvMessageText);
             Button exit = root.findViewById(R.id.btnMessageExit);
+            if (title != null && block) title.setText("应用受限");
             if (message != null) message.setText(text);
             if (exit != null) {
                 if (block) exit.setText("返回桌面");
@@ -133,7 +137,7 @@ public final class MessageOverlay {
             }
         } catch (Exception e) {
             overlayView = null;
-            showActivityOrNotification(app, text);
+            showActivityOrNotification(app, text, block);
         }
     }
 
@@ -178,10 +182,12 @@ public final class MessageOverlay {
         return blocking;
     }
 
-    private static void showActivityOrNotification(Context app, String text) {
+    private static void showActivityOrNotification(Context app, String text, boolean block) {
         try {
             Intent intent = new Intent(app, MessageActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            intent.putExtra("message_text", text);
+            intent.putExtra("blocked", block);
             app.startActivity(intent);
         } catch (Exception e) {
             showNotification(app, text);
