@@ -513,6 +513,88 @@ adb shell appops get com.kidslock.app ACCESS_RESTRICTED_SETTINGS
 - 悬浮窗：`adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow`
 - 锁屏守护（无障碍）：见上文「无障碍开启 / 关闭（ADB）」
 
+### Android 5.0 酷开电视（106 实测）
+
+部分创维/酷开电视运行 Android 5.0（API 21），系统设置里没有独立的无障碍、悬浮窗权限、电池优化、通知使用权入口。实测处理方式如下。
+
+#### 无障碍（锁屏守护）
+
+电视没有无障碍设置入口时，可用 ADB 开启：
+
+```bash
+adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+```
+
+关闭：
+
+```bash
+adb shell settings delete secure enabled_accessibility_services
+adb shell settings put secure accessibility_enabled 0
+```
+
+验证：
+
+```bash
+adb shell settings get secure enabled_accessibility_services
+adb shell settings get secure accessibility_enabled
+adb shell dumpsys accessibility
+```
+
+#### 通知使用权
+
+电视没有通知使用权入口时：
+
+```bash
+adb shell settings put secure enabled_notification_listeners com.kidslock.app/.NowPlayingService
+```
+
+关闭：
+
+```bash
+adb shell settings delete secure enabled_notification_listeners
+```
+
+验证：
+
+```bash
+adb shell settings get secure enabled_notification_listeners
+adb shell dumpsys notification | grep -i kidslock
+```
+
+#### 悬浮窗权限
+
+Android 5.0 没有 Android 6.0+ 的悬浮窗运行时授权和 AppOps 入口，`SYSTEM_ALERT_WINDOW` 是安装时权限。该电视的 `appops` 命令也不支持 `SYSTEM_ALERT_WINDOW`，无法通过 ADB 单独开关。
+
+本应用已声明：
+
+```text
+android.permission.SYSTEM_ALERT_WINDOW
+```
+
+在 Android 5.0 上无需额外授权；没有设置入口属于系统版本差异，不是应用漏申请。
+
+#### 电池优化
+
+电池优化/Doze 从 Android 6.0 才开始提供，Android 5.0 没有：
+
+```text
+电池优化白名单
+dumpsys deviceidle
+```
+
+因此该电视没有入口、也没有可执行的 ADB 白名单命令，属于系统不支持。
+
+#### 106 实测结果
+
+```text
+Android 5.0 / API 21
+无障碍：可开启、可关闭
+通知使用权：可开启、可关闭
+悬浮窗：安装时权限，无独立开关
+电池优化：系统不支持
+```
+
 ### 桌面模式（可选，默认关闭，仅部分设备支持）
 
 部分电视盒子会拦截第三方应用的 `BOOT_COMPLETED`（实测斐讯 T1），桌面模式是可选的开机兜底；但部分盒子还会在系统层过滤第三方 HOME 候选（T1 即如此），这类设备请改用「锁屏守护（无障碍）」兜底。
