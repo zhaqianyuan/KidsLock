@@ -1026,46 +1026,18 @@
 
             </LinearLayout>
 
-            <LinearLayout
+            <Button
+                android:id="@+id/btnAppBlockChoose"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="@dimen/spacing_small">
-
-                <Button
-                    android:id="@+id/btnAppBlockAll"
-                    android:layout_width="wrap_content"
-                    android:layout_height="@dimen/btn_height"
-                    android:layout_margin="@dimen/btn_margin"
-                    android:minWidth="140dp"
-                    android:text="全选"
-                    android:textSize="@dimen/text_body"
-                    android:background="@drawable/btn_settings_bg"
-                    android:textColor="@color/btn_text"
-                    android:focusable="true"
-                    android:clickable="true" />
-
-                <Button
-                    android:id="@+id/btnAppBlockNone"
-                    android:layout_width="wrap_content"
-                    android:layout_height="@dimen/btn_height"
-                    android:layout_margin="@dimen/btn_margin"
-                    android:minWidth="140dp"
-                    android:text="全不选"
-                    android:textSize="@dimen/text_body"
-                    android:background="@drawable/btn_settings_bg"
-                    android:textColor="@color/btn_text"
-                    android:focusable="true"
-                    android:clickable="true" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/layoutAppBlock"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:gravity="center_horizontal"
-                android:layout_marginBottom="@dimen/spacing_medium" />
+                android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin"
+                android:minWidth="220dp"
+                android:text="选择受限应用 (0)"
+                android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg"
+                android:textColor="@color/btn_text"
+                android:focusable="true"
+                android:clickable="true" />
 
             <TextView
                 android:id="@+id/tvTitleBlockStatus"
