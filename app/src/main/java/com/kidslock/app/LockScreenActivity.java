@@ -3,6 +3,9 @@ package com.kidslock.app;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.content.IntentFilter;
 import android.os.Build;
 import android.os.Bundle;
@@ -95,9 +98,10 @@ public class LockScreenActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        pref = new PrefManager(this);
+        applyQuizOrientation();
         setContentView(R.layout.activity_lock_screen);
 
-        pref = new PrefManager(this);
         bank = QuestionBank.loadFromAssets(this);
         requiredCount = pref.getUnlockCount();
         practiceMode = getIntent().getBooleanExtra(EXTRA_PRACTICE, false);
@@ -127,6 +131,49 @@ public class LockScreenActivity extends AppCompatActivity {
         initViews();
         applyPracticeUi();
         loadRound();
+    }
+
+    /** 在加载布局前应用答题方向；TV 始终横屏。 */
+    private void applyQuizOrientation() {
+        if (isTelevision()) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            return;
+        }
+        String value = pref.getQuizOrientation();
+        int requested;
+        if (PrefManager.QUIZ_ORIENTATION_PORTRAIT.equals(value)) {
+            requested = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        } else if (PrefManager.QUIZ_ORIENTATION_AUTO.equals(value)) {
+            requested = ActivityInfo.SCREEN_ORIENTATION_USER;
+        } else {
+            requested = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+        }
+        setRequestedOrientation(requested);
+    }
+
+    private boolean isTelevision() {
+        int uiMode = getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_TYPE_MASK;
+        return getPackageManager().hasSystemFeature("android.software.leanback")
+                || uiMode == Configuration.UI_MODE_TYPE_TELEVISION;
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        boolean pinVisible = layoutPin != null && layoutPin.getVisibility() == View.VISIBLE;
+        setContentView(R.layout.activity_lock_screen);
+        initViews();
+        applyPracticeUi();
+        if (pinVisible) {
+            layoutMain.setVisibility(View.GONE);
+            layoutPin.setVisibility(View.VISIBLE);
+            updatePinDisplay();
+        } else {
+            layoutMain.setVisibility(View.VISIBLE);
+            layoutPin.setVisibility(View.GONE);
+            if (current != null) loadCurrent();
+        }
     }
 
     private void initViews() {
@@ -430,14 +477,23 @@ public class LockScreenActivity extends AppCompatActivity {
         current = round.get(roundIndex);
         currentOptions = current.options;
         tvSubject.setText(current.subject + " · " + current.unit);
+        boolean portrait = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_PORTRAIT;
         tvStem.setText(current.stem);
         // 题干较长（如英语）时缩小字号，避免溢出
-        tvStem.setTextSize(current.stem.length() > 16 ? 28 : 40);
+        int stemSize = current.stem.length() > 16
+                ? (portrait ? 22 : 28) : (portrait ? 28 : 40);
+        tvStem.setTextSize(stemSize);
 
         // 选项较长时缩小字号，配合 wrap_content 高度避免文字显示不全
         int maxLen = 0;
         for (String o : currentOptions) maxLen = Math.max(maxLen, o == null ? 0 : o.length());
-        float optTextSize = maxLen > 18 ? 17f : (maxLen > 12 ? 19f : 22f);
+        float optTextSize;
+        if (portrait) {
+            optTextSize = maxLen > 18 ? 16f : (maxLen > 12 ? 18f : 20f);
+        } else {
+            optTextSize = maxLen > 18 ? 17f : (maxLen > 12 ? 19f : 22f);
+        }
         for (Button b : optionButtons) b.setTextSize(optTextSize);
 
         for (int i = 0; i < optionButtons.length && i < currentOptions.size(); i++) {

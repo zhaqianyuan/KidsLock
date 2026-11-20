@@ -24,11 +24,14 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -61,6 +64,14 @@ public class MainActivity extends AppCompatActivity {
     private String lastSubjectScopeSignature;
 
     private TextView tvStatus, tvRemaining, tvMode, tvGrade, tvSubjects, tvInterval, tvUnlockCount;
+    private View rowQuizOrientation;
+    private Spinner spinnerQuizOrientation;
+    private static final String[] QUIZ_ORIENTATION_VALUES = {
+            PrefManager.QUIZ_ORIENTATION_AUTO,
+            PrefManager.QUIZ_ORIENTATION_LANDSCAPE,
+            PrefManager.QUIZ_ORIENTATION_PORTRAIT
+    };
+    private static final String[] QUIZ_ORIENTATION_LABELS = {"自动（跟随系统）", "横屏", "竖屏"};
     private TextView tvSubjectCoverageHint;
     private final Map<String, int[]> onlineAvailability = new HashMap<>();
     private String availabilityKey = "";
@@ -189,6 +200,9 @@ public class MainActivity extends AppCompatActivity {
         layoutSubjectScope = findViewById(R.id.layoutSubjectScope);
         tvInterval = findViewById(R.id.tvInterval);
         tvUnlockCount = findViewById(R.id.tvUnlockCount);
+        rowQuizOrientation = findViewById(R.id.rowQuizOrientation);
+        spinnerQuizOrientation = findViewById(R.id.spinnerQuizOrientation);
+        setupQuizOrientationSpinner();
         btnModeToggle = findViewById(R.id.btnModeToggle);
         btnGradeDown = findViewById(R.id.btnGradeDown);
         btnGradeUp = findViewById(R.id.btnGradeUp);
@@ -253,7 +267,46 @@ public class MainActivity extends AppCompatActivity {
         btnAppFilterNone = findViewById(R.id.btnAppFilterNone);
     }
 
+    private void setupQuizOrientationSpinner() {
+        if (spinnerQuizOrientation == null) return;
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, QUIZ_ORIENTATION_LABELS);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerQuizOrientation.setAdapter(adapter);
+
+        String value = pref.getQuizOrientation();
+        int selected = 0;
+        for (int i = 0; i < QUIZ_ORIENTATION_VALUES.length; i++) {
+            if (QUIZ_ORIENTATION_VALUES[i].equals(value)) { selected = i; break; }
+        }
+        spinnerQuizOrientation.setSelection(selected, false);
+
+        if (rowQuizOrientation != null && isTelevision()) {
+            rowQuizOrientation.setVisibility(View.GONE);
+        }
+    }
+
     private void setupListeners() {
+        if (spinnerQuizOrientation != null) {
+            spinnerQuizOrientation.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                @Override
+                public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                    if (position < 0 || position >= QUIZ_ORIENTATION_VALUES.length) return;
+                    String value = QUIZ_ORIENTATION_VALUES[position];
+                    if (value.equals(pref.getQuizOrientation())) return;
+                    if (!requireEditMode()) {
+                        spinnerQuizOrientation.setSelection(orientationIndex(pref.getQuizOrientation()), false);
+                        return;
+                    }
+                    pref.setQuizOrientation(value);
+                    toast("答题界面方向：" + QUIZ_ORIENTATION_LABELS[position]);
+                    updateStatus();
+                }
+
+                @Override
+                public void onNothingSelected(AdapterView<?> parent) { }
+            });
+        }
         // 模式切换：孩子 → 家长 必须验证 PIN；家长 → 孩子 不需要 PIN
         btnModeToggle.setOnClickListener(v -> {
             if (pref.isChildMode()) {
@@ -1716,6 +1769,20 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private int orientationIndex(String value) {
+        for (int i = 0; i < QUIZ_ORIENTATION_VALUES.length; i++) {
+            if (QUIZ_ORIENTATION_VALUES[i].equals(value)) return i;
+        }
+        return 1;
+    }
+
+    private boolean isTelevision() {
+        int uiMode = getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_TYPE_MASK;
+        return getPackageManager().hasSystemFeature("android.software.leanback")
+                || uiMode == Configuration.UI_MODE_TYPE_TELEVISION;
+    }
+
     private void updateStatus() {
         refreshSubjectScopeIfChanged();
         // 模式
@@ -1732,7 +1799,7 @@ public class MainActivity extends AppCompatActivity {
                 R.id.btnIntervalMinus10, R.id.btnIntervalMinus1,
                 R.id.btnIntervalPlus1, R.id.btnIntervalPlus10,
                 R.id.btnUnlock3, R.id.btnUnlock5, R.id.btnUnlock10,
-                R.id.btnConfigOnline, R.id.btnToggleOnline
+                R.id.btnConfigOnline, R.id.btnToggleOnline, R.id.spinnerQuizOrientation
         };
         for (int id : configIds) {
             View v = findViewById(id);

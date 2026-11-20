@@ -90,7 +90,6 @@
             android:launchMode="singleTask"
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|keyboardHidden"
-            android:screenOrientation="landscape"
             android:theme="@style/Theme.KidsLock.FullScreen" />
 
         <!-- 已移除 LockScreenHome 别名：
