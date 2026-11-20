@@ -60,7 +60,6 @@
             box.innerHTML = '<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：' +
               global.AdminCommon.escapeHtml(e.message) + '</div>';
           }
-          global.AdminShell.setStatus('error', '加载失败');
         },
         onLoaded: function () {
           ['addBtn', 'subjectsBtn', 'masteryBtn', 'exportJsonBtn'].forEach(function (id) {
@@ -103,7 +102,7 @@
     });
     bind('subjectsBtn', function () { if (global.openSubjects) global.openSubjects(); });
     bind('exportJsonBtn', function () { global.AdminPage.exportFile('json', c.adapter); });
-    bind('exportBtn', function () { global.AdminPage.exportFile('excel', c.adapter); });
+    bind('exportExcelBtn', function () { global.AdminPage.exportFile('excel', c.adapter); });
 
     var search = byId('searchInput');
     if (search) search.addEventListener('input', render);
@@ -143,9 +142,28 @@
   }
 
 
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      if (document.querySelector('script[data-admin-mastery]')) { resolve(); return; }
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.setAttribute('data-admin-mastery', '1');
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('掌握度模块加载失败')); };
+      document.head.appendChild(s);
+    });
+  }
+
   async function startFromBootstrap() {
-    var b = await global.AdminRepository.bootstrap();
-    if (b.title) document.title = b.title;
+    var b = await global.AdminApi.bootstrap();
+    if (b.features && b.features.mastery && !global.AdminMastery) {
+      try { await loadScript('/admin-mastery.js?v=7'); }
+      catch (e) { if (global.console && console.warn) console.warn(e); }
+    }
+    var pageTitle = b.title || '';
+    if (b.version) pageTitle += ' ' + b.version;
+    if (pageTitle) document.title = pageTitle;
     document.body.className = 'admin-' + b.mode;
     var liveBank = b.bank;
     var meta = b.meta || {};
@@ -162,12 +180,13 @@
     return start({
       mode: b.mode,
       title: b.title,
+      version: b.version,
       headerIcon: b.headerIcon,
       headerIconColor: b.headerIconColor,
       subtitle: b.subtitle,
       subtitleIcon: b.subtitleIcon,
       footerNote: b.footerNote,
-      adapter: global.AdminRepository,
+      adapter: global.AdminApi,
       bank: b.bank,
       getBank: function () { return liveBank; },
       onBank: function (x) { liveBank = x; },
@@ -184,13 +203,13 @@
       successText: function (isEdit) { return isEdit ? '题目已更新' : '题目已新增'; },
       onRestore: async function (reload) {
         if (!confirm('恢复最近一次备份会覆盖当前题库，继续？')) return;
-        try { await global.AdminRepository.restore(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
+        try { await global.AdminApi.restore(); } catch (e) { global.AdminShell.toast(e.message, true); return; }
         await reload();
         global.AdminShell.toast('已恢复备份', false);
       },
       onReset: async function (reload) {
         if (!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？')) return;
-        try { await global.AdminRepository.reset(); } catch (e) { global.AdminShell.showPageWarn(e.message); return; }
+        try { await global.AdminApi.reset(); } catch (e) { global.AdminShell.toast(e.message, true); return; }
         await reload();
         global.AdminShell.toast('已恢复默认题库', false);
       }

@@ -41,19 +41,24 @@
       const avg = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
       const safeId = AdminCommon.escapeAttr(cid);
       const st = ((stats[cid] || {})[today]) || null;
-      const statLine = st
+      const todayLine = st
         ? `今日答题 ${st.answered || 0} 题 · 对 ${st.correct || 0} · 错 ${st.wrong || 0} · 锁屏 ${st.lock_rounds || 0} 轮 / 主动 ${st.practice_rounds || 0} 轮`
         : '今日暂无答题数据';
       h += `<details class="m-child">
-        <summary class="m-child-head" style="cursor:pointer">
-          <div>
-            <div class="m-child-name"><span class="dot"></span>${AdminCommon.escapeHtml(cid || '(空ID)')}</div>
-            <div class="m-child-meta">已练习 ${vals.length} 个知识点 / 题库共 ${allKeys.length} 个<br>${statLine}</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px">
-            <span class="m-avg">平均 ${(avg*100).toFixed(0)}%</span>
-            <div class="m-child-actions">
-              <button class="icon-btn danger resetChildBtn" data-cid="${safeId}" title="清空该孩子掌握度"><i class="fas fa-trash-can"></i></button>
+        <summary class="m-child-head">
+          <div class="m-child-summary">
+            <div class="m-child-info">
+              <div class="m-child-name"><span class="dot"></span>${AdminCommon.escapeHtml(cid || '(空ID)')}</div>
+              <div class="m-child-meta">
+                <div class="m-child-progress">已练习 ${vals.length} 个知识点 / 题库共 ${allKeys.length} 个</div>
+                <div class="m-child-today">${todayLine}</div>
+              </div>
+            </div>
+            <div class="m-child-side">
+              <span class="m-avg">平均 ${(avg*100).toFixed(0)}%</span>
+              <div class="m-child-actions">
+                <button class="icon-btn danger resetChildBtn" data-cid="${safeId}" title="清空该孩子掌握度"><i class="fas fa-trash-can"></i></button>
+              </div>
             </div>
           </div>
         </summary>

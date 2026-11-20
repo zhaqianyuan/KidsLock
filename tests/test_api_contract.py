@@ -68,9 +68,10 @@ class AdminApiContractTest(unittest.TestCase):
     def test_bootstrap_shape(self):
         status, body = self.request("GET", "/api/admin/bootstrap")
         self.assertEqual(status, 200)
-        for key in ("ok", "mode", "title", "path", "bank", "meta", "features"):
+        for key in ("ok", "mode", "title", "version", "path", "bank", "meta", "features"):
             self.assertIn(key, body)
         self.assertIsInstance(body["bank"], dict)
+        self.assertIsInstance(body["version"], str)
         self.assertIsInstance(body["features"], dict)
         self.assertIsInstance(body["features"]["restore"], bool)
 

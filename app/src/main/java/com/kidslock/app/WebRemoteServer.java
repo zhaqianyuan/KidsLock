@@ -266,10 +266,6 @@ public class WebRemoteServer {
                 writeAsset(out, "admin-core.js", "application/javascript; charset=utf-8");
                 return;
             }
-            if ("/admin-list.js".equals(path) && "GET".equals(method)) {
-                writeAsset(out, "admin-list.js", "application/javascript; charset=utf-8");
-                return;
-            }
             if ("/admin-page.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-page.js", "application/javascript; charset=utf-8");
                 return;
@@ -300,10 +296,6 @@ public class WebRemoteServer {
             }
             if ("/admin-shell.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-shell.js", "application/javascript; charset=utf-8");
-                return;
-            }
-            if ("/admin-repository.js".equals(path) && "GET".equals(method)) {
-                writeAsset(out, "admin-repository.js", "application/javascript; charset=utf-8");
                 return;
             }
             if ("/builtin-admin".equals(path) && "GET".equals(method)) {
@@ -975,6 +967,7 @@ public class WebRemoteServer {
                 outJson.put("ok", true);
                 outJson.put("mode", "builtin");
                 outJson.put("title", "内置题库 · 编辑器");
+                outJson.put("version", versionText());
                 outJson.put("headerIcon", "fa-book");
                 outJson.put("subtitle", "正在读取内置题库...");
                 outJson.put("subtitleIcon", "");

@@ -88,10 +88,16 @@
   .import-menu button:hover{background:#e5f0f8;transform:none}
   .import-menu button i{color:#3e7a9b;width:18px;text-align:center}
   .m-child{border:1px solid #d8e4ed;border-radius:18px;padding:16px 18px;margin-bottom:14px;background:#fbfdff}
-  .m-child-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+  .m-child-head{display:block;list-style:none;margin-bottom:12px;cursor:pointer}
+  .m-child-head::-webkit-details-marker{display:none}
+  .m-child-summary{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .m-child-info{flex:1;min-width:0}
+  .m-child-side{display:flex;align-items:center;gap:10px;flex-shrink:0}
   .m-child-name{font-size:15px;font-weight:600;color:#0b2b3c;display:flex;align-items:center;gap:8px}
   .m-child-name .dot{width:10px;height:10px;border-radius:50%;background:#2f8fbb;display:inline-block}
-  .m-child-meta{font-size:12.5px;color:#6b8a9e}
+  .m-child-meta{font-size:12.5px;color:#6b8a9e;line-height:1.5}
+  .m-child-progress,.m-child-today{display:block;min-height:18px;line-height:1.5}
+  .m-child-today{font-variant-numeric:tabular-nums;overflow-wrap:break-word}
   .m-child-actions{display:flex;gap:8px}
   .m-avg{background:#e8f0f7;color:#1d6f9c;font-weight:600;font-size:12.5px;padding:4px 12px;border-radius:20px}
   .m-list{display:flex;flex-direction:column;gap:7px}
@@ -309,7 +315,7 @@
 /* ===== 内置题库页面专用 ===== */
 .msg{background:#e7f6ec;border:1px solid #a9d9b8;color:#1d6b3a;padding:10px 14px;border-radius:12px;margin-bottom:14px}
 .muted{color:#7f9eb3;font-size:12.5px}
-.field-error{display:none;margin-top:5px;background:#fff;border:1px solid #e6b23c;color:#8a6d1b;border-radius:10px;padding:7px 10px;font-size:12.5px;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.field-error{display:none;margin-top:4px;font-size:12px;line-height:1.45;color:#b13e3e}
 .field-error i{margin-right:5px;color:#d97706}
 
 /* ===== 判断题选项（两端共用） ===== */
@@ -318,7 +324,13 @@
 .bool-choice.selected-false{background:#fdecea;border-color:#e0857c;color:#b13e3e;font-weight:700}
 
 /* ===== 在线题库页面专用 ===== */
-.admin-online #saveStatus{display:none}
 .admin-online .toolbar .import-menu{top:calc(100% + 8px);bottom:auto}
 
 .bad-action{border-color:#e0857c!important;outline:2px solid #f4bcb5!important;background:#fff6f5!important;color:#b13e3e!important}
+
+.subhead .status{display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;vertical-align:middle;white-space:nowrap}
+.field-error[role="alert"]{word-break:break-word}
+@media(max-width:720px){.subhead .status{display:flex;margin-left:0;margin-top:4px;white-space:normal}}
+
+.admin-version{display:inline-block;font-size:12px;font-weight:500;color:#54738a;background:#eef5fa;padding:2px 8px;border-radius:20px;margin-left:8px;vertical-align:middle;white-space:nowrap}
+@media(max-width:720px){.admin-version{font-size:11px;padding:1px 7px;margin-left:6px}}

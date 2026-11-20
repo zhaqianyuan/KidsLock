@@ -120,8 +120,9 @@ jobs:
           cp server/server.py dist/server/
           cp -r shared dist/server/shared
           cp server/README.md dist/server/README.md
-          (cd dist/server && zip -r "../server_${TAG}.zip" server.py shared README.md)
-          python scripts/build_single_server.py --server server/server.py --shared shared --out dist/single/server.py
+          printf '%s\n' "${TAG}" > dist/server/VERSION
+          (cd dist/server && zip -r "../server_${TAG}.zip" server.py shared README.md VERSION)
+          python scripts/build_single_server.py --server server/server.py --shared shared --out dist/single/server.py --version "${TAG}"
           (cd dist/single && zip "../server_${TAG}_single.zip" server.py)
           ls -l dist/*.zip
 

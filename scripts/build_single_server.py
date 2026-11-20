@@ -2,6 +2,7 @@
 """Build a single-file server.py with all shared frontend assets embedded."""
 import argparse
 import base64
+import json
 import pathlib
 import sys
 
@@ -11,11 +12,17 @@ def main():
     parser.add_argument("--server", required=True)
     parser.add_argument("--shared", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--version", default="dev")
     args = parser.parse_args()
 
     server = pathlib.Path(args.server)
     shared = pathlib.Path(args.shared)
     source = server.read_text(encoding="utf-8")
+    version_marker = "VERSION = _detect_version()"
+    if version_marker not in source:
+        print("VERSION marker not found", file=sys.stderr)
+        return 1
+    source = source.replace(version_marker, "VERSION = " + json.dumps(args.version), 1)
 
     assets = []
     for path in sorted(shared.iterdir()):

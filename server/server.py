@@ -29,6 +29,24 @@ BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
 BANK_BAK = os.path.abspath(os.path.join(DIR, "questions.json.bak"))
 
 
+def _detect_version():
+    """优先使用发布时注入的 VERSION 文件，开发环境回退 dev。"""
+    env = os.environ.get("KIDSLOCK_VERSION", "").strip()
+    if env:
+        return env
+    try:
+        with open(os.path.join(DIR, "VERSION"), encoding="utf-8") as f:
+            value = f.read().strip()
+            if value:
+                return value
+    except Exception:
+        pass
+    return "dev"
+
+
+VERSION = _detect_version()
+
+
 # ==================== 路径与静态资源 ====================
 def _asset_path(name):
     """按 server.py 同目录、shared/、../shared/ 的顺序查找共享资源。"""
@@ -46,7 +64,6 @@ def _asset_path(name):
 ADMIN_CSS = _asset_path("admin.css")
 ADMIN_COMMON = _asset_path("admin-common.js")
 ADMIN_CORE = _asset_path("admin-core.js")
-ADMIN_LIST = _asset_path("admin-list.js")
 ADMIN_PAGE = _asset_path("admin-page.js")
 ADMIN_PAGE_HTML = _asset_path("admin-page.html")
 ADMIN_MESSAGES = _asset_path("admin-messages.json")
@@ -57,7 +74,6 @@ ADMIN_QUESTION_FORM = _asset_path("admin-question-form.js")
 ADMIN_SUBJECT_PANEL = _asset_path("admin-subject-panel.js")
 ADMIN_IMPORT_PANEL = _asset_path("admin-import-panel.js")
 ADMIN_SHELL = _asset_path("admin-shell.js")
-ADMIN_REPOSITORY = _asset_path("admin-repository.js")
 
 # 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
 EMBEDDED_ASSETS = {}
@@ -95,7 +111,6 @@ ASSET_FILES = {
     "/admin.css": ("admin.css", ADMIN_CSS, "text/css; charset=utf-8"),
     "/admin-common.js": ("admin-common.js", ADMIN_COMMON, "application/javascript; charset=utf-8"),
     "/admin-core.js": ("admin-core.js", ADMIN_CORE, "application/javascript; charset=utf-8"),
-    "/admin-list.js": ("admin-list.js", ADMIN_LIST, "application/javascript; charset=utf-8"),
     "/admin-page.js": ("admin-page.js", ADMIN_PAGE, "application/javascript; charset=utf-8"),
     "/admin-mastery.js": ("admin-mastery.js", ADMIN_MASTERY, "application/javascript; charset=utf-8"),
     "/admin-boot.js": ("admin-boot.js", ADMIN_BOOT, "application/javascript; charset=utf-8"),
@@ -104,7 +119,6 @@ ASSET_FILES = {
     "/admin-subject-panel.js": ("admin-subject-panel.js", ADMIN_SUBJECT_PANEL, "application/javascript; charset=utf-8"),
     "/admin-import-panel.js": ("admin-import-panel.js", ADMIN_IMPORT_PANEL, "application/javascript; charset=utf-8"),
     "/admin-shell.js": ("admin-shell.js", ADMIN_SHELL, "application/javascript; charset=utf-8"),
-    "/admin-repository.js": ("admin-repository.js", ADMIN_REPOSITORY, "application/javascript; charset=utf-8"),
 }
 
 # 题库文件和内存数据共用一把锁，所有写操作必须先拿锁。
@@ -706,6 +720,7 @@ class H(BaseHTTPRequestHandler):
                 "ok": True,
                 "mode": "online",
                 "title": "题库后台 · 编辑器",
+                "version": VERSION,
                 "headerIcon": "fa-pen-to-square",
                 "headerIconColor": "#1d6f9c",
                 "subtitle": "正在读取题库文件...",

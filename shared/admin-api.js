@@ -21,9 +21,69 @@
     });
   }
 
+  function ensureSubjects(questions, subjects) {
+    var qs = questions || [];
+    var list = (subjects || []).map(function (s) {
+      return { name: s.name, prefix: s.prefix || '' };
+    });
+    var known = new Map();
+    var prefixes = new Map();
+    list.forEach(function (s) {
+      if (s.name) known.set(s.name, s);
+    });
+    qs.forEach(function (q) {
+      if (!q.subject) return;
+      if (!prefixes.has(q.subject)) {
+        var id = String(q.id || '');
+        var cut = id.indexOf('_g');
+        prefixes.set(q.subject, cut > 0 ? id.substring(0, cut) : '');
+      }
+      if (!known.has(q.subject)) {
+        var item = { name: q.subject, prefix: prefixes.get(q.subject) || '' };
+        list.push(item);
+        known.set(q.subject, item);
+      }
+    });
+    list.forEach(function (s, i) {
+      if (!s.prefix) s.prefix = prefixes.get(s.name) || ('subj' + (i + 1));
+    });
+    return list;
+  }
+
+  function normalizeBank(questions, subjects, meta, path) {
+    var qs = questions || [];
+    return {
+      questions: qs,
+      subjects: ensureSubjects(qs, subjects),
+      meta: meta || {},
+      path: path || ''
+    };
+  }
+
   var api = {
-    bootstrap: function () { return call('/api/admin/bootstrap', { cache: 'no-store' }); },
-    load: function () { return call('/api/questions', { cache: 'no-store' }); },
+    bootstrap: async function () {
+      var j = await call('/api/admin/bootstrap', { cache: 'no-store' });
+      var bank = j.bank || {};
+      return {
+        mode: j.mode || 'online',
+        title: j.title || '',
+        version: j.version || '',
+        headerIcon: j.headerIcon,
+        headerIconColor: j.headerIconColor,
+        subtitle: j.subtitle,
+        subtitleIcon: j.subtitleIcon,
+        footerNote: j.footerNote,
+        path: j.path || '',
+        bank: normalizeBank(bank.questions, bank.subjects, bank.meta, j.path),
+        meta: j.meta || {},
+        features: j.features || {}
+      };
+    },
+    loadBank: async function () {
+      var j = await call('/api/questions', { cache: 'no-store' });
+      var d = j.data || j;
+      return normalizeBank(d.questions, d.subjects, d.meta, j.path || d.path);
+    },
     saveQuestion: function (q) {
       return jsonPost('/api/questions/save', { question: q, old_id: q._old_id || '' });
     },
