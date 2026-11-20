@@ -664,20 +664,6 @@ public class WebRemoteServer {
         }
         sb.append("</div>");
         sb.append("<button type=button class=btn-refresh onclick=\"location.reload()\">刷新页面</button>");
-        if (pref.isLocked()) {
-            sb.append("<form method=post action=/unlock style=\"margin:10px 0\">"
-                    + "<button type=submit class=btn-unlock>远程家长解锁</button></form>");
-        }
-
-        // 家长消息与立即锁屏
-        sb.append("<div class=card><b>给孩子发消息</b>")
-                .append("<form method=post action=/message>")
-                .append("<textarea name=message maxlength=500 placeholder=\"输入要显示给孩子的内容\" ")
-                .append("style=\"width:100%;min-height:70px;margin:8px 0;padding:8px;box-sizing:border-box\"></textarea>")
-                .append("<button type=submit>发送消息</button></form>")
-                .append("<div style=\"font-size:12px;color:#6b8a9e\">锁屏答题中发送的消息会等答完/家长解锁后显示。</div></div>");
-        sb.append("<form method=post action=/child-lock style=\"margin:10px 0\">"
-                + "<button type=submit class=btn-unlock>开启孩子模式（立即锁屏）</button></form>");
         sb.append("<form method=get action=/builtin-admin style=\"margin:10px 0\">"
                 + "<button type=submit class=btn-refresh>内置题库管理</button></form>");
 

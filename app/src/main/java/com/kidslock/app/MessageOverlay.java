@@ -5,7 +5,9 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.content.ComponentCallbacks;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.Handler;
@@ -28,6 +30,7 @@ public final class MessageOverlay {
     private static boolean pausedByMessage;
     private static boolean blocking;
     private static WindowManager windowManager;
+    private static ComponentCallbacks configCallbacks;
 
     private MessageOverlay() {
     }
@@ -121,17 +124,26 @@ public final class MessageOverlay {
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
             if (shouldRotateForQuizOrientation(app, pref)) {
-                DisplayMetrics dm = app.getResources().getDisplayMetrics();
-                float scale = (float) Math.min(dm.widthPixels, dm.heightPixels)
-                        / Math.max(dm.widthPixels, dm.heightPixels);
-                root.setRotation(90f);
-                root.setScaleX(scale);
-                root.setScaleY(scale);
                 lp.gravity = Gravity.CENTER;
             }
+            applyOverlayOrientation(root, app);
             windowManager.addView(root, lp);
             overlayView = root;
             blocking = block;
+            final Context overlayContext = app;
+            if (configCallbacks == null) {
+                configCallbacks = new ComponentCallbacks() {
+                    @Override
+                    public void onConfigurationChanged(Configuration newConfig) {
+                        applyOverlayOrientation(overlayView, overlayContext);
+                    }
+
+                    @Override
+                    public void onLowMemory() {
+                    }
+                };
+                app.registerComponentCallbacks(configCallbacks);
+            }
             if (exit != null) {
                 exit.setFocusable(true);
                 exit.requestFocus();
@@ -161,6 +173,13 @@ public final class MessageOverlay {
         }
         overlayView = null;
         windowManager = null;
+        if (configCallbacks != null) {
+            try {
+                app.unregisterComponentCallbacks(configCallbacks);
+            } catch (Exception ignore) {
+            }
+            configCallbacks = null;
+        }
         PrefManager pref = new PrefManager(app);
         boolean wasBlocking = blocking;
         blocking = false;
@@ -171,6 +190,23 @@ public final class MessageOverlay {
         if (!wasBlocking) {
             pref.setMessageVisible(false);
             pref.clearPendingMessage();
+        }
+    }
+
+    private static void applyOverlayOrientation(View root, Context app) {
+        if (root == null) return;
+        PrefManager pref = new PrefManager(app);
+        if (shouldRotateForQuizOrientation(app, pref)) {
+            DisplayMetrics dm = app.getResources().getDisplayMetrics();
+            float scale = (float) Math.min(dm.widthPixels, dm.heightPixels)
+                    / Math.max(dm.widthPixels, dm.heightPixels);
+            root.setRotation(90f);
+            root.setScaleX(scale);
+            root.setScaleY(scale);
+        } else {
+            root.setRotation(0f);
+            root.setScaleX(1f);
+            root.setScaleY(1f);
         }
     }
 

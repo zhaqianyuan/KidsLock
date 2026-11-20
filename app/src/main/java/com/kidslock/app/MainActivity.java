@@ -27,7 +27,9 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.BaseAdapter;
 import android.widget.GridLayout;
+import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -1864,66 +1866,80 @@ public class MainActivity extends AppCompatActivity {
         actions.addView(none);
         content.addView(actions);
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setFillViewport(false);
-        scroll.setVerticalScrollBarEnabled(true);
-        scroll.setClipToPadding(false);
-        GridLayout grid = new GridLayout(this);
-        grid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
-        grid.setUseDefaultMargins(false);
-        grid.setPadding(0, 0, 0, dp(56));
-        scroll.addView(grid, new ScrollView.LayoutParams(
-                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
-        int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.62f);
-        scroll.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, maxHeight));
-        content.addView(scroll);
-
         boolean portrait = getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_PORTRAIT;
         int availableWidth = getResources().getDisplayMetrics().widthPixels - dp(32);
         int columns = Math.max(4, availableWidth / dp(64));
         columns = Math.min(columns, portrait ? 8 : 30);
-        grid.setColumnCount(columns);
-        LayoutInflater inflater = LayoutInflater.from(this);
-        for (int i = 0; i < packages.size(); i++) {
-            final String pkg = packages.get(i);
-            View tile = inflater.inflate(R.layout.item_app_filter, grid, false);
-            ImageView icon = tile.findViewById(R.id.imgFilterIcon);
-            TextView name = tile.findViewById(R.id.tvFilterName);
-            try {
-                icon.setImageDrawable(getPackageManager().getApplicationIcon(pkg));
-            } catch (Exception ignore) {
+        int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.62f);
+        GridView grid = new GridView(this);
+        grid.setNumColumns(columns);
+        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        grid.setHorizontalSpacing(dp(2));
+        grid.setVerticalSpacing(dp(2));
+        grid.setPadding(0, 0, 0, dp(40));
+        grid.setClipToPadding(false);
+        grid.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        grid.setVerticalScrollBarEnabled(true);
+        grid.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, maxHeight));
+        content.addView(grid);
+
+        final LayoutInflater inflater = LayoutInflater.from(this);
+        final BaseAdapter adapter = new BaseAdapter() {
+            @Override
+            public int getCount() {
+                return packages.size();
             }
-            name.setText(labels.get(i));
-            tile.setTag(pkg);
-            tile.setOnClickListener(v -> {
-                if (selected.contains(pkg)) selected.remove(pkg);
-                else selected.add(pkg);
-                pref.setBlockedApps(selected);
-                updateBlockPickerChecks(tiles, packages, selected);
-            });
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = 0;
-            lp.height = GridLayout.LayoutParams.WRAP_CONTENT;
-            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
-            int margin = dp(2);
-            lp.setMargins(margin, margin, margin, margin);
-            grid.addView(tile, lp);
-            tiles.add(tile);
-        }
-        updateBlockPickerChecks(tiles, packages, selected);
+
+            @Override
+            public Object getItem(int position) {
+                return packages.get(position);
+            }
+
+            @Override
+            public long getItemId(int position) {
+                return position;
+            }
+
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                View tile = convertView;
+                if (tile == null) {
+                    tile = inflater.inflate(R.layout.item_app_filter, parent, false);
+                }
+                final String pkg = packages.get(position);
+                ImageView icon = tile.findViewById(R.id.imgFilterIcon);
+                TextView name = tile.findViewById(R.id.tvFilterName);
+                TextView check = tile.findViewById(R.id.tvFilterCheck);
+                try {
+                    icon.setImageDrawable(getPackageManager().getApplicationIcon(pkg));
+                } catch (Exception ignore) {
+                }
+                name.setText(labels.get(position));
+                if (check != null) {
+                    check.setVisibility(selected.contains(pkg) ? View.VISIBLE : View.INVISIBLE);
+                }
+                tile.setOnClickListener(v -> {
+                    if (selected.contains(pkg)) selected.remove(pkg);
+                    else selected.add(pkg);
+                    pref.setBlockedApps(selected);
+                    notifyDataSetChanged();
+                });
+                return tile;
+            }
+        };
+        grid.setAdapter(adapter);
         all.setOnClickListener(v -> {
             selected.clear();
             selected.addAll(packages);
             pref.setBlockedApps(selected);
-            updateBlockPickerChecks(tiles, packages, selected);
+            adapter.notifyDataSetChanged();
         });
         none.setOnClickListener(v -> {
             selected.clear();
             pref.setBlockedApps(selected);
-            updateBlockPickerChecks(tiles, packages, selected);
+            adapter.notifyDataSetChanged();
         });
 
         AlertDialog dialog = new AlertDialog.Builder(this)
