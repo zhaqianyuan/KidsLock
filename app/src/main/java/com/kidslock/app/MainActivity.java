@@ -24,14 +24,11 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -64,8 +61,7 @@ public class MainActivity extends AppCompatActivity {
     private String lastSubjectScopeSignature;
 
     private TextView tvStatus, tvRemaining, tvMode, tvGrade, tvSubjects, tvInterval, tvUnlockCount;
-    private View rowQuizOrientation;
-    private Spinner spinnerQuizOrientation;
+    private Button btnQuizOrientation;
     private static final String[] QUIZ_ORIENTATION_VALUES = {
             PrefManager.QUIZ_ORIENTATION_AUTO,
             PrefManager.QUIZ_ORIENTATION_LANDSCAPE,
@@ -200,9 +196,8 @@ public class MainActivity extends AppCompatActivity {
         layoutSubjectScope = findViewById(R.id.layoutSubjectScope);
         tvInterval = findViewById(R.id.tvInterval);
         tvUnlockCount = findViewById(R.id.tvUnlockCount);
-        rowQuizOrientation = findViewById(R.id.rowQuizOrientation);
-        spinnerQuizOrientation = findViewById(R.id.spinnerQuizOrientation);
-        setupQuizOrientationSpinner();
+        btnQuizOrientation = findViewById(R.id.btnQuizOrientation);
+        updateQuizOrientationButton();
         btnModeToggle = findViewById(R.id.btnModeToggle);
         btnGradeDown = findViewById(R.id.btnGradeDown);
         btnGradeUp = findViewById(R.id.btnGradeUp);
@@ -267,47 +262,13 @@ public class MainActivity extends AppCompatActivity {
         btnAppFilterNone = findViewById(R.id.btnAppFilterNone);
     }
 
-    private void setupQuizOrientationSpinner() {
-        if (spinnerQuizOrientation == null) return;
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, QUIZ_ORIENTATION_LABELS);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerQuizOrientation.setAdapter(adapter);
-
-        String value = pref.getQuizOrientation();
-        int selected = 0;
-        for (int i = 0; i < QUIZ_ORIENTATION_VALUES.length; i++) {
-            if (QUIZ_ORIENTATION_VALUES[i].equals(value)) { selected = i; break; }
-        }
-        spinnerQuizOrientation.setSelection(selected, false);
-
-        if (rowQuizOrientation != null && isTelevision()) {
-            rowQuizOrientation.setVisibility(View.GONE);
-        }
-    }
-
     private void setupListeners() {
-        if (spinnerQuizOrientation != null) {
-            spinnerQuizOrientation.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                @Override
-                public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                    if (position < 0 || position >= QUIZ_ORIENTATION_VALUES.length) return;
-                    String value = QUIZ_ORIENTATION_VALUES[position];
-                    if (value.equals(pref.getQuizOrientation())) return;
-                    if (!requireEditMode()) {
-                        spinnerQuizOrientation.setSelection(orientationIndex(pref.getQuizOrientation()), false);
-                        return;
-                    }
-                    pref.setQuizOrientation(value);
-                    toast("答题界面方向：" + QUIZ_ORIENTATION_LABELS[position]);
-                    updateStatus();
-                }
-
-                @Override
-                public void onNothingSelected(AdapterView<?> parent) { }
+        if (btnQuizOrientation != null) {
+            btnQuizOrientation.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                showQuizOrientationDialog();
             });
         }
-        // 模式切换：孩子 → 家长 必须验证 PIN；家长 → 孩子 不需要 PIN
         btnModeToggle.setOnClickListener(v -> {
             if (pref.isChildMode()) {
                 verifyParentPin("切换到家长模式（需验证PIN）", this::enterParentMode);
@@ -1776,6 +1737,29 @@ public class MainActivity extends AppCompatActivity {
         return 1;
     }
 
+    private void updateQuizOrientationButton() {
+        if (btnQuizOrientation == null) return;
+        int index = orientationIndex(pref.getQuizOrientation());
+        btnQuizOrientation.setText("答题方向：" + QUIZ_ORIENTATION_LABELS[index]);
+        if (isTelevision()) btnQuizOrientation.setVisibility(View.GONE);
+    }
+
+    private void showQuizOrientationDialog() {
+        int checked = orientationIndex(pref.getQuizOrientation());
+        new AlertDialog.Builder(this)
+                .setTitle("答题界面方向")
+                .setSingleChoiceItems(QUIZ_ORIENTATION_LABELS, checked, (dialog, which) -> {
+                    String value = QUIZ_ORIENTATION_VALUES[which];
+                    pref.setQuizOrientation(value);
+                    updateQuizOrientationButton();
+                    toast("答题界面方向：" + QUIZ_ORIENTATION_LABELS[which]);
+                    updateStatus();
+                    dialog.dismiss();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private boolean isTelevision() {
         int uiMode = getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_TYPE_MASK;
@@ -1799,7 +1783,7 @@ public class MainActivity extends AppCompatActivity {
                 R.id.btnIntervalMinus10, R.id.btnIntervalMinus1,
                 R.id.btnIntervalPlus1, R.id.btnIntervalPlus10,
                 R.id.btnUnlock3, R.id.btnUnlock5, R.id.btnUnlock10,
-                R.id.btnConfigOnline, R.id.btnToggleOnline, R.id.spinnerQuizOrientation
+                R.id.btnConfigOnline, R.id.btnToggleOnline, R.id.btnQuizOrientation
         };
         for (int id : configIds) {
             View v = findViewById(id);
@@ -1807,6 +1791,7 @@ public class MainActivity extends AppCompatActivity {
             v.setEnabled(editable);
             v.setAlpha(editable ? 1f : 0.4f);
         }
+        updateQuizOrientationButton();
         // 家长 PIN：家长模式下即可修改（不需要进入设置模式）
         View btnPin = findViewById(R.id.btnSetPin);
         btnPin.setEnabled(!child);

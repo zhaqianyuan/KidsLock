@@ -166,6 +166,7 @@ public class LockScreenActivity extends AppCompatActivity {
         initViews();
         applyPracticeUi();
         if (pinVisible) {
+            if (current != null) loadCurrent();
             layoutMain.setVisibility(View.GONE);
             layoutPin.setVisibility(View.VISIBLE);
             updatePinDisplay();

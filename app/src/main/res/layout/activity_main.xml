@@ -260,29 +260,6 @@
                 android:focusable="true" android:clickable="true" />
         </GridLayout>
 
-        <LinearLayout
-            android:id="@+id/rowQuizOrientation"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginBottom="@dimen/spacing_medium">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="答题界面方向"
-                android:textColor="@color/text_primary"
-                android:textSize="@dimen/text_body" />
-
-            <Spinner
-                android:id="@+id/spinnerQuizOrientation"
-                android:layout_width="wrap_content"
-                android:layout_height="@dimen/btn_height"
-                android:minWidth="180dp"
-                android:layout_marginStart="@dimen/spacing_medium"
-                android:spinnerMode="dropdown" />
-        </LinearLayout>
 
         <TextView
             android:id="@+id/tvUnlockCount"
@@ -317,6 +294,20 @@
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
         </LinearLayout>
+
+        <Button
+            android:id="@+id/btnQuizOrientation"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:layout_marginBottom="@dimen/spacing_medium"
+            android:minWidth="230dp"
+            android:text="答题方向：横屏"
+            android:textSize="18sp"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
 
         <!-- ===== 每日自由观看总时长限制 ===== -->
         <TextView
