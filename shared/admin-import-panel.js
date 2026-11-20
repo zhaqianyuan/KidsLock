@@ -48,15 +48,8 @@
     file = null;
     byId('aiFileInput').value = '';
     byId('aiFile').textContent = '尚未选择文件';
-    hideWarn();
     renderTypes();
   }
-
-  function showWarn(msg) {
-    if (opts.notify) opts.notify(msg, true);
-  }
-
-  function hideWarn() {}
 
   function pick() { byId('aiFileInput').click(); }
 
@@ -67,11 +60,10 @@
     if (!ok) {
       file = null;
       byId('aiFile').textContent = '文件类型不匹配，请选择 ' + label(type);
-      showWarn('请选择 ' + label(type) + ' 文件');
+      if (opts.notify) opts.notify('请选择 ' + label(type) + ' 文件', true);
       return;
     }
     file = f;
-    hideWarn();
     byId('aiFile').textContent = f.name + '（' + (f.size / 1024).toFixed(1) + ' KB）';
   }
 
@@ -83,17 +75,16 @@
   }
 
   async function start() {
-    if (!file) { showWarn('请选择 ' + label(type) + ' 文件'); return; }
+    if (!file) { if (opts.notify) opts.notify('请选择 ' + label(type) + ' 文件', true); return; }
     var mode = document.querySelector('input[name="aiMode"]:checked').value;
     var update = mode === 'update';
     var btn = byId('aiStart'); btn.disabled = true;
-    hideWarn();
     try {
       var j = await opts.onImport(file, type, update);
       close();
       if (opts.notify) opts.notify(success(j || {}, update));
     } catch (e) {
-      showWarn(e && e.message ? e.message : '导入失败');
+      if (opts.notify) opts.notify(e && e.message ? e.message : '导入失败', true);
     } finally {
       btn.disabled = false;
     }
@@ -106,7 +97,6 @@
     byId('aiFileInput').value = '';
     byId('aiFile').textContent = '尚未选择文件';
     document.querySelector('input[name="aiMode"][value="new"]').checked = true;
-    hideWarn();
     renderTypes();
     modal.classList.add('active');
   }
