@@ -2559,7 +2559,8 @@ public class MainActivity extends AppCompatActivity {
             String subject = i < all.size() ? all.get(i) : null;
             for (int j = 0; j < ll.getChildCount(); j++) {
                 View child = ll.getChildAt(j);
-                child.setEnabled(enabled);
+                // 保持可点击/可聚焦：未进入设置模式时点击应弹出 PIN，而不是完全禁用
+                child.setEnabled(true);
                 if (!enabled) {
                     child.setAlpha(0.4f);
                 } else if (j == 0 && subject != null) {
