@@ -67,6 +67,12 @@
       return {
         mode: j.mode || 'online',
         title: j.title || '',
+        version: j.version || '',
+        headerIcon: j.headerIcon,
+        headerIconColor: j.headerIconColor,
+        subtitle: j.subtitle,
+        subtitleIcon: j.subtitleIcon,
+        footerNote: j.footerNote,
         path: j.path || '',
         bank: normalizeBank(bank.questions, bank.subjects, bank.meta, j.path),
         meta: j.meta || {},

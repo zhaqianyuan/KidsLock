@@ -158,7 +158,7 @@
   async function startFromBootstrap() {
     var b = await global.AdminApi.bootstrap();
     if (b.features && b.features.mastery && !global.AdminMastery) {
-      try { await loadScript('/admin-mastery.js?v=6'); }
+      try { await loadScript('/admin-mastery.js?v=7'); }
       catch (e) { if (global.console && console.warn) console.warn(e); }
     }
     var pageTitle = b.title || '';
