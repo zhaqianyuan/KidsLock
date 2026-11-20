@@ -275,32 +275,27 @@ kidslock/
 
 ## 防绕过权限（可选）
 
-设置页「防绕过权限」区域显示两项状态，点按钮会先尝试打开电视系统设置；**如果电视设置里没有对应入口，会弹出 adb 命令提示**（均需在设置模式下操作）：
+设置页「防绕过权限」区域显示状态，点按钮会先尝试打开电视系统设置；如果系统没有对应入口，会弹出 adb 命令提示。以下操作均需先进入设置模式。
 
-- **锁屏守护（无障碍）**：锁屏期间检测前台应用，切到桌面/设置等自动把答题界面拉回前台；同时作为收不到开机广播设备的**开机自启兜底**（v1.3.0，见下文）。
-  电视设置无入口时：
-  ```bash
-  adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
-  adb shell settings put secure accessibility_enabled 1
-  ```
-- **悬浮窗权限**：用于全屏覆盖层拦截，防止直接回到桌面。
-  电视设置无入口时：
-  ```bash
-  adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow
-  ```
+- **锁屏守护（无障碍）**：锁屏期间检测前台应用，切到桌面/设置等会自动把答题界面拉回前台；同时作为收不到开机广播设备的开机自启兜底。
+- **悬浮窗权限**：用于全屏覆盖层拦截，防止直接回到桌面。电视设置无入口时：
 
-执行后回到设置页，状态会变为「已开启」。
-
-## Android 13/14 侧载应用：受限设置
-
-Android 13/14 对从 U 盘、文件管理器或 ADB 侧载的应用启用了「受限制的设置」。此时直接执行无障碍命令可能会被系统清空，设置页会提示：
-
-```text
-受限制的设置
-出于安全考虑，此设置目前不可用。
+```bash
+adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow
 ```
 
-需要先允许本应用的受限设置，再开启无障碍：
+### 无障碍开启 / 关闭（ADB）
+
+#### 开启
+
+普通安装（电视设置没有无障碍入口时）：
+
+```bash
+adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+```
+
+Android 13/14 侧载应用可能会提示「受限制的设置」。如果直接执行上面的命令后 `enabled_accessibility_services` 被清空，先允许本应用的受限设置，再重新开启：
 
 ```bash
 adb shell appops set com.kidslock.app ACCESS_RESTRICTED_SETTINGS allow
@@ -308,23 +303,52 @@ adb shell settings put secure enabled_accessibility_services com.kidslock.app/.G
 adb shell settings put secure accessibility_enabled 1
 ```
 
-验证：
-
-```bash
-adb shell settings get secure enabled_accessibility_services
-adb shell dumpsys accessibility | grep -i kidslock
-```
-
 也可以手动操作：电视「设置 → 应用 → 儿童锁屏 → 右上角菜单 → 允许受限制的设置」，再进入「无障碍 → 已下载的应用 → 儿童锁屏」开启。
 
-关闭本应用的无障碍：
+#### 关闭
+
+```bash
+adb shell settings delete secure enabled_accessibility_services
+adb shell settings put secure accessibility_enabled 0
+```
+
+如果当前系统不接受 `delete`，也可以显式写入空值：
 
 ```bash
 adb shell settings put secure enabled_accessibility_services ""
 adb shell settings put secure accessibility_enabled 0
 ```
 
-注意：上面的关闭命令会清空电视上所有无障碍服务，适合电视只有本应用一个无障碍服务的场景；如果还有其他无障碍服务，建议在系统设置里只关闭「儿童锁屏」。
+注意：以上关闭命令会清空电视上所有无障碍服务，适合电视只有本应用一个无障碍服务的场景。如果还有其他无障碍服务，建议在系统设置里只关闭「儿童锁屏」。
+
+#### 验证
+
+```bash
+adb shell settings get secure enabled_accessibility_services
+adb shell dumpsys accessibility | grep -i kidslock
+```
+
+开启成功时，第一项应显示：
+
+```text
+com.kidslock.app/.GuardAccessibilityService
+```
+
+`dumpsys` 中应能看到「儿童锁屏」服务，并包含：
+
+```text
+TYPE_WINDOW_STATE_CHANGED
+TYPE_WINDOW_CONTENT_CHANGED
+```
+
+#### 重新开启
+
+关闭后需要重新使用时，重复「开启」步骤即可：
+
+```bash
+adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+```
 
 ## 自启动与后台保活（v1.0.5 起，v1.3.0 增强）
 
@@ -385,7 +409,7 @@ adb shell settings put secure accessibility_enabled 0
 - 通知放行（appops 兜底）：`adb shell cmd appops set com.kidslock.app POST_NOTIFICATION allow`
 - 应用信息 / 自启动：`adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.kidslock.app`
 - 悬浮窗：`adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow`
-- 锁屏守护（无障碍）：`adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService` + `adb shell settings put secure accessibility_enabled 1`
+- 锁屏守护（无障碍）：见上文「无障碍开启 / 关闭（ADB）」
 
 ### 桌面模式（可选，默认关闭，仅部分设备支持）
 
