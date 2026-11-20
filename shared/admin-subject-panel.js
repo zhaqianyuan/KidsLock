@@ -5,6 +5,7 @@
   var C = global.AdminCommon;
 
   var esc = global.AdminCommon.escapeHtml;
+  var touched = false;
 
   function byId(id) { return document.getElementById(id); }
 
@@ -23,10 +24,10 @@
       '<div class="modal" id="asEditModal" style="z-index:1100">' +
       '<div class="modal-box" style="max-width:480px">' +
       '<h2 id="asFormTitle">新增学科</h2>' +
-      '<form id="asForm">' +
+      '<form id="asForm" novalidate>' +
       '<div style="display:flex;flex-direction:column;gap:14px">' +
-      '<div class="fld"><label>学科名称</label><input id="asName" required placeholder="如 数学"></div>' +
-      '<div class="fld"><label>缩写词（小写字母/数字/下划线，字母开头）</label><input id="asPrefix" required placeholder="如 math" pattern="[a-z][a-z0-9_]*" title="只能包含小写字母、数字、下划线，且以字母开头"><div class="hint">用于自动生成题目 ID，如 <code>math_g5_q1</code></div></div>' +
+      '<div class="fld"><label>学科名称</label><input id="asName" required placeholder="如 数学"><div class="field-error" id="asNameError" role="alert"></div></div>' +
+      '<div class="fld"><label>缩写词（小写字母/数字/下划线，字母开头）</label><input id="asPrefix" required placeholder="如 math" pattern="[a-z][a-z0-9_]*" title="只能包含小写字母、数字、下划线，且以字母开头"><div class="hint">用于自动生成题目 ID，如 <code>math_g5_q1</code></div><div class="field-error" id="asPrefixError" role="alert"></div></div>' +
       '</div>' +
       '<div class="warn" id="asEditWarn" style="display:none"></div>' +
       '<div class="modal-acts"><button type="button" id="asCancel">取消</button><button type="submit" class="primary" id="asSave"><i class="fas fa-save"></i> 保存</button></div>' +
@@ -38,8 +39,28 @@
   }
 
   function showEditWarn(msg) {
+    if (global.AdminShell && global.AdminShell.showFormError) {
+      global.AdminShell.showFormError('asEditWarn', msg);
+    } else {
+      var w = byId('asEditWarn');
+      if (w) { w.style.display = 'block'; w.textContent = msg; }
+    }
+  }
+
+  function clearEditErrors() {
+    if (global.AdminShell && global.AdminShell.clearFieldErrors) {
+      global.AdminShell.clearFieldErrors('#asForm');
+    }
     var w = byId('asEditWarn');
-    w.style.display = 'block'; w.textContent = msg;
+    if (w) { w.style.display = 'none'; w.textContent = ''; }
+  }
+
+  function fieldError(field, msg, focus) {
+    if (global.AdminShell && global.AdminShell.showFieldError) {
+      global.AdminShell.showFieldError(field, msg, { focus: focus !== false });
+    } else {
+      showEditWarn(msg);
+    }
   }
 
   function count(name) {
@@ -73,7 +94,7 @@
 
   function openForm(s) {
     editing = s || null;
-    var w = byId('asEditWarn'); w.style.display = 'none'; w.textContent = '';
+    touched = false; clearEditErrors();
     byId('asFormTitle').textContent = editing ? '编辑学科' : '新增学科';
     byId('asName').value = editing ? editing.name : '';
     byId('asPrefix').value = editing ? (editing.prefix || '') : '';
@@ -118,11 +139,11 @@
 
   async function save(e) {
     e.preventDefault();
-    var warn = byId('asEditWarn'); warn.style.display = 'none';
+    clearEditErrors();
     var name = byId('asName').value.trim();
     var prefix = byId('asPrefix').value.trim().toLowerCase();
-    if (!name) { showEditWarn(C.text.subjectNameEmpty); byId('asName').focus(); return; }
-    if (!C.isValidSubjectPrefix(prefix)) { showEditWarn(C.text.subjectPrefixInvalid); byId('asPrefix').focus(); return; }
+    if (!name) { touched = true; fieldError('asName', C.text.subjectNameEmpty); return; }
+    if (!C.isValidSubjectPrefix(prefix)) { touched = true; fieldError('asPrefix', C.text.subjectPrefixInvalid); return; }
     if (editing) {
       var msgs = [];
       var n = count(editing.name);
@@ -140,8 +161,20 @@
       render();
       notify(isEdit ? '学科已更新' : '学科已新增');
     } catch (err) {
-      showEditWarn(err.message || '保存失败');
+      touched = true;
+      var field = ({ name: 'asName', prefix: 'asPrefix' })[err.field] || '';
+      if (field) fieldError(field, err.message || '保存失败');
+      else showEditWarn(err.message || '保存失败');
     }
+  }
+
+  function liveCheck() {
+    if (!touched) return;
+    clearEditErrors();
+    var name = byId('asName').value.trim();
+    var prefix = byId('asPrefix').value.trim().toLowerCase();
+    if (!name) { fieldError('asName', C.text.subjectNameEmpty, false); return; }
+    if (!C.isValidSubjectPrefix(prefix)) { fieldError('asPrefix', C.text.subjectPrefixInvalid, false); }
   }
 
   function open() {
@@ -160,6 +193,8 @@
     byId('asClose').onclick = function () { modal.classList.remove('active'); };
     byId('asCancel').onclick = closeForm;
     byId('asForm').addEventListener('submit', save);
+    byId('asForm').addEventListener('input', liveCheck);
+    byId('asForm').addEventListener('change', liveCheck);
     modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('active'); });
     editModal.addEventListener('click', function (e) { if (e.target === editModal) closeForm(); });
   }

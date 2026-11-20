@@ -68,9 +68,7 @@
     } catch (e) {
       var msg = global.AdminCommon ? global.AdminCommon.errorText(e) : (e && e.message ? e.message : '加载失败');
       if (global.AdminShell) {
-        global.AdminShell.setStatus('error', '加载失败');
         global.AdminShell.showPageWarn('加载失败：' + msg);
-        global.AdminShell.toast('加载失败：' + msg, true);
       }
       if (opts.onError) opts.onError(e);
       return null;
@@ -87,8 +85,6 @@
     } catch (e) {
       var msg = global.AdminCommon ? global.AdminCommon.errorText(e) : (e && e.message ? e.message : '删除失败');
       if (global.AdminShell) {
-        global.AdminShell.setStatus('error', msg);
-        global.AdminShell.showPageWarn(msg);
         global.AdminShell.toast(msg, true);
       }
       if (opts.onError) opts.onError(e);
@@ -105,7 +101,6 @@
       if (opts.success) opts.success();
       return true;
     } catch (e) {
-      if (global.AdminShell) global.AdminShell.setStatus('error', global.AdminCommon ? global.AdminCommon.errorText(e) : (e && e.message ? e.message : '保存失败'));
       throw e;
     }
   }
@@ -308,8 +303,10 @@
     var el = document.getElementById('subhead');
     if (!el) return;
     var esc = o.esc || global.AdminCommon.escapeHtml;
+    var oldStatus = document.getElementById('saveStatus');
+    var statusHtml = oldStatus ? oldStatus.innerHTML : '';
     el.innerHTML = '<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">' + esc(o.path) + '</code> · ' +
-      (o.questions || 0) + ' 题 · ' + (o.subjects || 0) + ' 学科 · 修改立即保存 · 已加载题库';
+      (o.questions || 0) + ' 题 · ' + (o.subjects || 0) + ' 学科 · 修改立即保存 <span class="status" id="saveStatus">' + statusHtml + '</span>';
   }
 
   function initPanels(o) {

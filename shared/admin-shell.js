@@ -22,7 +22,7 @@
         '<div class="import-menu-wrap">',
         '<button id="exportMenuBtn" title="导出题库"><i class="fas fa-file-export"></i> 导出 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
         '<div class="import-menu" id="exportMenu">',
-        '<button id="exportBtn"><i class="fas fa-file-excel"></i> 导出 Excel</button>',
+        '<button id="exportExcelBtn"><i class="fas fa-file-excel"></i> 导出 Excel</button>',
         '<button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>',
         '</div></div>'
       );
@@ -102,6 +102,7 @@
       box.innerHTML = '<h1><i class="fas ' + icon + '" style="color:' + color + '"></i> ' + title + '</h1>' +
         '<div class="subhead" id="subhead">' +
         (subIcon ? '<i class="fas ' + subIcon + '"></i> ' : '') + subtitle +
+        ' <span class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</span>' +
         '</div>';
     }
   }
@@ -111,10 +112,7 @@
     var note = esc(c.footerNote || '');
     var box = document.getElementById('adminFooter');
     if (box) {
-      box.innerHTML = '<div class="footer"><div class="status" id="saveStatus">' +
-        '<i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</div>' +
-        (note ? '<span class="muted" style="margin-left:auto">' + note + '</span>' : '') +
-        '</div>';
+    box.innerHTML = note ? '<div class="footer"><span class="muted" style="margin-left:auto">' + note + '</span></div>' : '';
     }
   }
 
@@ -174,5 +172,68 @@
     box.innerHTML = toolbarHtml(features);
   }
 
-  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, toast: toast, setStatus: setStatus, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn };
+  function clearFieldError(fieldId, errorId) {
+    var el = document.getElementById(fieldId);
+    if (el) {
+      el.classList.remove('bad-input', 'bad-action');
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('aria-describedby');
+    }
+    var w = document.getElementById(errorId || (fieldId + 'Error'));
+    if (w) { w.style.display = 'none'; w.textContent = ''; }
+  }
+
+  function clearFieldErrors(rootId) {
+    var root = typeof rootId === 'string' ? document.querySelector(rootId) : rootId;
+    if (!root) return;
+    root.querySelectorAll('.bad-input, .bad-action').forEach(function (el) {
+      el.classList.remove('bad-input', 'bad-action');
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('aria-describedby');
+    });
+    root.querySelectorAll('.field-error').forEach(function (w) {
+      w.style.display = 'none';
+      w.textContent = '';
+    });
+    root.querySelectorAll('.warn').forEach(function (w) {
+      w.style.display = 'none';
+      w.textContent = '';
+    });
+  }
+
+  function showFieldError(fieldId, msg, opts) {
+    opts = opts || {};
+    var el = document.getElementById(fieldId);
+    var errorId = opts.errorId || (fieldId + 'Error');
+    var w = document.getElementById(errorId);
+    if (el) {
+      if (opts.action) el.classList.add('bad-action');
+      else if (opts.mark !== false) el.classList.add('bad-input');
+      el.setAttribute('aria-invalid', 'true');
+      el.setAttribute('aria-describedby', errorId);
+      if (opts.focus !== false) {
+        var focusEl = opts.focusEl ? document.querySelector(opts.focusEl) : el;
+        if (focusEl && focusEl.focus) focusEl.focus();
+      }
+    }
+    if (w) {
+      w.textContent = msg;
+      w.style.display = 'block';
+    }
+  }
+
+  function showFormError(formId, msg) {
+    var el = document.getElementById(formId);
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function clearFormError(formId) {
+    var el = document.getElementById(formId);
+    if (!el) return;
+    el.textContent = '';
+    el.style.display = 'none';
+  }
+  global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, toast: toast, setStatus: setStatus, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn, showFieldError: showFieldError, clearFieldError: clearFieldError, clearFieldErrors: clearFieldErrors, showFormError: showFormError, clearFormError: clearFormError };
 })(window);

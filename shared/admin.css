@@ -309,7 +309,7 @@
 /* ===== 内置题库页面专用 ===== */
 .msg{background:#e7f6ec;border:1px solid #a9d9b8;color:#1d6b3a;padding:10px 14px;border-radius:12px;margin-bottom:14px}
 .muted{color:#7f9eb3;font-size:12.5px}
-.field-error{display:none;margin-top:5px;background:#fff;border:1px solid #e6b23c;color:#8a6d1b;border-radius:10px;padding:7px 10px;font-size:12.5px;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.field-error{display:none;margin-top:4px;font-size:12px;line-height:1.45;color:#b13e3e}
 .field-error i{margin-right:5px;color:#d97706}
 
 /* ===== 判断题选项（两端共用） ===== */
@@ -318,7 +318,10 @@
 .bool-choice.selected-false{background:#fdecea;border-color:#e0857c;color:#b13e3e;font-weight:700}
 
 /* ===== 在线题库页面专用 ===== */
-.admin-online #saveStatus{display:none}
 .admin-online .toolbar .import-menu{top:calc(100% + 8px);bottom:auto}
 
 .bad-action{border-color:#e0857c!important;outline:2px solid #f4bcb5!important;background:#fff6f5!important;color:#b13e3e!important}
+
+.subhead .status{display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;vertical-align:middle;white-space:nowrap}
+.field-error[role="alert"]{word-break:break-word}
+@media(max-width:720px){.subhead .status{display:flex;margin-left:0;margin-top:4px;white-space:normal}}
