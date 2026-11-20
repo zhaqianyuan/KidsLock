@@ -6,6 +6,7 @@ import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
 import java.util.List;
@@ -60,8 +61,8 @@ public class NowPlayingService extends NotificationListenerService {
     }
 
     @Override
-    public void onActiveSessionsChanged(List<MediaController> controllers) {
-        select(controllers);
+    public void onNotificationPosted(StatusBarNotification sbn) {
+        refresh();
     }
 
     private void refresh() {
