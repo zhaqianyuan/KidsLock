@@ -62,7 +62,7 @@
 
 
   var searchStatsHtml = [
-    '<div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案..."><button type="button" class="search-clear" id="searchClearBtn" title="清空搜索" aria-label="清空搜索"><i class="fas fa-times"></i></button></div>',
+    '<div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案...（多个关键字用空格分隔）"><button type="button" class="search-clear" id="searchClearBtn" title="清空搜索" aria-label="清空搜索"><i class="fas fa-times"></i></button></div>',
     '<span class="stats" id="statsText">加载中...</span>'
   ].join('');
 

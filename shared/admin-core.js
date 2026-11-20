@@ -27,7 +27,8 @@
   function filterQuestions(questions, filters, keyword, options) {
     options = options || {};
     filters = filters || {};
-    var kw = String(keyword == null ? '' : keyword).trim().toLowerCase();
+    var kws = String(keyword == null ? '' : keyword).trim().toLowerCase()
+      .split(/[\s\u3000]+/).filter(Boolean);
     var info = duplicateInfo(questions, options);
     var isDup = info.isDup;
     var list = (questions || []).filter(function (q) {
@@ -39,13 +40,13 @@
       if (filters.knowledge && q.knowledge !== filters.knowledge) return false;
       if (filters.dup === 'dup' && !isDup(q)) return false;
       if (filters.dup === 'nodup' && isDup(q)) return false;
-      if (!kw) return true;
+      if (!kws.length) return true;
       var hay = [
         q.id, q.subject, q.grade, q.edition, q.unit, q.knowledge,
         q.stem, q.answer, q.explanation || '', q.type || '',
         (q.options || []).join(' ')
       ].join(' ').toLowerCase();
-      return hay.indexOf(kw) >= 0;
+      return kws.every(function (k) { return hay.indexOf(k) >= 0; });
     });
 
     if (filters.dup === 'dup' && options.sortDuplicates && list.length > 1) {
