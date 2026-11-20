@@ -120,6 +120,8 @@ public class MainActivity extends AppCompatActivity {
     /** 设置模式：家长模式下再次验证 PIN 才能改配置，1 分钟无修改自动退出。 */
     private boolean editMode;
     private long editModeDeadline;
+    private boolean openingAppPicker;
+    private static final int REQ_APP_PICKER = 0x51;
 
     private final Runnable updateRunnable = new Runnable() {
         @Override
@@ -161,6 +163,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (openingAppPicker && editMode) {
+            openingAppPicker = false;
+            resetEditTimeout();
+        }
         pref.setSettingsVisible(true);
         refreshSubjectScopeIfChanged();
         // 兜底：进程被系统/ROM 清理后，重新打开设置页也能把锁屏/计时服务拉起来；
@@ -187,8 +193,10 @@ public class MainActivity extends AppCompatActivity {
         super.onPause();
         pref.setSettingsVisible(false);
         handler.removeCallbacks(updateRunnable);
-        // 离开设置页自动退出设置模式
-        if (editMode) {
+        // 离开设置页自动退出设置模式；进入应用选择页时保留设置模式
+        if (openingAppPicker) {
+            handler.removeCallbacks(editTimeoutRunnable);
+        } else if (editMode) {
             editMode = false;
             handler.removeCallbacks(editTimeoutRunnable);
         }
@@ -392,7 +400,7 @@ public class MainActivity extends AppCompatActivity {
         if (btnAppBlockChoose != null) {
             btnAppBlockChoose.setOnClickListener(v -> {
                 if (!requireEditMode()) return;
-                showAppBlockPicker();
+                openAppBlockPicker();
             });
         }
 
@@ -631,6 +639,31 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** 设置模式校验：验证过 PIN 且在 1 分钟有效期内（孩子/家长模式都可以）。 */
+    private void openAppBlockPicker() {
+        openingAppPicker = true;
+        handler.removeCallbacks(editTimeoutRunnable);
+        Intent intent = new Intent(this, AppPickerActivity.class);
+        intent.putExtra(AppPickerActivity.EXTRA_FROM_SETTINGS, true);
+        try {
+            startActivityForResult(intent, REQ_APP_PICKER);
+        } catch (Exception e) {
+            openingAppPicker = false;
+            resetEditTimeout();
+            toast("无法打开应用选择页");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_APP_PICKER) {
+            openingAppPicker = false;
+            editMode = true;
+            resetEditTimeout();
+            updateStatus();
+        }
+    }
+
     private boolean requireEditMode() {
         if (!editMode) {
             toast("配置只读：请先点「进入设置模式」并验证 PIN");
