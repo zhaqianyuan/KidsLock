@@ -15,16 +15,18 @@
         android:textStyle="bold"
         android:layout_marginBottom="@dimen/spacing_medium" />
 
-    <LinearLayout
+    <GridLayout
+        android:id="@+id/gridPickActions"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_horizontal"
+        android:columnCount="3"
+        android:alignmentMode="alignBounds"
         android:layout_marginBottom="@dimen/spacing_small">
 
         <Button
             android:id="@+id/btnPickAll"
             android:layout_width="wrap_content"
+            android:layout_column="0"
             android:layout_height="@dimen/btn_height"
             android:layout_margin="@dimen/btn_margin"
             android:minWidth="140dp"
@@ -39,6 +41,7 @@
         <Button
             android:id="@+id/btnPickNone"
             android:layout_width="wrap_content"
+            android:layout_column="1"
             android:layout_height="@dimen/btn_height"
             android:layout_margin="@dimen/btn_margin"
             android:minWidth="140dp"
@@ -53,6 +56,7 @@
         <Button
             android:id="@+id/btnPickDone"
             android:layout_width="wrap_content"
+            android:layout_column="2"
             android:layout_height="@dimen/btn_height"
             android:layout_margin="@dimen/btn_margin"
             android:minWidth="140dp"
@@ -63,7 +67,7 @@
             android:focusable="true"
             android:clickable="true"
             android:nextFocusDown="@id/gridApps" />
-    </LinearLayout>
+    </GridLayout>
 
     <GridView
         android:id="@+id/gridApps"

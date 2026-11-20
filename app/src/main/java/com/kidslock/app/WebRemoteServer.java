@@ -1,8 +1,10 @@
 package com.kidslock.app;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.provider.Settings;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
@@ -350,8 +352,8 @@ public class WebRemoteServer {
                     redirect(out, "/dashboard");
                     return;
                 }
-                applySettings(params);
-                setFlash(session, DashboardMessages.get("SAVED"));
+                String warning = applySettings(params);
+                setFlash(session, warning == null ? DashboardMessages.get("SAVED") : warning);
                 redirect(out, "/dashboard");
                 return;
             }
@@ -510,7 +512,7 @@ public class WebRemoteServer {
         pref.normalizeScopeForGrade(all, validEditions);
     }
 
-    private void applySettings(Map<String, String> p) {
+    private String applySettings(Map<String, String> p) {
         int grade = clamp(parseInt(value(p, "grade"), pref.getGrade()), 1, 9);
         int interval = clamp(parseInt(value(p, "interval"), pref.getIntervalMinutes()), 1, 120);
         int unlock = clamp(parseInt(value(p, "unlock"), pref.getUnlockCount()), 1, 20);
@@ -549,7 +551,13 @@ public class WebRemoteServer {
         }
 
         pref.setMode(parent ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD);
-        pref.setAppBlockEnabled(p.containsKey("app_block"));
+        String warning = "";
+        boolean appBlock = p.containsKey("app_block");
+        if (appBlock && !isAccessibilityEnabled()) {
+            appBlock = false;
+            warning = "开启应用限制前请先开启锁屏守护（无障碍）";
+        }
+        pref.setAppBlockEnabled(appBlock);
         Set<String> blocked = new HashSet<>();
         for (String key : p.keySet()) {
             if (key != null && key.startsWith("blocked_")) {
@@ -558,7 +566,14 @@ public class WebRemoteServer {
             }
         }
         pref.setBlockedApps(blocked);
-        pref.setTitleBlockEnabled(p.containsKey("title_block"));
+        boolean titleBlock = p.containsKey("title_block");
+        if (titleBlock && !isNotificationAccessEnabled()) {
+            titleBlock = false;
+            warning = warning.isEmpty()
+                    ? "开启标题限制前请先开启通知使用权"
+                    : warning + "；开启标题限制前请先开启通知使用权";
+        }
+        pref.setTitleBlockEnabled(titleBlock);
         pref.setTitleBlockKeywords(value(p, "title_keywords"));
         if (pref.isChildMode()) {
             if (wasDailyLocked) {
@@ -586,6 +601,29 @@ public class WebRemoteServer {
                 context.sendBroadcast(intent);
             } catch (Exception ignore) {
             }
+        }
+        return warning.isEmpty() ? null : warning;
+    }
+
+    private boolean isAccessibilityEnabled() {
+        try {
+            String enabled = Settings.Secure.getString(context.getContentResolver(),
+                    "enabled_accessibility_services");
+            return enabled != null && enabled.contains("com.kidslock.app/.GuardAccessibilityService");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean isNotificationAccessEnabled() {
+        try {
+            ComponentName cn = new ComponentName(context, NowPlayingService.class);
+            String enabled = Settings.Secure.getString(context.getContentResolver(),
+                    "enabled_notification_listeners");
+            return enabled != null && (enabled.contains(cn.flattenToString())
+                    || enabled.contains(cn.flattenToShortString()));
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -626,6 +664,8 @@ public class WebRemoteServer {
     }
 
     private String dashboardPage(int grade, String msg) {
+        if (!isAccessibilityEnabled() && pref.isAppBlockEnabled()) pref.setAppBlockEnabled(false);
+        if (!isNotificationAccessEnabled() && pref.isTitleBlockEnabled()) pref.setTitleBlockEnabled(false);
         StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · Web 远程设置"));
         sb.append("<h1>儿童锁屏 · Web 远程设置</h1>");
         if (msg != null && !msg.isEmpty()) {

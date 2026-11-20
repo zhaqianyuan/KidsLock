@@ -14,6 +14,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.GridLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -94,9 +95,11 @@ public class AppPickerActivity extends AppCompatActivity {
             }
         });
 
+        GridLayout actions = findViewById(R.id.gridPickActions);
         Button all = findViewById(R.id.btnPickAll);
         Button none = findViewById(R.id.btnPickNone);
         Button done = findViewById(R.id.btnPickDone);
+        applyActionLayout(actions, all, none, done);
         all.setOnClickListener(v -> {
             selected.clear();
             for (AppEntry entry : apps) selected.add(entry.pkg);
@@ -113,6 +116,27 @@ public class AppPickerActivity extends AppCompatActivity {
         });
         all.requestFocus();
         resetIdleTimer();
+    }
+
+    private void applyActionLayout(GridLayout actions, Button all, Button none, Button done) {
+        if (actions == null || all == null || none == null || done == null) return;
+        boolean portrait = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_PORTRAIT;
+        actions.setColumnCount(portrait ? 2 : 3);
+        setActionSpec(all, 0, 0, 1);
+        setActionSpec(none, 0, 1, 1);
+        if (portrait) {
+            setActionSpec(done, 1, 0, 2);
+        } else {
+            setActionSpec(done, 0, 2, 1);
+        }
+    }
+
+    private void setActionSpec(Button button, int row, int column, int span) {
+        GridLayout.LayoutParams lp = (GridLayout.LayoutParams) button.getLayoutParams();
+        lp.rowSpec = GridLayout.spec(row);
+        lp.columnSpec = GridLayout.spec(column, span);
+        button.setLayoutParams(lp);
     }
 
     @Override
@@ -194,6 +218,10 @@ public class AppPickerActivity extends AppCompatActivity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         applyColumns();
+        applyActionLayout(findViewById(R.id.gridPickActions),
+                findViewById(R.id.btnPickAll),
+                findViewById(R.id.btnPickNone),
+                findViewById(R.id.btnPickDone));
     }
 
     @Override

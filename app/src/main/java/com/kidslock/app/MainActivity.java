@@ -384,6 +384,10 @@ public class MainActivity extends AppCompatActivity {
         if (btnAppBlockToggle != null) {
             btnAppBlockToggle.setOnClickListener(v -> {
                 if (!requireEditMode()) return;
+                if (!pref.isAppBlockEnabled() && !isAccessibilityEnabled()) {
+                    toast("请先开启锁屏守护（无障碍），否则应用限制无法生效");
+                    return;
+                }
                 if (!pref.isAppBlockEnabled() && pref.getBlockedApps().isEmpty()) {
                     toast("请先选择受限应用");
                     return;
@@ -397,6 +401,10 @@ public class MainActivity extends AppCompatActivity {
         if (btnTitleBlockToggle != null) {
             btnTitleBlockToggle.setOnClickListener(v -> {
                 if (!requireEditMode()) return;
+                if (!pref.isTitleBlockEnabled() && !isNotificationAccessEnabled()) {
+                    toast("请先开启通知使用权，否则标题限制无法生效");
+                    return;
+                }
                 boolean enabled = !pref.isTitleBlockEnabled();
                 pref.setTitleBlockEnabled(enabled);
                 updateStatus();
@@ -1779,6 +1787,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         boolean access = isNotificationAccessEnabled();
+        if (!access && pref.isTitleBlockEnabled()) pref.setTitleBlockEnabled(false);
+        if (!isAccessibilityEnabled() && pref.isAppBlockEnabled()) pref.setAppBlockEnabled(false);
         tvNotificationAccessStatus.setText(access
                 ? "通知使用权：已开启，可读取播放器标题"
                 : "通知使用权：未开启，播放器标题不可用");
