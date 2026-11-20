@@ -350,6 +350,71 @@ adb shell settings put secure enabled_accessibility_services com.kidslock.app/.G
 adb shell settings put secure accessibility_enabled 1
 ```
 
+### 覆盖安装后无障碍失效 / 受限制的设置重新出现
+
+Android 13/14 对侧载应用启用了「受限制的设置」。覆盖安装新 APK 后，系统可能重新把：
+
+```text
+ACCESS_RESTRICTED_SETTINGS
+```
+
+设为 `ignore`，导致无障碍、通知使用权等设置再次被限制；部分电视/盒子还会在应用更新时解绑无障碍服务。
+
+这不一定是 App 数据丢了，而是系统级授权状态被重新评估。
+
+#### 判断是覆盖安装还是卸载重装
+
+```bash
+adb shell dumpsys package com.kidslock.app | findstr /i "firstInstallTime lastUpdateTime installerPackageName"
+```
+
+- `firstInstallTime` 没变：通常是覆盖安装，App 数据一般还在；
+- `firstInstallTime` 变了：基本是卸载后重装，App 数据和部分系统授权会丢失；
+- 签名不一致时，Android 也会强制卸载旧版，同样会丢数据。
+
+#### 覆盖安装后恢复步骤
+
+1. 保持同签名，使用覆盖安装，不要先执行 `adb uninstall`：
+
+```bash
+adb install -r app-universal-release.apk
+```
+
+2. 重新允许受限设置：
+
+```bash
+adb shell appops set com.kidslock.app ACCESS_RESTRICTED_SETTINGS allow
+```
+
+电视有入口时，也可以手动进入：
+
+```text
+设置 → 应用 → 儿童锁屏 → 右上角菜单 → 允许受限制的设置
+```
+
+3. 重新开启无障碍：
+
+```bash
+adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+```
+
+4. 验证：
+
+```bash
+adb shell settings get secure enabled_accessibility_services
+adb shell settings get secure accessibility_enabled
+adb shell dumpsys accessibility | grep -i kidslock
+adb shell appops get com.kidslock.app ACCESS_RESTRICTED_SETTINGS
+```
+
+#### 说明
+
+- 无障碍开启状态保存在系统 `Secure Settings`，不是 App 自己的配置文件中；
+- 「允许受限制的设置」是系统对当前安装的豁免，通常不会永久跨 APK 更新保留；
+- 每次覆盖安装后可能需要重新允许一次，再重新开启无障碍；
+- 这是 Android 的安全机制，应用无法永久绕过。
+
 ## 自启动与后台保活（v1.0.5 起，v1.3.0 增强）
 
 设置页新增「自启动与后台（诊断）」区域，可直接看到：
