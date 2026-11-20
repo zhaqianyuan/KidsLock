@@ -84,6 +84,12 @@ public class PrefManager {
     private static final String KEY_SUBJECT_SCOPE = "subject_scope";
     /** 桌面模式应用列表筛选：JSON 数组存包名；不存在表示「未配置 = 全部显示」。 */
     private static final String KEY_APP_FILTER = "app_filter";
+    private static final String KEY_APP_BLOCK_ENABLED = "app_block_enabled";
+    private static final String KEY_BLOCKED_APPS = "blocked_apps";
+    private static final String KEY_NOW_PLAYING_PACKAGE = "now_playing_package";
+    private static final String KEY_NOW_PLAYING_TITLE = "now_playing_title";
+    private static final String KEY_NOW_PLAYING_ARTIST = "now_playing_artist";
+    private static final String KEY_NOW_PLAYING_AT = "now_playing_at";
     /** 桌面模式应用顺序：JSON 数组存包名（自定义排序，未列出的排后面）。 */
     private static final String KEY_APP_ORDER = "app_order";
 
@@ -404,6 +410,77 @@ public class PrefManager {
     public boolean isAppVisible(String pkg) {
         if (!isAppFilterConfigured()) return true;
         return getAppFilter().contains(pkg);
+    }
+
+    // --- 应用使用限制 ---
+    public boolean isAppBlockEnabled() {
+        return prefs.getBoolean(KEY_APP_BLOCK_ENABLED, false);
+    }
+
+    public void setAppBlockEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_APP_BLOCK_ENABLED, enabled).apply();
+    }
+
+    public Set<String> getBlockedApps() {
+        Set<String> out = new HashSet<>();
+        try {
+            JSONArray arr = new JSONArray(prefs.getString(KEY_BLOCKED_APPS, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                String p = arr.optString(i, "");
+                if (!p.isEmpty()) out.add(p);
+            }
+        } catch (Exception ignore) {
+        }
+        return out;
+    }
+
+    public void setBlockedApps(Set<String> packages) {
+        JSONArray arr = new JSONArray();
+        if (packages != null) {
+            for (String p : packages) {
+                if (p != null && !p.isEmpty()) arr.put(p);
+            }
+        }
+        prefs.edit().putString(KEY_BLOCKED_APPS, arr.toString()).apply();
+    }
+
+    public boolean isAppBlocked(String pkg) {
+        return pkg != null && !pkg.isEmpty() && getBlockedApps().contains(pkg);
+    }
+
+    // --- 当前播放器（MediaSession） ---
+    public void setNowPlaying(String pkg, String title, String artist) {
+        prefs.edit()
+                .putString(KEY_NOW_PLAYING_PACKAGE, pkg == null ? "" : pkg)
+                .putString(KEY_NOW_PLAYING_TITLE, title == null ? "" : title)
+                .putString(KEY_NOW_PLAYING_ARTIST, artist == null ? "" : artist)
+                .putLong(KEY_NOW_PLAYING_AT, System.currentTimeMillis())
+                .apply();
+    }
+
+    public void clearNowPlaying() {
+        prefs.edit()
+                .remove(KEY_NOW_PLAYING_PACKAGE)
+                .remove(KEY_NOW_PLAYING_TITLE)
+                .remove(KEY_NOW_PLAYING_ARTIST)
+                .remove(KEY_NOW_PLAYING_AT)
+                .apply();
+    }
+
+    public String getNowPlayingPackage() {
+        return prefs.getString(KEY_NOW_PLAYING_PACKAGE, "");
+    }
+
+    public String getNowPlayingTitle() {
+        return prefs.getString(KEY_NOW_PLAYING_TITLE, "");
+    }
+
+    public String getNowPlayingArtist() {
+        return prefs.getString(KEY_NOW_PLAYING_ARTIST, "");
+    }
+
+    public long getNowPlayingAt() {
+        return prefs.getLong(KEY_NOW_PLAYING_AT, 0L);
     }
 
     // --- 桌面模式：应用顺序 ---

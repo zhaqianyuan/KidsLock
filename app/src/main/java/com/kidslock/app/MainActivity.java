@@ -102,6 +102,9 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout layoutAppFilterSection, layoutAppFilter;
     private TextView tvAppFilterStatus;
     private Button btnAppFilterAll, btnAppFilterNone;
+    private TextView tvForegroundNow, tvNowPlaying, tvNotificationAccessStatus, tvAppBlockStatus;
+    private Button btnNotificationAccess, btnAppBlockToggle, btnAppBlockList;
+    private final Map<String, String> appLabelCache = new HashMap<>();
     private final List<View> appFilterTiles = new ArrayList<>();
     private final List<String> appFilterPackages = new ArrayList<>();
     private final List<String> appFilterLabels = new ArrayList<>();
@@ -260,6 +263,13 @@ public class MainActivity extends AppCompatActivity {
         tvAppFilterStatus = findViewById(R.id.tvAppFilterStatus);
         btnAppFilterAll = findViewById(R.id.btnAppFilterAll);
         btnAppFilterNone = findViewById(R.id.btnAppFilterNone);
+        tvForegroundNow = findViewById(R.id.tvForegroundNow);
+        tvNowPlaying = findViewById(R.id.tvNowPlaying);
+        tvNotificationAccessStatus = findViewById(R.id.tvNotificationAccessStatus);
+        tvAppBlockStatus = findViewById(R.id.tvAppBlockStatus);
+        btnNotificationAccess = findViewById(R.id.btnNotificationAccess);
+        btnAppBlockToggle = findViewById(R.id.btnAppBlockToggle);
+        btnAppBlockList = findViewById(R.id.btnAppBlockList);
     }
 
     private void setupListeners() {
@@ -338,6 +348,29 @@ public class MainActivity extends AppCompatActivity {
         btnDailyMinPlus.setOnClickListener(v -> changeDailyLimitMinutes(1));
 
         // 桌面应用筛选：全选 / 全不选
+        if (btnNotificationAccess != null) {
+            btnNotificationAccess.setOnClickListener(v -> openNotificationAccessSettings());
+        }
+        if (btnAppBlockToggle != null) {
+            btnAppBlockToggle.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                if (!pref.isAppBlockEnabled() && pref.getBlockedApps().isEmpty()) {
+                    toast("请先选择受限应用");
+                    return;
+                }
+                boolean enabled = !pref.isAppBlockEnabled();
+                pref.setAppBlockEnabled(enabled);
+                updateStatus();
+                toast(enabled ? "应用使用限制已开启" : "应用使用限制已关闭");
+            });
+        }
+        if (btnAppBlockList != null) {
+            btnAppBlockList.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                showAppBlockDialog();
+            });
+        }
+
         btnAppFilterAll.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             pref.setAppFilter(new HashSet<>(appFilterPackages));
@@ -1614,6 +1647,159 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** 桌面模式应用筛选区的显示与可编辑状态。 */
+    private void updateAppMonitorUi(boolean editable) {
+        if (tvForegroundNow == null) return;
+        String fg = pref.getForegroundPackage();
+        if (fg == null || fg.isEmpty()) {
+            tvForegroundNow.setText("当前前台：未知");
+        } else {
+            tvForegroundNow.setText("当前前台：" + appLabel(fg) + "\n" + fg);
+        }
+
+        String npPkg = pref.getNowPlayingPackage();
+        String npTitle = pref.getNowPlayingTitle();
+        String npArtist = pref.getNowPlayingArtist();
+        if (npTitle == null || npTitle.trim().isEmpty()) {
+            tvNowPlaying.setText(npPkg == null || npPkg.isEmpty()
+                    ? "正在播放：未检测到 MediaSession 标题"
+                    : "正在播放：无法读取标题 · " + appLabel(npPkg));
+        } else {
+            String line = "正在播放：" + npTitle;
+            if (npArtist != null && !npArtist.trim().isEmpty()) line += " · " + npArtist;
+            if (npPkg != null && !npPkg.isEmpty()) line += "\n" + appLabel(npPkg);
+            tvNowPlaying.setText(line);
+        }
+
+        boolean access = isNotificationAccessEnabled();
+        tvNotificationAccessStatus.setText(access
+                ? "通知使用权：已开启，可读取播放器标题"
+                : "通知使用权：未开启，播放器标题不可用");
+        if (btnNotificationAccess != null) {
+            btnNotificationAccess.setText(access ? "通知使用权：已开启" : "开启通知使用权（读取播放器标题）");
+            btnNotificationAccess.setEnabled(editable && !access);
+            btnNotificationAccess.setAlpha(!editable ? 0.4f : (access ? 0.6f : 1f));
+        }
+
+        boolean block = pref.isAppBlockEnabled();
+        int count = pref.getBlockedApps().size();
+        tvAppBlockStatus.setText("应用使用限制：" + (block ? "开" : "关")
+                + " · 已选 " + count + " 个应用");
+        if (btnAppBlockToggle != null) {
+            btnAppBlockToggle.setText(block ? "应用使用限制：开" : "应用使用限制：关");
+            btnAppBlockToggle.setEnabled(editable);
+            btnAppBlockToggle.setAlpha(editable ? 1f : 0.4f);
+        }
+        if (btnAppBlockList != null) {
+            btnAppBlockList.setText("选择受限应用 (" + count + ")");
+            btnAppBlockList.setEnabled(editable);
+            btnAppBlockList.setAlpha(editable ? 1f : 0.4f);
+        }
+    }
+
+    private String appLabel(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return "未知应用";
+        String cached = appLabelCache.get(pkg);
+        if (cached != null) return cached;
+        String label = pkg;
+        try {
+            PackageManager pm = getPackageManager();
+            label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception ignore) {
+        }
+        appLabelCache.put(pkg, label);
+        return label;
+    }
+
+    private boolean isNotificationAccessEnabled() {
+        try {
+            ComponentName cn = new ComponentName(this, NowPlayingService.class);
+            String enabled = Settings.Secure.getString(getContentResolver(),
+                    "enabled_notification_listeners");
+            if (enabled == null) return false;
+            return enabled.contains(cn.flattenToString())
+                    || enabled.contains(cn.flattenToShortString())
+                    || enabled.contains(getPackageName() + "/" + NowPlayingService.class.getName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void openNotificationAccessSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            if (intent.resolveActivity(getPackageManager()) != null) {
+                startActivity(intent);
+            } else {
+                showNotificationAccessAdbHelp();
+            }
+        } catch (Exception e) {
+            showNotificationAccessAdbHelp();
+        }
+    }
+
+    private void showNotificationAccessAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("开启通知使用权")
+                .setMessage("电视设置没有入口时，在电脑执行：\n\n"
+                        + "adb shell settings put secure enabled_notification_listeners "
+                        + "com.kidslock.app/.NowPlayingService\n\n"
+                        + "或：\n"
+                        + "adb shell cmd notification allow_listener "
+                        + "com.kidslock.app/.NowPlayingService")
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    private void showAppBlockDialog() {
+        ensureAppFilterBuilt();
+        Set<String> selected = pref.getBlockedApps();
+        final List<String> packages = new ArrayList<>();
+        final List<String> labels = new ArrayList<>();
+        for (int i = 0; i < appFilterPackages.size(); i++) {
+            String pkg = appFilterPackages.get(i);
+            if (getPackageName().equals(pkg) || isDefaultHomePackage(pkg)) continue;
+            packages.add(pkg);
+            labels.add(appFilterLabels.get(i));
+        }
+        if (packages.isEmpty()) {
+            toast("没有可选择的应用");
+            return;
+        }
+        final boolean[] checked = new boolean[packages.size()];
+        for (int i = 0; i < packages.size(); i++) checked[i] = selected.contains(packages.get(i));
+        final Set<String> chosen = new HashSet<>(selected);
+        new AlertDialog.Builder(this)
+                .setTitle("选择受限应用")
+                .setMultiChoiceItems(labels.toArray(new String[0]), checked,
+                        (dialog, which, isChecked) -> {
+                            if (isChecked) chosen.add(packages.get(which));
+                            else chosen.remove(packages.get(which));
+                        })
+                .setPositiveButton("保存", (dialog, which) -> {
+                    pref.setBlockedApps(chosen);
+                    updateStatus();
+                    toast("已保存受限应用：" + chosen.size() + " 个");
+                })
+                .setNeutralButton("清空", (dialog, which) -> {
+                    pref.setBlockedApps(new HashSet<String>());
+                    pref.setAppBlockEnabled(false);
+                    updateStatus();
+                    toast("已清空受限应用并关闭限制");
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private boolean isDefaultHomePackage(String pkg) {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo info = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            return info != null && info.activityInfo != null && pkg.equals(info.activityInfo.packageName);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void updateAppFilterUi(boolean editable) {
         if (layoutAppFilterSection == null) return;
         boolean homeMode = pref.isHomeModeEnabled();
@@ -1783,7 +1969,7 @@ public class MainActivity extends AppCompatActivity {
                 R.id.btnIntervalMinus10, R.id.btnIntervalMinus1,
                 R.id.btnIntervalPlus1, R.id.btnIntervalPlus10,
                 R.id.btnUnlock3, R.id.btnUnlock5, R.id.btnUnlock10,
-                R.id.btnConfigOnline, R.id.btnToggleOnline, R.id.btnQuizOrientation
+                R.id.btnConfigOnline, R.id.btnToggleOnline, R.id.btnQuizOrientation, R.id.btnAppBlockToggle, R.id.btnAppBlockList
         };
         for (int id : configIds) {
             View v = findViewById(id);
@@ -1893,6 +2079,7 @@ public class MainActivity extends AppCompatActivity {
         updateWebUi(editable);
         updateDailyLimitUi(editable);
         updateAppFilterUi(editable);
+        updateAppMonitorUi(editable);
 
         // 状态
         if (pref.isLocked()) {

@@ -83,6 +83,17 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- 当前播放器标题（MediaSession） -->
+        <service
+            android:name=".NowPlayingService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Lock Screen Activity -->
         <activity
             android:name=".LockScreenActivity"

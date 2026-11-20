@@ -2,6 +2,8 @@ package com.kidslock.app;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.os.SystemClock;
 import android.os.UserManager;
@@ -129,6 +131,11 @@ public class GuardAccessibilityService extends AccessibilityService {
                 fgCls == null ? null : fgCls.toString());
 
         if (!pref.isLocked()) {
+            CharSequence pkg = event.getPackageName();
+            if (pkg != null && shouldBlockApp(pkg.toString())) {
+                blockApp(pkg.toString());
+                return;
+            }
             MessageOverlay.showPending(this);
             return;
         }
@@ -138,6 +145,40 @@ public class GuardAccessibilityService extends AccessibilityService {
 
         // 锁屏中切到了别的应用：把答题界面拉回前台
         pullLockScreen();
+    }
+
+    private boolean shouldBlockApp(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        if (!pref.isChildMode() || !pref.isAppBlockEnabled() || pref.isLocked()) return false;
+        if (getPackageName().equals(pkg)) return false;
+        if (MessageOverlay.isBlocking()) return false;
+        if (!pref.isAppBlocked(pkg)) return false;
+
+        // 不拦截当前默认桌面，避免把电视锁死
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo info = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            if (info != null && info.activityInfo != null && pkg.equals(info.activityInfo.packageName)) {
+                return false;
+            }
+        } catch (Exception ignore) {
+        }
+        return true;
+    }
+
+    private void blockApp(String pkg) {
+        String label;
+        try {
+            PackageManager pm = getPackageManager();
+            label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception e) {
+            label = pkg;
+        }
+        MessageOverlay.showBlocked(this, "「" + label + "」已被限制使用\n请返回桌面");
+        try {
+            performGlobalAction(GLOBAL_ACTION_HOME);
+        } catch (Exception ignore) {
+        }
     }
 
     private void pullLockScreen() {

@@ -600,6 +600,28 @@ public class WebRemoteServer {
         sb.append("<div class=card>");
         sb.append("<div>版本：").append(esc(versionText())).append("</div>");
         sb.append("<div>当前模式：").append(pref.isChildMode() ? "孩子模式" : "家长模式").append("</div>");
+        String foregroundPkg = pref.getForegroundPackage();
+        if (foregroundPkg != null && !foregroundPkg.isEmpty()) {
+            sb.append("<div>当前前台：").append(esc(appLabel(foregroundPkg)))
+                    .append(" · ").append(esc(foregroundPkg)).append("</div>");
+        } else {
+            sb.append("<div>当前前台：未知</div>");
+        }
+        String playingTitle = pref.getNowPlayingTitle();
+        if (playingTitle != null && !playingTitle.trim().isEmpty()) {
+            sb.append("<div>正在播放：").append(esc(playingTitle));
+            String artist = pref.getNowPlayingArtist();
+            if (artist != null && !artist.trim().isEmpty()) {
+                sb.append(" · ").append(esc(artist));
+            }
+            String playingPkg = pref.getNowPlayingPackage();
+            if (playingPkg != null && !playingPkg.isEmpty()) {
+                sb.append(" · ").append(esc(appLabel(playingPkg)));
+            }
+            sb.append("</div>");
+        } else {
+            sb.append("<div>正在播放：未检测到 MediaSession 标题</div>");
+        }
         if (pref.isLocked()) {
             if (pref.isDailyLimitReached()) {
                 int total = pref.getDailyLimitMinutes();
@@ -836,6 +858,17 @@ public class WebRemoteServer {
     private String radio(String name, String value, String label, boolean checked) {
         return "<label><input type=radio name=" + name + " value=" + value
                 + (checked ? " checked" : "") + "> " + esc(label) + "</label>";
+    }
+
+    private String appLabel(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return "未知应用";
+        try {
+            return context.getPackageManager()
+                    .getApplicationLabel(context.getPackageManager().getApplicationInfo(pkg, 0))
+                    .toString();
+        } catch (Exception e) {
+            return pkg;
+        }
     }
 
     private String versionText() {
