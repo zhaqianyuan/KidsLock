@@ -93,10 +93,12 @@ public final class MessageOverlay {
             Log.d(TAG, "show skipped: message activity visible");
             return;
         }
-        // 只使用 MessageActivity，避免悬浮窗 attach 竞态导致重复提示。
-        showActivityOrNotification(app, text, block);
-        return;
-        /* legacy overlay path below is intentionally disabled
+        // Android 10+ 使用 Activity，避免手机悬浮窗 attach 竞态；
+        // Android 9 及以下保留悬浮窗路径，Activity 兜底。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            showActivityOrNotification(app, text, block);
+            return;
+        }
         if (overlayView != null) {
             TextView title = overlayView.findViewById(R.id.tvMessageTitle);
             TextView tv = overlayView.findViewById(R.id.tvMessageText);
@@ -229,7 +231,6 @@ public final class MessageOverlay {
             blocking = false;
             showActivityOrNotification(app, text, block);
         }
-        */
     }
 
     public static void hide(Context context) {
