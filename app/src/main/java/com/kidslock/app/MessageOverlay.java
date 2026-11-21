@@ -155,14 +155,16 @@ public final class MessageOverlay {
             overlayView = root;
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 Log.d(TAG, "show attach check=" + root.isAttachedToWindow());
-                if (overlayView == root && !root.isAttachedToWindow()) {
+                if (!root.isAttachedToWindow()) {
                     Log.w(TAG, "overlay not attached; fallback to activity");
                     try {
                         if (windowManager != null) windowManager.removeView(root);
                     } catch (Exception ignore) {
                     }
-                    overlayView = null;
-                    windowManager = null;
+                    if (overlayView == root) {
+                        overlayView = null;
+                        windowManager = null;
+                    }
                     blocking = false;
                     showActivityOrNotification(app, text, block);
                 }
