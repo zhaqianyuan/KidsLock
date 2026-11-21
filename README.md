@@ -94,6 +94,62 @@ adb install -r app-universal-release.apk
 - 操作前建议确认电视 IP，避免连接到错误设备；
 - 开启 ADB 后请在可信局域网使用，不用时建议关闭。
 
+### TCL 电视（V8 系统）开启 ADB 与安装
+
+TCL V8 系统的 ADB 开关通常不在常规开发者选项中，可按以下步骤打开：
+
+1. 进入：
+
+```text
+设置 → 关于 → 本机信息（或“系统信息”）
+```
+
+2. 在 1 秒内，用遥控器快速依次按下：
+
+```text
+上、下、左、右
+```
+
+3. 页面底部或侧边通常会显示“更多”或直接的 ADB 开关，点击开启即可。
+
+4. 确认电视和电脑在同一局域网后，通过 ADB 安装：
+
+```bash
+adb connect <电视IP>:5555
+adb devices
+adb install -r app-universal-release.apk
+```
+
+### TCL V8：U盘安装失败时
+
+如果 U 盘安装失败，建议改用 ADB 安装。
+
+如果 ADB 安装提示：
+
+```text
+Failure [INSTALL_FAILED_VERIFICATION_FAILURE]
+```
+
+需要先关闭 ADB 安装校验：
+
+```bash
+adb shell settings put global verifier_verify_adb_installs 0
+```
+
+实测通常只需执行这一条命令。
+
+如果仍然提示校验失败，再执行：
+
+```bash
+adb shell settings put global package_verifier_enable 0
+```
+
+然后重新安装：
+
+```bash
+adb install -r app-universal-release.apk
+```
+
 ### 方法三：U盘安装
 将 `app-universal-debug.apk` 拷贝到 U 盘，电视「文件管理」中找到并安装（需先开启「允许安装未知来源应用」）。
 
