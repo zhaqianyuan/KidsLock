@@ -2,16 +2,18 @@
 
 一款面向所有 **Android TV / 电视盒子** 的儿童锁屏应用（不限品牌）。改造自开源 KidsLock：把原"计时→到期锁屏"升级为"**答题通关 → 自由窗口 → 到期再锁**"循环，题目按孩子的**年级 / 教材 / 科目 / 学习进度**自动生成。
 
-## 近期更新（v1.5.4）
+## 近期更新（v1.6.0）
 
-- 在线题库与内置题库的 admin API 进一步统一：题库启动、单题保存、批量删除、学科、导入导出、恢复等共用同一套路径和错误结构；TV 出题接口保持旧版兼容。
-- 管理页支持字段下内联错误、字段聚焦、选项不足提示、首次提交失败后的实时校验；保存状态移入副标题。
-- 搜索支持空格分隔多关键字，所有关键字都命中才显示。
-- 掌握度列表适配旧版手机浏览器，今日有无答题数据的文字对齐。
-- 新增答题界面方向设置：自动（跟随系统旋转）/ 横屏（默认）/ 竖屏；竖屏使用独立布局，主动答题和锁屏答题共用。
-- 题库标题显示发布版本；在线版本来自服务端发布 tag，内置版本来自 APK versionName。
-- Web 远程切换到家长模式后，会自动关闭仍在前台的锁屏/主动答题页。
-- 修复 PIN 页面旋转后返回题目内容空白；PIN 页面上下居中。
+- 新增前台应用监控、播放器标题监控、受限应用拦截和标题关键词拦截，可在电视设置或 Web 后台选择受限应用。
+- 新增自定义桌面、桌面应用筛选/排序、应用选择页和 Web 端应用图标/列表管理。
+- 家长留言、应用受限提示、标题受限提示统一到 `LockScreenActivity` 提示宿主，支持多条消息排队和“下一条消息”。
+- 锁屏答题中收到提示时使用答题页内提示层，关闭后恢复答题；非答题提示关闭后返回之前的应用或桌面。
+- 修复连续受限应用第二次不拦截、提示宿主已结束仍接收消息、提示按钮初始焦点不在按钮上等问题。
+- 103 等后台 Activity 启动受限的设备增加 overlay-only 兜底：只保留一次“电视已锁定”覆盖层，用户点击“答题解锁”后再启动 Activity，避免反复拉起。
+- 应用受限提示启动前主动收起 LockService 覆盖层，关闭受限提示后先结束提示 Activity，再延迟返回桌面；降低二次悬浮层概率。
+- 补回 NowPlayingService 异步读取，避免 Android 5 在主线程读取 MediaSession 导致 ANR。
+- 修复 Web 应用列表、搜索、数量提示、权限状态颜色、自定义桌面和 README 文档；无障碍/悬浮窗/电池优化/通知使用权命令拆分到 `ADB.md`。
+- 统一提示关闭、来源包抑制和锁屏覆盖层状态，改善 TCL、斐讯 T1、创维等设备的兼容性。
 
 ## 功能
 
@@ -51,11 +53,11 @@
 2. 仓库 **Actions** 自动构建，完成后在 **Artifacts** 下载 `tv-quiz-lock-apk`，内含 `app-universal-debug.apk`。
 3. 打 Release 时 APK 也会自动附在 Release 资源里。
 
-### 方法二：adb 安装
-```bash
-adb connect <电视IP>:5555
-adb install app-universal-debug.apk
-```
+### 方法二：ADB 安装与权限
+
+ADB 开启、TCL/创维安装、无障碍/悬浮窗/电池/通知命令、设备实测差异已拆分到独立文档：
+
+[ADB 调试、安装与权限](ADB.md)
 
 ### 方法三：U盘安装
 将 `app-universal-debug.apk` 拷贝到 U 盘，电视「文件管理」中找到并安装（需先开启「允许安装未知来源应用」）。
@@ -275,21 +277,20 @@ kidslock/
 
 ## 防绕过权限（可选）
 
-设置页「防绕过权限」区域显示两项状态，点按钮会先尝试打开电视系统设置；**如果电视设置里没有对应入口，会弹出 adb 命令提示**（均需在设置模式下操作）：
+设置页「防绕过权限」区域显示状态，点按钮会先尝试打开电视系统设置；如果系统没有对应入口，会弹出 adb 命令提示。以下操作均需先进入设置模式。
 
-- **锁屏守护（无障碍）**：锁屏期间检测前台应用，切到桌面/设置等自动把答题界面拉回前台；同时作为收不到开机广播设备的**开机自启兜底**（v1.3.0，见下文）。
-  电视设置无入口时：
-  ```bash
-  adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
-  adb shell settings put secure accessibility_enabled 1
-  ```
-- **悬浮窗权限**：用于全屏覆盖层拦截，防止直接回到桌面。
-  电视设置无入口时：
-  ```bash
-  adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow
-  ```
+- **锁屏守护（无障碍）**：锁屏期间检测前台应用，切到桌面/设置等会自动把答题界面拉回前台；同时作为收不到开机广播设备的开机自启兜底。
+- **悬浮窗权限**：用于全屏覆盖层拦截，防止直接回到桌面。电视设置无入口时：
 
-执行后回到设置页，状态会变为「已开启」。
+```bash
+adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow
+```
+
+### 无障碍与受限设置
+
+无障碍、悬浮窗、电池优化、通知使用权的 ADB 命令，以及覆盖安装后的受限设置恢复步骤，统一见：
+
+[ADB 调试、安装与权限](ADB.md)
 
 ## 自启动与后台保活（v1.0.5 起，v1.3.0 增强）
 
@@ -345,12 +346,15 @@ kidslock/
 
 ### 系统没有设置入口时（按钮会弹出 adb 提示）
 
-- 电池优化白名单：`adb shell dumpsys deviceidle whitelist +com.kidslock.app`
+无障碍、悬浮窗、电池优化、通知使用权的完整 ADB 命令见：
+
+[ADB 调试、安装与权限](ADB.md)
+
+其它常用命令：
+
 - 通知权限（Android 13+）：`adb shell pm grant com.kidslock.app android.permission.POST_NOTIFICATIONS`
 - 通知放行（appops 兜底）：`adb shell cmd appops set com.kidslock.app POST_NOTIFICATION allow`
 - 应用信息 / 自启动：`adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.kidslock.app`
-- 悬浮窗：`adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow`
-- 锁屏守护（无障碍）：`adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService` + `adb shell settings put secure accessibility_enabled 1`
 
 ### 桌面模式（可选，默认关闭，仅部分设备支持）
 

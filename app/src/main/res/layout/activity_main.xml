@@ -801,7 +801,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin"
-                android:minWidth="360dp"
+                android:minWidth="480dp"
+                android:paddingHorizontal="24dp"
                 android:text="设为默认电视桌面（开机自启兜底）"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg"
@@ -899,6 +900,19 @@
                 android:gravity="center"
                 android:layout_marginBottom="@dimen/spacing_small" />
 
+            <Button
+                android:id="@+id/btnAppFilterChoose"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin"
+                android:minWidth="360dp"
+                android:text="选择桌面显示应用 (0)"
+                android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg"
+                android:textColor="@color/btn_text"
+                android:focusable="true"
+                android:clickable="true" />
+
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -907,6 +921,7 @@
 
                 <Button
                     android:id="@+id/btnAppFilterAll"
+                    android:visibility="gone"
                     android:layout_width="wrap_content"
                     android:layout_height="@dimen/btn_height"
                     android:layout_margin="@dimen/btn_margin"
@@ -920,6 +935,7 @@
 
                 <Button
                     android:id="@+id/btnAppFilterNone"
+                    android:visibility="gone"
                     android:layout_width="wrap_content"
                     android:layout_height="@dimen/btn_height"
                     android:layout_margin="@dimen/btn_margin"
@@ -934,11 +950,119 @@
 
             <LinearLayout
                 android:id="@+id/layoutAppFilter"
+                android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:gravity="center_horizontal"
                 android:layout_marginBottom="@dimen/spacing_medium" />
+        </LinearLayout>
+
+        <!-- ===== 应用监控与使用限制 ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="应用监控与使用限制"
+                android:textColor="@color/highlight"
+                android:textSize="@dimen/text_subtitle"
+                android:layout_marginTop="@dimen/spacing_large"
+                android:layout_marginBottom="@dimen/spacing_small" />
+
+
+
+            <TextView
+                android:id="@+id/tvNotificationAccessStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_body"
+                android:gravity="center"
+                android:layout_marginBottom="@dimen/spacing_small" />
+
+            <Button
+                android:id="@+id/btnNotificationAccess"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin"
+                android:minWidth="300dp"
+                android:text="开启通知使用权（读取播放器标题）"
+                android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg"
+                android:textColor="@color/btn_text"
+                android:focusable="true"
+                android:clickable="true" />
+
+            <TextView
+                android:id="@+id/tvAppBlockStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_body"
+                android:gravity="center"
+                android:layout_marginBottom="@dimen/spacing_small" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnAppBlockToggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/btn_height"
+                    android:layout_margin="@dimen/btn_margin"
+                    android:minWidth="320dp"
+                    android:paddingHorizontal="24dp"
+                    android:text="应用使用限制：关"
+                    android:textSize="@dimen/text_body"
+                    android:background="@drawable/btn_settings_bg"
+                    android:textColor="@color/btn_text"
+                    android:focusable="true"
+                    android:clickable="true" />
+
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnAppBlockChoose"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin"
+                android:minWidth="220dp"
+                android:text="选择受限应用 (0)"
+                android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg"
+                android:textColor="@color/btn_text"
+                android:focusable="true"
+                android:clickable="true" />
+
+            <TextView
+                android:id="@+id/tvTitleBlockStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_body"
+                android:gravity="center"
+                android:layout_marginBottom="@dimen/spacing_small" />
+
+            <Button
+                android:id="@+id/btnTitleBlockToggle"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin"
+                android:minWidth="360dp"
+                android:paddingHorizontal="24dp"
+                android:text="标题关键词限制：关"
+                android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg"
+                android:textColor="@color/btn_text"
+                android:focusable="true"
+                android:clickable="true" />
         </LinearLayout>
 
         <!-- ===== 操作 ===== -->

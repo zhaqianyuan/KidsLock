@@ -5,12 +5,16 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.content.ComponentCallbacks;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.DisplayMetrics;
+import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -22,10 +26,13 @@ import android.widget.TextView;
 
 /** Web 家长消息：优先全屏悬浮窗（可拦截 HOME、返回键可退出），无权限时退回 Activity/通知。 */
 public final class MessageOverlay {
+    private static final String TAG = "KidsLockMessage";
     private static final String CHANNEL_ID = "kidslock_message";
     private static View overlayView;
     private static boolean pausedByMessage;
+    private static boolean blocking;
     private static WindowManager windowManager;
+    private static ComponentCallbacks configCallbacks;
 
     private MessageOverlay() {
     }
@@ -33,37 +40,75 @@ public final class MessageOverlay {
     public static void showPending(Context context) {
         Context app = context.getApplicationContext();
         PrefManager pref = new PrefManager(app);
-        if (pref.isLocked()) return;
+        if (pref.isLocked()) {
+            Log.d(TAG, "showPending skipped: locked");
+            return;
+        }
+        if (overlayView != null && !overlayView.isAttachedToWindow()) {
+            Log.w(TAG, "showPending clearing stale overlay");
+            overlayView = null;
+            windowManager = null;
+            blocking = false;
+        }
+        if (overlayView == null) blocking = false;
+        if (blocking) {
+            Log.d(TAG, "showPending skipped: blocking overlay visible");
+            return;
+        }
         String text = pref.getPendingMessage();
-        if (text == null || text.trim().isEmpty()) return;
+        if (text == null || text.trim().isEmpty()) {
+            Log.d(TAG, "showPending skipped: empty pending");
+            return;
+        }
+        Log.d(TAG, "showPending posting message, len=" + text.length()
+                + ", overlay=" + (overlayView != null));
         new Handler(Looper.getMainLooper()).post(() -> show(app, text));
     }
 
     public static void show(Context context, String text) {
+        show(context, text, false);
+    }
+
+    /** 应用限制提示：不写入家长留言、不暂停计时，关闭/返回时回桌面。 */
+    public static void showBlocked(Context context, String text) {
+        show(context, text, true);
+    }
+
+    private static void show(Context context, String text, final boolean block) {
         Context app = context.getApplicationContext();
         PrefManager pref = new PrefManager(app);
         if (pref.isLocked()) return;
         if (overlayView != null) {
+            TextView title = overlayView.findViewById(R.id.tvMessageTitle);
             TextView tv = overlayView.findViewById(R.id.tvMessageText);
+            if (title != null && block) title.setText("应用受限");
             if (tv != null) tv.setText(text);
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(app)) {
-            showActivityOrNotification(app, text);
+            showActivityOrNotification(app, text, block);
             return;
         }
         try {
             windowManager = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
             if (windowManager == null) {
-                showActivityOrNotification(app, text);
+                showActivityOrNotification(app, text, block);
                 return;
             }
             Context themed = new ContextThemeWrapper(app, R.style.Theme_KidsLock);
             View root = LayoutInflater.from(themed).inflate(R.layout.activity_message, null);
+            TextView title = root.findViewById(R.id.tvMessageTitle);
             TextView message = root.findViewById(R.id.tvMessageText);
             Button exit = root.findViewById(R.id.btnMessageExit);
+            if (title != null && block) title.setText("应用受限");
             if (message != null) message.setText(text);
-            if (exit != null) exit.setOnClickListener(v -> hide(app));
+            if (exit != null) {
+                if (block) exit.setText("返回桌面");
+                exit.setOnClickListener(v -> {
+                    hide(app);
+                    if (block) goHome(app);
+                });
+            }
 
             root.setFocusable(true);
             root.setFocusableInTouchMode(true);
@@ -71,6 +116,7 @@ public final class MessageOverlay {
                 if (keyCode == KeyEvent.KEYCODE_BACK
                         && event.getAction() == KeyEvent.ACTION_UP) {
                     hide(app);
+                    if (block) goHome(app);
                     return true;
                 }
                 return false;
@@ -80,6 +126,7 @@ public final class MessageOverlay {
                     if (keyCode == KeyEvent.KEYCODE_BACK
                             && event.getAction() == KeyEvent.ACTION_UP) {
                         hide(app);
+                        if (block) goHome(app);
                         return true;
                     }
                     return false;
@@ -97,22 +144,46 @@ public final class MessageOverlay {
                             | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
+            if (shouldRotateForQuizOrientation(app, pref)) {
+                lp.gravity = Gravity.CENTER;
+            }
+            applyOverlayOrientation(root, app);
             windowManager.addView(root, lp);
             overlayView = root;
+            blocking = block;
+            final Context overlayContext = app;
+            if (configCallbacks == null) {
+                configCallbacks = new ComponentCallbacks() {
+                    @Override
+                    public void onConfigurationChanged(Configuration newConfig) {
+                        applyOverlayOrientation(overlayView, overlayContext);
+                    }
+
+                    @Override
+                    public void onLowMemory() {
+                    }
+                };
+                app.registerComponentCallbacks(configCallbacks);
+            }
             if (exit != null) {
                 exit.setFocusable(true);
                 exit.requestFocus();
             } else {
                 root.requestFocus();
             }
-            pref.setMessageVisible(true);
-            if (pref.isTimerActive() && !pref.isTimerPaused()) {
-                pref.pauseTimer();
-                pausedByMessage = true;
+            if (!block) {
+                pref.setMessageVisible(true);
+                if (pref.isTimerActive() && !pref.isTimerPaused()) {
+                    pref.pauseTimer();
+                    pausedByMessage = true;
+                }
             }
         } catch (Exception e) {
+            Log.e(TAG, "show overlay failed", e);
             overlayView = null;
-            showActivityOrNotification(app, text);
+            windowManager = null;
+            blocking = false;
+            showActivityOrNotification(app, text, block);
         }
     }
 
@@ -126,23 +197,78 @@ public final class MessageOverlay {
         }
         overlayView = null;
         windowManager = null;
+        if (configCallbacks != null) {
+            try {
+                app.unregisterComponentCallbacks(configCallbacks);
+            } catch (Exception ignore) {
+            }
+            configCallbacks = null;
+        }
         PrefManager pref = new PrefManager(app);
+        boolean wasBlocking = blocking;
+        blocking = false;
         if (pausedByMessage) {
             pref.resumeTimer();
             pausedByMessage = false;
         }
-        pref.setMessageVisible(false);
-        pref.clearPendingMessage();
+        if (!wasBlocking) {
+            pref.setMessageVisible(false);
+            pref.clearPendingMessage();
+        } else {
+            String pending = pref.getPendingMessage();
+            if (pending != null && !pending.trim().isEmpty()) {
+                new Handler(Looper.getMainLooper()).postDelayed(() -> showPending(app), 250);
+            }
+        }
+    }
+
+    private static void applyOverlayOrientation(View root, Context app) {
+        if (root == null) return;
+        PrefManager pref = new PrefManager(app);
+        if (shouldRotateForQuizOrientation(app, pref)) {
+            DisplayMetrics dm = app.getResources().getDisplayMetrics();
+            float scale = (float) Math.min(dm.widthPixels, dm.heightPixels)
+                    / Math.max(dm.widthPixels, dm.heightPixels);
+            root.setRotation(90f);
+            root.setScaleX(scale);
+            root.setScaleY(scale);
+        } else {
+            root.setRotation(0f);
+            root.setScaleX(1f);
+            root.setScaleY(1f);
+        }
+    }
+
+    private static boolean shouldRotateForQuizOrientation(Context app, PrefManager pref) {
+        String orientation = pref.getQuizOrientation();
+        int physical = app.getResources().getConfiguration().orientation;
+        if (PrefManager.QUIZ_ORIENTATION_PORTRAIT.equals(orientation)) {
+            return physical == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        }
+        if (PrefManager.QUIZ_ORIENTATION_LANDSCAPE.equals(orientation)) {
+            return physical == android.content.res.Configuration.ORIENTATION_PORTRAIT;
+        }
+        return false;
+    }
+
+    private static void goHome(Context app) {
+        HomeUtils.returnHome(app);
     }
 
     public static boolean isShowing() {
         return overlayView != null;
     }
 
-    private static void showActivityOrNotification(Context app, String text) {
+    public static boolean isBlocking() {
+        return blocking;
+    }
+
+    private static void showActivityOrNotification(Context app, String text, boolean block) {
         try {
             Intent intent = new Intent(app, MessageActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            intent.putExtra("message_text", text);
+            intent.putExtra("blocked", block);
             app.startActivity(intent);
         } catch (Exception e) {
             showNotification(app, text);

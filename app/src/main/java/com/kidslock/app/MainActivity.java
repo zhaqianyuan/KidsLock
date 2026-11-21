@@ -24,11 +24,15 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.BaseAdapter;
 import android.widget.GridLayout;
+import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -61,6 +65,7 @@ public class MainActivity extends AppCompatActivity {
     private String lastSubjectScopeSignature;
 
     private TextView tvStatus, tvRemaining, tvMode, tvGrade, tvSubjects, tvInterval, tvUnlockCount;
+    private TextView tvNotificationAccessStatus, tvAppBlockStatus;
     private Button btnQuizOrientation;
     private static final String[] QUIZ_ORIENTATION_VALUES = {
             PrefManager.QUIZ_ORIENTATION_AUTO,
@@ -101,16 +106,23 @@ public class MainActivity extends AppCompatActivity {
     // 桌面模式应用筛选
     private LinearLayout layoutAppFilterSection, layoutAppFilter;
     private TextView tvAppFilterStatus;
-    private Button btnAppFilterAll, btnAppFilterNone;
+    private Button btnAppFilterAll, btnAppFilterNone, btnAppFilterChoose;
+    private Button btnNotificationAccess, btnAppBlockToggle, btnAppBlockChoose, btnTitleBlockToggle;
+    private AlertDialog appBlockDialog;
+    private TextView tvTitleBlockStatus;
+    private final Map<String, String> appLabelCache = new HashMap<>();
     private final List<View> appFilterTiles = new ArrayList<>();
     private final List<String> appFilterPackages = new ArrayList<>();
     private final List<String> appFilterLabels = new ArrayList<>();
     private boolean appFilterBuilt;
     /** 应用筛选宫格每行数量。 */
     private static final int FILTER_COLUMNS = 10;
-    /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无修改自动退出。 */
+    /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无操作自动退出。 */
     private boolean editMode;
     private long editModeDeadline;
+    private boolean openingAppPicker;
+    private static final int REQ_APP_PICKER = 0x51;
+    private static final int REQ_DESKTOP_PICKER = 0x52;
 
     private final Runnable updateRunnable = new Runnable() {
         @Override
@@ -152,6 +164,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (openingAppPicker && editMode) {
+            openingAppPicker = false;
+            resetEditTimeout();
+        }
         pref.setSettingsVisible(true);
         refreshSubjectScopeIfChanged();
         // 兜底：进程被系统/ROM 清理后，重新打开设置页也能把锁屏/计时服务拉起来；
@@ -174,12 +190,20 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        if (editMode) resetEditTimeout();
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         pref.setSettingsVisible(false);
         handler.removeCallbacks(updateRunnable);
-        // 离开设置页自动退出设置模式
-        if (editMode) {
+        // 离开设置页自动退出设置模式；进入应用选择页时保留设置模式
+        if (openingAppPicker) {
+            handler.removeCallbacks(editTimeoutRunnable);
+        } else if (editMode) {
             editMode = false;
             handler.removeCallbacks(editTimeoutRunnable);
         }
@@ -260,6 +284,14 @@ public class MainActivity extends AppCompatActivity {
         tvAppFilterStatus = findViewById(R.id.tvAppFilterStatus);
         btnAppFilterAll = findViewById(R.id.btnAppFilterAll);
         btnAppFilterNone = findViewById(R.id.btnAppFilterNone);
+        btnAppFilterChoose = findViewById(R.id.btnAppFilterChoose);
+        tvNotificationAccessStatus = findViewById(R.id.tvNotificationAccessStatus);
+        tvAppBlockStatus = findViewById(R.id.tvAppBlockStatus);
+        btnNotificationAccess = findViewById(R.id.btnNotificationAccess);
+        btnAppBlockToggle = findViewById(R.id.btnAppBlockToggle);
+        btnAppBlockChoose = findViewById(R.id.btnAppBlockChoose);
+        btnTitleBlockToggle = findViewById(R.id.btnTitleBlockToggle);
+        tvTitleBlockStatus = findViewById(R.id.tvTitleBlockStatus);
     }
 
     private void setupListeners() {
@@ -338,6 +370,60 @@ public class MainActivity extends AppCompatActivity {
         btnDailyMinPlus.setOnClickListener(v -> changeDailyLimitMinutes(1));
 
         // 桌面应用筛选：全选 / 全不选
+        if (btnNotificationAccess != null) {
+            btnNotificationAccess.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                if (isNotificationAccessEnabled()) {
+                    confirmDisable("关闭通知使用权", "关闭后将无法读取播放器标题，标题关键词限制会失效，确定进入关闭页面吗？",
+                            () -> openNotificationAccessSettings(true));
+                } else {
+                    openNotificationAccessSettings(false);
+                }
+            });
+        }
+        if (btnAppBlockToggle != null) {
+            btnAppBlockToggle.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                if (!pref.isAppBlockEnabled() && !isAccessibilityEnabled()) {
+                    toast("请先开启锁屏守护（无障碍），否则应用限制无法生效");
+                    return;
+                }
+                if (!pref.isAppBlockEnabled() && pref.getBlockedApps().isEmpty()) {
+                    toast("请先选择受限应用");
+                    return;
+                }
+                boolean enabled = !pref.isAppBlockEnabled();
+                pref.setAppBlockEnabled(enabled);
+                updateStatus();
+                toast(enabled ? "应用使用限制已开启" : "应用使用限制已关闭");
+            });
+        }
+        if (btnTitleBlockToggle != null) {
+            btnTitleBlockToggle.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                if (!pref.isTitleBlockEnabled() && !isNotificationAccessEnabled()) {
+                    toast("请先开启通知使用权，否则标题限制无法生效");
+                    return;
+                }
+                boolean enabled = !pref.isTitleBlockEnabled();
+                pref.setTitleBlockEnabled(enabled);
+                updateStatus();
+                toast(enabled ? "标题关键词限制已开启" : "标题关键词限制已关闭");
+            });
+        }
+        if (btnAppBlockChoose != null) {
+            btnAppBlockChoose.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                openAppBlockPicker();
+            });
+        }
+
+        if (btnAppFilterChoose != null) {
+            btnAppFilterChoose.setOnClickListener(v -> {
+                if (!requireEditMode()) return;
+                openDesktopAppPicker();
+            });
+        }
         btnAppFilterAll.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             pref.setAppFilter(new HashSet<>(appFilterPackages));
@@ -459,33 +545,32 @@ public class MainActivity extends AppCompatActivity {
         btnAccessibilitySettings.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             if (isAccessibilityEnabled()) {
-                toast("锁屏守护已开启");
-                return;
-            }
-            Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-            if (intent.resolveActivity(getPackageManager()) != null) {
-                startActivity(intent);
+                confirmDisable("关闭锁屏守护", "关闭后将无法阻止孩子切换到其他应用，确定进入关闭页面吗？",
+                        () -> openAccessibilitySettings(true));
             } else {
-                showAccessibilityAdbHelp();
+                openAccessibilitySettings(false);
             }
         });
         btnOverlaySettings.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             if (isOverlayGranted()) {
-                toast("悬浮窗权限已开启");
-                return;
-            }
-            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + getPackageName()));
-            if (intent.resolveActivity(getPackageManager()) != null) {
-                startActivity(intent);
+                confirmDisable("关闭悬浮窗权限", "关闭后锁屏覆盖和家长留言可能无法正常显示，确定进入关闭页面吗？",
+                        () -> openOverlaySettings(true));
             } else {
-                showOverlayAdbHelp();
+                openOverlaySettings(false);
             }
         });
 
         // 自启动与后台：电池优化白名单 / 通知权限 / 应用信息 / 开机自动锁屏开关
-        btnBatteryOptimization.setOnClickListener(v -> openBatteryOptimizationSettings());
+        btnBatteryOptimization.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            if (isIgnoringBatteryOptimizations()) {
+                confirmDisable("取消电池优化白名单", "取消后系统可能清理后台，导致锁屏计时不稳定，确定进入关闭页面吗？",
+                        () -> openBatteryOptimizationSettings(true));
+            } else {
+                openBatteryOptimizationSettings(false);
+            }
+        });
         btnNotificationPermission.setOnClickListener(v -> requestNotificationPermission());
         btnAppDetails.setOnClickListener(v -> openAppDetails());
         btnAutoStartToggle.setOnClickListener(v -> {
@@ -573,22 +658,68 @@ public class MainActivity extends AppCompatActivity {
 
     }
 
-    /** 设置模式校验：验证过 PIN 且在 30 秒有效期内（孩子/家长模式都可以）。 */
-    private boolean requireEditMode() {
-        if (!editMode) {
-            toast("配置只读：请先点「进入设置模式」并验证 PIN");
-            return false;
+    /** 设置模式校验：验证过 PIN 且在 1 分钟有效期内（孩子/家长模式都可以）。 */
+    private void openAppBlockPicker() {
+        openingAppPicker = true;
+        handler.removeCallbacks(editTimeoutRunnable);
+        Intent intent = new Intent(this, AppPickerActivity.class);
+        intent.putExtra(AppPickerActivity.EXTRA_FROM_SETTINGS, true);
+        try {
+            startActivityForResult(intent, REQ_APP_PICKER);
+        } catch (Exception e) {
+            openingAppPicker = false;
+            resetEditTimeout();
+            toast("无法打开应用选择页");
         }
-        resetEditTimeout();
-        return true;
     }
 
-    // ==================== 设置模式（家长模式 + 再次验证 PIN，30 秒无修改自动退出） ====================
+    private void openDesktopAppPicker() {
+        openingAppPicker = true;
+        handler.removeCallbacks(editTimeoutRunnable);
+        Intent intent = new Intent(this, AppPickerActivity.class);
+        intent.putExtra(AppPickerActivity.EXTRA_FROM_SETTINGS, true);
+        intent.putExtra(AppPickerActivity.EXTRA_MODE, AppPickerActivity.MODE_DESKTOP);
+        try {
+            startActivityForResult(intent, REQ_DESKTOP_PICKER);
+        } catch (Exception e) {
+            openingAppPicker = false;
+            resetEditTimeout();
+            toast("无法打开应用选择页");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_APP_PICKER || requestCode == REQ_DESKTOP_PICKER) {
+            openingAppPicker = false;
+            if (data != null && data.getBooleanExtra(AppPickerActivity.EXTRA_IDLE_TIMEOUT, false)) {
+                editMode = false;
+                handler.removeCallbacks(editTimeoutRunnable);
+                toast("30 秒无操作，已退出设置模式，选择未保存");
+            } else {
+                editMode = true;
+                resetEditTimeout();
+            }
+            updateStatus();
+        }
+    }
+
+    private boolean requireEditMode() {
+        if (editMode) {
+            resetEditTimeout();
+            return true;
+        }
+        verifyParentPin("进入设置模式：请验证 PIN", this::enterEditMode);
+        return false;
+    }
+
+    // ==================== 设置模式（家长模式 + 再次验证 PIN，30 秒无操作自动退出） ====================
 
     private void enterEditMode() {
         editMode = true;
         resetEditTimeout();
-        toast("已进入设置模式（30 秒无修改自动退出，锁屏计时继续）");
+        toast("已进入设置模式（30 秒无操作自动退出，锁屏计时继续）");
         updateStatus();
     }
 
@@ -599,7 +730,7 @@ public class MainActivity extends AppCompatActivity {
         updateStatus();
     }
 
-    /** 每次修改配置后重新计时 30 秒。 */
+    /** 每次操作后重新计时 30 秒。 */
     private void resetEditTimeout() {
         editModeDeadline = System.currentTimeMillis() + EDIT_MODE_TIMEOUT_MS;
         handler.removeCallbacks(editTimeoutRunnable);
@@ -613,25 +744,28 @@ public class MainActivity extends AppCompatActivity {
         public void run() {
             if (!editMode) return;
             editMode = false;
-            toast("设置模式已超时退出（30 秒无修改）");
+            toast("设置模式已超时退出（30 秒无操作）");
             updateStatus();
         }
     };
 
     /** 设置模式状态与按钮文案。 */
     private void updateEditModeUi(boolean child) {
-        btnEditMode.setEnabled(true);
-        btnEditMode.setAlpha(1f);
+        if (btnEditMode != null) {
+            btnEditMode.setVisibility(View.GONE);
+            btnEditMode.setEnabled(true);
+            btnEditMode.setAlpha(1f);
+        }
         if (editMode) {
             long remaining = Math.max(0, (editModeDeadline - System.currentTimeMillis() + 999) / 1000);
-            btnEditMode.setText("退出设置模式");
+            if (btnEditMode != null) btnEditMode.setText("退出设置模式");
             tvEditModeStatus.setText("设置模式：剩余 " + remaining + " 秒（修改立即生效，锁屏计时继续）");
             tvEditModeStatus.setTextColor(getResources().getColor(R.color.correct_green));
         } else {
-            btnEditMode.setText("进入设置模式（需PIN）");
+            if (btnEditMode != null) btnEditMode.setText("进入设置模式（需PIN）");
             tvEditModeStatus.setText(child
-                    ? "孩子模式：配置只读 · 验证 PIN 后可修改（计时继续）"
-                    : "家长模式：配置只读 · 验证 PIN 后可修改");
+                    ? "孩子模式：配置只读 · 点击任意灰色按钮验证 PIN 后可修改（计时继续）"
+                    : "家长模式：配置只读 · 点击任意灰色按钮验证 PIN 后可修改");
             tvEditModeStatus.setTextColor(getResources().getColor(R.color.text_secondary));
         }
     }
@@ -687,7 +821,7 @@ public class MainActivity extends AppCompatActivity {
         boolean owner = isDeviceOwner();
         boolean on = pref.isUninstallBlocked() && owner;
         btnUninstallBlock.setText("禁止卸载：" + (on ? "开" : "关"));
-        btnUninstallBlock.setEnabled(editable);
+        btnUninstallBlock.setEnabled(true);
         btnUninstallBlock.setAlpha(editable ? 1f : 0.4f);
         if (owner) {
             tvUninstallStatus.setText("设备所有者：已设置 · 电视上无法卸载（adb 卸载需先移除设备所有者）");
@@ -698,7 +832,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (btnReleaseOwner != null) {
             btnReleaseOwner.setVisibility(owner ? View.VISIBLE : View.GONE);
-            btnReleaseOwner.setEnabled(editable && owner);
+            btnReleaseOwner.setEnabled(owner);
             btnReleaseOwner.setAlpha(editable && owner ? 1f : 0.4f);
         }
     }
@@ -722,17 +856,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** 无障碍「锁屏守护」是否已开启。 */
     private boolean isAccessibilityEnabled() {
-        try {
-            String enabled = Settings.Secure.getString(getContentResolver(),
-                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            if (enabled == null) return false;
-            ComponentName cn = new ComponentName(this, GuardAccessibilityService.class);
-            String full = cn.flattenToString();
-            String shortForm = getPackageName() + "/." + GuardAccessibilityService.class.getSimpleName();
-            return enabled.contains(full) || enabled.contains(shortForm);
-        } catch (Exception e) {
-            return false;
-        }
+        return AccessibilityUtils.isEnabled(this);
     }
 
     private boolean isOverlayGranted() {
@@ -746,38 +870,49 @@ public class MainActivity extends AppCompatActivity {
 
         tvAccessibilityStatus.setText("锁屏守护（无障碍）：" + (acc ? "已开启" : "未开启"));
         tvAccessibilityStatus.setTextColor(getResources().getColor(
-                acc ? R.color.correct_green : R.color.text_secondary));
-        btnAccessibilitySettings.setText(acc ? "锁屏守护已开启" : "开启锁屏守护（无障碍）");
-        btnAccessibilitySettings.setEnabled(editable && !acc);
-        btnAccessibilitySettings.setAlpha(!editable ? 0.4f : (acc ? 0.6f : 1f));
+                acc ? R.color.correct_green : R.color.warning_orange));
+        btnAccessibilitySettings.setText(acc ? "锁屏守护：已开启" : "锁屏守护：未开启");
+        btnAccessibilitySettings.setEnabled(true);
+        btnAccessibilitySettings.setAlpha(editable ? 1f : 0.4f);
 
         tvOverlayStatus.setText("悬浮窗权限：" + (overlay ? "已开启" : "未开启"));
         tvOverlayStatus.setTextColor(getResources().getColor(
-                overlay ? R.color.correct_green : R.color.text_secondary));
-        btnOverlaySettings.setText(overlay ? "悬浮窗权限已开启" : "开启悬浮窗权限");
-        btnOverlaySettings.setEnabled(editable && !overlay);
-        btnOverlaySettings.setAlpha(!editable ? 0.4f : (overlay ? 0.6f : 1f));
+                overlay ? R.color.correct_green : R.color.warning_orange));
+        btnOverlaySettings.setText(overlay ? "悬浮窗权限：已开启" : "悬浮窗权限：未开启");
+        btnOverlaySettings.setEnabled(true);
+        btnOverlaySettings.setAlpha(editable ? 1f : 0.4f);
     }
 
     /** 电视设置没有无障碍入口时，用 adb 开启。 */
-    private void showAccessibilityAdbHelp() {
+    private void showAccessibilityAdbHelp(boolean disable) {
+        String message = disable
+                ? "电视设置里没有找到无障碍入口，可在电脑上关闭本应用的无障碍服务：\n\n"
+                + "adb shell settings put secure enabled_accessibility_services \"\"\n\n"
+                + "adb shell settings put secure accessibility_enabled 0\n\n"
+                + "注意：这会同时关闭所有无障碍服务，优先建议在系统设置中关闭本应用。"
+                : "电视设置里没有找到无障碍入口，请在电脑上执行：\n\n"
+                + "adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService\n\n"
+                + "adb shell settings put secure accessibility_enabled 1\n\n"
+                + "执行后回到本页，状态会显示「已开启」。";
         new AlertDialog.Builder(this)
-                .setTitle("开启锁屏守护（无障碍）")
-                .setMessage("电视设置里没有找到无障碍入口，请在电脑上执行：\n\n"
-                        + "adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService\n\n"
-                        + "adb shell settings put secure accessibility_enabled 1\n\n"
-                        + "执行后回到本页，状态会显示「已开启」。")
+                .setTitle(disable ? "关闭锁屏守护（无障碍）" : "开启锁屏守护（无障碍）")
+                .setMessage(message)
                 .setPositiveButton("知道了", null)
                 .show();
     }
 
     /** 电视设置没有悬浮窗入口时，用 adb 开启。 */
-    private void showOverlayAdbHelp() {
+    private void showOverlayAdbHelp(boolean disable) {
+        String message = disable
+                ? "电视设置里没有找到悬浮窗权限入口，可在电脑上关闭：\n\n"
+                + "adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW deny\n\n"
+                + "执行后回到本页查看状态。"
+                : "电视设置里没有找到悬浮窗权限入口，请在电脑上执行：\n\n"
+                + "adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow\n\n"
+                + "执行后回到本页，状态会显示「已开启」。";
         new AlertDialog.Builder(this)
-                .setTitle("开启悬浮窗权限")
-                .setMessage("电视设置里没有找到悬浮窗权限入口，请在电脑上执行：\n\n"
-                        + "adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow\n\n"
-                        + "执行后回到本页，状态会显示「已开启」。")
+                .setTitle(disable ? "关闭悬浮窗权限" : "开启悬浮窗权限")
+                .setMessage(message)
                 .setPositiveButton("知道了", null)
                 .show();
     }
@@ -854,8 +989,8 @@ public class MainActivity extends AppCompatActivity {
         tvBatteryStatus.setTextColor(getResources().getColor(
                 ignoringBattery ? R.color.correct_green : R.color.warning_orange));
         btnBatteryOptimization.setText(ignoringBattery ? "电池优化：已忽略" : "加入电池优化白名单");
-        btnBatteryOptimization.setEnabled(editable && !ignoringBattery);
-        btnBatteryOptimization.setAlpha(!editable ? 0.4f : (ignoringBattery ? 0.6f : 1f));
+        btnBatteryOptimization.setEnabled(true);
+        btnBatteryOptimization.setAlpha(editable ? 1f : 0.4f);
 
         // 通知权限（Android 13+）
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -868,7 +1003,7 @@ public class MainActivity extends AppCompatActivity {
             tvNotifyStatus.setTextColor(getResources().getColor(
                     notify ? R.color.correct_green : R.color.warning_orange));
             btnNotificationPermission.setText(notify ? "通知权限已开启" : "允许通知");
-            btnNotificationPermission.setEnabled(editable && !notify);
+            btnNotificationPermission.setEnabled(!notify);
             btnNotificationPermission.setAlpha(!editable ? 0.4f : (notify ? 0.6f : 1f));
         } else {
             tvNotifyStatus.setVisibility(View.GONE);
@@ -885,14 +1020,14 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // 应用信息页（厂商自启动管理的入口）+ 开机自动锁屏开关
-        btnAppDetails.setEnabled(editable);
+        btnAppDetails.setEnabled(true);
         btnAppDetails.setAlpha(editable ? 1f : 0.4f);
         btnAutoStartToggle.setText("开机自动锁屏：" + (autoStart ? "开" : "关"));
-        btnAutoStartToggle.setEnabled(editable);
+        btnAutoStartToggle.setEnabled(true);
         btnAutoStartToggle.setAlpha(editable ? 1f : 0.4f);
-        btnBootTest.setEnabled(editable);
+        btnBootTest.setEnabled(true);
         btnBootTest.setAlpha(editable ? 1f : 0.4f);
-        btnSetHome.setEnabled(editable);
+        btnSetHome.setEnabled(true);
         btnSetHome.setAlpha(editable ? 1f : 0.4f);
 
         // 桌面模式：显示当前默认桌面是否本应用
@@ -1027,13 +1162,39 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void openBatteryOptimizationSettings() {
+    private void openAccessibilitySettings(boolean disable) {
+        if (tryStart(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))) return;
+        showAccessibilityAdbHelp(disable);
+    }
+
+    private void openOverlaySettings(boolean disable) {
+        Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + getPackageName()));
+        if (tryStart(intent)) return;
+        showOverlayAdbHelp(disable);
+    }
+
+    private void confirmDisable(String title, String message, Runnable action) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("去关闭", (dialog, which) -> action.run())
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void openBatteryOptimizationSettings(boolean disable) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        if (disable) {
+            if (tryStart(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) return;
+            showBatteryAdbHelp(true);
+            return;
+        }
         Intent direct = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                 Uri.parse("package:" + getPackageName()));
         if (tryStart(direct)) return;
         if (tryStart(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) return;
-        showBatteryAdbHelp();
+        showBatteryAdbHelp(false);
     }
 
     /**
@@ -1049,13 +1210,15 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void showBatteryAdbHelp() {
+    private void showBatteryAdbHelp(boolean disable) {
+        String command = disable
+                ? "adb shell dumpsys deviceidle whitelist -com.kidslock.app"
+                : "adb shell dumpsys deviceidle whitelist +com.kidslock.app";
         new AlertDialog.Builder(this)
-                .setTitle("加入电池优化白名单")
+                .setTitle(disable ? "取消电池优化白名单" : "加入电池优化白名单")
                 .setMessage("电视系统里没有找到电池优化设置入口，可以在电脑上执行：\n\n"
-                        + "adb shell dumpsys deviceidle whitelist +com.kidslock.app\n\n"
-                        + "执行后回到本页，状态会变成「已忽略（后台更稳）」。\n\n"
-                        + "撤销：adb shell dumpsys deviceidle whitelist -com.kidslock.app\n"
+                        + command + "\n\n"
+                        + "执行后回到本页查看状态。\n\n"
                         + "查看：adb shell dumpsys deviceidle whitelist | findstr kidslock")
                 .setPositiveButton("知道了", null)
                 .show();
@@ -1370,10 +1533,10 @@ public class MainActivity extends AppCompatActivity {
         if (tvWebStatus == null) return;
         boolean on = pref.isWebRemoteEnabled();
         btnWebToggle.setText("Web 远程管理：" + (on ? "开" : "关"));
-        btnWebToggle.setEnabled(editable);
+        btnWebToggle.setEnabled(true);
         btnWebToggle.setAlpha(editable ? 1f : 0.4f);
         btnWebPort.setText("端口：" + pref.getWebPort());
-        btnWebPort.setEnabled(editable);
+        btnWebPort.setEnabled(true);
         btnWebPort.setAlpha(editable ? 1f : 0.4f);
 
         if (on) {
@@ -1408,14 +1571,14 @@ public class MainActivity extends AppCompatActivity {
         tvDailyHours.setText(hours + " 小时");
         tvDailyMinutes.setText(String.format(Locale.CHINA, "%02d 分", minutes));
         btnDailyLimitToggle.setText("每日总时长限制：" + (on ? "开" : "关"));
-        btnDailyLimitToggle.setEnabled(editable);
+        btnDailyLimitToggle.setEnabled(true);
         btnDailyLimitToggle.setAlpha(editable ? 1f : 0.4f);
         int[] ids = {R.id.btnDailyHourMinus, R.id.btnDailyHourPlus,
                 R.id.btnDailyMinMinus, R.id.btnDailyMinPlus};
         for (int id : ids) {
             View v = findViewById(id);
             if (v != null) {
-                v.setEnabled(editable);
+                v.setEnabled(true);
                 v.setAlpha(editable ? 1f : 0.4f);
             }
         }
@@ -1614,6 +1777,267 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** 桌面模式应用筛选区的显示与可编辑状态。 */
+    private void updateAppMonitorUi(boolean editable) {
+        boolean access = isNotificationAccessEnabled();
+        if (!access && pref.isTitleBlockEnabled()) pref.setTitleBlockEnabled(false);
+        if (!isAccessibilityEnabled() && pref.isAppBlockEnabled()) pref.setAppBlockEnabled(false);
+
+        tvNotificationAccessStatus.setText(access
+                ? "通知使用权：已开启，可读取播放器标题"
+                : "通知使用权：未开启，播放器标题不可用");
+        tvNotificationAccessStatus.setTextColor(getResources().getColor(
+                access ? R.color.correct_green : R.color.warning_orange));
+        if (btnNotificationAccess != null) {
+            btnNotificationAccess.setText(access ? "通知使用权：已开启" : "开启通知使用权（读取播放器标题）");
+            btnNotificationAccess.setEnabled(true);
+            btnNotificationAccess.setAlpha(editable ? 1f : 0.4f);
+        }
+
+        boolean block = pref.isAppBlockEnabled();
+        int count = pref.getBlockedApps().size();
+        tvAppBlockStatus.setText("应用使用限制：" + (block ? "开" : "关")
+                + " · 已选 " + count + " 个应用");
+        if (btnAppBlockToggle != null) {
+            btnAppBlockToggle.setText(block ? "应用使用限制：开" : "应用使用限制：关");
+            btnAppBlockToggle.setEnabled(true);
+            btnAppBlockToggle.setAlpha(editable ? 1f : 0.4f);
+        }
+        if (btnAppBlockChoose != null) {
+            btnAppBlockChoose.setText("选择受限应用 (" + count + ")");
+            btnAppBlockChoose.setEnabled(true);
+            btnAppBlockChoose.setAlpha(editable ? 1f : 0.4f);
+        }
+
+        boolean titleBlock = pref.isTitleBlockEnabled();
+        String keywords = pref.getTitleBlockKeywords();
+        String titleSuffix;
+        if (keywords == null || keywords.trim().isEmpty()) {
+            titleSuffix = " · 尚未在 Web 设置关键词";
+        } else if (pref.getTitleBlockApps().isEmpty()) {
+            titleSuffix = " · 尚未在 Web 选择应用";
+        } else {
+            titleSuffix = " · " + keywords;
+        }
+        if (tvTitleBlockStatus != null) {
+            tvTitleBlockStatus.setText("标题关键词限制：" + (titleBlock ? "开" : "关") + titleSuffix);
+        }
+        if (btnTitleBlockToggle != null) {
+            btnTitleBlockToggle.setText(titleBlock ? "标题关键词限制：开" : "标题关键词限制：关");
+            btnTitleBlockToggle.setEnabled(true);
+            btnTitleBlockToggle.setAlpha(editable ? 1f : 0.4f);
+        }
+    }
+    private String appLabel(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return "未知应用";
+        String cached = appLabelCache.get(pkg);
+        if (cached != null) return cached;
+        String label = pkg;
+        try {
+            PackageManager pm = getPackageManager();
+            label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception ignore) {
+        }
+        appLabelCache.put(pkg, label);
+        return label;
+    }
+
+    private boolean isNotificationAccessEnabled() {
+        try {
+            ComponentName cn = new ComponentName(this, NowPlayingService.class);
+            String enabled = Settings.Secure.getString(getContentResolver(),
+                    "enabled_notification_listeners");
+            if (enabled == null) return false;
+            return enabled.contains(cn.flattenToString())
+                    || enabled.contains(cn.flattenToShortString())
+                    || enabled.contains(getPackageName() + "/" + NowPlayingService.class.getName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void openNotificationAccessSettings(boolean disable) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            if (intent.resolveActivity(getPackageManager()) != null) {
+                startActivity(intent);
+            } else {
+                showNotificationAccessAdbHelp(disable);
+            }
+        } catch (Exception e) {
+            showNotificationAccessAdbHelp(disable);
+        }
+    }
+
+    private void showNotificationAccessAdbHelp(boolean disable) {
+        String message = disable
+                ? "电视设置没有入口时，可在电脑上关闭（Android 11+）：\n\n"
+                + "adb shell cmd notification disallow_listener "
+                + "com.kidslock.app/.NowPlayingService\n\n"
+                + "旧系统可在通知使用权设置里关闭本应用。"
+                : "电视设置没有入口时，在电脑执行：\n\n"
+                + "adb shell settings put secure enabled_notification_listeners "
+                + "com.kidslock.app/.NowPlayingService\n\n"
+                + "或：\n"
+                + "adb shell cmd notification allow_listener "
+                + "com.kidslock.app/.NowPlayingService";
+        new AlertDialog.Builder(this)
+                .setTitle(disable ? "关闭通知使用权" : "开启通知使用权")
+                .setMessage(message)
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    private void showAppBlockPicker() {
+        ensureAppFilterBuilt();
+        final List<String> packages = new ArrayList<>();
+        final List<String> labels = new ArrayList<>();
+        for (int i = 0; i < appFilterPackages.size(); i++) {
+            String pkg = appFilterPackages.get(i);
+            if (getPackageName().equals(pkg) || isDefaultHomePackage(pkg)) continue;
+            packages.add(pkg);
+            labels.add(appFilterLabels.get(i));
+        }
+        if (packages.isEmpty()) {
+            toast("没有可选择的应用");
+            return;
+        }
+
+        final Set<String> selected = new HashSet<>(pref.getBlockedApps());
+        final List<View> tiles = new ArrayList<>();
+        final LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(12);
+        content.setPadding(pad, pad, pad, pad);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER);
+        Button all = new Button(this);
+        all.setText("全选");
+        all.setTextSize(14);
+        Button none = new Button(this);
+        none.setText("全不选");
+        none.setTextSize(14);
+        actions.addView(all);
+        actions.addView(none);
+        content.addView(actions);
+
+        boolean portrait = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_PORTRAIT;
+        int availableWidth = getResources().getDisplayMetrics().widthPixels - dp(32);
+        int columns = Math.max(4, availableWidth / dp(64));
+        columns = Math.min(columns, portrait ? 8 : 30);
+        int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.62f);
+        GridView grid = new GridView(this);
+        grid.setNumColumns(columns);
+        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        grid.setHorizontalSpacing(dp(2));
+        grid.setVerticalSpacing(dp(2));
+        grid.setPadding(0, 0, 0, dp(40));
+        grid.setClipToPadding(false);
+        grid.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        grid.setVerticalScrollBarEnabled(true);
+        grid.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, maxHeight));
+        content.addView(grid);
+
+        final LayoutInflater inflater = LayoutInflater.from(this);
+        final BaseAdapter adapter = new BaseAdapter() {
+            @Override
+            public int getCount() {
+                return packages.size();
+            }
+
+            @Override
+            public Object getItem(int position) {
+                return packages.get(position);
+            }
+
+            @Override
+            public long getItemId(int position) {
+                return position;
+            }
+
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                View tile = convertView;
+                if (tile == null) {
+                    tile = inflater.inflate(R.layout.item_app_filter, parent, false);
+                }
+                final String pkg = packages.get(position);
+                ImageView icon = tile.findViewById(R.id.imgFilterIcon);
+                TextView name = tile.findViewById(R.id.tvFilterName);
+                TextView check = tile.findViewById(R.id.tvFilterCheck);
+                try {
+                    icon.setImageDrawable(getPackageManager().getApplicationIcon(pkg));
+                } catch (Exception ignore) {
+                }
+                name.setText(labels.get(position));
+                if (check != null) {
+                    check.setVisibility(selected.contains(pkg) ? View.VISIBLE : View.INVISIBLE);
+                }
+                tile.setOnClickListener(v -> {
+                    if (selected.contains(pkg)) selected.remove(pkg);
+                    else selected.add(pkg);
+                    pref.setBlockedApps(selected);
+                    notifyDataSetChanged();
+                });
+                return tile;
+            }
+        };
+        grid.setAdapter(adapter);
+        all.setOnClickListener(v -> {
+            selected.clear();
+            selected.addAll(packages);
+            pref.setBlockedApps(selected);
+            adapter.notifyDataSetChanged();
+        });
+        none.setOnClickListener(v -> {
+            selected.clear();
+            pref.setBlockedApps(selected);
+            adapter.notifyDataSetChanged();
+        });
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("选择受限应用")
+                .setView(content)
+                .setNegativeButton("完成", (d, w) -> updateStatus())
+                .create();
+        appBlockDialog = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (appBlockDialog == d) appBlockDialog = null;
+            updateStatus();
+        });
+        dialog.show();
+        try {
+            Window window = dialog.getWindow();
+            if (window != null) {
+                window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
+    private void updateBlockPickerChecks(List<View> tiles, List<String> packages, Set<String> selected) {
+        for (int i = 0; i < tiles.size(); i++) {
+            TextView check = tiles.get(i).findViewById(R.id.tvFilterCheck);
+            if (check != null) {
+                check.setVisibility(selected.contains(packages.get(i)) ? View.VISIBLE : View.INVISIBLE);
+            }
+        }
+    }
+
+    private boolean isDefaultHomePackage(String pkg) {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo info = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            return info != null && info.activityInfo != null && pkg.equals(info.activityInfo.packageName);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void updateAppFilterUi(boolean editable) {
         if (layoutAppFilterSection == null) return;
         boolean homeMode = pref.isHomeModeEnabled();
@@ -1624,16 +2048,25 @@ public class MainActivity extends AppCompatActivity {
         Set<String> selected = currentAppSelection();
         for (int i = 0; i < appFilterTiles.size(); i++) {
             View tile = appFilterTiles.get(i);
-            tile.setEnabled(editable);
+            tile.setEnabled(true);
             boolean on = i < appFilterPackages.size() && selected.contains(appFilterPackages.get(i));
             tile.setAlpha(editable ? (on ? 1f : 0.45f) : 0.4f);
             TextView check = tile.findViewById(R.id.tvFilterCheck);
             if (check != null) check.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
         }
-        btnAppFilterAll.setEnabled(editable);
-        btnAppFilterAll.setAlpha(editable ? 1f : 0.4f);
-        btnAppFilterNone.setEnabled(editable);
-        btnAppFilterNone.setAlpha(editable ? 1f : 0.4f);
+        if (btnAppFilterAll != null) {
+            btnAppFilterAll.setEnabled(true);
+            btnAppFilterAll.setAlpha(editable ? 1f : 0.4f);
+        }
+        if (btnAppFilterNone != null) {
+            btnAppFilterNone.setEnabled(true);
+            btnAppFilterNone.setAlpha(editable ? 1f : 0.4f);
+        }
+        if (btnAppFilterChoose != null) {
+            btnAppFilterChoose.setText("选择桌面显示应用 (" + selected.size() + ")");
+            btnAppFilterChoose.setEnabled(true);
+            btnAppFilterChoose.setAlpha(editable ? 1f : 0.4f);
+        }
 
         int total = appFilterPackages.size();
         int count = selected.size();
@@ -1658,6 +2091,11 @@ public class MainActivity extends AppCompatActivity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         applyResponsiveLayout();
+        if (appBlockDialog != null && appBlockDialog.isShowing()) {
+            appBlockDialog.dismiss();
+            appBlockDialog = null;
+            handler.post(this::showAppBlockPicker);
+        }
     }
 
     /** 手机竖屏时把拥挤的按钮行改为纵向；横屏恢复原布局。 */
@@ -1783,12 +2221,12 @@ public class MainActivity extends AppCompatActivity {
                 R.id.btnIntervalMinus10, R.id.btnIntervalMinus1,
                 R.id.btnIntervalPlus1, R.id.btnIntervalPlus10,
                 R.id.btnUnlock3, R.id.btnUnlock5, R.id.btnUnlock10,
-                R.id.btnConfigOnline, R.id.btnToggleOnline, R.id.btnQuizOrientation
+                R.id.btnConfigOnline, R.id.btnToggleOnline, R.id.btnQuizOrientation, R.id.btnAppBlockToggle, R.id.btnAppBlockChoose, R.id.btnTitleBlockToggle, R.id.btnAppFilterChoose
         };
         for (int id : configIds) {
             View v = findViewById(id);
             if (v == null) continue;
-            v.setEnabled(editable);
+            v.setEnabled(true);
             v.setAlpha(editable ? 1f : 0.4f);
         }
         updateQuizOrientationButton();
@@ -1893,6 +2331,7 @@ public class MainActivity extends AppCompatActivity {
         updateWebUi(editable);
         updateDailyLimitUi(editable);
         updateAppFilterUi(editable);
+        updateAppMonitorUi(editable);
 
         // 状态
         if (pref.isLocked()) {
@@ -1933,8 +2372,8 @@ public class MainActivity extends AppCompatActivity {
         btnAdvanceManual.setText((!delay ? "✓ " : "○ ") + "任意键");
         btnAdvanceDelay.setAlpha(editable ? (delay ? 1f : 0.45f) : 0.4f);
         btnAdvanceManual.setAlpha(editable ? (delay ? 0.45f : 1f) : 0.4f);
-        btnAdvanceDelay.setEnabled(editable);
-        btnAdvanceManual.setEnabled(editable);
+        btnAdvanceDelay.setEnabled(true);
+        btnAdvanceManual.setEnabled(true);
         tvDelaySeconds.setText("延时 " + pref.getWrongDelaySeconds() + " 秒");
         tvDelaySeconds.setAlpha(editable ? (delay ? 1f : 0.4f) : 0.4f);
         boolean delayEditable = editable && delay;
@@ -2122,7 +2561,8 @@ public class MainActivity extends AppCompatActivity {
             String subject = i < all.size() ? all.get(i) : null;
             for (int j = 0; j < ll.getChildCount(); j++) {
                 View child = ll.getChildAt(j);
-                child.setEnabled(enabled);
+                // 保持可点击/可聚焦：未进入设置模式时点击应弹出 PIN，而不是完全禁用
+                child.setEnabled(true);
                 if (!enabled) {
                     child.setAlpha(0.4f);
                 } else if (j == 0 && subject != null) {

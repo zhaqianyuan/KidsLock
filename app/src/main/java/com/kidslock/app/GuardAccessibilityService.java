@@ -2,12 +2,20 @@ package com.kidslock.app;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.os.UserManager;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import java.util.List;
 
 /**
  * 锁屏守护（无障碍）：锁屏状态下，一旦检测到前台切到其他应用（桌面、设置等），
@@ -27,10 +35,38 @@ public class GuardAccessibilityService extends AccessibilityService {
     private static final long BOOT_WINDOW_MS = 10 * 60 * 1000L;
 
     private PrefManager pref;
+    private static GuardAccessibilityService instance;
+    private static volatile String suppressedPackage;
+    private static volatile long suppressUntil;
+    private long lastUiTitleScanAt;
+    private final Handler guardHandler = new Handler(Looper.getMainLooper());
+    private static final long FALLBACK_MS = 30_000L;
+    private final Runnable fallbackTick = new Runnable() {
+        @Override
+        public void run() {
+            checkCurrentForeground();
+            if (isRestrictionActive()) {
+                guardHandler.postDelayed(this, FALLBACK_MS);
+            }
+        }
+    };
+    private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener =
+            new SharedPreferences.OnSharedPreferenceChangeListener() {
+                @Override
+                public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+                    if (PrefManager.isRestrictionRelatedKey(key)) {
+                        guardHandler.post(() -> {
+                            checkCurrentForeground();
+                            updateFallback();
+                        });
+                    }
+                }
+            };
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        instance = this;
         try {
             // FBE 设备在用户解锁前读不到 credential encrypted 的 SharedPreferences
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -41,6 +77,8 @@ public class GuardAccessibilityService extends AccessibilityService {
                 }
             }
             pref = new PrefManager(this);
+            pref.registerPreferenceChangeListener(preferenceListener);
+            updateFallback();
 
             // 重启后 elapsedRealtime 归零，先按 wall clock 重建计时基准
             if (pref.isChildMode()) {
@@ -119,7 +157,9 @@ public class GuardAccessibilityService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event == null) return;
-        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        int type = event.getEventType();
+        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return;
         if (pref == null) pref = new PrefManager(this);
 
         // 记录前台应用，供 LockService 排除桌面/设置页时间
@@ -129,15 +169,218 @@ public class GuardAccessibilityService extends AccessibilityService {
                 fgCls == null ? null : fgCls.toString());
 
         if (!pref.isLocked()) {
-            MessageOverlay.showPending(this);
+            CharSequence pkg = event.getPackageName();
+            if (pkg != null && type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+                maybeCaptureUiTitle(pkg.toString());
+            }
+            if (pkg != null && shouldBlockApp(pkg.toString())) {
+                blockApp(pkg.toString(), false);
+                return;
+            }
+            if (pkg != null && shouldBlockTitle(pkg.toString())) {
+                blockApp(pkg.toString(), true);
+                return;
+            }
             return;
         }
 
+        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         CharSequence pkg = event.getPackageName();
         if (pkg == null || getPackageName().contentEquals(pkg)) return;
 
         // 锁屏中切到了别的应用：把答题界面拉回前台
         pullLockScreen();
+    }
+
+    private void maybeCaptureUiTitle(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return;
+        if (isExcludedTitlePackage(pkg)) return;
+        long now = System.currentTimeMillis();
+        if (now - lastUiTitleScanAt < 1000L) return;
+        lastUiTitleScanAt = now;
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null) return;
+            String[] ids = new String[]{
+                    pkg + ":id/video_name",
+                    pkg + ":id/video_title",
+                    pkg + ":id/title",
+                    pkg + ":id/program_name",
+                    pkg + ":id/channel_name"
+            };
+            for (String id : ids) {
+                List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByViewId(id);
+                if (nodes == null) continue;
+                for (AccessibilityNodeInfo node : nodes) {
+                    String text = nodeText(node);
+                    if (node.isVisibleToUser() && isLikelyTitle(text, pkg)) {
+                        pref.setUiTitle(pkg, text);
+                        return;
+                    }
+                }
+            }
+            String fallback = findBestVisibleText(root, 0, pkg);
+            if (fallback != null && fallback.length() >= 2) {
+                pref.setUiTitle(pkg, fallback);
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
+    private String findBestVisibleText(AccessibilityNodeInfo node, int depth, String pkg) {
+        if (node == null || depth > 12) return null;
+        if (node.isVisibleToUser()) {
+            String text = nodeText(node);
+            if (isLikelyTitle(text, pkg)) return text;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            String found = findBestVisibleText(node.getChild(i), depth + 1, pkg);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private boolean isLikelyTitle(String text, String pkg) {
+        if (text == null) return false;
+        String value = text.trim();
+        if (value.length() < 2 || value.length() > 120) return false;
+        String compact = value.replaceAll("\\s+", "");
+        if (compact.matches("^\\d{1,2}:\\d{2}$")) return false;
+        if (compact.matches(".*(上午|下午|AM|PM).*\\d{1,2}:\\d{2}.*")) return false;
+        if (compact.matches(".*\\d{1,2}:\\d{2}.*")) return false;
+        if (compact.matches(".*\\d{4}[-/年].*")) return false;
+        if (compact.matches(".*\\d{1,2}月\\d{1,2}日.*")) return false;
+        if (value.matches(".*(高清|超清|蓝光|HDR|4K).*")) return false;
+        if (value.equals(pkg)) return false;
+        try {
+            String label = getPackageManager()
+                    .getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
+            if (value.equals(label)) return false;
+        } catch (Exception ignore) {
+        }
+        return true;
+    }
+
+    private boolean isExcludedTitlePackage(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return true;
+        if (getPackageName().equals(pkg)) return true;
+        if (isHomeLikePackage(pkg)) return true;
+        return pkg.equals("com.android.systemui")
+                || pkg.equals("com.android.settings")
+                || pkg.equals("com.android.tv.settings")
+                || pkg.equals("com.google.android.tvlauncher")
+                || pkg.equals("com.android.launcher3");
+    }
+
+    private boolean isDefaultHomePackage(String pkg) {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo info = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            return info != null && info.activityInfo != null && pkg.equals(info.activityInfo.packageName);
+        } catch (Exception ignore) {
+            return false;
+        }
+    }
+
+    private boolean isHomeLikePackage(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return true;
+        if (isDefaultHomePackage(pkg)) return true;
+        String custom = pref == null ? "" : pref.getCustomHomePackage();
+        return !custom.isEmpty() && custom.equals(pkg);
+    }
+
+    private String nodeText(AccessibilityNodeInfo node) {
+        if (node == null) return "";
+        CharSequence text = node.getText();
+        if (text != null && text.length() > 0) return text.toString().trim();
+        CharSequence desc = node.getContentDescription();
+        return desc == null ? "" : desc.toString().trim();
+    }
+
+    private boolean isRestrictionActive() {
+        return pref != null && pref.isChildMode() && !pref.isLocked()
+                && (pref.isAppBlockEnabled() || pref.isTitleBlockEnabled());
+    }
+
+    private void updateFallback() {
+        guardHandler.removeCallbacks(fallbackTick);
+        if (isRestrictionActive()) {
+            guardHandler.postDelayed(fallbackTick, FALLBACK_MS);
+        }
+    }
+
+    private void checkCurrentForeground() {
+        try {
+            if (pref == null || pref.isLocked() || PromptManager.isShowing()) return;
+            String pkg = pref.getForegroundPackage();
+            if (pkg == null || pkg.isEmpty()) return;
+            if (shouldBlockApp(pkg)) {
+                blockApp(pkg, false);
+            } else if (shouldBlockTitle(pkg)) {
+                blockApp(pkg, true);
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
+    private boolean shouldBlockApp(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        if (!pref.isChildMode() || !pref.isAppBlockEnabled() || pref.isLocked()) return false;
+        if (getPackageName().equals(pkg)) return false;
+        if (PromptManager.isShowing()) return false;
+        if (isSuppressed(pkg)) return false;
+        if (!pref.isAppBlocked(pkg)) return false;
+        // 默认桌面和 Web 自定义桌面都不拦截。
+        if (isHomeLikePackage(pkg)) return false;
+        return true;
+    }
+
+    private boolean shouldBlockTitle(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        if (!pref.isChildMode() || !pref.isTitleBlockEnabled() || pref.isLocked()) return false;
+        if (isExcludedTitlePackage(pkg)) return false;
+        if (PromptManager.isShowing()) return false;
+        if (isSuppressed(pkg)) return false;
+        if (!pref.isTitleBlockApp(pkg)) return false;
+
+        String title = "";
+        String playingPkg = pref.getNowPlayingPackage();
+        if (pkg.equals(playingPkg)) {
+            title = pref.getNowPlayingTitle();
+        }
+        if (title == null || title.trim().isEmpty()) {
+            if (pkg.equals(pref.getUiTitlePackage())
+                    && System.currentTimeMillis() - pref.getUiTitleAt() <= 15_000L) {
+                title = pref.getUiTitle();
+            }
+        }
+        if (title == null || title.trim().isEmpty()) return false;
+        String lowerTitle = title.toLowerCase(java.util.Locale.ROOT);
+        String keywords = pref.getTitleBlockKeywords();
+        if (keywords == null || keywords.trim().isEmpty()) return false;
+        for (String raw : keywords.trim().split("[\\s\\u3000]+")) {
+            String keyword = raw.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!keyword.isEmpty() && lowerTitle.contains(keyword)) return true;
+        }
+        return false;
+    }
+
+    private void blockApp(String pkg, boolean titleBlock) {
+        String label;
+        try {
+            PackageManager pm = getPackageManager();
+            label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception e) {
+            label = pkg;
+        }
+        String message = titleBlock
+                ? "当前播放内容受限\n请返回桌面"
+                : "「" + label + "」已被限制使用\n请返回桌面";
+        PromptManager.showBlocked(this,
+                titleBlock ? "内容受限" : "应用受限",
+                message,
+                titleBlock ? PromptManager.TYPE_TITLE_BLOCK : PromptManager.TYPE_APP_BLOCK,
+                pkg);
     }
 
     private void pullLockScreen() {
@@ -151,7 +394,38 @@ public class GuardAccessibilityService extends AccessibilityService {
         }
     }
 
+    public static void suppressPackage(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return;
+        suppressedPackage = pkg;
+        suppressUntil = System.currentTimeMillis() + 800L;
+    }
+
+    private static boolean isSuppressed(String pkg) {
+        return pkg != null && pkg.equals(suppressedPackage)
+                && System.currentTimeMillis() < suppressUntil;
+    }
+
+    public static boolean goHomeGlobal() {
+        GuardAccessibilityService svc = instance;
+        if (svc == null) return false;
+        try {
+            return svc.performGlobalAction(GLOBAL_ACTION_HOME);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        if (instance == this) instance = null;
+        guardHandler.removeCallbacks(fallbackTick);
+        if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
+        super.onDestroy();
+    }
+
     @Override
     public void onInterrupt() {
+        guardHandler.removeCallbacks(fallbackTick);
+        if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
     }
 }

@@ -12,6 +12,7 @@
         android:padding="@dimen/tv_margin_h">
 
         <TextView
+            android:id="@+id/tvMessageTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="家长留言"

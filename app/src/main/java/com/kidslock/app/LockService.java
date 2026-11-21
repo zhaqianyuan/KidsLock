@@ -68,6 +68,9 @@ public class LockService extends Service {
     /** 锁屏界面重试：开机/到点时若系统拦截后台启动，持续重试一段时间。 */
     private int lockUiAttempts;
     private static final int MAX_LOCK_UI_ATTEMPTS = 24;
+    private boolean overlayOnlyMode;
+    private boolean lockStartAttemptPending;
+    private static final long LOCK_START_VERIFY_MS = 2000L;
 
     private WindowManager windowManager;
     private View overlayView;
@@ -81,11 +84,18 @@ public class LockService extends Service {
      * 由 LockScreenActivity 的 onResume/onPause 调用：标记答题界面是否在前台，
      * 在前台时主动收起已显示的覆盖层。
      */
+    public static void hideOverlayForPrompt() {
+        LockService service = sInstance;
+        if (service != null) service.hideOverlay();
+    }
+
     public static void setLockScreenVisible(boolean visible) {
         lockScreenVisible = visible;
         LockService service = sInstance;
         if (visible) {
             if (service != null) {
+                service.lockStartAttemptPending = false;
+                service.overlayOnlyMode = false;
                 service.hideOverlay();
                 if (service.pref != null && service.pref.isLocked()) {
                     if (!"overlay".equals(service.pref.getLastLockSurface())) {
@@ -363,9 +373,8 @@ public class LockService extends Service {
                 touchHeartbeat(false);
 
                 // 用自身记录的前台状态判断，替代已废弃且不可靠的 getRunningTasks()
-                if (!lockScreenVisible) {
-                    // 覆盖层和锁屏都不在前台：先尝试直接拉起（有覆盖层/无障碍时系统放行），
-                    // 无覆盖层权限时再补一条全屏 Intent 通知兜底。
+                if (!lockScreenVisible && !overlayOnlyMode && !lockStartAttemptPending) {
+                    // 有覆盖层权限时等待覆盖层自动拉起；失败后进入 overlay-only，不再反复拉起。
                     if (!canDrawOverlays()) {
                         Log.i(TAG, "Lock screen not on top, trying direct pull");
                         startLockScreenActivity();
@@ -373,7 +382,6 @@ public class LockService extends Service {
                     showLockAlertIfNeeded();
                 }
 
-                // 悬浮窗应该一直显示，防止被桌面覆盖
                 showOverlayIfPermitted();
 
                 handler.postDelayed(this, WATCHDOG_TICK_MS);
@@ -391,6 +399,8 @@ public class LockService extends Service {
      */
     private void beginLockUi() {
         cancelLockUiRetries();
+        overlayOnlyMode = false;
+        lockStartAttemptPending = false;
         pref.setLastLockAt(System.currentTimeMillis());
         pref.setLastLockSurface("");
         pref.setLastLockShown(false);
@@ -399,7 +409,11 @@ public class LockService extends Service {
 
     private void attemptLockUi() {
         if (!pref.isLocked() || !pref.isChildMode()) return;
-        if (lockScreenVisible) return;
+        if (lockScreenVisible || lockStartAttemptPending) return;
+        if (overlayOnlyMode && canDrawOverlays()) {
+            showOverlayIfPermitted();
+            return;
+        }
 
         if (canDrawOverlays()) {
             // 有悬浮窗：覆盖层会在 400ms 后自动拉起答题界面，不需要反复 startActivity
@@ -456,7 +470,7 @@ public class LockService extends Service {
      * 拦截孩子的所有触摸/按键操作，引导回到锁屏界面。
      */
     private void showOverlayIfPermitted() {
-        if (lockScreenVisible) {
+        if (lockScreenVisible || lockStartAttemptPending) {
             // 答题界面在前台，不要用覆盖层盖住它
             return;
         }
@@ -490,12 +504,14 @@ public class LockService extends Service {
             pref.setLastLockShown(true);
             Log.i(TAG, "Overlay shown");
             // 覆盖层只作兜底：短暂显示后自动打开答题界面，避免停在"电视已锁定"无法操作
-            final View shown = overlayView;
-            shown.postDelayed(() -> {
-                if (overlayView == shown && !lockScreenVisible) {
-                    startLockScreenActivity();
-                }
-            }, 400);
+            if (!overlayOnlyMode) {
+                final View shown = overlayView;
+                shown.postDelayed(() -> {
+                    if (overlayView == shown && !lockScreenVisible && !lockStartAttemptPending) {
+                        startLockScreenActivity();
+                    }
+                }, 400);
+            }
         } catch (Exception e) {
             Log.e(TAG, "Failed to show overlay", e);
         }
@@ -516,8 +532,9 @@ public class LockService extends Service {
      * 从悬浮窗点击/按键等用户交互场景启动锁屏 Activity。
      */
     private void startLockScreenActivity() {
-        // 拉起答题界面前先收起覆盖层，否则覆盖层会盖在答题界面上面
-        hideOverlay();
+        // 不先移除覆盖层：Activity 成功进入 onResume 时由 setLockScreenVisible 收起；
+        // 启动失败时覆盖层保持原样，避免“消失后再次出现”的二次悬浮层。
+        lockStartAttemptPending = true;
         Intent lockIntent = new Intent(this, LockScreenActivity.class);
         lockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         try {
@@ -525,7 +542,27 @@ public class LockService extends Service {
         } catch (Exception e) {
             Log.e(TAG, "Start LockScreenActivity failed", e);
         }
+        handler.removeCallbacks(lockStartVerifyRunnable);
+        handler.postDelayed(lockStartVerifyRunnable, LOCK_START_VERIFY_MS);
     }
+
+    private final Runnable lockStartVerifyRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!lockStartAttemptPending) return;
+            lockStartAttemptPending = false;
+            if (lockScreenVisible || !pref.isLocked()) return;
+            if (canDrawOverlays()) {
+                // 103 这类设备后台启动 Activity 会被拒绝：只保留一次覆盖层，
+                // 等用户点击“答题解锁”后再尝试。
+                overlayOnlyMode = true;
+                showOverlayIfPermitted();
+                Log.i(TAG, "Lock activity did not appear, overlay-only mode");
+            } else {
+                showLockAlertIfNeeded();
+            }
+        }
+    };
 
     /**
      * 解锁时由 LockScreenActivity 调用，彻底移除悬浮窗和停止服务（家长模式）。

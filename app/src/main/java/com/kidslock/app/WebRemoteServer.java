@@ -1,14 +1,25 @@
 package com.kidslock.app;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.provider.Settings;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -24,6 +35,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -77,8 +89,11 @@ public class WebRemoteServer {
         }
     }
     private final Map<String, Long> sessions = new HashMap<>();
+    private final SharedPreferences sessionPrefs;
     /** 一次性提示消息（session token -> msg），刷新页面后不再重复显示。 */
     private final Map<String, String> flashMessages = new HashMap<>();
+    private final Map<String, byte[]> appIconMemory = new HashMap<>();
+    private File appIconDir;
 
     private ServerSocket serverSocket;
     private Thread acceptThread;
@@ -88,6 +103,8 @@ public class WebRemoteServer {
         this.context = context.getApplicationContext();
         this.port = port;
         this.pref = new PrefManager(this.context);
+        this.sessionPrefs = this.context.getSharedPreferences("kidslock_web_sessions", Context.MODE_PRIVATE);
+        loadSessions();
         this.bank = QuestionBank.loadFromAssets(this.context);
         Messages.init(this.context);
         DashboardMessages.init(this.context);
@@ -203,6 +220,7 @@ public class WebRemoteServer {
                     synchronized (sessions) {
                         sessions.remove(session);
                     }
+                    removePersistedSession(session);
                     synchronized (flashMessages) {
                         flashMessages.remove(session);
                     }
@@ -220,8 +238,9 @@ public class WebRemoteServer {
                     setFlash(session, DashboardMessages.get("MESSAGE_EMPTY"));
                 } else {
                     if (text.length() > 500) text = text.substring(0, 500);
-                    pref.setPendingMessage(text);
-                    MessageOverlay.showPending(context);
+                    Log.d(TAG, "message received len=" + text.length()
+                            + ", locked=" + pref.isLocked());
+                    PromptManager.showMessage(context, text);
                     setFlash(session, pref.isLocked()
                             ? DashboardMessages.get("MESSAGE_QUEUED")
                             : DashboardMessages.get("MESSAGE_SENT"));
@@ -339,9 +358,22 @@ public class WebRemoteServer {
                     redirect(out, "/dashboard");
                     return;
                 }
-                applySettings(params);
-                setFlash(session, DashboardMessages.get("SAVED"));
+                String warning = applySettings(params);
+                setFlash(session, warning == null ? DashboardMessages.get("SAVED") : warning);
                 redirect(out, "/dashboard");
+                return;
+            }
+            if ("/app-icon".equals(path) && "GET".equals(method)) {
+                if (session == null) {
+                    writeHtml(out, 404, "Not Found", "");
+                    return;
+                }
+                byte[] icon = appIcon(value(params, "pkg"));
+                if (icon == null) {
+                    writeHtml(out, 404, "Not Found", "");
+                } else {
+                    writePng(out, icon);
+                }
                 return;
             }
             if ("/favicon.ico".equals(path)) {
@@ -364,10 +396,12 @@ public class WebRemoteServer {
         if (pin.equals(pref.getParentPin())) {
             pref.resetPinFailures();
             String token = UUID.randomUUID().toString().replace("-", "");
+            long expireAt = System.currentTimeMillis() + SESSION_MS;
             synchronized (sessions) {
-                sessions.put(token, System.currentTimeMillis() + SESSION_MS);
+                sessions.put(token, expireAt);
             }
-            String cookie = "Set-Cookie: KIDSWEB=" + token + "; Path=/; HttpOnly; Max-Age=1800\r\n";
+            persistSession(token, expireAt);
+            String cookie = "Set-Cookie: KIDSWEB=" + token + "; Path=/; HttpOnly; Max-Age=86400\r\n";
             writeHtml(out, 302, "Found", "", cookie + "Location: /dashboard\r\n");
         } else {
             pref.recordPinFailure();
@@ -392,6 +426,30 @@ public class WebRemoteServer {
         }
     }
 
+    private void loadSessions() {
+        long now = System.currentTimeMillis();
+        Map<String, ?> all = sessionPrefs.getAll();
+        synchronized (sessions) {
+            for (Map.Entry<String, ?> entry : all.entrySet()) {
+                if (!(entry.getValue() instanceof Long)) continue;
+                long expire = (Long) entry.getValue();
+                if (expire > now) {
+                    sessions.put(entry.getKey(), expire);
+                } else {
+                    sessionPrefs.edit().remove(entry.getKey()).apply();
+                }
+            }
+        }
+    }
+
+    private void persistSession(String token, long expireAt) {
+        sessionPrefs.edit().putLong(token, expireAt).apply();
+    }
+
+    private void removePersistedSession(String token) {
+        sessionPrefs.edit().remove(token).apply();
+    }
+
     private String sessionToken(Map<String, String> headers) {
         String cookie = value(headers, "cookie");
         if (cookie.isEmpty()) return null;
@@ -407,10 +465,13 @@ public class WebRemoteServer {
         synchronized (sessions) {
             Long expire = sessions.get(token);
             if (expire != null && expire > System.currentTimeMillis()) {
-                sessions.put(token, System.currentTimeMillis() + SESSION_MS);
+                long renewed = System.currentTimeMillis() + SESSION_MS;
+                sessions.put(token, renewed);
+                persistSession(token, renewed);
                 return token;
             }
             sessions.remove(token);
+            removePersistedSession(token);
         }
         return null;
     }
@@ -436,7 +497,7 @@ public class WebRemoteServer {
             context.sendBroadcast(intent);
         } catch (Exception ignore) {
         }
-        MessageOverlay.showPending(context);
+
     }
 
     /** Web 远程立即进入孩子模式并锁屏。 */
@@ -486,7 +547,7 @@ public class WebRemoteServer {
         pref.normalizeScopeForGrade(all, validEditions);
     }
 
-    private void applySettings(Map<String, String> p) {
+    private String applySettings(Map<String, String> p) {
         int grade = clamp(parseInt(value(p, "grade"), pref.getGrade()), 1, 9);
         int interval = clamp(parseInt(value(p, "interval"), pref.getIntervalMinutes()), 1, 120);
         int unlock = clamp(parseInt(value(p, "unlock"), pref.getUnlockCount()), 1, 20);
@@ -525,6 +586,52 @@ public class WebRemoteServer {
         }
 
         pref.setMode(parent ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD);
+        String customHome = value(p, "custom_home_pkg").trim();
+        pref.setCustomHomePackage(customHome);
+        String warning = "";
+        boolean appBlock = p.containsKey("app_block");
+        if (appBlock && !isAccessibilityEnabled()) {
+            appBlock = false;
+            warning = "开启应用限制前请先开启锁屏守护（无障碍）";
+        }
+        pref.setAppBlockEnabled(appBlock);
+        Set<String> blocked = new HashSet<>();
+        for (String key : p.keySet()) {
+            if (key != null && key.startsWith("blocked_")) {
+                String pkg = key.substring("blocked_".length());
+                if (!pkg.isEmpty()) blocked.add(pkg);
+            }
+        }
+        if (!customHome.isEmpty()) blocked.remove(customHome);
+        pref.setBlockedApps(blocked);
+        boolean titleBlock = p.containsKey("title_block");
+        if (titleBlock && !isNotificationAccessEnabled()) {
+            titleBlock = false;
+            warning = warning.isEmpty()
+                    ? "开启标题限制前请先开启通知使用权"
+                    : warning + "；开启标题限制前请先开启通知使用权";
+        }
+        pref.setTitleBlockEnabled(titleBlock);
+        pref.setTitleBlockKeywords(value(p, "title_keywords"));
+        Set<String> titleApps = new HashSet<>();
+        for (String key : p.keySet()) {
+            if (key != null && key.startsWith("titleapp_")) {
+                String pkg = key.substring("titleapp_".length());
+                if (!pkg.isEmpty()) titleApps.add(pkg);
+            }
+        }
+        if (!customHome.isEmpty()) titleApps.remove(customHome);
+        pref.setTitleBlockApps(titleApps);
+        if (p.containsKey("desktop_apps_present")) {
+            Set<String> desktopApps = new HashSet<>();
+            for (String key : p.keySet()) {
+                if (key != null && key.startsWith("deskapp_")) {
+                    String pkg = key.substring("deskapp_".length());
+                    if (!pkg.isEmpty()) desktopApps.add(pkg);
+                }
+            }
+            pref.setAppFilter(desktopApps);
+        }
         if (pref.isChildMode()) {
             if (wasDailyLocked) {
                 if (!pref.isDailyLimitReached()) {
@@ -551,6 +658,23 @@ public class WebRemoteServer {
                 context.sendBroadcast(intent);
             } catch (Exception ignore) {
             }
+        }
+        return warning.isEmpty() ? null : warning;
+    }
+
+    private boolean isAccessibilityEnabled() {
+        return AccessibilityUtils.isEnabled(context);
+    }
+
+    private boolean isNotificationAccessEnabled() {
+        try {
+            ComponentName cn = new ComponentName(context, NowPlayingService.class);
+            String enabled = Settings.Secure.getString(context.getContentResolver(),
+                    "enabled_notification_listeners");
+            return enabled != null && (enabled.contains(cn.flattenToString())
+                    || enabled.contains(cn.flattenToShortString()));
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -600,6 +724,40 @@ public class WebRemoteServer {
         sb.append("<div class=card>");
         sb.append("<div>版本：").append(esc(versionText())).append("</div>");
         sb.append("<div>当前模式：").append(pref.isChildMode() ? "孩子模式" : "家长模式").append("</div>");
+        String foregroundPkg = pref.getForegroundPackage();
+        if (foregroundPkg != null && !foregroundPkg.isEmpty()) {
+            sb.append("<div>当前前台：").append(esc(appLabel(foregroundPkg)))
+                    .append(" · ").append(esc(foregroundPkg)).append("</div>");
+        } else {
+            sb.append("<div>当前前台：未知</div>");
+        }
+        String playingTitle = pref.getNowPlayingTitle();
+        String artist = pref.getNowPlayingArtist();
+        String playingPkg = pref.getNowPlayingPackage();
+        boolean uiFallback = false;
+        if ((playingTitle == null || playingTitle.trim().isEmpty())
+                && pref.getUiTitle() != null && !pref.getUiTitle().trim().isEmpty()
+                && pref.getUiTitlePackage().equals(pref.getForegroundPackage())
+                && !pref.getUiTitlePackage().equals(defaultHomePackage())
+                && System.currentTimeMillis() - pref.getUiTitleAt() <= 60_000L) {
+            playingTitle = pref.getUiTitle();
+            playingPkg = pref.getUiTitlePackage();
+            artist = "";
+            uiFallback = true;
+        }
+        if (playingTitle != null && !playingTitle.trim().isEmpty()) {
+            sb.append("<div>正在播放：").append(esc(playingTitle));
+            if (artist != null && !artist.trim().isEmpty()) {
+                sb.append(" · ").append(esc(artist));
+            }
+            if (playingPkg != null && !playingPkg.isEmpty()) {
+                sb.append(" · ").append(esc(appLabel(playingPkg)));
+            }
+            if (uiFallback) sb.append(" · 界面识别");
+            sb.append("</div>");
+        } else {
+            sb.append("<div>正在播放：未检测到可读标题</div>");
+        }
         if (pref.isLocked()) {
             if (pref.isDailyLimitReached()) {
                 int total = pref.getDailyLimitMinutes();
@@ -627,13 +785,17 @@ public class WebRemoteServer {
             sb.append("<div>当前状态：待命（未计时）</div>");
         }
         sb.append("</div>");
+        sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0\">");
         sb.append("<button type=button class=btn-refresh onclick=\"location.reload()\">刷新页面</button>");
+        sb.append("<form method=get action=/builtin-admin style=\"margin:0\">"
+                + "<button type=submit class=btn-refresh>内置题库管理</button></form>");
+        sb.append("</div>");
         if (pref.isLocked()) {
             sb.append("<form method=post action=/unlock style=\"margin:10px 0\">"
                     + "<button type=submit class=btn-unlock>远程家长解锁</button></form>");
         }
 
-        // 家长消息与立即锁屏
+        // 给孩子发消息与立即锁屏
         sb.append("<div class=card><b>给孩子发消息</b>")
                 .append("<form method=post action=/message>")
                 .append("<textarea name=message maxlength=500 placeholder=\"输入要显示给孩子的内容\" ")
@@ -642,8 +804,6 @@ public class WebRemoteServer {
                 .append("<div style=\"font-size:12px;color:#6b8a9e\">锁屏答题中发送的消息会等答完/家长解锁后显示。</div></div>");
         sb.append("<form method=post action=/child-lock style=\"margin:10px 0\">"
                 + "<button type=submit class=btn-unlock>开启孩子模式（立即锁屏）</button></form>");
-        sb.append("<form method=get action=/builtin-admin style=\"margin:10px 0\">"
-                + "<button type=submit class=btn-refresh>内置题库管理</button></form>");
 
         // 今日统计
         sb.append("<div class=card><b>今日统计</b>");
@@ -822,9 +982,139 @@ public class WebRemoteServer {
         sb.append("<label>孩子ID<input type=text name=child_id value=\"")
                 .append(esc(pref.getChildId())).append("\"></label>");
 
+        String homePkg = defaultHomePackage();
+        String customHome = pref.getCustomHomePackage();
+        Set<String> blockedApps = pref.getBlockedApps();
+        List<ResolveInfo> blockedList = sortedAppsForSettings(blockedApps, homePkg, customHome, true);
+        int blockedCount = countSelected(blockedList, blockedApps);
+        sb.append("<h2>应用使用限制</h2>");
+        sb.append("<label><input type=checkbox name=app_block value=1")
+                .append(pref.isAppBlockEnabled() ? " checked" : "")
+                .append("> 启用应用使用限制 <span class=hint>已受限应用：")
+                .append(blockedCount).append(" 个</span></label>");
+        sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
+                .append("oninput=\"filterAppList('blockedApps',this.value)\" ")
+                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
+                .append("border:1px solid #d6e4ee;border-radius:8px\">");
+        sb.append("<div id=blockedApps style=\"max-height:260px;overflow:auto;border:1px solid #d6e4ee;")
+                .append("border-radius:8px;padding:8px;margin:8px 0\">");
+        for (ResolveInfo info : blockedList) {
+            String pkg = info.activityInfo.packageName;
+            String label = appLabel(pkg);
+            String searchText = (label + " " + pkg).toLowerCase(Locale.ROOT);
+            sb.append("<label data-name=\"").append(esc(searchText))
+                    .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=blocked_")
+                    .append(esc(pkg)).append(" value=1")
+                    .append(blockedApps.contains(pkg) ? " checked" : "")
+                    .append("> <img src=\"/app-icon?pkg=").append(esc(pkg))
+                    .append("&v=").append(appIconVersion(pkg))
+                    .append("\" loading=lazy style=\"width:24px;height:24px;vertical-align:middle;")
+                    .append("border-radius:4px;margin-right:6px\"> ")
+                    .append(esc(label)).append("</label>");
+        }
+        sb.append("</div>");
+
+        if (pref.isHomeModeEnabled()) {
+            Set<String> desktopSelected = pref.getAppFilter();
+            if (!pref.isAppFilterConfigured()) {
+                desktopSelected = new HashSet<>();
+                for (ResolveInfo info : webLauncherApps()) {
+                    if (info.activityInfo != null) desktopSelected.add(info.activityInfo.packageName);
+                }
+            }
+            List<ResolveInfo> desktopList = sortedAppsForSettings(
+                    desktopSelected, homePkg, customHome, true);
+            int desktopCount = countSelected(desktopList, desktopSelected);
+            sb.append("<h2>桌面应用显示 <span class=hint>已选：")
+                    .append(desktopCount).append(" 个</span></h2>");
+            sb.append("<p class=hint>仅桌面模式开启时生效；未配置时默认显示全部应用。</p>");
+            sb.append("<input type=hidden name=desktop_apps_present value=1>");
+            sb.append("<input type=text placeholder=\"搜索桌面应用名称或包名\" ")
+                    .append("oninput=\"filterAppList('desktopApps',this.value)\" ")
+                    .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
+                    .append("border:1px solid #d6e4ee;border-radius:8px\">");
+            sb.append("<div id=desktopApps style=\"max-height:240px;overflow:auto;border:1px solid #d6e4ee;")
+                    .append("border-radius:8px;padding:8px;margin:8px 0\">");
+            for (ResolveInfo info : desktopList) {
+                String pkg = info.activityInfo.packageName;
+                String label = appLabel(pkg);
+                String searchText = (label + " " + pkg).toLowerCase(Locale.ROOT);
+                sb.append("<label data-name=\"").append(esc(searchText))
+                        .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=deskapp_")
+                        .append(esc(pkg)).append(" value=1")
+                        .append(desktopSelected.contains(pkg) ? " checked" : "")
+                        .append("> <img src=\"/app-icon?pkg=").append(esc(pkg))
+                        .append("&v=").append(appIconVersion(pkg))
+                        .append("\" loading=lazy style=\"width:24px;height:24px;vertical-align:middle;")
+                        .append("border-radius:4px;margin-right:6px\"> ")
+                        .append(esc(label)).append("</label>");
+            }
+            sb.append("</div>");
+        }
+
+        sb.append("<h2>自定义桌面</h2>");
+        sb.append("<label>作为桌面返回的应用<select name=custom_home_pkg>");
+        sb.append("<option value=\"\">使用系统默认桌面</option>");
+        boolean customFound = false;
+        for (ResolveInfo info : webLauncherApps()) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            if (pkg.equals(context.getPackageName())) continue;
+            if (pkg.equals(customHome)) customFound = true;
+            sb.append("<option value=\"").append(esc(pkg)).append("\"")
+                    .append(pkg.equals(customHome) ? " selected" : "").append(">")
+                    .append(esc(appLabel(pkg))).append(" (").append(esc(pkg)).append(")</option>");
+        }
+        if (!customHome.isEmpty() && !customFound) {
+            sb.append("<option value=\"").append(esc(customHome)).append("\" selected>")
+                    .append(esc(appLabel(customHome))).append(" (").append(esc(customHome)).append(")</option>");
+        }
+        sb.append("</select></label>");
+        sb.append("<p class=hint>该应用会被视为桌面：不参与应用限制和标题关键词限制；拦截后优先返回它，启动失败时回退系统桌面。</p>");
+
+        sb.append("<h2>标题关键词限制</h2>");
+        sb.append("<label><input type=checkbox name=title_block value=1")
+                .append(pref.isTitleBlockEnabled() ? " checked" : "")
+                .append("> 启用标题关键词限制（仅对选中的应用生效）</label>");
+        sb.append("<label>限制关键词（多个用空格分隔）<input type=text name=title_keywords value=\"")
+                .append(esc(pref.getTitleBlockKeywords()))
+                .append("\" placeholder=\"例如：动画 游戏\"></label>");
+        Set<String> titleApps = pref.getTitleBlockApps();
+        List<ResolveInfo> titleList = sortedAppsForSettings(titleApps, homePkg, customHome, true);
+        int titleCount = countSelected(titleList, titleApps);
+        sb.append("<h3>标题关键词限制应用 <span class=hint>已选：")
+                .append(titleCount).append(" 个</span></h3>");
+        sb.append("<p class=hint>仅选中的应用参与标题关键词限制；未选择时该限制不生效。</p>");
+        sb.append("<input type=text placeholder=\"搜索标题关键词应用名称或包名\" ")
+                .append("oninput=\"filterAppList('titleApps',this.value)\" ")
+                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
+                .append("border:1px solid #d6e4ee;border-radius:8px\">");
+        sb.append("<div id=titleApps style=\"max-height:240px;overflow:auto;border:1px solid #d6e4ee;")
+                .append("border-radius:8px;padding:8px;margin:8px 0\">");
+        for (ResolveInfo info : titleList) {
+            String pkg = info.activityInfo.packageName;
+            String label = appLabel(pkg);
+            String searchText = (label + " " + pkg).toLowerCase(Locale.ROOT);
+            sb.append("<label data-name=\"").append(esc(searchText))
+                    .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=titleapp_")
+                    .append(esc(pkg)).append(" value=1")
+                    .append(titleApps.contains(pkg) ? " checked" : "")
+                    .append("> <img src=\"/app-icon?pkg=").append(esc(pkg))
+                    .append("&v=").append(appIconVersion(pkg))
+                    .append("\" loading=lazy style=\"width:20px;height:20px;vertical-align:middle;")
+                    .append("border-radius:4px;margin-right:6px\"> ")
+                    .append(esc(label)).append("</label>");
+        }
+        sb.append("</div>");
+
         sb.append("<button type=submit>保存设置</button>");
         sb.append("</form>");
         sb.append("<p class=hint><a href=/logout style=color:#778da9>退出登录</a></p>");
+        sb.append("<script>function filterAppList(id,q){q=(q||'').toLowerCase();")
+                .append("var box=document.getElementById(id);if(!box)return;")
+                .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
+                .append("var name=labels[i].getAttribute('data-name')||'';")
+                .append("labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>");
         sb.append("<script>(function(){var el=document.getElementById('countdown');if(!el)return;"
                 + "var remain=parseInt(el.getAttribute('data-remain')||'0',10);if(!remain)return;"
                 + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);return;}"
@@ -836,6 +1126,170 @@ public class WebRemoteServer {
     private String radio(String name, String value, String label, boolean checked) {
         return "<label><input type=radio name=" + name + " value=" + value
                 + (checked ? " checked" : "") + "> " + esc(label) + "</label>";
+    }
+
+    private String appLabel(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return "未知应用";
+        try {
+            return context.getPackageManager()
+                    .getApplicationLabel(context.getPackageManager().getApplicationInfo(pkg, 0))
+                    .toString();
+        } catch (Exception e) {
+            return pkg;
+        }
+    }
+
+    private List<ResolveInfo> sortedAppsForSettings(Set<String> selected, String homePkg,
+                                                     String customHome, boolean excludeHome) {
+        List<ResolveInfo> list = new ArrayList<>();
+        for (ResolveInfo info : webLauncherApps()) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            if (pkg.equals(context.getPackageName())) continue;
+            if (excludeHome && (pkg.equals(homePkg) || pkg.equals(customHome))) continue;
+            list.add(info);
+        }
+        Collections.sort(list, (a, b) -> {
+            String pa = a.activityInfo == null ? "" : a.activityInfo.packageName;
+            String pb = b.activityInfo == null ? "" : b.activityInfo.packageName;
+            boolean sa = selected != null && selected.contains(pa);
+            boolean sb = selected != null && selected.contains(pb);
+            if (sa != sb) return sa ? -1 : 1;
+            String la = appLabel(pa);
+            String lb = appLabel(pb);
+            return la.compareToIgnoreCase(lb);
+        });
+        return list;
+    }
+
+    private int countSelected(List<ResolveInfo> apps, Set<String> selected) {
+        int n = 0;
+        for (ResolveInfo info : apps) {
+            if (info.activityInfo != null && selected != null
+                    && selected.contains(info.activityInfo.packageName)) n++;
+        }
+        return n;
+    }
+
+    private List<ResolveInfo> webLauncherApps() {
+        Map<String, ResolveInfo> unique = new LinkedHashMap<>();
+        String[] categories = new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER};
+        for (String category : categories) {
+            try {
+                Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(category);
+                for (ResolveInfo info : context.getPackageManager().queryIntentActivities(intent, 0)) {
+                    if (info.activityInfo != null && !unique.containsKey(info.activityInfo.packageName)) {
+                        unique.put(info.activityInfo.packageName, info);
+                    }
+                }
+            } catch (Exception ignore) {
+            }
+        }
+        List<ResolveInfo> list = new ArrayList<>(unique.values());
+        Collections.sort(list, (a, b) -> {
+            String la = a.activityInfo == null ? "" : String.valueOf(a.loadLabel(context.getPackageManager()));
+            String lb = b.activityInfo == null ? "" : String.valueOf(b.loadLabel(context.getPackageManager()));
+            return la.compareToIgnoreCase(lb);
+        });
+        return list;
+    }
+
+    private String defaultHomePackage() {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo info = context.getPackageManager()
+                    .resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+            return info == null || info.activityInfo == null ? "" : info.activityInfo.packageName;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private long appIconVersion(String pkg) {
+        try {
+            return context.getPackageManager().getPackageInfo(pkg, 0).lastUpdateTime;
+        } catch (Exception e) {
+            return 0L;
+        }
+    }
+
+    private synchronized byte[] appIcon(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return null;
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(pkg, 0);
+            long version = info.lastUpdateTime;
+            int size = Math.max(32, (int) (40 * context.getResources().getDisplayMetrics().density));
+            String key = pkg + "_" + version + "_" + size;
+            byte[] cached = appIconMemory.get(key);
+            if (cached != null) return cached;
+
+            File dir = appIconDir;
+            if (dir == null) {
+                dir = new File(context.getFilesDir(), "app_icons");
+                if (!dir.exists()) dir.mkdirs();
+                appIconDir = dir;
+            }
+            String safe = pkg.replaceAll("[^a-zA-Z0-9._-]", "_");
+            File file = new File(dir, safe + "_" + version + "_" + size + ".png");
+            if (file.isFile()) {
+                byte[] disk = readFile(file);
+                if (disk != null) {
+                    appIconMemory.put(key, disk);
+                    return disk;
+                }
+            }
+
+            Drawable drawable = context.getPackageManager().getApplicationIcon(pkg);
+            Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            drawable.setBounds(0, 0, size, size);
+            drawable.draw(canvas);
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
+            bitmap.recycle();
+            byte[] png = output.toByteArray();
+            try {
+                File tmp = new File(dir, file.getName() + ".tmp");
+                FileOutputStream fos = new FileOutputStream(tmp);
+                fos.write(png);
+                fos.close();
+                if (!tmp.renameTo(file)) {
+                    file.delete();
+                    tmp.renameTo(file);
+                }
+            } catch (Exception ignore) {
+            }
+            if (appIconMemory.size() > 300) appIconMemory.clear();
+            appIconMemory.put(key, png);
+            return png;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static byte[] readFile(File file) {
+        try {
+            FileInputStream in = new FileInputStream(file);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int n;
+            while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            in.close();
+            return out.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void writePng(OutputStream out, byte[] body) throws IOException {
+        String head = "HTTP/1.1 200 OK\r\n"
+                + "Content-Type: image/png\r\n"
+                + "Content-Length: " + body.length + "\r\n"
+                + "Cache-Control: private, max-age=86400\r\n"
+                + "Connection: close\r\n\r\n";
+        out.write(head.getBytes(StandardCharsets.UTF_8));
+        out.write(body);
+        out.flush();
     }
 
     private String versionText() {
