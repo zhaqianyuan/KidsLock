@@ -150,6 +150,116 @@ adb shell settings put global package_verifier_enable 0
 adb install -r app-universal-release.apk
 ```
 
+### TCL V8：无系统入口时用 ADB 开关权限
+
+TCL V8 部分系统版本没有无障碍、悬浮窗、电池优化、通知使用权入口，可用 ADB 直接开关。以下命令需先完成 ADB 授权。
+
+#### 1. 无障碍（锁屏守护）
+
+开启：
+
+```bash
+adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+```
+
+关闭：
+
+```bash
+adb shell settings put secure enabled_accessibility_services ""
+adb shell settings put secure accessibility_enabled 0
+```
+
+> 注意：关闭命令会清空系统的无障碍服务列表，不只关闭本应用。若系统里还有其它无障碍服务，优先在系统设置中单独关闭。
+
+#### 2. 悬浮窗权限
+
+开启：
+
+```bash
+adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow
+```
+
+关闭：
+
+```bash
+adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW deny
+```
+
+查看：
+
+```bash
+adb shell appops get com.kidslock.app SYSTEM_ALERT_WINDOW
+```
+
+#### 3. 电池优化白名单
+
+开启：
+
+```bash
+adb shell dumpsys deviceidle whitelist +com.kidslock.app
+```
+
+关闭：
+
+```bash
+adb shell dumpsys deviceidle whitelist -com.kidslock.app
+```
+
+如果 `dumpsys deviceidle` 不可用，可改用：
+
+```bash
+adb shell cmd deviceidle whitelist +com.kidslock.app
+adb shell cmd deviceidle whitelist -com.kidslock.app
+```
+
+查看：
+
+```bash
+adb shell dumpsys deviceidle whitelist | findstr kidslock
+```
+
+#### 4. 通知使用权（读取播放器标题）
+
+开启：
+
+```bash
+adb shell settings put secure enabled_notification_listeners com.kidslock.app/.NowPlayingService
+```
+
+或：
+
+```bash
+adb shell cmd notification allow_listener com.kidslock.app/.NowPlayingService
+```
+
+关闭：
+
+```bash
+adb shell cmd notification disallow_listener com.kidslock.app/.NowPlayingService
+```
+
+查看：
+
+```bash
+adb shell settings get secure enabled_notification_listeners
+```
+
+> 注意：`settings put secure enabled_notification_listeners` 会覆盖原有通知使用权列表，只保留本应用。系统里已有其它通知使用权应用时，优先使用 `cmd notification allow_listener`。
+
+#### 与 App 内提示命令的对应关系
+
+| 权限 | App 内提示 | 本文命令 | 一致性 |
+|---|---|---|---|
+| 无障碍开启 | `settings put secure enabled_accessibility_services ...` + `accessibility_enabled 1` | 相同 | 一致 |
+| 无障碍关闭 | `enabled_accessibility_services ""` + `accessibility_enabled 0` | 相同 | 一致，均会清空列表 |
+| 悬浮窗开启 | `appops set ... SYSTEM_ALERT_WINDOW allow` | 相同 | 一致 |
+| 悬浮窗关闭 | `appops set ... SYSTEM_ALERT_WINDOW deny` | 相同 | 一致 |
+| 电池白名单开启 | `dumpsys deviceidle whitelist +com.kidslock.app` | 相同，另给 `cmd deviceidle` 备用 | 一致 |
+| 电池白名单关闭 | `dumpsys deviceidle whitelist -com.kidslock.app` | 相同 | 一致 |
+| 通知使用权开启 | `settings put secure enabled_notification_listeners ...` 或 `cmd notification allow_listener ...` | 相同 | 一致 |
+| 通知使用权关闭 | `cmd notification disallow_listener ...` | 相同 | 一致 |
+
 ### 方法三：U盘安装
 将 `app-universal-debug.apk` 拷贝到 U 盘，电视「文件管理」中找到并安装（需先开启「允许安装未知来源应用」）。
 
