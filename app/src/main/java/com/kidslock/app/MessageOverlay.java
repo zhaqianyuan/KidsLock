@@ -142,6 +142,12 @@ public final class MessageOverlay {
                 boolean confirm = keyCode == KeyEvent.KEYCODE_DPAD_CENTER
                         || keyCode == KeyEvent.KEYCODE_ENTER
                         || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER;
+                if (keyCode == KeyEvent.KEYCODE_HOME
+                        && event.getAction() == KeyEvent.ACTION_UP) {
+                    // Home 不拦截，只清理提示，让系统自己回桌面。
+                    hide(app);
+                    return false;
+                }
                 if ((keyCode == KeyEvent.KEYCODE_BACK || confirm)
                         && event.getAction() == KeyEvent.ACTION_UP) {
                     hide(app);
