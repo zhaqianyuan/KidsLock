@@ -261,7 +261,7 @@ public class GuardAccessibilityService extends AccessibilityService {
     private boolean isExcludedTitlePackage(String pkg) {
         if (pkg == null || pkg.isEmpty()) return true;
         if (getPackageName().equals(pkg)) return true;
-        if (isDefaultHomePackage(pkg)) return true;
+        if (isHomeLikePackage(pkg)) return true;
         return pkg.equals("com.android.systemui")
                 || pkg.equals("com.android.settings")
                 || pkg.equals("com.android.tv.settings")
@@ -277,6 +277,13 @@ public class GuardAccessibilityService extends AccessibilityService {
         } catch (Exception ignore) {
             return false;
         }
+    }
+
+    private boolean isHomeLikePackage(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return true;
+        if (isDefaultHomePackage(pkg)) return true;
+        String custom = pref == null ? "" : pref.getCustomHomePackage();
+        return !custom.isEmpty() && custom.equals(pkg);
     }
 
     private String nodeText(AccessibilityNodeInfo node) {
@@ -319,16 +326,8 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (getPackageName().equals(pkg)) return false;
         if (MessageOverlay.isBlocking()) return false;
         if (!pref.isAppBlocked(pkg)) return false;
-
-        // 不拦截当前默认桌面，避免把电视锁死
-        try {
-            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-            ResolveInfo info = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
-            if (info != null && info.activityInfo != null && pkg.equals(info.activityInfo.packageName)) {
-                return false;
-            }
-        } catch (Exception ignore) {
-        }
+        // 默认桌面和 Web 自定义桌面都不拦截。
+        if (isHomeLikePackage(pkg)) return false;
         return true;
     }
 
@@ -373,9 +372,11 @@ public class GuardAccessibilityService extends AccessibilityService {
                 ? "当前播放内容受限\n请返回桌面"
                 : "「" + label + "」已被限制使用\n请返回桌面";
         MessageOverlay.showBlocked(this, message);
-        try {
-            performGlobalAction(GLOBAL_ACTION_HOME);
-        } catch (Exception ignore) {
+        if (!HomeUtils.launchCustomHome(this)) {
+            try {
+                performGlobalAction(GLOBAL_ACTION_HOME);
+            } catch (Exception ignore) {
+            }
         }
     }
 

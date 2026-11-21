@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
+import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -25,6 +26,7 @@ import android.widget.TextView;
 
 /** Web 家长消息：优先全屏悬浮窗（可拦截 HOME、返回键可退出），无权限时退回 Activity/通知。 */
 public final class MessageOverlay {
+    private static final String TAG = "KidsLockMessage";
     private static final String CHANNEL_ID = "kidslock_message";
     private static View overlayView;
     private static boolean pausedByMessage;
@@ -38,9 +40,28 @@ public final class MessageOverlay {
     public static void showPending(Context context) {
         Context app = context.getApplicationContext();
         PrefManager pref = new PrefManager(app);
-        if (pref.isLocked() || blocking || overlayView != null) return;
+        if (pref.isLocked()) {
+            Log.d(TAG, "showPending skipped: locked");
+            return;
+        }
+        if (overlayView != null && !overlayView.isAttachedToWindow()) {
+            Log.w(TAG, "showPending clearing stale overlay");
+            overlayView = null;
+            windowManager = null;
+            blocking = false;
+        }
+        if (overlayView == null) blocking = false;
+        if (blocking) {
+            Log.d(TAG, "showPending skipped: blocking overlay visible");
+            return;
+        }
         String text = pref.getPendingMessage();
-        if (text == null || text.trim().isEmpty()) return;
+        if (text == null || text.trim().isEmpty()) {
+            Log.d(TAG, "showPending skipped: empty pending");
+            return;
+        }
+        Log.d(TAG, "showPending posting message, len=" + text.length()
+                + ", overlay=" + (overlayView != null));
         new Handler(Looper.getMainLooper()).post(() -> show(app, text));
     }
 
@@ -158,7 +179,10 @@ public final class MessageOverlay {
                 }
             }
         } catch (Exception e) {
+            Log.e(TAG, "show overlay failed", e);
             overlayView = null;
+            windowManager = null;
+            blocking = false;
             showActivityOrNotification(app, text, block);
         }
     }
@@ -190,6 +214,11 @@ public final class MessageOverlay {
         if (!wasBlocking) {
             pref.setMessageVisible(false);
             pref.clearPendingMessage();
+        } else {
+            String pending = pref.getPendingMessage();
+            if (pending != null && !pending.trim().isEmpty()) {
+                new Handler(Looper.getMainLooper()).postDelayed(() -> showPending(app), 250);
+            }
         }
     }
 
@@ -223,13 +252,7 @@ public final class MessageOverlay {
     }
 
     private static void goHome(Context app) {
-        try {
-            Intent home = new Intent(Intent.ACTION_MAIN);
-            home.addCategory(Intent.CATEGORY_HOME);
-            home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            app.startActivity(home);
-        } catch (Exception ignore) {
-        }
+        HomeUtils.returnHome(app);
     }
 
     public static boolean isShowing() {

@@ -84,6 +84,7 @@ public class PrefManager {
     private static final String KEY_SUBJECT_SCOPE = "subject_scope";
     /** 桌面模式应用列表筛选：JSON 数组存包名；不存在表示「未配置 = 全部显示」。 */
     private static final String KEY_APP_FILTER = "app_filter";
+    private static final String KEY_CUSTOM_HOME = "custom_home_pkg";
     private static final String KEY_APP_BLOCK_ENABLED = "app_block_enabled";
     private static final String KEY_TITLE_BLOCK_ENABLED = "title_block_enabled";
     private static final String KEY_TITLE_BLOCK_KEYWORDS = "title_block_keywords";
@@ -385,6 +386,14 @@ public class PrefManager {
     // --- 桌面模式：应用列表筛选 ---
 
     /** 是否已经配置过筛选（没配置过 = 桌面显示全部应用）。 */
+    public String getCustomHomePackage() {
+        return prefs.getString(KEY_CUSTOM_HOME, "").trim();
+    }
+
+    public void setCustomHomePackage(String pkg) {
+        prefs.edit().putString(KEY_CUSTOM_HOME, pkg == null ? "" : pkg.trim()).apply();
+    }
+
     public boolean isAppFilterConfigured() {
         return prefs.contains(KEY_APP_FILTER);
     }
@@ -438,7 +447,8 @@ public class PrefManager {
                 || KEY_NOW_PLAYING_TITLE.equals(key)
                 || KEY_UI_TITLE.equals(key)
                 || KEY_UI_TITLE_PACKAGE.equals(key)
-                || KEY_TITLE_BLOCK_APPS.equals(key);
+                || KEY_TITLE_BLOCK_APPS.equals(key)
+                || KEY_CUSTOM_HOME.equals(key);
     }
 
     // --- 应用使用限制 ---

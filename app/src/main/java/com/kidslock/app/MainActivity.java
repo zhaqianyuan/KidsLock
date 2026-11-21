@@ -870,14 +870,14 @@ public class MainActivity extends AppCompatActivity {
 
         tvAccessibilityStatus.setText("锁屏守护（无障碍）：" + (acc ? "已开启" : "未开启"));
         tvAccessibilityStatus.setTextColor(getResources().getColor(
-                acc ? R.color.correct_green : R.color.text_secondary));
+                acc ? R.color.correct_green : R.color.warning_orange));
         btnAccessibilitySettings.setText(acc ? "锁屏守护：已开启" : "锁屏守护：未开启");
         btnAccessibilitySettings.setEnabled(true);
         btnAccessibilitySettings.setAlpha(editable ? 1f : 0.4f);
 
         tvOverlayStatus.setText("悬浮窗权限：" + (overlay ? "已开启" : "未开启"));
         tvOverlayStatus.setTextColor(getResources().getColor(
-                overlay ? R.color.correct_green : R.color.text_secondary));
+                overlay ? R.color.correct_green : R.color.warning_orange));
         btnOverlaySettings.setText(overlay ? "悬浮窗权限：已开启" : "悬浮窗权限：未开启");
         btnOverlaySettings.setEnabled(true);
         btnOverlaySettings.setAlpha(editable ? 1f : 0.4f);
@@ -1785,6 +1785,8 @@ public class MainActivity extends AppCompatActivity {
         tvNotificationAccessStatus.setText(access
                 ? "通知使用权：已开启，可读取播放器标题"
                 : "通知使用权：未开启，播放器标题不可用");
+        tvNotificationAccessStatus.setTextColor(getResources().getColor(
+                access ? R.color.correct_green : R.color.warning_orange));
         if (btnNotificationAccess != null) {
             btnNotificationAccess.setText(access ? "通知使用权：已开启" : "开启通知使用权（读取播放器标题）");
             btnNotificationAccess.setEnabled(true);

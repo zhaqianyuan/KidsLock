@@ -238,6 +238,8 @@ public class WebRemoteServer {
                     setFlash(session, DashboardMessages.get("MESSAGE_EMPTY"));
                 } else {
                     if (text.length() > 500) text = text.substring(0, 500);
+                    Log.d(TAG, "message received len=" + text.length()
+                            + ", locked=" + pref.isLocked());
                     pref.setPendingMessage(text);
                     MessageOverlay.showPending(context);
                     setFlash(session, pref.isLocked()
@@ -585,6 +587,8 @@ public class WebRemoteServer {
         }
 
         pref.setMode(parent ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD);
+        String customHome = value(p, "custom_home_pkg").trim();
+        pref.setCustomHomePackage(customHome);
         String warning = "";
         boolean appBlock = p.containsKey("app_block");
         if (appBlock && !isAccessibilityEnabled()) {
@@ -599,6 +603,7 @@ public class WebRemoteServer {
                 if (!pkg.isEmpty()) blocked.add(pkg);
             }
         }
+        if (!customHome.isEmpty()) blocked.remove(customHome);
         pref.setBlockedApps(blocked);
         boolean titleBlock = p.containsKey("title_block");
         if (titleBlock && !isNotificationAccessEnabled()) {
@@ -616,7 +621,18 @@ public class WebRemoteServer {
                 if (!pkg.isEmpty()) titleApps.add(pkg);
             }
         }
+        if (!customHome.isEmpty()) titleApps.remove(customHome);
         pref.setTitleBlockApps(titleApps);
+        if (p.containsKey("desktop_apps_present")) {
+            Set<String> desktopApps = new HashSet<>();
+            for (String key : p.keySet()) {
+                if (key != null && key.startsWith("deskapp_")) {
+                    String pkg = key.substring("deskapp_".length());
+                    if (!pkg.isEmpty()) desktopApps.add(pkg);
+                }
+            }
+            pref.setAppFilter(desktopApps);
+        }
         if (pref.isChildMode()) {
             if (wasDailyLocked) {
                 if (!pref.isDailyLimitReached()) {
@@ -967,31 +983,25 @@ public class WebRemoteServer {
         sb.append("<label>孩子ID<input type=text name=child_id value=\"")
                 .append(esc(pref.getChildId())).append("\"></label>");
 
-        sb.append("<h2>应用使用限制</h2>");
+        String homePkg = defaultHomePackage();
+        String customHome = pref.getCustomHomePackage();
         Set<String> blockedApps = pref.getBlockedApps();
+        List<ResolveInfo> blockedList = sortedAppsForSettings(blockedApps, homePkg, customHome, true);
+        int blockedCount = countSelected(blockedList, blockedApps);
+        sb.append("<h2>应用使用限制</h2>");
         sb.append("<label><input type=checkbox name=app_block value=1")
                 .append(pref.isAppBlockEnabled() ? " checked" : "")
                 .append("> 启用应用使用限制 <span class=hint>已受限应用：")
-                .append(blockedApps.size()).append(" 个</span></label>");
+                .append(blockedCount).append(" 个</span></label>");
         sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
-                .append("oninput=\"filterBlockedApps(this.value)\" ")
+                .append("oninput=\"filterAppList('blockedApps',this.value)\" ")
                 .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
                 .append("border:1px solid #d6e4ee;border-radius:8px\">");
         sb.append("<div id=blockedApps style=\"max-height:260px;overflow:auto;border:1px solid #d6e4ee;")
                 .append("border-radius:8px;padding:8px;margin:8px 0\">");
-        String homePkg = defaultHomePackage();
-        for (ResolveInfo info : webLauncherApps()) {
-            if (info.activityInfo == null) continue;
+        for (ResolveInfo info : blockedList) {
             String pkg = info.activityInfo.packageName;
-            if (pkg.equals(context.getPackageName()) || pkg.equals(homePkg)) continue;
-            String label;
-            try {
-                label = context.getPackageManager()
-                        .getApplicationLabel(context.getPackageManager().getApplicationInfo(pkg, 0))
-                        .toString();
-            } catch (Exception e) {
-                label = pkg;
-            }
+            String label = appLabel(pkg);
             String searchText = (label + " " + pkg).toLowerCase(Locale.ROOT);
             sb.append("<label data-name=\"").append(esc(searchText))
                     .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=blocked_")
@@ -1004,32 +1014,90 @@ public class WebRemoteServer {
                     .append(esc(label)).append("</label>");
         }
         sb.append("</div>");
+
+        if (pref.isHomeModeEnabled()) {
+            Set<String> desktopSelected = pref.getAppFilter();
+            if (!pref.isAppFilterConfigured()) {
+                desktopSelected = new HashSet<>();
+                for (ResolveInfo info : webLauncherApps()) {
+                    if (info.activityInfo != null) desktopSelected.add(info.activityInfo.packageName);
+                }
+            }
+            List<ResolveInfo> desktopList = sortedAppsForSettings(
+                    desktopSelected, homePkg, customHome, true);
+            int desktopCount = countSelected(desktopList, desktopSelected);
+            sb.append("<h2>桌面应用显示 <span class=hint>已选：")
+                    .append(desktopCount).append(" 个</span></h2>");
+            sb.append("<p class=hint>仅桌面模式开启时生效；未配置时默认显示全部应用。</p>");
+            sb.append("<input type=hidden name=desktop_apps_present value=1>");
+            sb.append("<input type=text placeholder=\"搜索桌面应用名称或包名\" ")
+                    .append("oninput=\"filterAppList('desktopApps',this.value)\" ")
+                    .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
+                    .append("border:1px solid #d6e4ee;border-radius:8px\">");
+            sb.append("<div id=desktopApps style=\"max-height:240px;overflow:auto;border:1px solid #d6e4ee;")
+                    .append("border-radius:8px;padding:8px;margin:8px 0\">");
+            for (ResolveInfo info : desktopList) {
+                String pkg = info.activityInfo.packageName;
+                String label = appLabel(pkg);
+                String searchText = (label + " " + pkg).toLowerCase(Locale.ROOT);
+                sb.append("<label data-name=\"").append(esc(searchText))
+                        .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=deskapp_")
+                        .append(esc(pkg)).append(" value=1")
+                        .append(desktopSelected.contains(pkg) ? " checked" : "")
+                        .append("> <img src=\"/app-icon?pkg=").append(esc(pkg))
+                        .append("&v=").append(appIconVersion(pkg))
+                        .append("\" loading=lazy style=\"width:24px;height:24px;vertical-align:middle;")
+                        .append("border-radius:4px;margin-right:6px\"> ")
+                        .append(esc(label)).append("</label>");
+            }
+            sb.append("</div>");
+        }
+
+        sb.append("<h2>自定义桌面</h2>");
+        sb.append("<label>作为桌面返回的应用<select name=custom_home_pkg>");
+        sb.append("<option value=\"\">使用系统默认桌面</option>");
+        boolean customFound = false;
+        for (ResolveInfo info : webLauncherApps()) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            if (pkg.equals(context.getPackageName())) continue;
+            if (pkg.equals(customHome)) customFound = true;
+            sb.append("<option value=\"").append(esc(pkg)).append("\"")
+                    .append(pkg.equals(customHome) ? " selected" : "").append(">")
+                    .append(esc(appLabel(pkg))).append(" (").append(esc(pkg)).append(")</option>");
+        }
+        if (!customHome.isEmpty() && !customFound) {
+            sb.append("<option value=\"").append(esc(customHome)).append("\" selected>")
+                    .append(esc(appLabel(customHome))).append(" (").append(esc(customHome)).append(")</option>");
+        }
+        sb.append("</select></label>");
+        sb.append("<p class=hint>该应用会被视为桌面：不参与应用限制和标题关键词限制；拦截后优先返回它，启动失败时回退系统桌面。</p>");
+
         sb.append("<h2>标题关键词限制</h2>");
         sb.append("<label><input type=checkbox name=title_block value=1")
                 .append(pref.isTitleBlockEnabled() ? " checked" : "")
-                .append("> 启用标题关键词限制（仅对当前播放器生效）</label>");
+                .append("> 启用标题关键词限制（仅对选中的应用生效）</label>");
         sb.append("<label>限制关键词（多个用空格分隔）<input type=text name=title_keywords value=\"")
                 .append(esc(pref.getTitleBlockKeywords()))
                 .append("\" placeholder=\"例如：动画 游戏\"></label>");
         Set<String> titleApps = pref.getTitleBlockApps();
-        sb.append("<h3>标题关键词限制应用</h3>");
+        List<ResolveInfo> titleList = sortedAppsForSettings(titleApps, homePkg, customHome, true);
+        int titleCount = countSelected(titleList, titleApps);
+        sb.append("<h3>标题关键词限制应用 <span class=hint>已选：")
+                .append(titleCount).append(" 个</span></h3>");
         sb.append("<p class=hint>仅选中的应用参与标题关键词限制；未选择时该限制不生效。</p>");
-        sb.append("<div style=\"max-height:220px;overflow:auto;border:1px solid #d6e4ee;")
+        sb.append("<input type=text placeholder=\"搜索标题关键词应用名称或包名\" ")
+                .append("oninput=\"filterAppList('titleApps',this.value)\" ")
+                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
+                .append("border:1px solid #d6e4ee;border-radius:8px\">");
+        sb.append("<div id=titleApps style=\"max-height:240px;overflow:auto;border:1px solid #d6e4ee;")
                 .append("border-radius:8px;padding:8px;margin:8px 0\">");
-        String titleHomePkg = defaultHomePackage();
-        for (ResolveInfo info : webLauncherApps()) {
-            if (info.activityInfo == null) continue;
+        for (ResolveInfo info : titleList) {
             String pkg = info.activityInfo.packageName;
-            if (pkg.equals(context.getPackageName()) || pkg.equals(titleHomePkg)) continue;
-            String label;
-            try {
-                label = context.getPackageManager()
-                        .getApplicationLabel(context.getPackageManager().getApplicationInfo(pkg, 0))
-                        .toString();
-            } catch (Exception e) {
-                label = pkg;
-            }
-            sb.append("<label style=\"display:block;padding:4px 0\"><input type=checkbox name=titleapp_")
+            String label = appLabel(pkg);
+            String searchText = (label + " " + pkg).toLowerCase(Locale.ROOT);
+            sb.append("<label data-name=\"").append(esc(searchText))
+                    .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=titleapp_")
                     .append(esc(pkg)).append(" value=1")
                     .append(titleApps.contains(pkg) ? " checked" : "")
                     .append("> <img src=\"/app-icon?pkg=").append(esc(pkg))
@@ -1043,8 +1111,8 @@ public class WebRemoteServer {
         sb.append("<button type=submit>保存设置</button>");
         sb.append("</form>");
         sb.append("<p class=hint><a href=/logout style=color:#778da9>退出登录</a></p>");
-        sb.append("<script>function filterBlockedApps(q){q=(q||'').toLowerCase();")
-                .append("var box=document.getElementById('blockedApps');if(!box)return;")
+        sb.append("<script>function filterAppList(id,q){q=(q||'').toLowerCase();")
+                .append("var box=document.getElementById(id);if(!box)return;")
                 .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
                 .append("var name=labels[i].getAttribute('data-name')||'';")
                 .append("labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>");
@@ -1070,6 +1138,38 @@ public class WebRemoteServer {
         } catch (Exception e) {
             return pkg;
         }
+    }
+
+    private List<ResolveInfo> sortedAppsForSettings(Set<String> selected, String homePkg,
+                                                     String customHome, boolean excludeHome) {
+        List<ResolveInfo> list = new ArrayList<>();
+        for (ResolveInfo info : webLauncherApps()) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            if (pkg.equals(context.getPackageName())) continue;
+            if (excludeHome && (pkg.equals(homePkg) || pkg.equals(customHome))) continue;
+            list.add(info);
+        }
+        Collections.sort(list, (a, b) -> {
+            String pa = a.activityInfo == null ? "" : a.activityInfo.packageName;
+            String pb = b.activityInfo == null ? "" : b.activityInfo.packageName;
+            boolean sa = selected != null && selected.contains(pa);
+            boolean sb = selected != null && selected.contains(pb);
+            if (sa != sb) return sa ? -1 : 1;
+            String la = appLabel(pa);
+            String lb = appLabel(pb);
+            return la.compareToIgnoreCase(lb);
+        });
+        return list;
+    }
+
+    private int countSelected(List<ResolveInfo> apps, Set<String> selected) {
+        int n = 0;
+        for (ResolveInfo info : apps) {
+            if (info.activityInfo != null && selected != null
+                    && selected.contains(info.activityInfo.packageName)) n++;
+        }
+        return n;
     }
 
     private List<ResolveInfo> webLauncherApps() {
