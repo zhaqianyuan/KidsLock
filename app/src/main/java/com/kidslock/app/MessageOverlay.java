@@ -31,6 +31,7 @@ public final class MessageOverlay {
     private static View overlayView;
     private static boolean pausedByMessage;
     private static boolean blocking;
+    private static boolean activityVisible;
     private static WindowManager windowManager;
     private static ComponentCallbacks configCallbacks;
 
@@ -42,6 +43,10 @@ public final class MessageOverlay {
         PrefManager pref = new PrefManager(app);
         if (pref.isLocked()) {
             Log.d(TAG, "showPending skipped: locked");
+            return;
+        }
+        if (activityVisible) {
+            Log.d(TAG, "showPending skipped: message activity visible");
             return;
         }
         if (overlayView != null && !overlayView.isAttachedToWindow()) {
@@ -165,7 +170,7 @@ public final class MessageOverlay {
                         overlayView = null;
                         windowManager = null;
                     }
-                    blocking = false;
+                    blocking = block;
                     showActivityOrNotification(app, text, block);
                 }
             }, 900);
@@ -216,6 +221,7 @@ public final class MessageOverlay {
         }
         overlayView = null;
         windowManager = null;
+        activityVisible = false;
         if (configCallbacks != null) {
             try {
                 app.unregisterComponentCallbacks(configCallbacks);
@@ -283,6 +289,12 @@ public final class MessageOverlay {
     }
 
     private static void showActivityOrNotification(Context app, String text, boolean block) {
+        if (activityVisible) {
+            Log.d(TAG, "showActivity skipped: already visible");
+            return;
+        }
+        activityVisible = true;
+        blocking = block;
         Log.d(TAG, "showActivityOrNotification block=" + block);
         try {
             Intent intent = new Intent(app, MessageActivity.class);
@@ -292,6 +304,8 @@ public final class MessageOverlay {
             app.startActivity(intent);
         } catch (Exception e) {
             Log.e(TAG, "showActivity failed", e);
+            activityVisible = false;
+            blocking = false;
             showNotification(app, text);
         }
     }

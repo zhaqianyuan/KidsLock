@@ -372,12 +372,7 @@ public class GuardAccessibilityService extends AccessibilityService {
                 ? "当前播放内容受限\n请返回桌面"
                 : "「" + label + "」已被限制使用\n请返回桌面";
         MessageOverlay.showBlocked(this, message);
-        if (!HomeUtils.launchCustomHome(this)) {
-            try {
-                performGlobalAction(GLOBAL_ACTION_HOME);
-            } catch (Exception ignore) {
-            }
-        }
+        // 等待用户点击“返回桌面”；不要再自动执行 HOME。
     }
 
     private void pullLockScreen() {

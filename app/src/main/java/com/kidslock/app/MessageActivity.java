@@ -13,13 +13,14 @@ import androidx.appcompat.app.AppCompatActivity;
 public class MessageActivity extends AppCompatActivity {
     private PrefManager pref;
     private boolean pausedByMessage;
+    private boolean blocked;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         pref = new PrefManager(this);
         applyQuizOrientation();
-        boolean blocked = getIntent().getBooleanExtra("blocked", false);
+        blocked = getIntent().getBooleanExtra("blocked", false);
         String text = getIntent().getStringExtra("message_text");
         if (text == null || text.trim().isEmpty()) text = pref.getPendingMessage();
         if (text == null || text.trim().isEmpty()) {
@@ -33,7 +34,19 @@ public class MessageActivity extends AppCompatActivity {
         tv.setText(text);
         Button exit = findViewById(R.id.btnMessageExit);
         if (blocked) exit.setText("返回桌面");
-        exit.setOnClickListener(v -> finish());
+        exit.setOnClickListener(v -> closePrompt());
+    }
+
+    private void closePrompt() {
+        pref.clearPendingMessage();
+        MessageOverlay.hide(this);
+        if (blocked) HomeUtils.returnHome(this);
+        finish();
+    }
+
+    @Override
+    public void onBackPressed() {
+        closePrompt();
     }
 
     private void applyQuizOrientation() {
@@ -62,6 +75,12 @@ public class MessageActivity extends AppCompatActivity {
             pref.pauseTimer();
             pausedByMessage = true;
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        MessageOverlay.hide(this);
+        super.onDestroy();
     }
 
     @Override
