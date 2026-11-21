@@ -772,8 +772,6 @@ public class WebRemoteServer {
             } else {
                 sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
             }
-        } else if (pref.isMessageVisible()) {
-            sb.append("<div>当前状态：家长留言（计时暂停）</div>");
         } else if (pref.isTimerPaused()) {
             sb.append("<div>当前状态：主动答题中（计时暂停）</div>");
         } else if (pref.isTimerActive()) {

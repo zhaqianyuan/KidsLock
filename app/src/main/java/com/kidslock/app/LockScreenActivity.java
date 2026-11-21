@@ -742,7 +742,6 @@ public class LockScreenActivity extends AppCompatActivity {
         submitPendingRoundResults();
         pref.startTimer(pref.getIntervalMinutes()); // 启动自由窗口计时
         LockService.requestFreeWindow(this);        // 隐藏悬浮窗，继续守护（到点再锁）
-        MessageOverlay.showPending(this);           // 锁屏期间排队的家长消息，解锁后显示
         finishAffinity();
     }
 
