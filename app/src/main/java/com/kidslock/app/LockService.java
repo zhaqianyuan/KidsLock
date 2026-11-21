@@ -84,6 +84,11 @@ public class LockService extends Service {
      * 由 LockScreenActivity 的 onResume/onPause 调用：标记答题界面是否在前台，
      * 在前台时主动收起已显示的覆盖层。
      */
+    public static void hideOverlayForPrompt() {
+        LockService service = sInstance;
+        if (service != null) service.hideOverlay();
+    }
+
     public static void setLockScreenVisible(boolean visible) {
         lockScreenVisible = visible;
         LockService service = sInstance;

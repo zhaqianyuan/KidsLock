@@ -239,10 +239,12 @@ public class LockScreenActivity extends AppCompatActivity {
         suppressClosedPrompt(closed);
         if (promptOnlyMode) {
             boolean block = closed != null && closed.type != PromptManager.TYPE_MESSAGE;
-            finish();
             if (block) {
+                finishAndRemoveTask();
                 final Context app = getApplicationContext();
-                handler.postDelayed(() -> HomeUtils.returnHome(app), 300);
+                handler.postDelayed(() -> HomeUtils.returnHome(app), 150);
+            } else {
+                finish();
             }
             return;
         }

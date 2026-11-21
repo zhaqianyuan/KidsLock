@@ -88,6 +88,9 @@ public final class PromptManager {
 
     private static void launch(Context app) {
         try {
+            // 应用受限提示优先于锁屏覆盖层：先收起 LockService 覆盖层，
+            // 避免第二次受限提示被残留覆盖层挡住。
+            LockService.hideOverlayForPrompt();
             boolean locked = new PrefManager(app).isLocked();
             Intent intent = new Intent(app, LockScreenActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK

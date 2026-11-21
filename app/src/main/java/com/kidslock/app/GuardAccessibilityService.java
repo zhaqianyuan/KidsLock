@@ -397,7 +397,7 @@ public class GuardAccessibilityService extends AccessibilityService {
     public static void suppressPackage(String pkg) {
         if (pkg == null || pkg.isEmpty()) return;
         suppressedPackage = pkg;
-        suppressUntil = System.currentTimeMillis() + 400L;
+        suppressUntil = System.currentTimeMillis() + 800L;
     }
 
     private static boolean isSuppressed(String pkg) {
