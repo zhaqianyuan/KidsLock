@@ -389,6 +389,13 @@ public class GuardAccessibilityService extends AccessibilityService {
         }
     }
 
+    public static void requestRecheck() {
+        GuardAccessibilityService svc = instance;
+        if (svc != null) {
+            svc.guardHandler.postDelayed(svc::checkCurrentForeground, 500);
+        }
+    }
+
     public static boolean goHomeGlobal() {
         GuardAccessibilityService svc = instance;
         if (svc == null) return false;

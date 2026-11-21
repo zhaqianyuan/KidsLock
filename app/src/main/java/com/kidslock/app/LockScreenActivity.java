@@ -19,6 +19,7 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -73,8 +74,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     private boolean practiceMode;
     private boolean promptOnlyMode;
-    private Dialog promptDialog;
-    private View promptDialogView;
+    private View promptLayer;
     /** 答错后等待"任意操作"进入下一题（手动模式）。 */
     private boolean waitingAdvance;
 
@@ -112,6 +112,7 @@ public class LockScreenActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         pref = new PrefManager(this);
+        PromptManager.registerHost(this);
         applyQuizOrientation();
         promptOnlyMode = getIntent().getBooleanExtra(EXTRA_PROMPT_ONLY, false);
         if (promptOnlyMode) {
@@ -154,61 +155,36 @@ public class LockScreenActivity extends AppCompatActivity {
         loadRound();
         if (getIntent().getBooleanExtra(PromptManager.EXTRA_PROMPT, false)
                 || PromptManager.isShowing()) {
-            handler.post(this::showPromptDialog);
+            handler.post(this::onPromptsChanged);
         }
     }
 
     /** 在加载布局前应用答题方向；TV 始终横屏。 */
     private void setupPromptOnly() {
-        PromptManager.Prompt prompt = PromptManager.current();
-        if (prompt == null) {
-            finish();
-            return;
-        }
-        Button exit = findViewById(R.id.btnMessageExit);
-        if (exit != null) exit.setOnClickListener(v -> handlePromptAction());
-        renderPrompt(findViewById(android.R.id.content), prompt);
+        onPromptsChanged();
     }
 
-    private void showPromptOnly() {
+    void onPromptsChanged() {
         PromptManager.Prompt prompt = PromptManager.current();
         if (prompt == null) {
-            finish();
+            if (promptOnlyMode) finish();
             return;
         }
-        renderPrompt(findViewById(android.R.id.content), prompt);
+        if (promptOnlyMode) {
+            renderPrompt(findViewById(android.R.id.content), prompt);
+        } else {
+            showPromptLayer(prompt);
+        }
     }
 
-    private void showPromptDialog() {
-        PromptManager.Prompt prompt = PromptManager.current();
-        if (prompt == null) return;
-        if (promptDialog == null) {
-            Dialog dialog = new Dialog(this,
-                    android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
-            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-            View content = LayoutInflater.from(this).inflate(R.layout.activity_message, null);
-            dialog.setContentView(content);
-            dialog.setCancelable(false);
-            dialog.setCanceledOnTouchOutside(false);
-            dialog.setOnKeyListener((d, keyCode, event) -> {
-                if (keyCode == KeyEvent.KEYCODE_BACK
-                        && event.getAction() == KeyEvent.ACTION_UP) {
-                    handlePromptAction();
-                    return true;
-                }
-                return false;
-            });
-            dialog.show();
-            Window window = dialog.getWindow();
-            if (window != null) {
-                window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
-                        WindowManager.LayoutParams.MATCH_PARENT);
-                window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            }
-            promptDialog = dialog;
-            promptDialogView = content;
+    private void showPromptLayer(PromptManager.Prompt prompt) {
+        if (promptLayer == null) {
+            ViewGroup content = findViewById(android.R.id.content);
+            promptLayer = LayoutInflater.from(this).inflate(R.layout.activity_message, content, false);
+            content.addView(promptLayer, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
-        renderPrompt(promptDialogView, prompt);
+        renderPrompt(promptLayer, prompt);
     }
 
     private void renderPrompt(View root, PromptManager.Prompt prompt) {
@@ -223,8 +199,7 @@ public class LockScreenActivity extends AppCompatActivity {
         }
         if (text != null) text.setText(prompt.text);
         if (exit != null) {
-            boolean next = PromptManager.hasNext();
-            if (next) {
+            if (PromptManager.hasNext()) {
                 exit.setText("下一条消息");
             } else if (promptOnlyMode) {
                 exit.setText(prompt.type == PromptManager.TYPE_MESSAGE ? "返回" : "返回桌面");
@@ -239,24 +214,26 @@ public class LockScreenActivity extends AppCompatActivity {
         PromptManager.Prompt closed = PromptManager.current();
         PromptManager.Prompt next = PromptManager.next();
         if (next != null) {
-            if (promptOnlyMode) {
-                renderPrompt(findViewById(android.R.id.content), next);
-            } else if (promptDialogView != null) {
-                renderPrompt(promptDialogView, next);
+            renderPrompt(promptOnlyMode ? findViewById(android.R.id.content) : promptLayer, next);
+            return;
+        }
+        PromptManager.clear();
+        if (promptOnlyMode) {
+            boolean block = closed != null && closed.type != PromptManager.TYPE_MESSAGE;
+            GuardAccessibilityService.requestRecheck();
+            finish();
+            if (block) {
+                final Context app = getApplicationContext();
+                handler.postDelayed(() -> HomeUtils.returnHome(app), 300);
             }
             return;
         }
-        if (promptOnlyMode) {
-            boolean block = closed != null && closed.type != PromptManager.TYPE_MESSAGE;
-            if (block) HomeUtils.returnHome(this);
-            finish();
-            return;
+        if (promptLayer != null) {
+            ViewGroup parent = (ViewGroup) promptLayer.getParent();
+            if (parent != null) parent.removeView(promptLayer);
+            promptLayer = null;
         }
-        if (promptDialog != null) {
-            try { promptDialog.dismiss(); } catch (Exception ignore) {}
-            promptDialog = null;
-            promptDialogView = null;
-        }
+        GuardAccessibilityService.requestRecheck();
     }
 
     private void applyQuizOrientation() {
@@ -888,7 +865,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        if (promptDialog != null || promptOnlyMode) {
+        if (promptLayer != null || promptOnlyMode) {
             handlePromptAction();
             return;
         }
@@ -952,10 +929,12 @@ public class LockScreenActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (promptDialog != null) {
-            try { promptDialog.dismiss(); } catch (Exception ignore) {}
-            promptDialog = null;
+        if (promptLayer != null) {
+            ViewGroup parent = (ViewGroup) promptLayer.getParent();
+            if (parent != null) parent.removeView(promptLayer);
+            promptLayer = null;
         }
+        PromptManager.unregisterHost(this);
         try {
             unregisterReceiver(remoteUnlockReceiver);
         } catch (Exception ignore) {

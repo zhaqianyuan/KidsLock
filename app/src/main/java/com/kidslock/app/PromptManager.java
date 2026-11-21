@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 
 /**
@@ -32,6 +33,7 @@ public final class PromptManager {
 
     private static final ArrayDeque<Prompt> queue = new ArrayDeque<>();
     private static Prompt current;
+    private static WeakReference<LockScreenActivity> hostRef;
     private static final Handler main = new Handler(Looper.getMainLooper());
 
     private PromptManager() {
@@ -50,7 +52,23 @@ public final class PromptManager {
         queue.addLast(prompt);
         if (current == null) current = queue.pollFirst();
         final Context app = context.getApplicationContext();
-        main.post(() -> launch(app));
+        main.post(() -> {
+            LockScreenActivity host = hostRef == null ? null : hostRef.get();
+            if (host != null) {
+                host.onPromptsChanged();
+            } else {
+                launch(app);
+            }
+        });
+    }
+
+    static void registerHost(LockScreenActivity host) {
+        hostRef = new WeakReference<>(host);
+    }
+
+    static void unregisterHost(LockScreenActivity host) {
+        LockScreenActivity currentHost = hostRef == null ? null : hostRef.get();
+        if (currentHost == host) hostRef = null;
     }
 
     private static void launch(Context app) {
