@@ -36,6 +36,8 @@ public class GuardAccessibilityService extends AccessibilityService {
 
     private PrefManager pref;
     private static GuardAccessibilityService instance;
+    private static volatile String suppressedPackage;
+    private static volatile long suppressUntil;
     private long lastUiTitleScanAt;
     private final Handler guardHandler = new Handler(Looper.getMainLooper());
     private static final long FALLBACK_MS = 30_000L;
@@ -326,6 +328,7 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (!pref.isChildMode() || !pref.isAppBlockEnabled() || pref.isLocked()) return false;
         if (getPackageName().equals(pkg)) return false;
         if (PromptManager.isShowing()) return false;
+        if (isSuppressed(pkg)) return false;
         if (!pref.isAppBlocked(pkg)) return false;
         // 默认桌面和 Web 自定义桌面都不拦截。
         if (isHomeLikePackage(pkg)) return false;
@@ -337,6 +340,7 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (!pref.isChildMode() || !pref.isTitleBlockEnabled() || pref.isLocked()) return false;
         if (isExcludedTitlePackage(pkg)) return false;
         if (PromptManager.isShowing()) return false;
+        if (isSuppressed(pkg)) return false;
         if (!pref.isTitleBlockApp(pkg)) return false;
 
         String title = "";
@@ -375,7 +379,8 @@ public class GuardAccessibilityService extends AccessibilityService {
         PromptManager.showBlocked(this,
                 titleBlock ? "内容受限" : "应用受限",
                 message,
-                titleBlock ? PromptManager.TYPE_TITLE_BLOCK : PromptManager.TYPE_APP_BLOCK);
+                titleBlock ? PromptManager.TYPE_TITLE_BLOCK : PromptManager.TYPE_APP_BLOCK,
+                pkg);
     }
 
     private void pullLockScreen() {
@@ -389,11 +394,15 @@ public class GuardAccessibilityService extends AccessibilityService {
         }
     }
 
-    public static void requestRecheck() {
-        GuardAccessibilityService svc = instance;
-        if (svc != null) {
-            svc.guardHandler.postDelayed(svc::checkCurrentForeground, 500);
-        }
+    public static void suppressPackage(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return;
+        suppressedPackage = pkg;
+        suppressUntil = System.currentTimeMillis() + 400L;
+    }
+
+    private static boolean isSuppressed(String pkg) {
+        return pkg != null && pkg.equals(suppressedPackage)
+                && System.currentTimeMillis() < suppressUntil;
     }
 
     public static boolean goHomeGlobal() {

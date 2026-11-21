@@ -218,9 +218,9 @@ public class LockScreenActivity extends AppCompatActivity {
             return;
         }
         PromptManager.clear();
+        suppressClosedPrompt(closed);
         if (promptOnlyMode) {
             boolean block = closed != null && closed.type != PromptManager.TYPE_MESSAGE;
-            GuardAccessibilityService.requestRecheck();
             finish();
             if (block) {
                 final Context app = getApplicationContext();
@@ -233,7 +233,13 @@ public class LockScreenActivity extends AppCompatActivity {
             if (parent != null) parent.removeView(promptLayer);
             promptLayer = null;
         }
-        GuardAccessibilityService.requestRecheck();
+    }
+
+    private void suppressClosedPrompt(PromptManager.Prompt prompt) {
+        if (prompt != null && prompt.type != PromptManager.TYPE_MESSAGE
+                && prompt.sourcePackage != null && !prompt.sourcePackage.isEmpty()) {
+            GuardAccessibilityService.suppressPackage(prompt.sourcePackage);
+        }
     }
 
     private void applyQuizOrientation() {
@@ -922,7 +928,9 @@ public class LockScreenActivity extends AppCompatActivity {
     public void onUserLeaveHint() {
         super.onUserLeaveHint();
         if (promptOnlyMode) {
+            PromptManager.Prompt closed = PromptManager.current();
             PromptManager.clear();
+            suppressClosedPrompt(closed);
             finish();
         }
     }

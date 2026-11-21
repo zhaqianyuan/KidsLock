@@ -23,11 +23,17 @@ public final class PromptManager {
         public final int type;
         public final String title;
         public final String text;
+        public final String sourcePackage;
 
         public Prompt(int type, String title, String text) {
+            this(type, title, text, null);
+        }
+
+        public Prompt(int type, String title, String text, String sourcePackage) {
             this.type = type;
             this.title = title;
             this.text = text;
+            this.sourcePackage = sourcePackage;
         }
     }
 
@@ -45,6 +51,10 @@ public final class PromptManager {
 
     public static void showBlocked(Context context, String title, String text, int type) {
         enqueue(context, new Prompt(type, title, text));
+    }
+
+    public static void showBlocked(Context context, String title, String text, int type, String sourcePackage) {
+        enqueue(context, new Prompt(type, title, text, sourcePackage));
     }
 
     private static synchronized void enqueue(Context context, Prompt prompt) {
