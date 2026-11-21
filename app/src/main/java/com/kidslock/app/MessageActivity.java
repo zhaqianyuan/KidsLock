@@ -1,8 +1,11 @@
 package com.kidslock.app;
 
+import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
@@ -40,8 +43,14 @@ public class MessageActivity extends AppCompatActivity {
     private void closePrompt() {
         pref.clearPendingMessage();
         MessageOverlay.hide(this);
-        if (blocked) HomeUtils.returnHome(this);
-        finish();
+        if (blocked) {
+            final Context app = getApplicationContext();
+            finish();
+            new Handler(Looper.getMainLooper()).postDelayed(
+                    () -> HomeUtils.returnHome(app), 300);
+        } else {
+            finish();
+        }
     }
 
     @Override
