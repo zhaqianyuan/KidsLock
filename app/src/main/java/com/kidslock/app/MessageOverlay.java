@@ -51,6 +51,10 @@ public final class MessageOverlay {
         }
         if (overlayView != null && !overlayView.isAttachedToWindow()) {
             Log.w(TAG, "showPending clearing stale overlay");
+            try {
+                if (windowManager != null) windowManager.removeView(overlayView);
+            } catch (Exception ignore) {
+            }
             overlayView = null;
             windowManager = null;
             blocking = false;
@@ -123,8 +127,16 @@ public final class MessageOverlay {
 
             root.setFocusable(true);
             root.setFocusableInTouchMode(true);
+            root.setClickable(true);
+            root.setOnClickListener(v -> {
+                hide(app);
+                if (block) goHome(app);
+            });
             root.setOnKeyListener((v, keyCode, event) -> {
-                if (keyCode == KeyEvent.KEYCODE_BACK
+                boolean confirm = keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                        || keyCode == KeyEvent.KEYCODE_ENTER
+                        || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER;
+                if ((keyCode == KeyEvent.KEYCODE_BACK || confirm)
                         && event.getAction() == KeyEvent.ACTION_UP) {
                     hide(app);
                     if (block) goHome(app);

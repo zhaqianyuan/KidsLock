@@ -38,6 +38,21 @@ public class MessageActivity extends AppCompatActivity {
         Button exit = findViewById(R.id.btnMessageExit);
         if (blocked) exit.setText("返回桌面");
         exit.setOnClickListener(v -> closePrompt());
+        View content = findViewById(android.R.id.content);
+        if (content != null) {
+            content.setClickable(true);
+            content.setOnClickListener(v -> closePrompt());
+            content.setOnKeyListener((v, keyCode, event) -> {
+                boolean confirm = keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                        || keyCode == android.view.KeyEvent.KEYCODE_ENTER
+                        || keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER;
+                if (confirm && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    closePrompt();
+                    return true;
+                }
+                return false;
+            });
+        }
     }
 
     private void closePrompt() {
