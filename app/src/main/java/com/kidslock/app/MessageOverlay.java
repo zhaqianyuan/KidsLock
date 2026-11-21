@@ -134,6 +134,12 @@ public final class MessageOverlay {
             root.setFocusable(true);
             root.setFocusableInTouchMode(true);
             root.setClickable(true);
+            root.getViewTreeObserver().addOnWindowFocusChangeListener(hasFocus -> {
+                if (!hasFocus) {
+                    // Home/锁屏等导致窗口失焦时，Home 由系统处理，这里只清理提示。
+                    hide(app);
+                }
+            });
             root.setOnClickListener(v -> {
                 hide(app);
                 if (block) goHome(app);
