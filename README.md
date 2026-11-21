@@ -150,9 +150,9 @@ adb shell settings put global package_verifier_enable 0
 adb install -r app-universal-release.apk
 ```
 
-### TCL V8：无系统入口时用 ADB 开关权限
+### ADB 权限开关（TCL V8 / 斐讯 T1，无系统入口）
 
-TCL V8 部分系统版本没有无障碍、悬浮窗、电池优化、通知使用权入口，可用 ADB 开关。以下为在 TCL `ak30a5`（Android 9 / SDK 28）上的实测命令。
+TCL V8 和斐讯 T1 的部分系统版本没有无障碍、悬浮窗、电池优化、通知使用权入口，可用 ADB 开关。以下命令在 TCL `ak30a5`（Android 9 / SDK 28）和斐讯 T1 `q201`（Android 7.1.2 / SDK 25）上实测。
 
 #### 1. 无障碍（锁屏守护）
 
@@ -325,6 +325,62 @@ Android 9 / SDK 28
 电池：  user,com.kidslock.app,10051
 通知：  com.kidslock.app/com.kidslock.app.NowPlayingService
 ```
+
+#### 斐讯 T1（103）实测
+
+设备：
+
+```text
+IP：192.168.21.103
+model：q201
+Android：7.1.2 / SDK 25
+```
+
+最终四项均为开启：
+
+```text
+无障碍：com.kidslock.app/.GuardAccessibilityService
+        accessibility_enabled = 1
+悬浮窗：SYSTEM_ALERT_WINDOW: allow
+电池：  user,com.kidslock.app,10049
+通知：  com.kidslock.app/.NowPlayingService
+```
+
+TCL 与斐讯 T1 的差异：
+
+- 无障碍：斐讯 T1 使用短类名 `com.kidslock.app/.GuardAccessibilityService` 即可；
+- 通知：Android 7.1.2 没有 `cmd notification`，执行 `cmd notification allow_listener` 会返回 `No shell command implementation`，必须用：
+  ```bash
+  adb shell settings put secure enabled_notification_listeners com.kidslock.app/.NowPlayingService
+  ```
+  关闭时用：
+  ```bash
+  adb shell settings delete secure enabled_notification_listeners
+  ```
+  再按需恢复。
+- 无障碍清空：在某些 Windows/adb 组合下，`settings put secure enabled_accessibility_services ""` 的空参数会被丢掉，返回 `settings` 用法提示。可用：
+  ```bash
+  adb shell settings delete secure enabled_accessibility_services
+  adb shell settings put secure accessibility_enabled 0
+  ```
+  或把整条命令作为一个引号字符串传给 `adb shell`。
+- 电池移除：斐讯 T1 与 TCL 一样，建议给 `-com.kidslock.app` 命令加引号：
+  ```bash
+  adb shell "dumpsys deviceidle whitelist -com.kidslock.app"
+  ```
+
+#### 命令规整规则
+
+不同 Android 版本建议按下面选择命令：
+
+| 操作 | Android 7 / 9（TCL V8、斐讯 T1） | Android 11+ |
+|---|---|---|
+| 通知开启 | `settings put secure enabled_notification_listeners ...` | `cmd notification allow_listener ...` 或 settings |
+| 通知关闭 | `settings delete secure enabled_notification_listeners` | `cmd notification disallow_listener ...` |
+| 电池移除 | 加引号的 `dumpsys deviceidle whitelist -pkg` | 同左，或 `cmd deviceidle` |
+| 无障碍 | 保留原列表，追加/移除本应用 | 同左 |
+
+不建议在 README 中把所有设备都写成“清空无障碍列表/覆盖通知列表”的命令；这两类操作会影响系统里其它无障碍或通知使用权应用，应按设备实际列表处理。
 
 ### 方法三：U盘安装
 将 `app-universal-debug.apk` 拷贝到 U 盘，电视「文件管理」中找到并安装（需先开启「允许安装未知来源应用」）。
