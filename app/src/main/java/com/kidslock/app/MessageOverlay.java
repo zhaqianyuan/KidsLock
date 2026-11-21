@@ -85,6 +85,10 @@ public final class MessageOverlay {
         Log.d(TAG, "show start block=" + block + ", locked=" + pref.isLocked()
                 + ", overlay=" + (overlayView != null) + ", sdk=" + Build.VERSION.SDK_INT);
         if (pref.isLocked()) return;
+        if (activityVisible) {
+            Log.d(TAG, "show skipped: message activity visible");
+            return;
+        }
         if (overlayView != null) {
             TextView title = overlayView.findViewById(R.id.tvMessageTitle);
             TextView tv = overlayView.findViewById(R.id.tvMessageText);
