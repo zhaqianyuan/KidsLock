@@ -152,25 +152,57 @@ adb install -r app-universal-release.apk
 
 ### TCL V8：无系统入口时用 ADB 开关权限
 
-TCL V8 部分系统版本没有无障碍、悬浮窗、电池优化、通知使用权入口，可用 ADB 直接开关。以下命令需先完成 ADB 授权。
+TCL V8 部分系统版本没有无障碍、悬浮窗、电池优化、通知使用权入口，可用 ADB 开关。以下为在 TCL `ak30a5`（Android 9 / SDK 28）上的实测命令。
 
 #### 1. 无障碍（锁屏守护）
 
-开启：
+TCL 系统已有自己的无障碍服务，直接用 App 内提示的命令会覆盖整个服务列表。开启前先读取原列表：
 
 ```bash
-adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
+adb shell settings get secure enabled_accessibility_services
+```
+
+开启本应用时，把本应用追加到原列表末尾：
+
+```bash
+adb shell settings put secure enabled_accessibility_services "<原列表>:com.kidslock.app/.GuardAccessibilityService"
 adb shell settings put secure accessibility_enabled 1
 ```
 
-关闭：
+例如 TCL 实测原列表为：
+
+```text
+com.tcl.walleve/com.tcl.walleve.accessibility.AiAccessibilityService:com.tcl.walleve/com.tcl.walleve.platform.accessibility.AiAccessibilityService
+```
+
+开启后为：
+
+```text
+com.tcl.walleve/com.tcl.walleve.accessibility.AiAccessibilityService:com.tcl.walleve/com.tcl.walleve.platform.accessibility.AiAccessibilityService:com.kidslock.app/.GuardAccessibilityService
+```
+
+> TCL 实测如果短类名 `com.kidslock.app/.GuardAccessibilityService` 没有绑定，可改用完整类名：
+>
+> ```text
+> com.kidslock.app/com.kidslock.app.GuardAccessibilityService
+> ```
+>
+> 110 最终使用的是完整类名；`dumpsys activity processes` 能看到 `ConnectionRecord ... GuardAccessibilityService`。
+
+只关闭本应用时，从列表中移除本应用、保留其它服务：
+
+```bash
+adb shell settings put secure enabled_accessibility_services "<去掉本应用后的列表>"
+```
+
+只有确认没有其它无障碍服务时，才使用清空命令：
 
 ```bash
 adb shell settings put secure enabled_accessibility_services ""
 adb shell settings put secure accessibility_enabled 0
 ```
 
-> 注意：关闭命令会清空系统的无障碍服务列表，不只关闭本应用。若系统里还有其它无障碍服务，优先在系统设置中单独关闭。
+> App 内“关闭锁屏守护”提示的正是清空命令，会同时关闭 TCL 自带的小T助手等无障碍服务；实际使用应优先按上面方式只移除本应用。
 
 #### 2. 悬浮窗权限
 
@@ -192,6 +224,12 @@ adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW deny
 adb shell appops get com.kidslock.app SYSTEM_ALERT_WINDOW
 ```
 
+TCL 实测结果：
+
+```text
+SYSTEM_ALERT_WINDOW: allow / deny
+```
+
 #### 3. 电池优化白名单
 
 开启：
@@ -203,15 +241,10 @@ adb shell dumpsys deviceidle whitelist +com.kidslock.app
 关闭：
 
 ```bash
-adb shell dumpsys deviceidle whitelist -com.kidslock.app
+adb shell "dumpsys deviceidle whitelist -com.kidslock.app"
 ```
 
-如果 `dumpsys deviceidle` 不可用，可改用：
-
-```bash
-adb shell cmd deviceidle whitelist +com.kidslock.app
-adb shell cmd deviceidle whitelist -com.kidslock.app
-```
+> TCL 上把整条 shell 命令加引号更可靠；不加引号时可能出现 `Package must be prefixed with +, -, or =: .kidslock.app`。`cmd deviceidle whitelist -com.kidslock.app` 在 TCL 上也复现了同样问题，移除时建议用带引号的 `dumpsys` 形式。
 
 查看：
 
@@ -219,18 +252,24 @@ adb shell cmd deviceidle whitelist -com.kidslock.app
 adb shell dumpsys deviceidle whitelist | findstr kidslock
 ```
 
-#### 4. 通知使用权（读取播放器标题）
+TCL 实测结果：
 
-开启：
-
-```bash
-adb shell settings put secure enabled_notification_listeners com.kidslock.app/.NowPlayingService
+```text
+user,com.kidslock.app,10051
 ```
 
-或：
+#### 4. 通知使用权（读取播放器标题）
+
+推荐开启：
 
 ```bash
 adb shell cmd notification allow_listener com.kidslock.app/.NowPlayingService
+```
+
+也可以使用：
+
+```bash
+adb shell settings put secure enabled_notification_listeners com.kidslock.app/.NowPlayingService
 ```
 
 关闭：
@@ -245,20 +284,47 @@ adb shell cmd notification disallow_listener com.kidslock.app/.NowPlayingService
 adb shell settings get secure enabled_notification_listeners
 ```
 
-> 注意：`settings put secure enabled_notification_listeners` 会覆盖原有通知使用权列表，只保留本应用。系统里已有其它通知使用权应用时，优先使用 `cmd notification allow_listener`。
+> `settings put secure enabled_notification_listeners` 会覆盖原列表，只保留本应用；系统里已有其它通知使用权应用时，优先使用 `cmd notification allow_listener`。
+
+TCL 实测结果：
+
+```text
+com.kidslock.app/com.kidslock.app.NowPlayingService
+```
 
 #### 与 App 内提示命令的对应关系
 
-| 权限 | App 内提示 | 本文命令 | 一致性 |
+| 权限 | App 内提示 | 本文命令 | 结论 |
 |---|---|---|---|
-| 无障碍开启 | `settings put secure enabled_accessibility_services ...` + `accessibility_enabled 1` | 相同 | 一致 |
-| 无障碍关闭 | `enabled_accessibility_services ""` + `accessibility_enabled 0` | 相同 | 一致，均会清空列表 |
+| 无障碍开启 | 直接 `settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService` | 先读取原列表，再追加本应用；TCL 可改用完整类名 | **不完全一致**：App 提示会覆盖 TCL 原有服务，且短类名在 TCL 可能不绑定 |
+| 无障碍关闭 | 清空 `enabled_accessibility_services` 并设 `accessibility_enabled 0` | 推荐只移除本应用；清空命令仅作兜底 | **不完全一致**：App 提示会关闭全部无障碍服务 |
 | 悬浮窗开启 | `appops set ... SYSTEM_ALERT_WINDOW allow` | 相同 | 一致 |
 | 悬浮窗关闭 | `appops set ... SYSTEM_ALERT_WINDOW deny` | 相同 | 一致 |
-| 电池白名单开启 | `dumpsys deviceidle whitelist +com.kidslock.app` | 相同，另给 `cmd deviceidle` 备用 | 一致 |
-| 电池白名单关闭 | `dumpsys deviceidle whitelist -com.kidslock.app` | 相同 | 一致 |
+| 电池白名单开启 | `dumpsys deviceidle whitelist +com.kidslock.app` | 相同 | 一致 |
+| 电池白名单关闭 | `dumpsys deviceidle whitelist -com.kidslock.app` | 加引号：`adb shell "dumpsys deviceidle whitelist -com.kidslock.app"` | 基本一致，但 TCL 上必须注意引号 |
 | 通知使用权开启 | `settings put secure enabled_notification_listeners ...` 或 `cmd notification allow_listener ...` | 相同 | 一致 |
 | 通知使用权关闭 | `cmd notification disallow_listener ...` | 相同 | 一致 |
+
+#### TCL 110 最终状态
+
+实测设备：
+
+```text
+192.168.21.110
+model: ak30a5
+Android 9 / SDK 28
+```
+
+最终四项均为开启：
+
+```text
+无障碍：enabled_accessibility_services 使用完整类名
+        com.kidslock.app/com.kidslock.app.GuardAccessibilityService
+        accessibility_enabled = 1
+悬浮窗：SYSTEM_ALERT_WINDOW: allow
+电池：  user,com.kidslock.app,10051
+通知：  com.kidslock.app/com.kidslock.app.NowPlayingService
+```
 
 ### 方法三：U盘安装
 将 `app-universal-debug.apk` 拷贝到 U 盘，电视「文件管理」中找到并安装（需先开启「允许安装未知来源应用」）。
