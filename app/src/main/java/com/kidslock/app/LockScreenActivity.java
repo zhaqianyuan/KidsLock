@@ -207,6 +207,9 @@ public class LockScreenActivity extends AppCompatActivity {
                 exit.setText("返回答题");
             }
             exit.setOnClickListener(v -> handlePromptAction());
+            exit.setFocusable(true);
+            exit.setFocusableInTouchMode(true);
+            exit.requestFocus();
         }
     }
 
@@ -907,6 +910,7 @@ public class LockScreenActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (promptOnlyMode) {
+            LockService.setLockScreenVisible(true);
             hideSystemUI();
             return;
         }
