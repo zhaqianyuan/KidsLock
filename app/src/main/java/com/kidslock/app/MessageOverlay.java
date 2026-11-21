@@ -77,6 +77,8 @@ public final class MessageOverlay {
     private static void show(Context context, String text, final boolean block) {
         Context app = context.getApplicationContext();
         PrefManager pref = new PrefManager(app);
+        Log.d(TAG, "show start block=" + block + ", locked=" + pref.isLocked()
+                + ", overlay=" + (overlayView != null) + ", sdk=" + Build.VERSION.SDK_INT);
         if (pref.isLocked()) return;
         if (overlayView != null) {
             TextView title = overlayView.findViewById(R.id.tvMessageTitle);
@@ -149,6 +151,8 @@ public final class MessageOverlay {
             }
             applyOverlayOrientation(root, app);
             windowManager.addView(root, lp);
+            Log.d(TAG, "show addView returned");
+            root.postDelayed(() -> Log.d(TAG, "show attached=" + root.isAttachedToWindow()), 300);
             overlayView = root;
             blocking = block;
             final Context overlayContext = app;
@@ -264,6 +268,7 @@ public final class MessageOverlay {
     }
 
     private static void showActivityOrNotification(Context app, String text, boolean block) {
+        Log.d(TAG, "showActivityOrNotification block=" + block);
         try {
             Intent intent = new Intent(app, MessageActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -271,11 +276,13 @@ public final class MessageOverlay {
             intent.putExtra("blocked", block);
             app.startActivity(intent);
         } catch (Exception e) {
+            Log.e(TAG, "showActivity failed", e);
             showNotification(app, text);
         }
     }
 
     private static void showNotification(Context app, String text) {
+        Log.d(TAG, "showNotification len=" + text.length());
         try {
             NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
