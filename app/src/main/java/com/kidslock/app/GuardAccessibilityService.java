@@ -35,6 +35,7 @@ public class GuardAccessibilityService extends AccessibilityService {
     private static final long BOOT_WINDOW_MS = 10 * 60 * 1000L;
 
     private PrefManager pref;
+    private static GuardAccessibilityService instance;
     private long lastUiTitleScanAt;
     private final Handler guardHandler = new Handler(Looper.getMainLooper());
     private static final long FALLBACK_MS = 30_000L;
@@ -63,6 +64,7 @@ public class GuardAccessibilityService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        instance = this;
         try {
             // FBE 设备在用户解锁前读不到 credential encrypted 的 SharedPreferences
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -386,8 +388,19 @@ public class GuardAccessibilityService extends AccessibilityService {
         }
     }
 
+    public static boolean goHomeGlobal() {
+        GuardAccessibilityService svc = instance;
+        if (svc == null) return false;
+        try {
+            return svc.performGlobalAction(GLOBAL_ACTION_HOME);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @Override
     public void onDestroy() {
+        if (instance == this) instance = null;
         guardHandler.removeCallbacks(fallbackTick);
         if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
         super.onDestroy();
@@ -395,6 +408,7 @@ public class GuardAccessibilityService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
+        if (instance == this) instance = null;
         guardHandler.removeCallbacks(fallbackTick);
         if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
     }

@@ -93,6 +93,10 @@ public final class MessageOverlay {
             Log.d(TAG, "show skipped: message activity visible");
             return;
         }
+        // 只使用 MessageActivity，避免悬浮窗 attach 竞态导致重复提示。
+        showActivityOrNotification(app, text, block);
+        return;
+        /* legacy overlay path below is intentionally disabled
         if (overlayView != null) {
             TextView title = overlayView.findViewById(R.id.tvMessageTitle);
             TextView tv = overlayView.findViewById(R.id.tvMessageText);
@@ -225,6 +229,7 @@ public final class MessageOverlay {
             blocking = false;
             showActivityOrNotification(app, text, block);
         }
+        */
     }
 
     public static void hide(Context context) {
