@@ -527,7 +527,8 @@ public class LockService extends Service {
      * 从悬浮窗点击/按键等用户交互场景启动锁屏 Activity。
      */
     private void startLockScreenActivity() {
-        hideOverlay();
+        // 不先移除覆盖层：Activity 成功进入 onResume 时由 setLockScreenVisible 收起；
+        // 启动失败时覆盖层保持原样，避免“消失后再次出现”的二次悬浮层。
         lockStartAttemptPending = true;
         Intent lockIntent = new Intent(this, LockScreenActivity.class);
         lockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
