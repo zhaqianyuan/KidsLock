@@ -73,6 +73,15 @@ public class MessageActivity extends AppCompatActivity {
         closePrompt();
     }
 
+    /** Home 键由系统处理，提示只清理，不再主动跳桌面。 */
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        pref.clearPendingMessage();
+        MessageOverlay.hide(this);
+        finish();
+    }
+
     private void applyQuizOrientation() {
         String orientation = pref.getQuizOrientation();
         if (PrefManager.QUIZ_ORIENTATION_PORTRAIT.equals(orientation)) {

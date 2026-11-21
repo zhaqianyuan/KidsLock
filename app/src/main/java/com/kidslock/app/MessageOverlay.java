@@ -306,6 +306,14 @@ public final class MessageOverlay {
         return overlayView != null;
     }
 
+    /** 按 Home 键时清理悬浮提示；Home 已由系统处理，不再主动执行 HOME。 */
+    public static void dismissForHome(Context context) {
+        Context app = context.getApplicationContext();
+        PrefManager pref = new PrefManager(app);
+        pref.clearPendingMessage();
+        if (overlayView != null) hide(app);
+    }
+
     public static boolean isBlocking() {
         return blocking;
     }

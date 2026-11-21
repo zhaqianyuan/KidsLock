@@ -165,6 +165,10 @@ public class GuardAccessibilityService extends AccessibilityService {
         CharSequence fgCls = event.getClassName();
         pref.setForegroundApp(fgPkg == null ? null : fgPkg.toString(),
                 fgCls == null ? null : fgCls.toString());
+        if (fgPkg != null && isHomeLikePackage(fgPkg.toString())
+                && MessageOverlay.isShowing()) {
+            MessageOverlay.dismissForHome(this);
+        }
 
         if (!pref.isLocked()) {
             CharSequence pkg = event.getPackageName();
