@@ -831,6 +831,241 @@ public class PrefManager {
         return prefs.getLong(KEY_LAST_FETCH_AT, 0L);
     }
 
+    public int getLastAutostartBootCount() {
+        return prefs.getInt(KEY_LAST_AUTOSTART_BOOT, -1);
+    }
+
+    public void setLastAutostartBootCount(int bootCount) {
+        prefs.edit().putInt(KEY_LAST_AUTOSTART_BOOT, bootCount).apply();
+    }
+
+    // --- Web 远程管理 ---
+
+    public boolean isWebRemoteEnabled() {
+        return prefs.getBoolean(KEY_WEB_REMOTE_ENABLED, false);
+    }
+
+    public void setWebRemoteEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_WEB_REMOTE_ENABLED, enabled).apply();
+    }
+
+    public int getWebPort() {
+        int port = prefs.getInt(KEY_WEB_REMOTE_PORT, DEFAULT_WEB_PORT);
+        return Math.min(65535, Math.max(1024, port));
+    }
+
+    public void setWebPort(int port) {
+        prefs.edit().putInt(KEY_WEB_REMOTE_PORT, Math.min(65535, Math.max(1024, port))).apply();
+    }
+
+    // --- Unlock Question Count ---
+    public int getUnlockCount() {
+        return prefs.getInt(KEY_UNLOCK_COUNT, DEFAULT_UNLOCK_COUNT);
+    }
+
+    public void setUnlockCount(int count) {
+        prefs.edit().putInt(KEY_UNLOCK_COUNT, count).apply();
+    }
+
+    /** 答题界面方向：auto / landscape / portrait，默认保持原有横屏。 */
+    public String getQuizOrientation() {
+        String value = prefs.getString(KEY_QUIZ_ORIENTATION, QUIZ_ORIENTATION_LANDSCAPE);
+        if (QUIZ_ORIENTATION_AUTO.equals(value)
+                || QUIZ_ORIENTATION_PORTRAIT.equals(value)
+                || QUIZ_ORIENTATION_LANDSCAPE.equals(value)) {
+            return value;
+        }
+        return QUIZ_ORIENTATION_LANDSCAPE;
+    }
+
+    public void setQuizOrientation(String value) {
+        String normalized = QUIZ_ORIENTATION_LANDSCAPE;
+        if (QUIZ_ORIENTATION_AUTO.equals(value) || QUIZ_ORIENTATION_PORTRAIT.equals(value)) {
+            normalized = value;
+        }
+        prefs.edit().putString(KEY_QUIZ_ORIENTATION, normalized).apply();
+    }
+
+    // --- 答错后跳转方式（延时自动 / 任意操作）---
+    public static final String WRONG_ADVANCE_DELAY = "delay";
+    public static final String WRONG_ADVANCE_MANUAL = "manual";
+
+    public String getWrongAdvanceMode() {
+        return prefs.getString(KEY_WRONG_ADVANCE, WRONG_ADVANCE_DELAY);
+    }
+
+    public void setWrongAdvanceMode(String mode) {
+        prefs.edit().putString(KEY_WRONG_ADVANCE,
+                WRONG_ADVANCE_MANUAL.equals(mode) ? WRONG_ADVANCE_MANUAL : WRONG_ADVANCE_DELAY).apply();
+    }
+
+    /** true = 显示延时后自动下一题；false = 任意操作才下一题。 */
+    public boolean isWrongAdvanceDelay() {
+        return WRONG_ADVANCE_DELAY.equals(getWrongAdvanceMode());
+    }
+
+    /** 答错后延时秒数（1~60，默认 3）。 */
+    public int getWrongDelaySeconds() {
+        int v = prefs.getInt(KEY_WRONG_DELAY_SEC, DEFAULT_WRONG_DELAY_SEC);
+        return Math.min(60, Math.max(1, v));
+    }
+
+    public void setWrongDelaySeconds(int seconds) {
+        prefs.edit().putInt(KEY_WRONG_DELAY_SEC, Math.min(60, Math.max(1, seconds))).apply();
+    }
+
+    // --- Lock State ---
+    public boolean isLocked() {
+        return prefs.getBoolean(KEY_IS_LOCKED, false);
+    }
+
+    public void setLocked(boolean locked) {
+        prefs.edit().putBoolean(KEY_IS_LOCKED, locked).apply();
+    }
+
+    // --- Timer (复用为"自由观看窗口") ---
+    public boolean isTimerActive() {
+        return prefs.getBoolean(KEY_TIMER_ACTIVE, false);
+    }
+
+    public void setTimerActive(boolean active) {
+        prefs.edit().putBoolean(KEY_TIMER_ACTIVE, active).apply();
+    }
+
+    public long getTimerEndTime() {
+        return prefs.getLong(KEY_TIMER_END_TIME, 0);
+    }
+
+    public void setTimerEndTime(long endTime) {
+        prefs.edit().putLong(KEY_TIMER_END_TIME, endTime).apply();
+    }
+
+    /**
+     * 剩余观看时长：同时参考 wall clock 与单调时钟（elapsedRealtime），取较小值。
+     * 这样把系统时间往回调无法延长观看时长；单调时钟在待机/睡眠期间也会继续走，
+     * 电视待机醒来后能立即按真实流逝时间判断是否该锁屏。
+     */
+    public long getRemainingMillis() {
+        boolean paused = isTimerPaused();
+        long nowWall = paused ? prefs.getLong(KEY_TIMER_PAUSE_AT, 0) : System.currentTimeMillis();
+        long wallRemaining = Math.max(0, getTimerEndTime() - nowWall);
+
+        long endElapsed = prefs.getLong(KEY_TIMER_END_ELAPSED, 0);
+        if (endElapsed <= 0) return wallRemaining; // 旧数据没有单调时钟基准
+        long nowElapsed = paused
+                ? prefs.getLong(KEY_TIMER_PAUSE_ELAPSED, 0)
+                : SystemClock.elapsedRealtime();
+        long elapsedRemaining = Math.max(0, endElapsed - nowElapsed);
+        return Math.min(wallRemaining, elapsedRemaining);
+    }
+
+    /**
+     * 暂停计时（用于"主动答题"）：记录暂停时刻，剩余时长冻结。
+     * 计时未激活或已暂停时无副作用。
+     */
+    public void pauseTimer() {
+        if (!isTimerActive() || isTimerPaused()) return;
+        prefs.edit()
+                .putLong(KEY_TIMER_PAUSE_AT, System.currentTimeMillis())
+                .putLong(KEY_TIMER_PAUSE_ELAPSED, SystemClock.elapsedRealtime())
+                .apply();
+    }
+
+    public boolean isTimerPaused() {
+        return prefs.getLong(KEY_TIMER_PAUSE_AT, 0) > 0;
+    }
+
+    /**
+     * 恢复计时：把暂停的时长补回结束时间，剩余时长与暂停前一致。
+     */
+    public void resumeTimer() {
+        long pauseAt = prefs.getLong(KEY_TIMER_PAUSE_AT, 0);
+        if (pauseAt <= 0) return;
+        long deltaWall = Math.max(0, System.currentTimeMillis() - pauseAt);
+        long pauseElapsed = prefs.getLong(KEY_TIMER_PAUSE_ELAPSED, 0);
+        long deltaElapsed = pauseElapsed > 0
+                ? Math.max(0, SystemClock.elapsedRealtime() - pauseElapsed)
+                : deltaWall;
+        long endElapsed = prefs.getLong(KEY_TIMER_END_ELAPSED, 0);
+        prefs.edit()
+                .putLong(KEY_TIMER_END_TIME, getTimerEndTime() + deltaWall)
+                .putLong(KEY_TIMER_END_ELAPSED, endElapsed > 0 ? endElapsed + deltaElapsed : 0)
+                .putLong(KEY_TIMER_PAUSE_AT, 0)
+                .putLong(KEY_TIMER_PAUSE_ELAPSED, 0)
+                .apply();
+    }
+
+    // --- 保活心跳 / 开机记录 ---
+
+    /** 服务每次 tick 写入心跳，看门狗据此判断服务是否还活着。 */
+    public void setLastHeartbeat(long at) {
+        prefs.edit().putLong(KEY_LAST_HEARTBEAT, at).apply();
+    }
+
+    public long getLastHeartbeat() {
+        return prefs.getLong(KEY_LAST_HEARTBEAT, 0);
+    }
+
+    public void setLastBootAt(long at) {
+        prefs.edit().putLong(KEY_LAST_BOOT_AT, at).apply();
+    }
+
+    public long getLastBootAt() {
+        return prefs.getLong(KEY_LAST_BOOT_AT, 0);
+    }
+
+    public void incrementBootCount() {
+        prefs.edit().putInt(KEY_BOOT_COUNT, getBootCount() + 1).apply();
+    }
+
+    public int getBootCount() {
+        return prefs.getInt(KEY_BOOT_COUNT, 0);
+    }
+
+    /**
+     * 直接启动（LOCKED_BOOT_COMPLETED）次数。写在 device-protected 存储里，
+     * 这样即使设备用 FBE、解锁前拿不到普通 SharedPreferences 也能记录，
+     * 用来判断「开机广播到底有没有到达应用」。
+     */
+    public int getLockedBootCount() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return 0;
+        try {
+            Context dp = appContext.createDeviceProtectedStorageContext();
+            return dp.getSharedPreferences(DIRECT_BOOT_PREF, Context.MODE_PRIVATE)
+                    .getInt("locked_boot_count", 0);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    // --- 锁屏呈现方式（诊断） ---
+
+    public void setLastLockAt(long at) {
+        prefs.edit().putLong(KEY_LAST_LOCK_AT, at).apply();
+    }
+
+    public long getLastLockAt() {
+        return prefs.getLong(KEY_LAST_LOCK_AT, 0);
+    }
+
+    /** overlay = 悬浮窗覆盖；activity = 直接拉起答题页；notification = 只发了通知。 */
+    public void setLastLockSurface(String surface) {
+        prefs.edit().putString(KEY_LAST_LOCK_SURFACE, surface == null ? "" : surface).apply();
+    }
+
+    public String getLastLockSurface() {
+        return prefs.getString(KEY_LAST_LOCK_SURFACE, "");
+    }
+
+    /** 锁屏界面是否真的显示出来了（false = 被系统拦截或只发了通知）。 */
+    public void setLastLockShown(boolean shown) {
+        prefs.edit().putBoolean(KEY_LAST_LOCK_SHOWN, shown).apply();
+    }
+
+    public boolean isLastLockShown() {
+        return prefs.getBoolean(KEY_LAST_LOCK_SHOWN, false);
+    }
+
     // --- 开机自启测试 ---
 
     public void setBootTestPendingAt(long at) {
