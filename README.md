@@ -150,11 +150,19 @@ adb shell settings put global package_verifier_enable 0
 adb install -r app-universal-release.apk
 ```
 
-### ADB 权限开关（TCL V8 / 斐讯 T1，无系统入口）
+### ADB 权限开关（TCL V8 / 斐讯 T1 / 创维，无系统入口）
 
-TCL V8 和斐讯 T1 的部分系统版本没有无障碍、悬浮窗、电池优化、通知使用权入口，可用 ADB 开关。以下命令在 TCL `ak30a5`（Android 9 / SDK 28）和斐讯 T1 `q201`（Android 7.1.2 / SDK 25）上实测。
+TCL V8、斐讯 T1、创维电视的部分系统版本没有无障碍、悬浮窗、电池优化、通知使用权入口，可用 ADB 开关。以下命令在 TCL `ak30a5`（Android 9 / SDK 28）、斐讯 T1 `q201`（Android 7.1.2 / SDK 25）、创维 106（Android 5 / SDK 21）上实测。
 
 #### 1. 无障碍（锁屏守护）
+
+> **修改前必须先读取原列表：**
+>
+> ```bash
+> adb shell settings get secure enabled_accessibility_services
+> ```
+>
+> 不要直接 `settings put secure enabled_accessibility_services com.kidslock.app/...` 覆盖原值。否则会把系统自带的无障碍服务一起清掉，例如 TCL 的“小T助手”。
 
 TCL 系统已有自己的无障碍服务，直接用 App 内提示的命令会覆盖整个服务列表。开启前先读取原列表：
 
@@ -381,6 +389,52 @@ TCL 与斐讯 T1 的差异：
 | 无障碍 | 保留原列表，追加/移除本应用 | 同左 |
 
 不建议在 README 中把所有设备都写成“清空无障碍列表/覆盖通知列表”的命令；这两类操作会影响系统里其它无障碍或通知使用权应用，应按设备实际列表处理。
+
+#### 创维 106 实测
+
+设备：
+
+```text
+IP：192.168.21.106
+model：8H87_G7200
+Android：5.1 / SDK 21
+```
+
+最终状态：
+
+```text
+无障碍：com.kidslock.app/.GuardAccessibilityService
+        accessibility_enabled = 1
+悬浮窗：dumpsys appops 中 SYSTEM_ALERT_WINDOW: mode=0（允许）
+通知：  com.kidslock.app/.NowPlayingService
+```
+
+创维 Android 5 的差异：
+
+- **无障碍**：原列表只有本应用；用 `settings delete` 关闭再重新 `settings put` 开启，最终恢复：
+  ```bash
+  adb shell settings delete secure enabled_accessibility_services
+  adb shell settings put secure accessibility_enabled 0
+  # 重新开启
+  adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
+  adb shell settings put secure accessibility_enabled 1
+  ```
+- **悬浮窗**：Android 5 的悬浮窗是安装时权限，`appops set com.kidslock.app SYSTEM_ALERT_WINDOW ...` 返回 `Unknown operation string: SYSTEM_ALERT_WINDOW`，无法像 Android 7/9 那样用 appops 关闭/开启。实际状态在 `dumpsys appops` 中为 `mode=0`（允许）。
+- **电池优化**：Android 5 没有 `deviceidle` 服务，执行 `dumpsys deviceidle whitelist` 返回 `Can't find service: deviceidle`；该版本没有 Doze/电池优化白名单，应用会按“无需忽略”处理。
+- **通知使用权**：Android 5 没有 `cmd notification`，用：
+  ```bash
+  adb shell settings delete secure enabled_notification_listeners
+  adb shell settings put secure enabled_notification_listeners com.kidslock.app/.NowPlayingService
+  ```
+
+#### Android 5 与 App 提示的差异
+
+| 权限 | App 内提示 | Android 5 实际 |
+|---|---|---|
+| 无障碍 | 设置 enabled_accessibility_services | 可用，但空字符串可能失败，建议 `settings delete` |
+| 悬浮窗 | `appops set ... SYSTEM_ALERT_WINDOW` | 不支持该 appops 操作；权限为安装时授予 |
+| 电池优化 | `dumpsys deviceidle whitelist` | 无 deviceidle 服务，不适用 |
+| 通知使用权 | `settings put secure enabled_notification_listeners` | 可用；无 `cmd notification` |
 
 ### 方法三：U盘安装
 将 `app-universal-debug.apk` 拷贝到 U 盘，电视「文件管理」中找到并安装（需先开启「允许安装未知来源应用」）。
