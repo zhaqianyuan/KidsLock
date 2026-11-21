@@ -140,7 +140,7 @@ public final class MessageOverlay {
                     WindowManager.LayoutParams.MATCH_PARENT,
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                            : WindowManager.LayoutParams.TYPE_PHONE,
+                            : WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                             | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
@@ -152,8 +152,21 @@ public final class MessageOverlay {
             applyOverlayOrientation(root, app);
             windowManager.addView(root, lp);
             Log.d(TAG, "show addView returned");
-            root.postDelayed(() -> Log.d(TAG, "show attached=" + root.isAttachedToWindow()), 300);
             overlayView = root;
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                Log.d(TAG, "show attach check=" + root.isAttachedToWindow());
+                if (overlayView == root && !root.isAttachedToWindow()) {
+                    Log.w(TAG, "overlay not attached; fallback to activity");
+                    try {
+                        if (windowManager != null) windowManager.removeView(root);
+                    } catch (Exception ignore) {
+                    }
+                    overlayView = null;
+                    windowManager = null;
+                    blocking = false;
+                    showActivityOrNotification(app, text, block);
+                }
+            }, 900);
             blocking = block;
             final Context overlayContext = app;
             if (configCallbacks == null) {
