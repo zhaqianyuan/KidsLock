@@ -22,19 +22,11 @@ public class WebRemoteService extends Service {
     private static final String CHANNEL_ID = "kids_web_remote";
     private static final int NOTIFICATION_ID = 2001;
 
-    private volatile WebRemoteServer server;
-    private int currentPort = -1;
-    private static volatile WebRemoteService sInstance;
-
-    public static boolean isHttpRunning() {
-        WebRemoteService service = sInstance;
-        return service != null && service.server != null;
-    }
+    private WebRemoteServer server;
 
     @Override
     public void onCreate() {
         super.onCreate();
-        sInstance = this;
         createNotificationChannel();
         startForeground(NOTIFICATION_ID, buildNotification());
     }
@@ -45,39 +37,23 @@ public class WebRemoteService extends Service {
         return START_STICKY;
     }
 
-    private synchronized void startServer() {
-        PrefManager pref = new PrefManager(this);
-        if (!pref.isWebRemoteEnabled()) {
-            if (server != null) {
-                server.stop();
-                server = null;
-                currentPort = -1;
-            }
-            stopForeground(true);
-            stopSelf();
-            return;
-        }
-
-        int port = pref.getWebPort();
-        // 开机时 BootReceiver 和 GuardAccessibilityService 可能都会启动本服务。
-        // 同一端口已经在监听时直接复用，避免第二次 stop 后立刻 bind 造成端口占用。
-        if (server != null && currentPort == port) {
-            updateNotification();
-            return;
-        }
-
+    private void startServer() {
         if (server != null) {
             server.stop();
             server = null;
         }
-        currentPort = -1;
+        PrefManager pref = new PrefManager(this);
+        if (!pref.isWebRemoteEnabled()) {
+            stopForeground(true);
+            stopSelf();
+            return;
+        }
         try {
-            server = new WebRemoteServer(this, port);
+            server = new WebRemoteServer(this, pref.getWebPort());
             server.start();
-            currentPort = port;
-            Log.i(TAG, "web server started on " + port);
+            Log.i(TAG, "web server started on " + pref.getWebPort());
         } catch (Exception e) {
-            Log.e(TAG, "web server start failed on port " + port, e);
+            Log.e(TAG, "web server start failed on port " + pref.getWebPort(), e);
             server = null;
         }
         updateNotification();
@@ -132,7 +108,6 @@ public class WebRemoteService extends Service {
 
     @Override
     public void onDestroy() {
-        if (sInstance == this) sInstance = null;
         if (server != null) {
             server.stop();
             server = null;

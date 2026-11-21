@@ -124,7 +124,7 @@ public class GuardAccessibilityService extends AccessibilityService {
 
     /** 补启 Web 远程服务与锁屏守护；两个服务内部会按开关/状态自行决定是否常驻。 */
     private void startBackgroundServices() {
-        if (pref.isWebRemoteEnabled() && !WebRemoteService.isHttpRunning()) {
+        if (pref.isWebRemoteEnabled()) {
             try {
                 Intent intent = new Intent(this, WebRemoteService.class);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
