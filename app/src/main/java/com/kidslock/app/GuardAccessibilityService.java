@@ -35,6 +35,7 @@ public class GuardAccessibilityService extends AccessibilityService {
     private static final long BOOT_WINDOW_MS = 10 * 60 * 1000L;
 
     private PrefManager pref;
+    private static GuardAccessibilityService instance;
     private long lastUiTitleScanAt;
     private final Handler guardHandler = new Handler(Looper.getMainLooper());
     private static final long FALLBACK_MS = 30_000L;
@@ -63,6 +64,7 @@ public class GuardAccessibilityService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        instance = this;
         try {
             // FBE 设备在用户解锁前读不到 credential encrypted 的 SharedPreferences
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -177,7 +179,6 @@ public class GuardAccessibilityService extends AccessibilityService {
                 blockApp(pkg.toString(), true);
                 return;
             }
-            MessageOverlay.showPending(this);
             return;
         }
 
@@ -308,7 +309,7 @@ public class GuardAccessibilityService extends AccessibilityService {
 
     private void checkCurrentForeground() {
         try {
-            if (pref == null || pref.isLocked() || MessageOverlay.isBlocking()) return;
+            if (pref == null || pref.isLocked() || PromptManager.isShowing()) return;
             String pkg = pref.getForegroundPackage();
             if (pkg == null || pkg.isEmpty()) return;
             if (shouldBlockApp(pkg)) {
@@ -324,7 +325,7 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (pkg == null || pkg.isEmpty()) return false;
         if (!pref.isChildMode() || !pref.isAppBlockEnabled() || pref.isLocked()) return false;
         if (getPackageName().equals(pkg)) return false;
-        if (MessageOverlay.isBlocking()) return false;
+        if (PromptManager.isShowing()) return false;
         if (!pref.isAppBlocked(pkg)) return false;
         // 默认桌面和 Web 自定义桌面都不拦截。
         if (isHomeLikePackage(pkg)) return false;
@@ -335,7 +336,7 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (pkg == null || pkg.isEmpty()) return false;
         if (!pref.isChildMode() || !pref.isTitleBlockEnabled() || pref.isLocked()) return false;
         if (isExcludedTitlePackage(pkg)) return false;
-        if (MessageOverlay.isBlocking()) return false;
+        if (PromptManager.isShowing()) return false;
         if (!pref.isTitleBlockApp(pkg)) return false;
 
         String title = "";
@@ -371,13 +372,10 @@ public class GuardAccessibilityService extends AccessibilityService {
         String message = titleBlock
                 ? "当前播放内容受限\n请返回桌面"
                 : "「" + label + "」已被限制使用\n请返回桌面";
-        MessageOverlay.showBlocked(this, message);
-        if (!HomeUtils.launchCustomHome(this)) {
-            try {
-                performGlobalAction(GLOBAL_ACTION_HOME);
-            } catch (Exception ignore) {
-            }
-        }
+        PromptManager.showBlocked(this,
+                titleBlock ? "内容受限" : "应用受限",
+                message,
+                titleBlock ? PromptManager.TYPE_TITLE_BLOCK : PromptManager.TYPE_APP_BLOCK);
     }
 
     private void pullLockScreen() {
@@ -391,8 +389,19 @@ public class GuardAccessibilityService extends AccessibilityService {
         }
     }
 
+    public static boolean goHomeGlobal() {
+        GuardAccessibilityService svc = instance;
+        if (svc == null) return false;
+        try {
+            return svc.performGlobalAction(GLOBAL_ACTION_HOME);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @Override
     public void onDestroy() {
+        if (instance == this) instance = null;
         guardHandler.removeCallbacks(fallbackTick);
         if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
         super.onDestroy();

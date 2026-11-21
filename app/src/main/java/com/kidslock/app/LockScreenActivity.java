@@ -1,19 +1,25 @@
 package com.kidslock.app;
 
+import android.app.Dialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.content.IntentFilter;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
+import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -49,6 +55,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 主动答题模式标记：从设置页进入时带上，true 表示不参与锁屏解锁。 */
     public static final String EXTRA_PRACTICE = "com.kidslock.app.EXTRA_PRACTICE";
+    public static final String EXTRA_PROMPT_ONLY = PromptManager.EXTRA_PROMPT_ONLY;
 
     /** Web 远程管理解锁后广播，用于关闭锁屏页。 */
     public static final String ACTION_REMOTE_UNLOCK = "com.kidslock.app.action.REMOTE_UNLOCK";
@@ -65,6 +72,9 @@ public class LockScreenActivity extends AppCompatActivity {
     };
 
     private boolean practiceMode;
+    private boolean promptOnlyMode;
+    private Dialog promptDialog;
+    private View promptDialogView;
     /** 答错后等待"任意操作"进入下一题（手动模式）。 */
     private boolean waitingAdvance;
 
@@ -103,6 +113,14 @@ public class LockScreenActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         pref = new PrefManager(this);
         applyQuizOrientation();
+        promptOnlyMode = getIntent().getBooleanExtra(EXTRA_PROMPT_ONLY, false);
+        if (promptOnlyMode) {
+            setContentView(R.layout.activity_message);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            hideSystemUI();
+            setupPromptOnly();
+            return;
+        }
         setContentView(R.layout.activity_lock_screen);
 
         bank = QuestionBank.loadFromAssets(this);
@@ -134,9 +152,113 @@ public class LockScreenActivity extends AppCompatActivity {
         initViews();
         applyPracticeUi();
         loadRound();
+        if (getIntent().getBooleanExtra(PromptManager.EXTRA_PROMPT, false)
+                || PromptManager.isShowing()) {
+            handler.post(this::showPromptDialog);
+        }
     }
 
     /** 在加载布局前应用答题方向；TV 始终横屏。 */
+    private void setupPromptOnly() {
+        PromptManager.Prompt prompt = PromptManager.current();
+        if (prompt == null) {
+            finish();
+            return;
+        }
+        Button exit = findViewById(R.id.btnMessageExit);
+        if (exit != null) exit.setOnClickListener(v -> handlePromptAction());
+        renderPrompt(findViewById(android.R.id.content), prompt);
+    }
+
+    private void showPromptOnly() {
+        PromptManager.Prompt prompt = PromptManager.current();
+        if (prompt == null) {
+            finish();
+            return;
+        }
+        renderPrompt(findViewById(android.R.id.content), prompt);
+    }
+
+    private void showPromptDialog() {
+        PromptManager.Prompt prompt = PromptManager.current();
+        if (prompt == null) return;
+        if (promptDialog == null) {
+            Dialog dialog = new Dialog(this,
+                    android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            View content = LayoutInflater.from(this).inflate(R.layout.activity_message, null);
+            dialog.setContentView(content);
+            dialog.setCancelable(false);
+            dialog.setCanceledOnTouchOutside(false);
+            dialog.setOnKeyListener((d, keyCode, event) -> {
+                if (keyCode == KeyEvent.KEYCODE_BACK
+                        && event.getAction() == KeyEvent.ACTION_UP) {
+                    handlePromptAction();
+                    return true;
+                }
+                return false;
+            });
+            dialog.show();
+            Window window = dialog.getWindow();
+            if (window != null) {
+                window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.MATCH_PARENT);
+                window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            }
+            promptDialog = dialog;
+            promptDialogView = content;
+        }
+        renderPrompt(promptDialogView, prompt);
+    }
+
+    private void renderPrompt(View root, PromptManager.Prompt prompt) {
+        if (root == null || prompt == null) return;
+        TextView title = root.findViewById(R.id.tvMessageTitle);
+        TextView text = root.findViewById(R.id.tvMessageText);
+        Button exit = root.findViewById(R.id.btnMessageExit);
+        if (title != null) {
+            title.setText(prompt.type == PromptManager.TYPE_APP_BLOCK
+                    ? "应用受限"
+                    : prompt.type == PromptManager.TYPE_TITLE_BLOCK ? "内容受限" : prompt.title);
+        }
+        if (text != null) text.setText(prompt.text);
+        if (exit != null) {
+            boolean next = PromptManager.hasNext();
+            if (next) {
+                exit.setText("下一条消息");
+            } else if (promptOnlyMode) {
+                exit.setText(prompt.type == PromptManager.TYPE_MESSAGE ? "返回" : "返回桌面");
+            } else {
+                exit.setText("返回答题");
+            }
+            exit.setOnClickListener(v -> handlePromptAction());
+        }
+    }
+
+    private void handlePromptAction() {
+        PromptManager.Prompt closed = PromptManager.current();
+        PromptManager.Prompt next = PromptManager.next();
+        if (next != null) {
+            if (promptOnlyMode) {
+                renderPrompt(findViewById(android.R.id.content), next);
+            } else if (promptDialogView != null) {
+                renderPrompt(promptDialogView, next);
+            }
+            return;
+        }
+        if (promptOnlyMode) {
+            boolean block = closed != null && closed.type != PromptManager.TYPE_MESSAGE;
+            if (block) HomeUtils.returnHome(this);
+            finish();
+            return;
+        }
+        if (promptDialog != null) {
+            try { promptDialog.dismiss(); } catch (Exception ignore) {}
+            promptDialog = null;
+            promptDialogView = null;
+        }
+    }
+
     private void applyQuizOrientation() {
         if (isTelevision()) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
@@ -766,6 +888,10 @@ public class LockScreenActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
+        if (promptDialog != null || promptOnlyMode) {
+            handlePromptAction();
+            return;
+        }
         if (practiceMode) {
             // 主动答题：返回键等同于「退出答题」
             exitPractice();
@@ -785,6 +911,7 @@ public class LockScreenActivity extends AppCompatActivity {
         super.onPause();
         // 答题界面离开前台：允许守护服务重新显示覆盖层
         LockService.setLockScreenVisible(false);
+        if (promptOnlyMode) return;
         if (practiceMode) {
             // 离开答题界面（退出/返回桌面/答完）→ 计时继续
             resumeTimerForPractice();
@@ -796,6 +923,10 @@ public class LockScreenActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (promptOnlyMode) {
+            hideSystemUI();
+            return;
+        }
         handler.removeCallbacks(reLockRunnable);
         // 答题界面在前台：收起并暂停覆盖层，避免挡在答题界面上面
         LockService.setLockScreenVisible(true);
@@ -813,10 +944,18 @@ public class LockScreenActivity extends AppCompatActivity {
     @Override
     public void onUserLeaveHint() {
         super.onUserLeaveHint();
+        if (promptOnlyMode) {
+            PromptManager.clear();
+            finish();
+        }
     }
 
     @Override
     protected void onDestroy() {
+        if (promptDialog != null) {
+            try { promptDialog.dismiss(); } catch (Exception ignore) {}
+            promptDialog = null;
+        }
         try {
             unregisterReceiver(remoteUnlockReceiver);
         } catch (Exception ignore) {

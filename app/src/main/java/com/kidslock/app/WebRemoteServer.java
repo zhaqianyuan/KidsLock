@@ -240,8 +240,7 @@ public class WebRemoteServer {
                     if (text.length() > 500) text = text.substring(0, 500);
                     Log.d(TAG, "message received len=" + text.length()
                             + ", locked=" + pref.isLocked());
-                    pref.setPendingMessage(text);
-                    MessageOverlay.showPending(context);
+                    PromptManager.showMessage(context, text);
                     setFlash(session, pref.isLocked()
                             ? DashboardMessages.get("MESSAGE_QUEUED")
                             : DashboardMessages.get("MESSAGE_SENT"));
@@ -498,7 +497,7 @@ public class WebRemoteServer {
             context.sendBroadcast(intent);
         } catch (Exception ignore) {
         }
-        MessageOverlay.showPending(context);
+
     }
 
     /** Web 远程立即进入孩子模式并锁屏。 */

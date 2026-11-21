@@ -5,6 +5,8 @@ import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
+import android.os.Handler;
+import android.os.HandlerThread;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
@@ -21,6 +23,8 @@ public class NowPlayingService extends NotificationListenerService {
     private MediaSessionManager sessionManager;
     private MediaController current;
     private PrefManager pref;
+    private HandlerThread workerThread;
+    private Handler workerHandler;
 
     private final MediaController.Callback callback = new MediaController.Callback() {
         @Override
@@ -45,24 +49,34 @@ public class NowPlayingService extends NotificationListenerService {
         super.onCreate();
         pref = new PrefManager(this);
         sessionManager = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
+        // Android 5 部分电视上 getActiveSessions() 会阻塞；不要占用主线程，否则会 ANR。
+        workerThread = new HandlerThread("KidsLockNowPlaying");
+        workerThread.start();
+        workerHandler = new Handler(workerThread.getLooper());
     }
 
     @Override
     public void onListenerConnected() {
         super.onListenerConnected();
-        refresh();
+        postRefresh();
     }
 
     @Override
     public void onListenerDisconnected() {
-        detach();
-        if (pref != null) pref.clearNowPlaying();
+        if (workerHandler != null) workerHandler.post(() -> {
+            detach();
+            if (pref != null) pref.clearNowPlaying();
+        });
         super.onListenerDisconnected();
     }
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
-        refresh();
+        postRefresh();
+    }
+
+    private void postRefresh() {
+        if (workerHandler != null) workerHandler.post(this::refresh);
     }
 
     private void refresh() {
@@ -118,7 +132,11 @@ public class NowPlayingService extends NotificationListenerService {
         detach();
         current = controller;
         try {
-            controller.registerCallback(callback);
+            if (workerHandler != null) {
+                controller.registerCallback(callback, workerHandler);
+            } else {
+                controller.registerCallback(callback);
+            }
         } catch (Exception ignore) {
         }
         publish(controller);
@@ -149,7 +167,12 @@ public class NowPlayingService extends NotificationListenerService {
 
     @Override
     public void onDestroy() {
-        detach();
+        if (workerHandler != null) workerHandler.post(this::detach);
+        if (workerThread != null) {
+            workerThread.quitSafely();
+            workerThread = null;
+            workerHandler = null;
+        }
         super.onDestroy();
     }
 }

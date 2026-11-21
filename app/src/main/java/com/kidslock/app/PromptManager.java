@@ -1,0 +1,92 @@
+package com.kidslock.app;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+
+import java.util.ArrayDeque;
+
+/**
+ * 统一提示队列：家长消息、应用限制、标题关键词限制共用 LockScreenActivity。
+ */
+public final class PromptManager {
+    public static final int TYPE_MESSAGE = 0;
+    public static final int TYPE_APP_BLOCK = 1;
+    public static final int TYPE_TITLE_BLOCK = 2;
+
+    public static final String EXTRA_PROMPT = "com.kidslock.app.extra.PROMPT";
+    public static final String EXTRA_PROMPT_ONLY = "com.kidslock.app.extra.PROMPT_ONLY";
+
+    public static final class Prompt {
+        public final int type;
+        public final String title;
+        public final String text;
+
+        public Prompt(int type, String title, String text) {
+            this.type = type;
+            this.title = title;
+            this.text = text;
+        }
+    }
+
+    private static final ArrayDeque<Prompt> queue = new ArrayDeque<>();
+    private static Prompt current;
+    private static final Handler main = new Handler(Looper.getMainLooper());
+
+    private PromptManager() {
+    }
+
+    public static void showMessage(Context context, String text) {
+        enqueue(context, new Prompt(TYPE_MESSAGE, "家长留言", text));
+    }
+
+    public static void showBlocked(Context context, String title, String text, int type) {
+        enqueue(context, new Prompt(type, title, text));
+    }
+
+    private static synchronized void enqueue(Context context, Prompt prompt) {
+        if (prompt == null || prompt.text == null || prompt.text.trim().isEmpty()) return;
+        queue.addLast(prompt);
+        if (current == null) current = queue.pollFirst();
+        final Context app = context.getApplicationContext();
+        main.post(() -> launch(app));
+    }
+
+    private static void launch(Context app) {
+        try {
+            boolean locked = new PrefManager(app).isLocked();
+            Intent intent = new Intent(app, LockScreenActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            intent.putExtra(EXTRA_PROMPT, true);
+            intent.putExtra(EXTRA_PROMPT_ONLY, !locked);
+            app.startActivity(intent);
+        } catch (Exception ignore) {
+        }
+    }
+
+    public static synchronized Prompt current() {
+        if (current == null) current = queue.pollFirst();
+        return current;
+    }
+
+    public static synchronized boolean hasNext() {
+        return !queue.isEmpty();
+    }
+
+    public static synchronized Prompt next() {
+        current = queue.pollFirst();
+        return current;
+    }
+
+    public static synchronized boolean isShowing() {
+        return current != null;
+    }
+
+    public static synchronized void clear() {
+        current = null;
+        queue.clear();
+    }
+}

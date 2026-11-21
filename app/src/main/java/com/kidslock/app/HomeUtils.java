@@ -24,6 +24,7 @@ public final class HomeUtils {
 
     public static void returnHome(Context context) {
         if (launchCustomHome(context)) return;
+        if (GuardAccessibilityService.goHomeGlobal()) return;
         try {
             Intent home = new Intent(Intent.ACTION_MAIN);
             home.addCategory(Intent.CATEGORY_HOME);
