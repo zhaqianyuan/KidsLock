@@ -164,7 +164,22 @@ public class LockScreenActivity extends AppCompatActivity {
         onPromptsChanged();
     }
 
+    boolean isPromptHostUsable() {
+        return !isFinishing() && !isDestroyed();
+    }
+
+    @Override
+    public void finish() {
+        PromptManager.unregisterHost(this);
+        super.finish();
+    }
+
     void onPromptsChanged() {
+        if (!isPromptHostUsable()) {
+            PromptManager.unregisterHost(this);
+            PromptManager.relaunch(this);
+            return;
+        }
         PromptManager.Prompt prompt = PromptManager.current();
         if (prompt == null) {
             if (promptOnlyMode) finish();
@@ -209,7 +224,7 @@ public class LockScreenActivity extends AppCompatActivity {
             exit.setOnClickListener(v -> handlePromptAction());
             exit.setFocusable(true);
             exit.setFocusableInTouchMode(true);
-            exit.requestFocus();
+            exit.post(exit::requestFocus);
         }
     }
 

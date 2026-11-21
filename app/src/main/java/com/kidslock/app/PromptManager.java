@@ -64,9 +64,10 @@ public final class PromptManager {
         final Context app = context.getApplicationContext();
         main.post(() -> {
             LockScreenActivity host = hostRef == null ? null : hostRef.get();
-            if (host != null) {
+            if (host != null && host.isPromptHostUsable()) {
                 host.onPromptsChanged();
             } else {
+                if (host != null) unregisterHost(host);
                 launch(app);
             }
         });
@@ -74,6 +75,10 @@ public final class PromptManager {
 
     static void registerHost(LockScreenActivity host) {
         hostRef = new WeakReference<>(host);
+    }
+
+    static void relaunch(Context context) {
+        launch(context.getApplicationContext());
     }
 
     static void unregisterHost(LockScreenActivity host) {
