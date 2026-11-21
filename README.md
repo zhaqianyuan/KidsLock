@@ -152,7 +152,7 @@ adb install -r app-universal-release.apk
 
 ### ADB 权限开关（TCL V8 / 斐讯 T1 / 创维，无系统入口）
 
-TCL V8、斐讯 T1、创维电视的部分系统版本没有无障碍、悬浮窗、电池优化、通知使用权入口，可用 ADB 开关。以下命令在 TCL `ak30a5`（Android 9 / SDK 28）、斐讯 T1 `q201`（Android 7.1.2 / SDK 25）、创维 106（Android 5 / SDK 21）上实测。
+TCL V8、斐讯 T1、创维电视的部分系统版本没有无障碍、悬浮窗、电池优化、通知使用权入口，可用 ADB 开关。以下命令在 TCL `ak30a5`（Android 9 / SDK 28）、斐讯 T1 `q201`（Android 7.1.2 / SDK 25）、创维 `8H87_G7200`（Android 5 / SDK 21）上实测。
 
 #### 1. 无障碍（锁屏守护）
 
@@ -195,7 +195,7 @@ com.tcl.walleve/com.tcl.walleve.accessibility.AiAccessibilityService:com.tcl.wal
 > com.kidslock.app/com.kidslock.app.GuardAccessibilityService
 > ```
 >
-> 110 最终使用的是完整类名；`dumpsys activity processes` 能看到 `ConnectionRecord ... GuardAccessibilityService`。
+> TCL 实测最终使用的是完整类名；`dumpsys activity processes` 能看到 `ConnectionRecord ... GuardAccessibilityService`。
 
 只关闭本应用时，从列表中移除本应用、保留其它服务：
 
@@ -313,12 +313,11 @@ com.kidslock.app/com.kidslock.app.NowPlayingService
 | 通知使用权开启 | `settings put secure enabled_notification_listeners ...` 或 `cmd notification allow_listener ...` | 相同 | 一致 |
 | 通知使用权关闭 | `cmd notification disallow_listener ...` | 相同 | 一致 |
 
-#### TCL 110 最终状态
+#### TCL V8 最终状态
 
 实测设备：
 
 ```text
-192.168.21.110
 model: ak30a5
 Android 9 / SDK 28
 ```
@@ -334,12 +333,11 @@ Android 9 / SDK 28
 通知：  com.kidslock.app/com.kidslock.app.NowPlayingService
 ```
 
-#### 斐讯 T1（103）实测
+#### 斐讯 T1 实测
 
 设备：
 
 ```text
-IP：192.168.21.103
 model：q201
 Android：7.1.2 / SDK 25
 ```
@@ -390,12 +388,11 @@ TCL 与斐讯 T1 的差异：
 
 不建议在 README 中把所有设备都写成“清空无障碍列表/覆盖通知列表”的命令；这两类操作会影响系统里其它无障碍或通知使用权应用，应按设备实际列表处理。
 
-#### 创维 106 实测
+#### 创维电视实测
 
 设备：
 
 ```text
-IP：192.168.21.106
 model：8H87_G7200
 Android：5.1 / SDK 21
 ```
@@ -665,69 +662,19 @@ adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow
 
 ### 无障碍开启 / 关闭（ADB）
 
-#### 开启
+完整命令与“先读取原列表再追加本应用”的说明见上文：
 
-普通安装（电视设置没有无障碍入口时）：
-
-```bash
-adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
-adb shell settings put secure accessibility_enabled 1
+```text
+ADB 权限开关（TCL V8 / 斐讯 T1 / 创维，无系统入口）
 ```
 
-Android 13/14 侧载应用可能会提示「受限制的设置」。如果直接执行上面的命令后 `enabled_accessibility_services` 被清空，先允许本应用的受限设置，再重新开启：
+Android 13/14 侧载应用如果出现「受限制的设置」，先执行：
 
 ```bash
 adb shell appops set com.kidslock.app ACCESS_RESTRICTED_SETTINGS allow
-adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
-adb shell settings put secure accessibility_enabled 1
 ```
 
-也可以手动操作：电视「设置 → 应用 → 儿童锁屏 → 右上角菜单 → 允许受限制的设置」，再进入「无障碍 → 已下载的应用 → 儿童锁屏」开启。
-
-#### 关闭
-
-```bash
-adb shell settings delete secure enabled_accessibility_services
-adb shell settings put secure accessibility_enabled 0
-```
-
-如果当前系统不接受 `delete`，也可以显式写入空值：
-
-```bash
-adb shell settings put secure enabled_accessibility_services ""
-adb shell settings put secure accessibility_enabled 0
-```
-
-注意：以上关闭命令会清空电视上所有无障碍服务，适合电视只有本应用一个无障碍服务的场景。如果还有其他无障碍服务，建议在系统设置里只关闭「儿童锁屏」。
-
-#### 验证
-
-```bash
-adb shell settings get secure enabled_accessibility_services
-adb shell dumpsys accessibility | grep -i kidslock
-```
-
-开启成功时，第一项应显示：
-
-```text
-com.kidslock.app/.GuardAccessibilityService
-```
-
-`dumpsys` 中应能看到「儿童锁屏」服务，并包含：
-
-```text
-TYPE_WINDOW_STATE_CHANGED
-TYPE_WINDOW_CONTENT_CHANGED
-```
-
-#### 重新开启
-
-关闭后需要重新使用时，重复「开启」步骤即可：
-
-```bash
-adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
-adb shell settings put secure accessibility_enabled 1
-```
+然后重新开启无障碍；电视有入口时也可在「设置 → 应用 → 儿童锁屏 → 允许受限制的设置」中允许。
 
 ### 覆盖安装后无障碍失效 / 受限制的设置重新出现
 
@@ -771,12 +718,7 @@ adb shell appops set com.kidslock.app ACCESS_RESTRICTED_SETTINGS allow
 设置 → 应用 → 儿童锁屏 → 右上角菜单 → 允许受限制的设置
 ```
 
-3. 重新开启无障碍：
-
-```bash
-adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
-adb shell settings put secure accessibility_enabled 1
-```
+3. 重新开启无障碍：见上文「ADB 权限开关（TCL V8 / 斐讯 T1 / 创维，无系统入口）」，先读取原列表再追加本应用。
 
 4. 验证：
 
@@ -854,88 +796,6 @@ adb shell appops get com.kidslock.app ACCESS_RESTRICTED_SETTINGS
 - 应用信息 / 自启动：`adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.kidslock.app`
 - 悬浮窗：`adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow`
 - 锁屏守护（无障碍）：见上文「无障碍开启 / 关闭（ADB）」
-
-### Android 5.0 酷开电视（106 实测）
-
-部分创维/酷开电视运行 Android 5.0（API 21），系统设置里没有独立的无障碍、悬浮窗权限、电池优化、通知使用权入口。实测处理方式如下。
-
-#### 无障碍（锁屏守护）
-
-电视没有无障碍设置入口时，可用 ADB 开启：
-
-```bash
-adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService
-adb shell settings put secure accessibility_enabled 1
-```
-
-关闭：
-
-```bash
-adb shell settings delete secure enabled_accessibility_services
-adb shell settings put secure accessibility_enabled 0
-```
-
-验证：
-
-```bash
-adb shell settings get secure enabled_accessibility_services
-adb shell settings get secure accessibility_enabled
-adb shell dumpsys accessibility
-```
-
-#### 通知使用权
-
-电视没有通知使用权入口时：
-
-```bash
-adb shell settings put secure enabled_notification_listeners com.kidslock.app/.NowPlayingService
-```
-
-关闭：
-
-```bash
-adb shell settings delete secure enabled_notification_listeners
-```
-
-验证：
-
-```bash
-adb shell settings get secure enabled_notification_listeners
-adb shell dumpsys notification | grep -i kidslock
-```
-
-#### 悬浮窗权限
-
-Android 5.0 没有 Android 6.0+ 的悬浮窗运行时授权和 AppOps 入口，`SYSTEM_ALERT_WINDOW` 是安装时权限。该电视的 `appops` 命令也不支持 `SYSTEM_ALERT_WINDOW`，无法通过 ADB 单独开关。
-
-本应用已声明：
-
-```text
-android.permission.SYSTEM_ALERT_WINDOW
-```
-
-在 Android 5.0 上无需额外授权；没有设置入口属于系统版本差异，不是应用漏申请。
-
-#### 电池优化
-
-电池优化/Doze 从 Android 6.0 才开始提供，Android 5.0 没有：
-
-```text
-电池优化白名单
-dumpsys deviceidle
-```
-
-因此该电视没有入口、也没有可执行的 ADB 白名单命令，属于系统不支持。
-
-#### 106 实测结果
-
-```text
-Android 5.0 / API 21
-无障碍：可开启、可关闭
-通知使用权：可开启、可关闭
-悬浮窗：安装时权限，无独立开关
-电池优化：系统不支持
-```
 
 ### 桌面模式（可选，默认关闭，仅部分设备支持）
 
