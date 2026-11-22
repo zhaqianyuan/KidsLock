@@ -1,10 +1,13 @@
 package com.kidslock.app;
 
+import android.Manifest;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.os.Build;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -12,6 +15,8 @@ import android.graphics.drawable.Drawable;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.util.Log;
+
+import androidx.core.app.NotificationManagerCompat;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -678,6 +683,29 @@ public class WebRemoteServer {
         }
     }
 
+    private boolean canDrawOverlays() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context);
+    }
+
+    private boolean areNotificationsAllowed() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        try {
+            return NotificationManagerCompat.from(context).areNotificationsEnabled();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String statusLine(String label, boolean ok, String okText, String badText) {
+        return "<div>" + esc(label) + "：<span style=\"color:"
+                + (ok ? "#2a9d5c" : "#e63946") + "\">"
+                + esc(ok ? okText : badText) + "</span></div>";
+    }
+
     // ==================== 页面 ====================
 
     private String pageHead(String title) {
@@ -772,8 +800,6 @@ public class WebRemoteServer {
             } else {
                 sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
             }
-        } else if (pref.isMessageVisible()) {
-            sb.append("<div>当前状态：家长留言（计时暂停）</div>");
         } else if (pref.isTimerPaused()) {
             sb.append("<div>当前状态：主动答题中（计时暂停）</div>");
         } else if (pref.isTimerActive()) {
@@ -820,17 +846,6 @@ public class WebRemoteServer {
         }
         sb.append("<div>今日已观看总时长：")
                 .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</div>");
-        sb.append("</div>");
-
-        // 自启动与后台（诊断）：上次锁屏信息
-        sb.append("<div class=card><b>自启动与后台（诊断）</b>");
-        long lockAt = pref.getLastLockAt();
-        if (lockAt <= 0) {
-            sb.append("<div>上次锁屏：无</div>");
-        } else {
-            sb.append("<div>上次锁屏：").append(esc(formatTime(lockAt)))
-                    .append(" · ").append(esc(lockSurfaceLabel())).append("</div>");
-        }
         sb.append("</div>");
 
         sb.append("<form method=post action=/save>");
@@ -1104,6 +1119,49 @@ public class WebRemoteServer {
                     .append("\" loading=lazy style=\"width:20px;height:20px;vertical-align:middle;")
                     .append("border-radius:4px;margin-right:6px\"> ")
                     .append(esc(label)).append("</label>");
+        }
+        sb.append("</div>");
+
+        // 权限状态 / 自启动与后台诊断：放在所有设置项之后、保存按钮之前
+        sb.append("<div class=card><b>权限状态</b>");
+        sb.append(statusLine("无障碍权限", isAccessibilityEnabled(), "已开启", "未开启"));
+        sb.append(statusLine("悬浮窗权限", canDrawOverlays(), "已开启", "未开启"));
+        sb.append(statusLine("允许通知", areNotificationsAllowed(), "已开启", "未开启"));
+        sb.append(statusLine("通知使用权", isNotificationAccessEnabled(), "已开启", "未开启"));
+        sb.append("</div>");
+
+        sb.append("<div class=card><b>自启动与后台（诊断）</b>");
+        long heartbeat = pref.getLastHeartbeat();
+        boolean serviceAlive = heartbeat > 0
+                && System.currentTimeMillis() - heartbeat < 3 * 60 * 1000L;
+        String serviceText = serviceAlive
+                ? "运行中（最近心跳 " + formatTime(heartbeat) + "）"
+                : (heartbeat > 0
+                ? "未运行/心跳过期（最近 " + formatTime(heartbeat) + "）"
+                : "未运行（无心跳记录）");
+        sb.append(statusLine("后台服务", serviceAlive, serviceText, serviceText));
+        String batteryText;
+        boolean batteryIgnored;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            batteryIgnored = true;
+            batteryText = "系统不支持（Android 6 以下）";
+        } else {
+            try {
+                PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                batteryIgnored = pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
+                batteryText = batteryIgnored ? "已忽略（后台更稳）" : "未忽略（可能被系统清理）";
+            } catch (Exception e) {
+                batteryIgnored = false;
+                batteryText = "无法读取";
+            }
+        }
+        sb.append(statusLine("电池优化", batteryIgnored, batteryText, batteryText));
+        long lockAt = pref.getLastLockAt();
+        if (lockAt <= 0) {
+            sb.append("<div>上次锁屏：无</div>");
+        } else {
+            sb.append("<div>上次锁屏：").append(esc(formatTime(lockAt)))
+                    .append(" · ").append(esc(lockSurfaceLabel())).append("</div>");
         }
         sb.append("</div>");
 

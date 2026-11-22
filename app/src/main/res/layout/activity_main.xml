@@ -107,6 +107,29 @@
             android:focusable="true"
             android:clickable="true" />
 
+        <!-- ===== 操作 ===== -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="操作"
+            android:textColor="@color/highlight"
+            android:textSize="@dimen/text_subtitle"
+            android:layout_marginTop="@dimen/spacing_large"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
+        <Button
+            android:id="@+id/btnEnableChild"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="300dp"
+            android:text="开启孩子模式（立即锁屏）"
+            android:textSize="@dimen/text_button"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
+
         <!-- ===== 设置模式（家长模式默认只读） ===== -->
         <TextView
             android:id="@+id/tvEditModeStatus"
@@ -625,6 +648,29 @@
             android:focusable="true"
             android:clickable="true" />
 
+        <!-- 允许通知（前台服务通知 / 全屏通知兜底） -->
+        <TextView
+            android:id="@+id/tvNotifyStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_body"
+            android:gravity="center"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
+        <Button
+            android:id="@+id/btnNotificationPermission"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="180dp"
+            android:text="允许通知"
+            android:textSize="@dimen/text_body"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
+
         <!-- ===== 自启动与后台（诊断） ===== -->
         <TextView
             android:layout_width="wrap_content"
@@ -674,15 +720,6 @@
             android:layout_marginBottom="@dimen/spacing_small" />
 
         <TextView
-            android:id="@+id/tvNotifyStatus"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_body"
-            android:gravity="center"
-            android:layout_marginBottom="@dimen/spacing_small" />
-
-        <TextView
             android:id="@+id/tvLockStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -722,18 +759,6 @@
                 android:focusable="true"
                 android:clickable="true" />
 
-            <Button
-                android:id="@+id/btnNotificationPermission"
-                android:layout_width="wrap_content"
-                android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin"
-                android:minWidth="180dp"
-                android:text="允许通知"
-                android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg"
-                android:textColor="@color/btn_text"
-                android:focusable="true"
-                android:clickable="true" />
         </LinearLayout>
 
         <LinearLayout
@@ -991,7 +1016,7 @@
                 android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin"
                 android:minWidth="300dp"
-                android:text="开启通知使用权（读取播放器标题）"
+                android:text="开启通知使用权（读取界面标题）"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg"
                 android:textColor="@color/btn_text"
@@ -1065,33 +1090,10 @@
                 android:clickable="true" />
         </LinearLayout>
 
-        <!-- ===== 操作 ===== -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="操作"
-            android:textColor="@color/highlight"
-            android:textSize="@dimen/text_subtitle"
-            android:layout_marginTop="@dimen/spacing_large"
-            android:layout_marginBottom="@dimen/spacing_small" />
-
-        <Button
-            android:id="@+id/btnEnableChild"
-            android:layout_width="wrap_content"
-            android:layout_height="@dimen/btn_height"
-            android:layout_margin="@dimen/btn_margin"
-            android:minWidth="300dp"
-            android:text="开启孩子模式（立即锁屏）"
-            android:textSize="@dimen/text_button"
-            android:background="@drawable/btn_settings_bg"
-            android:textColor="@color/btn_text"
-            android:focusable="true"
-            android:clickable="true" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="默认PIN码：1234，请尽快修改\n孩子模式 → 家长模式：需验证PIN；家长模式 → 孩子模式：无需PIN\n孩子/家长模式都可以点「进入设置模式」验证PIN后修改配置（计时不中断）\n修改出题间隔后，若正在计时会按新间隔重新开始\n「主动答题」答题期间暂停计时，退出后计时继续"
+            android:text="默认PIN码：1234，请尽快修改\n孩子模式 → 家长模式：需验证PIN；家长模式 → 孩子模式：无需PIN\n孩子/家长模式都可以点击灰色设置项或「进入设置模式」验证PIN后修改配置（计时不中断）\n修改出题间隔后，若正在计时会按新间隔重新开始\n「主动答题」答题期间暂停计时，退出后计时继续"
             android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_body"
             android:gravity="center"
