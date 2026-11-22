@@ -69,16 +69,30 @@ public class GuardAccessibilityService extends AccessibilityService {
                 }
             };
 
+    private final Runnable deferredInitRunnable = new Runnable() {
+        @Override
+        public void run() {
+            initializeService();
+        }
+    };
+
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        initializeService();
+    }
+
+    /** 兼容 FBE：用户未解锁时延迟初始化，解锁后自动补启动 Web/LockService。 */
+    private void initializeService() {
+        if (pref != null) return;
         try {
-            // FBE 设备在用户解锁前读不到 credential encrypted 的 SharedPreferences
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 UserManager um = (UserManager) getSystemService(USER_SERVICE);
                 if (um != null && !um.isUserUnlocked()) {
-                    Log.i(TAG, "User not unlocked yet, skip boot init");
+                    Log.i(TAG, "User not unlocked yet, retry init later");
+                    guardHandler.removeCallbacks(deferredInitRunnable);
+                    guardHandler.postDelayed(deferredInitRunnable, 1000L);
                     return;
                 }
             }
@@ -98,7 +112,9 @@ public class GuardAccessibilityService extends AccessibilityService {
                 pullLockScreen();
             }
         } catch (Exception e) {
-            Log.w(TAG, "onServiceConnected init failed", e);
+            Log.w(TAG, "service init failed, retry later", e);
+            guardHandler.removeCallbacks(deferredInitRunnable);
+            guardHandler.postDelayed(deferredInitRunnable, 3000L);
         }
     }
 
@@ -166,7 +182,10 @@ public class GuardAccessibilityService extends AccessibilityService {
         int type = event.getEventType();
         if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 && type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return;
-        if (pref == null) pref = new PrefManager(this);
+        if (pref == null) {
+            initializeService();
+            if (pref == null) return;
+        }
 
         // 记录前台应用，供 LockService 排除桌面/设置页时间
         CharSequence fgPkg = event.getPackageName();
@@ -459,6 +478,7 @@ public class GuardAccessibilityService extends AccessibilityService {
     public void onDestroy() {
         if (instance == this) instance = null;
         guardHandler.removeCallbacks(fallbackTick);
+        guardHandler.removeCallbacks(deferredInitRunnable);
         if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
         super.onDestroy();
     }
@@ -466,6 +486,7 @@ public class GuardAccessibilityService extends AccessibilityService {
     @Override
     public void onInterrupt() {
         guardHandler.removeCallbacks(fallbackTick);
+        guardHandler.removeCallbacks(deferredInitRunnable);
         if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
     }
 }
