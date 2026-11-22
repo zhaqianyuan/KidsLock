@@ -289,19 +289,39 @@ public class LockScreenActivity extends AppCompatActivity {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+
+        // 提示专用 Activity 没有答题数据，旋转时必须恢复提示布局，
+        // 不能误切回 activity_lock_screen，否则会出现空白答题页。
+        if (promptOnlyMode) {
+            setContentView(R.layout.activity_message);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            hideSystemUI();
+            onPromptsChanged();
+            return;
+        }
+
         boolean pinVisible = layoutPin != null && layoutPin.getVisibility() == View.VISIBLE;
+        boolean promptVisible = promptLayer != null;
         setContentView(R.layout.activity_lock_screen);
         initViews();
         applyPracticeUi();
+
+        // 旋转只重建布局，不重新抽题；恢复当前题目。
+        if (current != null) loadCurrent();
+
         if (pinVisible) {
-            if (current != null) loadCurrent();
             layoutMain.setVisibility(View.GONE);
             layoutPin.setVisibility(View.VISIBLE);
             updatePinDisplay();
         } else {
             layoutMain.setVisibility(View.VISIBLE);
             layoutPin.setVisibility(View.GONE);
-            if (current != null) loadCurrent();
+        }
+
+        // 旧提示层已经随 setContentView 移除，重新挂到新布局上。
+        if (promptVisible) {
+            promptLayer = null;
+            onPromptsChanged();
         }
     }
 

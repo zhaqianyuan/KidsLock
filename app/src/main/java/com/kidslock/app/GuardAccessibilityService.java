@@ -38,6 +38,12 @@ public class GuardAccessibilityService extends AccessibilityService {
     private static GuardAccessibilityService instance;
     private static volatile String suppressedPackage;
     private static volatile long suppressUntil;
+    private String lastTitleBlockPkg;
+    private String lastTitleBlockTitle;
+    private long lastTitleBlockAt;
+    private boolean titleBackPending;
+    private String matchedTitle;
+    private static final long TITLE_BLOCK_COOLDOWN_MS = 10_000L;
     private long lastUiTitleScanAt;
     private final Handler guardHandler = new Handler(Looper.getMainLooper());
     private static final long FALLBACK_MS = 30_000L;
@@ -358,9 +364,19 @@ public class GuardAccessibilityService extends AccessibilityService {
         String lowerTitle = title.toLowerCase(java.util.Locale.ROOT);
         String keywords = pref.getTitleBlockKeywords();
         if (keywords == null || keywords.trim().isEmpty()) return false;
+        long now = System.currentTimeMillis();
+        if (titleBackPending) return false;
+        if (pkg.equals(lastTitleBlockPkg)
+                && title.equalsIgnoreCase(lastTitleBlockTitle)
+                && now - lastTitleBlockAt < TITLE_BLOCK_COOLDOWN_MS) {
+            return false;
+        }
         for (String raw : keywords.trim().split("[\\s\\u3000]+")) {
             String keyword = raw.trim().toLowerCase(java.util.Locale.ROOT);
-            if (!keyword.isEmpty() && lowerTitle.contains(keyword)) return true;
+            if (!keyword.isEmpty() && lowerTitle.contains(keyword)) {
+                matchedTitle = title;
+                return true;
+            }
         }
         return false;
     }
@@ -376,10 +392,34 @@ public class GuardAccessibilityService extends AccessibilityService {
         String message = titleBlock
                 ? "当前播放内容受限\n请返回桌面"
                 : "「" + label + "」已被限制使用\n请返回桌面";
+
+        if (titleBlock) {
+            // 关键词命中时，先让原 App 返回上一页，再显示提示。
+            // 如果先显示 LockScreenActivity，Back 会作用在提示页上。
+            lastTitleBlockPkg = pkg;
+            lastTitleBlockTitle = matchedTitle;
+            lastTitleBlockAt = System.currentTimeMillis();
+            titleBackPending = true;
+            try {
+                performGlobalAction(GLOBAL_ACTION_BACK);
+            } catch (Exception ignore) {
+            }
+            final String finalMessage = message;
+            guardHandler.postDelayed(() -> {
+                titleBackPending = false;
+                PromptManager.showBlocked(this,
+                        "内容受限",
+                        finalMessage,
+                        PromptManager.TYPE_TITLE_BLOCK,
+                        pkg);
+            }, 250);
+            return;
+        }
+
         PromptManager.showBlocked(this,
-                titleBlock ? "内容受限" : "应用受限",
+                "应用受限",
                 message,
-                titleBlock ? PromptManager.TYPE_TITLE_BLOCK : PromptManager.TYPE_APP_BLOCK,
+                PromptManager.TYPE_APP_BLOCK,
                 pkg);
     }
 
