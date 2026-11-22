@@ -1,7 +1,9 @@
 package com.kidslock.app;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.BroadcastReceiver;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -45,6 +47,17 @@ public class GuardAccessibilityService extends AccessibilityService {
     private String matchedTitle;
     private static final long TITLE_BLOCK_COOLDOWN_MS = 10_000L;
     private long lastUiTitleScanAt;
+    private long activeAppLogId;
+    private String activeAppLogPkg;
+    private String activeAppLogTitle = "";
+    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent != null && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                closeActiveAppLog(System.currentTimeMillis());
+            }
+        }
+    };
     private final Handler guardHandler = new Handler(Looper.getMainLooper());
     private static final long FALLBACK_MS = 30_000L;
     private final Runnable fallbackTick = new Runnable() {
@@ -77,6 +90,20 @@ public class GuardAccessibilityService extends AccessibilityService {
     };
 
     @Override
+    public void onCreate() {
+        super.onCreate();
+        try {
+            LogStore.get(this).closeAllOpenSessions(System.currentTimeMillis());
+        } catch (Exception ignore) {
+        }
+        try {
+            IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+            registerReceiver(screenReceiver, filter);
+        } catch (Exception ignore) {
+        }
+    }
+
+    @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
@@ -98,6 +125,7 @@ public class GuardAccessibilityService extends AccessibilityService {
             }
             pref = new PrefManager(this);
             pref.registerPreferenceChangeListener(preferenceListener);
+            LogStore.get(this);
             updateFallback();
 
             // 重启后 elapsedRealtime 归零，先按 wall clock 重建计时基准
@@ -192,6 +220,7 @@ public class GuardAccessibilityService extends AccessibilityService {
         CharSequence fgCls = event.getClassName();
         pref.setForegroundApp(fgPkg == null ? null : fgPkg.toString(),
                 fgCls == null ? null : fgCls.toString());
+        if (fgPkg != null) trackAppUsage(fgPkg.toString());
 
         if (!pref.isLocked()) {
             CharSequence pkg = event.getPackageName();
@@ -284,6 +313,65 @@ public class GuardAccessibilityService extends AccessibilityService {
         } catch (Exception ignore) {
         }
         return true;
+    }
+
+    private void trackAppUsage(String pkg) {
+        if (pkg == null || pkg.isEmpty() || pref == null) return;
+        long now = System.currentTimeMillis();
+        if (!pkg.equals(activeAppLogPkg)) {
+            closeActiveAppLog(now);
+            if (pref.isLoggedApp(pkg) && !getPackageName().equals(pkg)) {
+                String label;
+                try {
+                    PackageManager pm = getPackageManager();
+                    label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+                } catch (Exception e) {
+                    label = pkg;
+                }
+                String title = currentAppTitle(pkg);
+                activeAppLogId = LogStore.get(this).startAppSession(pkg, label, title, now);
+                activeAppLogPkg = pkg;
+                activeAppLogTitle = title == null ? "" : title;
+            }
+            return;
+        }
+        if (activeAppLogId > 0 && !pref.isLoggedApp(pkg)) {
+            closeActiveAppLog(now);
+            return;
+        }
+        if (activeAppLogId > 0) {
+            String title = currentAppTitle(pkg);
+            if (title != null && !title.isEmpty() && !title.equals(activeAppLogTitle)) {
+                LogStore.get(this).updateAppTitle(activeAppLogId, title, now);
+                activeAppLogTitle = title;
+            }
+        }
+    }
+
+    private String currentAppTitle(String pkg) {
+        try {
+            String title = "";
+            if (pkg.equals(pref.getNowPlayingPackage())) {
+                title = pref.getNowPlayingTitle();
+            }
+            if ((title == null || title.trim().isEmpty())
+                    && pkg.equals(pref.getUiTitlePackage())
+                    && System.currentTimeMillis() - pref.getUiTitleAt() <= 15_000L) {
+                title = pref.getUiTitle();
+            }
+            return title == null ? "" : title.trim();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private void closeActiveAppLog(long at) {
+        if (activeAppLogId > 0) {
+            LogStore.get(this).closeAppSession(activeAppLogId, activeAppLogTitle, at);
+        }
+        activeAppLogId = 0;
+        activeAppLogPkg = null;
+        activeAppLogTitle = "";
     }
 
     private boolean isExcludedTitlePackage(String pkg) {
@@ -477,6 +565,11 @@ public class GuardAccessibilityService extends AccessibilityService {
     @Override
     public void onDestroy() {
         if (instance == this) instance = null;
+        closeActiveAppLog(System.currentTimeMillis());
+        try {
+            unregisterReceiver(screenReceiver);
+        } catch (Exception ignore) {
+        }
         guardHandler.removeCallbacks(fallbackTick);
         guardHandler.removeCallbacks(deferredInitRunnable);
         if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
