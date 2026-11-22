@@ -939,6 +939,12 @@ public class WebRemoteServer {
         }
         sb.append("<div>今日已观看总时长：")
                 .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</div>");
+        sb.append("<div>今日奖励时长（每次奖励的时长总和）：")
+                .append(esc(formatDuration(pref.getDailyRewardSeconds()))).append("</div>");
+        sb.append("<div>奖励时长剩余：")
+                .append(pref.isRewardActive()
+                        ? esc(formatRemaining(pref.getRewardRemainingMillis() / 1000L)) : "无")
+                .append("</div>");
         sb.append("</div>");
 
         sb.append("<form method=post action=/save>");

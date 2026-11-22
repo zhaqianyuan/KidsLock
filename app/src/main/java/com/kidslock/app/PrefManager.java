@@ -111,6 +111,7 @@ public class PrefManager {
     private static final String KEY_REWARD_END_ELAPSED = "reward_end_elapsed";
     private static final String KEY_DAILY_LIMIT_ROUNDS = "daily_limit_rounds";
     private static final String KEY_DAILY_CHALLENGE_ROUNDS = "daily_challenge_rounds";
+    private static final String KEY_DAILY_REWARD_SECONDS = "daily_reward_seconds";
     private static final String KEY_DAILY_DATE = "daily_date";
     /** 用于每日限制判断的已用秒数；家长解锁会清零。 */
     private static final String KEY_DAILY_WATCH_SECONDS = "daily_watch_seconds";
@@ -766,11 +767,20 @@ public class PrefManager {
     }
 
     public void startReward(int minutes) {
-        long duration = (long) Math.min(1439, Math.max(1, minutes)) * 60 * 1000L;
+        int safeMinutes = Math.min(1439, Math.max(1, minutes));
+        long duration = (long) safeMinutes * 60 * 1000L;
+        ensureDailyReset();
         prefs.edit()
                 .putLong(KEY_REWARD_END_TIME, System.currentTimeMillis() + duration)
                 .putLong(KEY_REWARD_END_ELAPSED, SystemClock.elapsedRealtime() + duration)
+                .putLong(KEY_DAILY_REWARD_SECONDS, getDailyRewardSeconds() + safeMinutes * 60L)
                 .apply();
+    }
+
+    /** 今日累计发放的奖励时长（秒）。 */
+    public long getDailyRewardSeconds() {
+        ensureDailyReset();
+        return Math.max(0L, prefs.getLong(KEY_DAILY_REWARD_SECONDS, 0L));
     }
 
     public boolean isRewardActive() {

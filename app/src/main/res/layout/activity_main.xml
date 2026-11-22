@@ -454,40 +454,67 @@
             android:id="@+id/tvRewardDuration"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:text="奖励时长（挑战成功 / 家长解锁）"
             android:textColor="@color/text_primary"
             android:textSize="@dimen/text_body"
             android:layout_marginBottom="@dimen/spacing_small" />
 
         <LinearLayout
+            android:id="@+id/rowRewardContainer"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
             android:layout_marginBottom="@dimen/spacing_small">
-            <Button android:id="@+id/btnRewardHourMinus"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
-                android:text="− 小时" android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
-            <Button android:id="@+id/btnRewardHourPlus"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
-                android:text="+ 小时" android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
-            <Button android:id="@+id/btnRewardMinMinus"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="70dp"
-                android:text="− 分" android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
-            <Button android:id="@+id/btnRewardMinPlus"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="70dp"
-                android:text="+ 分" android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
+
+            <LinearLayout
+                android:id="@+id/rowRewardHours"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <Button android:id="@+id/btnRewardHourMinus"
+                    android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                    android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
+                    android:text="− 小时" android:textSize="@dimen/text_body"
+                    android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                    android:focusable="true" android:clickable="true" />
+                <TextView android:id="@+id/tvRewardHours"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="0 小时" android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_body" android:minWidth="90dp"
+                    android:gravity="center" />
+                <Button android:id="@+id/btnRewardHourPlus"
+                    android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                    android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
+                    android:text="+ 小时" android:textSize="@dimen/text_body"
+                    android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                    android:focusable="true" android:clickable="true" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/rowRewardMinutes"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <Button android:id="@+id/btnRewardMinMinus"
+                    android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                    android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
+                    android:text="− 分" android:textSize="@dimen/text_body"
+                    android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                    android:focusable="true" android:clickable="true" />
+                <TextView android:id="@+id/tvRewardMinutes"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="00 分" android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_body" android:minWidth="70dp"
+                    android:gravity="center" />
+                <Button android:id="@+id/btnRewardMinPlus"
+                    android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                    android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
+                    android:text="+ 分" android:textSize="@dimen/text_body"
+                    android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                    android:focusable="true" android:clickable="true" />
+            </LinearLayout>
         </LinearLayout>
 
         <Button

@@ -389,10 +389,14 @@ public class LockScreenActivity extends AppCompatActivity {
             if (pref.isRewardActive()) {
                 tvLockTitle.setText("屏幕已锁定（剩余奖励时间"
                         + formatRemaining(pref.getRewardRemainingMillis()) + "）");
+            } else if (pref.isDailyLimitReached() && challengeMode) {
+                tvLockTitle.setText("屏幕已锁定（今日观看已超"
+                        + formatRemaining(pref.getDailyLimitMinutes() * 60_000L)
+                        + "，可答题挑战解锁）");
             } else if (pref.isDailyLimitReached()) {
-                int total = pref.getDailyLimitMinutes();
-                tvLockTitle.setText("屏幕已锁定（今日观看已经超"
-                        + (total / 60) + "小时" + (total % 60) + "分，需家长解锁）");
+                tvLockTitle.setText("屏幕已锁定（今日观看已超"
+                        + formatRemaining(pref.getDailyLimitMinutes() * 60_000L)
+                        + "，可家长解锁）");
             } else if (pref.isDailyLimitEnabled()) {
                 tvLockTitle.setText("屏幕已锁定（剩余观看时间"
                         + formatRemaining(pref.getDailyRemainingSeconds() * 1000L) + "）");

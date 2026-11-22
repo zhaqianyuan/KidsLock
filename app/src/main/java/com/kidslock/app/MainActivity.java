@@ -106,7 +106,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvHomeStatus;
     private TextView tvDailyLimitStatus, tvDailyHours, tvDailyMinutes, tvDailyStats, tvDailyWatch;
     private Button btnDailyLimitToggle, btnDailyHourMinus, btnDailyHourPlus, btnDailyMinMinus, btnDailyMinPlus;
-    private TextView tvRewardDuration, tvChallengeQuestions, tvChallengeWrong;
+    private TextView tvRewardDuration, tvRewardHours, tvRewardMinutes, tvChallengeQuestions, tvChallengeWrong;
     private Button btnChallengeToggle, btnChallengeQMinus, btnChallengeQPlus;
     private Button btnChallengeWrongMinus, btnChallengeWrongPlus;
     private Button btnRewardHourMinus, btnRewardHourPlus, btnRewardMinMinus, btnRewardMinPlus;
@@ -289,6 +289,8 @@ public class MainActivity extends AppCompatActivity {
         btnDailyMinMinus = findViewById(R.id.btnDailyMinMinus);
         btnDailyMinPlus = findViewById(R.id.btnDailyMinPlus);
         tvRewardDuration = findViewById(R.id.tvRewardDuration);
+        tvRewardHours = findViewById(R.id.tvRewardHours);
+        tvRewardMinutes = findViewById(R.id.tvRewardMinutes);
         tvChallengeQuestions = findViewById(R.id.tvChallengeQuestions);
         tvChallengeWrong = findViewById(R.id.tvChallengeWrong);
         btnChallengeToggle = findViewById(R.id.btnChallengeToggle);
@@ -1679,7 +1681,9 @@ public class MainActivity extends AppCompatActivity {
     private void updateChallengeUi(boolean editable) {
         if (tvRewardDuration == null) return;
         int reward = pref.getRewardMinutes();
-        tvRewardDuration.setText("奖励时长：" + (reward / 60) + " 小时 " + (reward % 60) + " 分");
+        tvRewardDuration.setText("奖励时长（挑战成功 / 家长解锁）");
+        tvRewardHours.setText((reward / 60) + " 小时");
+        tvRewardMinutes.setText(String.format(Locale.CHINA, "%02d 分", reward % 60));
         btnChallengeToggle.setText("答题挑战：" + (pref.isChallengeEnabled() ? "开" : "关"));
         btnChallengeToggle.setEnabled(true);
         btnChallengeToggle.setAlpha(editable ? 1f : 0.4f);
@@ -1741,7 +1745,10 @@ public class MainActivity extends AppCompatActivity {
                     + pref.getDailyCorrectCount() + " · 错 " + pref.getDailyWrongCount()
                     + "\n今日答题次数：锁屏 " + lockRounds + " 轮 · 主动 " + practiceRounds
                     + " 轮 · 限时用完 " + pref.getDailyLimitRounds()
-                    + " 轮 · 答题挑战 " + pref.getDailyChallengeRounds() + " 轮");
+                    + " 轮 · 答题挑战 " + pref.getDailyChallengeRounds() + " 轮"
+                    + "\n今日奖励时长（每次奖励的时长总和）：" + formatDuration(pref.getDailyRewardSeconds())
+                    + "\n奖励时长剩余：" + (pref.isRewardActive()
+                    ? formatRemainingDuration(pref.getRewardRemainingMillis() / 1000L) : "无"));
         }
         if (tvDailyWatch != null) {
             tvDailyWatch.setText("今日已观看总时长：" + formatDuration(pref.getDailyTotalSeconds()));
@@ -2259,6 +2266,9 @@ public class MainActivity extends AppCompatActivity {
         }
         applyDailyGroup(R.id.rowDailyHours, portrait);
         applyDailyGroup(R.id.rowDailyMinutes, portrait);
+        applyResponsiveRow(R.id.rowRewardContainer, portrait);
+        applyDailyGroup(R.id.rowRewardHours, portrait);
+        applyDailyGroup(R.id.rowRewardMinutes, portrait);
         applyIntervalGrid(portrait);
     }
 
