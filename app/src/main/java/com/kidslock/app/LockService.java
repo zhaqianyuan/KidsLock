@@ -44,6 +44,7 @@ public class LockService extends Service {
     private static final String TAG = "LockService";
     private static final String CHANNEL_ID = "kids_lock_timer";
     private static final String CHANNEL_ALERT_ID = "kids_lock_alert";
+    public static final String ACTION_LOCK_NOW = "com.kidslock.app.action.LOCK_NOW";
     private static final int NOTIFICATION_ID = 1001;
     private static final int ALERT_NOTIFICATION_ID = 1002;
 
@@ -126,6 +127,14 @@ public class LockService extends Service {
         startForeground(NOTIFICATION_ID, buildNotification());
 
         String action = intent == null ? null : intent.getAction();
+
+        if (ACTION_LOCK_NOW.equals(action)) {
+            if (pref.isChildMode()) {
+                triggerLock();
+                return START_STICKY;
+            }
+            return START_NOT_STICKY;
+        }
 
         // 家长临时解锁：停计时、收覆盖层、停服务
         if (KeepAlive.ACTION_UNLOCK.equals(action)) {
@@ -244,6 +253,7 @@ public class LockService extends Service {
                 // 达到每日上限：立即锁屏答题
                 if (pref.isChildMode() && pref.isDailyLimitReached()) {
                     Log.i(TAG, "Daily free watch limit reached, locking");
+                    pref.clearReward();
                     triggerLock();
                     return;
                 }
@@ -576,6 +586,20 @@ public class LockService extends Service {
      */
     public static void requestFreeWindow(Context context) {
         KeepAlive.startService(context, KeepAlive.ACTION_FREE_WINDOW);
+    }
+
+    /** 重置奖励后需要立即锁屏时调用。 */
+    public static void requestLockNow(Context context) {
+        try {
+            Intent intent = new Intent(context, LockService.class);
+            intent.setAction(ACTION_LOCK_NOW);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent);
+            } else {
+                context.startService(intent);
+            }
+        } catch (Exception ignore) {
+        }
     }
 
     private void unlockAndStop() {

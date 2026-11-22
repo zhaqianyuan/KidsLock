@@ -367,6 +367,20 @@ public class WebRemoteServer {
                 writeHtml(out, 200, "OK", dashboardPage(grade, takeFlash(session)));
                 return;
             }
+            if ("/reset-reward".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                pref.clearReward();
+                boolean locked = pref.isDailyLimitReached();
+                if (locked) {
+                    LockService.requestLockNow(context);
+                }
+                setFlash(session, locked ? "奖励时长已重置，已进入锁屏" : "奖励时长已重置");
+                redirect(out, "/dashboard");
+                return;
+            }
             if ("/save".equals(path) && "POST".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
@@ -562,7 +576,7 @@ public class WebRemoteServer {
     /** 远程家长解锁：与锁屏页家长 PIN 解锁一致，进入自由观看并关闭锁屏页。 */
     private void remoteUnlock() {
         if (pref.isDailyLimitReached()) {
-            pref.resetDailyWatch();
+            pref.startReward(pref.getRewardMinutes());
         }
         pref.setLocked(false);
         pref.setHomeAliasEnabled(context, false);
@@ -639,10 +653,20 @@ public class WebRemoteServer {
         int dailyHour = clamp(parseInt(value(p, "daily_hour"), 0), 0, 23);
         int dailyMin = clamp(parseInt(value(p, "daily_min"), 0), 0, 59);
         int dailyTotal = dailyHour * 60 + dailyMin;
+        int rewardHour = clamp(parseInt(value(p, "reward_hour"), pref.getRewardMinutes() / 60), 0, 23);
+        int rewardMin = clamp(parseInt(value(p, "reward_min"), pref.getRewardMinutes() % 60), 0, 59);
+        int rewardTotal = Math.max(1, Math.min(1439, rewardHour * 60 + rewardMin));
+        boolean challengeOn = p.containsKey("challenge_on");
+        int challengeQuestions = clamp(parseInt(value(p, "challenge_questions"), pref.getChallengeQuestions()), 1, 100);
+        int challengeMaxWrong = clamp(parseInt(value(p, "challenge_max_wrong"), pref.getChallengeMaxWrong()), 0, 50);
         boolean wasDailyLocked = pref.isLocked() && pref.isDailyLimitReached();
 
         pref.setDailyLimitMinutes(dailyTotal);
         pref.setDailyLimitEnabled(dailyOn && dailyTotal > 0);
+        pref.setRewardMinutes(rewardTotal);
+        pref.setChallengeEnabled(challengeOn);
+        pref.setChallengeQuestions(challengeQuestions);
+        pref.setChallengeMaxWrong(challengeMaxWrong);
 
         pref.setGrade(grade);
         normalizeScopeForGrade(grade);
@@ -671,8 +695,7 @@ public class WebRemoteServer {
         String warning = "";
         boolean appBlock = p.containsKey("app_block");
         if (appBlock && !isAccessibilityEnabled()) {
-            appBlock = false;
-            warning = "开启应用限制前请先开启锁屏守护（无障碍）";
+            warning = "应用使用限制已保存，但缺少无障碍权限，当前不生效；权限恢复后自动生效";
         }
         pref.setAppBlockEnabled(appBlock);
         Set<String> blocked = new HashSet<>();
@@ -685,11 +708,9 @@ public class WebRemoteServer {
         if (!customHome.isEmpty()) blocked.remove(customHome);
         pref.setBlockedApps(blocked);
         boolean titleBlock = p.containsKey("title_block");
-        if (titleBlock && !isNotificationAccessEnabled()) {
-            titleBlock = false;
-            warning = warning.isEmpty()
-                    ? "开启标题限制前请先开启通知使用权"
-                    : warning + "；开启标题限制前请先开启通知使用权";
+        if (titleBlock && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())) {
+            String missing = "标题关键词限制已保存，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效";
+            warning = warning.isEmpty() ? missing : warning + "；" + missing;
         }
         pref.setTitleBlockEnabled(titleBlock);
         pref.setTitleBlockKeywords(value(p, "title_keywords"));
@@ -867,16 +888,23 @@ public class WebRemoteServer {
             sb.append("<div>正在播放：未检测到可读标题</div>");
         }
         if (pref.isLocked()) {
-            if (pref.isDailyLimitReached()) {
-                int total = pref.getDailyLimitMinutes();
-                sb.append("<div>当前状态：已锁屏（今日观看已经超")
-                        .append(total / 60).append("小时").append(total % 60)
-                        .append("分，需家长解锁）</div>");
+            if (pref.isRewardActive()) {
+                sb.append("<div>当前状态：已锁屏（剩余奖励时间")
+                        .append(esc(formatRemaining(pref.getRewardRemainingMillis() / 1000L)))
+                        .append("）</div>");
+            } else if (pref.isDailyLimitReached()) {
+                String exceeded = formatExceededMinutes(pref.getDailyLimitMinutes());
+                if (pref.isChallengeEnabled()) {
+                    sb.append("<div>当前状态：已锁屏（今日观看已超")
+                            .append(exceeded).append("，可答题挑战解锁）</div>");
+                } else {
+                    sb.append("<div>当前状态：已锁屏（今日观看已超")
+                            .append(exceeded).append("，可家长解锁）</div>");
+                }
             } else if (pref.isDailyLimitEnabled()) {
-                long remainMinutes = (pref.getDailyRemainingSeconds() + 59) / 60;
-                sb.append("<div>当前状态：已锁屏（今日可观看剩余")
-                        .append(remainMinutes / 60).append("小时")
-                        .append(remainMinutes % 60).append("分）</div>");
+                sb.append("<div>当前状态：已锁屏（剩余观看时间")
+                        .append(esc(formatRemaining(pref.getDailyRemainingSeconds())))
+                        .append("）</div>");
             } else {
                 sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
             }
@@ -917,7 +945,10 @@ public class WebRemoteServer {
                 .append(" 题 · 对 ").append(pref.getDailyCorrectCount())
                 .append(" · 错 ").append(pref.getDailyWrongCount()).append("</div>");
         sb.append("<div>答题次数：锁屏 ").append(pref.getDailyLockRounds())
-                .append(" 轮 · 主动 ").append(pref.getDailyPracticeRounds()).append(" 轮</div>");
+                .append(" 轮 · 主动 ").append(pref.getDailyPracticeRounds())
+                .append(" 轮 · 限时用完 ").append(pref.getDailyLimitRounds())
+                .append(" 轮 · 答题挑战 ").append(pref.getDailyChallengeRounds())
+                .append(" 轮</div>");
         if (pref.isDailyLimitEnabled()) {
             sb.append("<div>今日可观看剩余：")
                     .append(esc(formatRemaining(pref.getDailyRemainingSeconds()))).append("</div>");
@@ -926,7 +957,16 @@ public class WebRemoteServer {
         }
         sb.append("<div>今日已观看总时长：")
                 .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</div>");
+        sb.append("<div>今日奖励时长：")
+                .append(esc(formatDuration(pref.getDailyRewardSeconds()))).append("</div>");
+        sb.append("<div>奖励时长剩余：")
+                .append(pref.isRewardActive()
+                        ? esc(formatRemaining(pref.getRewardRemainingMillis() / 1000L)) : "无")
+                .append("</div>");
         sb.append("</div>");
+
+        sb.append("<form method=post action=/reset-reward style=\"margin:10px 0\">")
+                .append("<button type=submit class=btn-unlock>重置剩余奖励时长</button></form>");
 
         sb.append("<form method=post action=/save>");
 
@@ -1062,6 +1102,20 @@ public class WebRemoteServer {
         sb.append("<br>今日已观看总时长：")
                 .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</p>");
 
+        sb.append("<h2>答题挑战</h2>");
+        sb.append("<div class=row><label>奖励小时（0-23）<input type=number name=reward_hour min=0 max=23 value=")
+                .append(pref.getRewardMinutes() / 60).append("></label>");
+        sb.append("<label>奖励分钟（0-59）<input type=number name=reward_min min=0 max=59 value=")
+                .append(pref.getRewardMinutes() % 60).append("></label></div>");
+        sb.append("<label><input type=checkbox name=challenge_on value=1")
+                .append(pref.isChallengeEnabled() ? " checked" : "")
+                .append("> 启用答题挑战</label>");
+        sb.append("<label>挑战题数（1~100）<input type=number name=challenge_questions min=1 max=100 value=")
+                .append(pref.getChallengeQuestions()).append("></label>");
+        sb.append("<label>允许错题数（0~50）<input type=number name=challenge_max_wrong min=0 max=50 value=")
+                .append(pref.getChallengeMaxWrong()).append("></label>");
+        sb.append("<p class=hint>挑战期间每轮固定取题；答完固定题数且错误不超过允许值即成功，成功或家长解锁发放奖励时长。</p>");
+
         sb.append("<h2>答错后跳转方式</h2><div class=row>");
         sb.append(radio("wrong", "delay", "延时自动跳转", pref.isWrongAdvanceDelay()));
         sb.append(radio("wrong", "manual", "任意操作跳转", !pref.isWrongAdvanceDelay()));
@@ -1087,6 +1141,9 @@ public class WebRemoteServer {
                 .append(pref.isAppBlockEnabled() ? " checked" : "")
                 .append("> 启用应用使用限制 <span class=hint>已受限应用：")
                 .append(blockedCount).append(" 个</span></label>");
+        if (pref.isAppBlockEnabled() && !isAccessibilityEnabled()) {
+            sb.append("<p class=hint style=\"color:#e63946\">应用使用限制已开启，但缺少无障碍权限，当前不生效；权限恢复后自动生效。</p>");
+        }
         sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
                 .append("oninput=\"filterAppList('blockedApps',this.value)\" ")
                 .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
@@ -1171,6 +1228,9 @@ public class WebRemoteServer {
         sb.append("<label><input type=checkbox name=title_block value=1")
                 .append(pref.isTitleBlockEnabled() ? " checked" : "")
                 .append("> 启用标题关键词限制（仅对选中的应用生效）</label>");
+        if (pref.isTitleBlockEnabled() && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())) {
+            sb.append("<p class=hint style=\"color:#e63946\">标题关键词限制已开启，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效。</p>");
+        }
         sb.append("<label>限制关键词（多个用空格分隔）<input type=text name=title_keywords value=\"")
                 .append(esc(pref.getTitleBlockKeywords()))
                 .append("\" placeholder=\"例如：动画 游戏\"></label>");
@@ -1443,13 +1503,24 @@ public class WebRemoteServer {
 
     private static String formatDuration(long seconds) {
         long total = Math.max(0, seconds);
-        return (total / 3600) + "小时" + ((total % 3600) / 60) + "分";
+        long hours = total / 3600;
+        long minutes = (total % 3600) / 60;
+        return hours > 0 ? (hours + "小时" + minutes + "分钟") : (minutes + "分钟");
     }
 
     /** 剩余时长向上取整到分钟。 */
+    private static String formatExceededMinutes(int minutes) {
+        int safe = Math.max(0, minutes);
+        int hours = safe / 60;
+        int mins = safe % 60;
+        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
+    }
+
     private static String formatRemaining(long seconds) {
         long minutes = (Math.max(0, seconds) + 59) / 60;
-        return (minutes / 60) + "小时" + (minutes % 60) + "分";
+        long hours = minutes / 60;
+        long mins = minutes % 60;
+        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
     }
 
     private static String formatTime(long time) {        if (time <= 0) return "无";

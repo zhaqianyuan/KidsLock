@@ -106,6 +106,11 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvHomeStatus;
     private TextView tvDailyLimitStatus, tvDailyHours, tvDailyMinutes, tvDailyStats, tvDailyWatch;
     private Button btnDailyLimitToggle, btnDailyHourMinus, btnDailyHourPlus, btnDailyMinMinus, btnDailyMinPlus;
+    private TextView tvRewardDuration, tvRewardHours, tvRewardMinutes, tvChallengeQuestions, tvChallengeWrong;
+    private Button btnChallengeToggle, btnChallengeQMinus, btnChallengeQPlus;
+    private Button btnChallengeWrongMinus, btnChallengeWrongPlus;
+    private Button btnRewardHourMinus, btnRewardHourPlus, btnRewardMinMinus, btnRewardMinPlus;
+    private Button btnResetReward;
     private Button btnReleaseOwner;
     private TextView tvWebStatus;
     private Button btnWebToggle, btnWebPort;
@@ -284,6 +289,21 @@ public class MainActivity extends AppCompatActivity {
         btnDailyHourPlus = findViewById(R.id.btnDailyHourPlus);
         btnDailyMinMinus = findViewById(R.id.btnDailyMinMinus);
         btnDailyMinPlus = findViewById(R.id.btnDailyMinPlus);
+        tvRewardDuration = findViewById(R.id.tvRewardDuration);
+        tvRewardHours = findViewById(R.id.tvRewardHours);
+        tvRewardMinutes = findViewById(R.id.tvRewardMinutes);
+        tvChallengeQuestions = findViewById(R.id.tvChallengeQuestions);
+        tvChallengeWrong = findViewById(R.id.tvChallengeWrong);
+        btnChallengeToggle = findViewById(R.id.btnChallengeToggle);
+        btnChallengeQMinus = findViewById(R.id.btnChallengeQMinus);
+        btnChallengeQPlus = findViewById(R.id.btnChallengeQPlus);
+        btnChallengeWrongMinus = findViewById(R.id.btnChallengeWrongMinus);
+        btnChallengeWrongPlus = findViewById(R.id.btnChallengeWrongPlus);
+        btnRewardHourMinus = findViewById(R.id.btnRewardHourMinus);
+        btnRewardHourPlus = findViewById(R.id.btnRewardHourPlus);
+        btnRewardMinMinus = findViewById(R.id.btnRewardMinMinus);
+        btnRewardMinPlus = findViewById(R.id.btnRewardMinPlus);
+        btnResetReward = findViewById(R.id.btnResetReward);
         tvWebStatus = findViewById(R.id.tvWebStatus);
         btnWebToggle = findViewById(R.id.btnWebToggle);
         btnWebPort = findViewById(R.id.btnWebPort);
@@ -382,6 +402,31 @@ public class MainActivity extends AppCompatActivity {
         btnDailyHourPlus.setOnClickListener(v -> changeDailyLimitMinutes(60));
         btnDailyMinMinus.setOnClickListener(v -> changeDailyLimitMinutes(-1));
         btnDailyMinPlus.setOnClickListener(v -> changeDailyLimitMinutes(1));
+
+        btnRewardHourMinus.setOnClickListener(v -> changeRewardMinutes(-60));
+        btnRewardHourPlus.setOnClickListener(v -> changeRewardMinutes(60));
+        btnRewardMinMinus.setOnClickListener(v -> changeRewardMinutes(-1));
+        btnRewardMinPlus.setOnClickListener(v -> changeRewardMinutes(1));
+        btnResetReward.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            pref.clearReward();
+            if (pref.isDailyLimitReached()) {
+                LockService.requestLockNow(this);
+                toast("剩余奖励时长已重置，已进入锁屏");
+            } else {
+                toast("剩余奖励时长已重置");
+            }
+            updateStatus();
+        });
+        btnChallengeToggle.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            pref.setChallengeEnabled(!pref.isChallengeEnabled());
+            updateStatus();
+        });
+        btnChallengeQMinus.setOnClickListener(v -> changeChallengeQuestions(-5));
+        btnChallengeQPlus.setOnClickListener(v -> changeChallengeQuestions(5));
+        btnChallengeWrongMinus.setOnClickListener(v -> changeChallengeWrong(-1));
+        btnChallengeWrongPlus.setOnClickListener(v -> changeChallengeWrong(1));
 
         // 桌面应用筛选：全选 / 全不选
         if (btnNotificationAccess != null) {
@@ -1625,6 +1670,55 @@ public class MainActivity extends AppCompatActivity {
         updateStatus();
     }
 
+    private void changeRewardMinutes(int delta) {
+        if (!requireEditMode()) return;
+        int total = Math.max(1, Math.min(1439, pref.getRewardMinutes() + delta));
+        pref.setRewardMinutes(total);
+        updateStatus();
+    }
+
+    private void changeChallengeQuestions(int delta) {
+        if (!requireEditMode()) return;
+        int value = Math.max(1, Math.min(100, pref.getChallengeQuestions() + delta));
+        pref.setChallengeQuestions(value);
+        updateStatus();
+    }
+
+    private void changeChallengeWrong(int delta) {
+        if (!requireEditMode()) return;
+        int value = Math.max(0, Math.min(50, pref.getChallengeMaxWrong() + delta));
+        pref.setChallengeMaxWrong(value);
+        updateStatus();
+    }
+
+    private void updateChallengeUi(boolean editable) {
+        if (tvRewardDuration == null) return;
+        int reward = pref.getRewardMinutes();
+        tvRewardDuration.setText("奖励时长（挑战成功 / 家长解锁）");
+        tvRewardHours.setText((reward / 60) + " 小时");
+        tvRewardMinutes.setText(String.format(Locale.CHINA, "%02d 分", reward % 60));
+        btnChallengeToggle.setText("答题挑战：" + (pref.isChallengeEnabled() ? "开" : "关"));
+        btnChallengeToggle.setEnabled(true);
+        btnChallengeToggle.setAlpha(editable ? 1f : 0.4f);
+        tvChallengeQuestions.setText("挑战题数：" + pref.getChallengeQuestions() + " 题");
+        tvChallengeWrong.setText("允许错题数：" + pref.getChallengeMaxWrong() + " 题");
+        if (btnResetReward != null) {
+            btnResetReward.setEnabled(true);
+            btnResetReward.setAlpha(editable ? 1f : 0.4f);
+        }
+        int[] ids = {R.id.btnChallengeQMinus, R.id.btnChallengeQPlus,
+                R.id.btnChallengeWrongMinus, R.id.btnChallengeWrongPlus,
+                R.id.btnRewardHourMinus, R.id.btnRewardHourPlus,
+                R.id.btnRewardMinMinus, R.id.btnRewardMinPlus};
+        for (int id : ids) {
+            View v = findViewById(id);
+            if (v != null) {
+                v.setEnabled(true);
+                v.setAlpha(editable ? 1f : 0.4f);
+            }
+        }
+    }
+
     private void updateDailyLimitUi(boolean editable) {
         if (tvDailyLimitStatus == null) return;
         int total = pref.getDailyLimitMinutes();
@@ -1667,7 +1761,11 @@ public class MainActivity extends AppCompatActivity {
             tvDailyStats.setText("今日答题：共 " + pref.getDailyAnswered() + " 题 · 对 "
                     + pref.getDailyCorrectCount() + " · 错 " + pref.getDailyWrongCount()
                     + "\n今日答题次数：锁屏 " + lockRounds + " 轮 · 主动 " + practiceRounds
-                    + " 轮（共 " + (lockRounds + practiceRounds) + " 轮）");
+                    + " 轮 · 限时用完 " + pref.getDailyLimitRounds()
+                    + " 轮 · 答题挑战 " + pref.getDailyChallengeRounds() + " 轮"
+                    + "\n今日奖励时长：" + formatDuration(pref.getDailyRewardSeconds())
+                    + "\n奖励时长剩余：" + (pref.isRewardActive()
+                    ? formatRemainingDuration(pref.getRewardRemainingMillis() / 1000L) : "无"));
         }
         if (tvDailyWatch != null) {
             tvDailyWatch.setText("今日已观看总时长：" + formatDuration(pref.getDailyTotalSeconds()));
@@ -1678,13 +1776,15 @@ public class MainActivity extends AppCompatActivity {
         long total = Math.max(0, seconds);
         long hours = total / 3600;
         long minutes = (total % 3600) / 60;
-        return hours + "小时" + minutes + "分";
+        return hours > 0 ? (hours + "小时" + minutes + "分钟") : (minutes + "分钟");
     }
 
     /** 剩余时长向上取整到分钟，避免剩余 59 秒显示成 0 分。 */
     private String formatRemainingDuration(long seconds) {
         long minutes = (Math.max(0, seconds) + 59) / 60;
-        return (minutes / 60) + "小时" + (minutes % 60) + "分";
+        long hours = minutes / 60;
+        long mins = minutes % 60;
+        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
     }
 
     /** 调整出题间隔（1~120 分钟）；孩子模式计时中则按新间隔重新开始计时。 */
@@ -2185,6 +2285,9 @@ public class MainActivity extends AppCompatActivity {
         }
         applyDailyGroup(R.id.rowDailyHours, portrait);
         applyDailyGroup(R.id.rowDailyMinutes, portrait);
+        applyResponsiveRow(R.id.rowRewardContainer, portrait);
+        applyDailyGroup(R.id.rowRewardHours, portrait);
+        applyDailyGroup(R.id.rowRewardMinutes, portrait);
         applyIntervalGrid(portrait);
     }
 
@@ -2398,6 +2501,7 @@ public class MainActivity extends AppCompatActivity {
         updateSelfCheckUi(editable);
         updateWebUi(editable);
         updateDailyLimitUi(editable);
+        updateChallengeUi(editable);
         updateAppFilterUi(editable);
         updateAppMonitorUi(editable);
 
