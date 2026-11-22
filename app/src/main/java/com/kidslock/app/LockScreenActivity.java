@@ -391,11 +391,11 @@ public class LockScreenActivity extends AppCompatActivity {
                         + formatRemaining(pref.getRewardRemainingMillis()) + "）");
             } else if (pref.isDailyLimitReached() && challengeMode) {
                 tvLockTitle.setText("屏幕已锁定（今日观看已超"
-                        + formatRemaining(pref.getDailyLimitMinutes() * 60_000L)
+                        + formatExceeded(pref.getDailyLimitMinutes())
                         + "，可答题挑战解锁）");
             } else if (pref.isDailyLimitReached()) {
                 tvLockTitle.setText("屏幕已锁定（今日观看已超"
-                        + formatRemaining(pref.getDailyLimitMinutes() * 60_000L)
+                        + formatExceeded(pref.getDailyLimitMinutes())
                         + "，可家长解锁）");
             } else if (pref.isDailyLimitEnabled()) {
                 tvLockTitle.setText("屏幕已锁定（剩余观看时间"
@@ -785,6 +785,13 @@ public class LockScreenActivity extends AppCompatActivity {
             return true;
         }
         return super.dispatchTouchEvent(event);
+    }
+
+    private String formatExceeded(int minutes) {
+        int safe = Math.max(0, minutes);
+        int hours = safe / 60;
+        int mins = safe % 60;
+        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
     }
 
     private String formatRemaining(long millis) {

@@ -412,9 +412,9 @@ public class MainActivity extends AppCompatActivity {
             pref.clearReward();
             if (pref.isDailyLimitReached()) {
                 LockService.requestLockNow(this);
-                toast("奖励时长已重置，已进入锁屏");
+                toast("剩余奖励时长已重置，已进入锁屏");
             } else {
-                toast("奖励时长已重置");
+                toast("剩余奖励时长已重置");
             }
             updateStatus();
         });

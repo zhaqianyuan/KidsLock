@@ -695,8 +695,7 @@ public class WebRemoteServer {
         String warning = "";
         boolean appBlock = p.containsKey("app_block");
         if (appBlock && !isAccessibilityEnabled()) {
-            appBlock = false;
-            warning = "开启应用限制前请先开启锁屏守护（无障碍）";
+            warning = "应用使用限制已保存，但缺少无障碍权限，当前不生效；权限恢复后自动生效";
         }
         pref.setAppBlockEnabled(appBlock);
         Set<String> blocked = new HashSet<>();
@@ -709,11 +708,9 @@ public class WebRemoteServer {
         if (!customHome.isEmpty()) blocked.remove(customHome);
         pref.setBlockedApps(blocked);
         boolean titleBlock = p.containsKey("title_block");
-        if (titleBlock && !isNotificationAccessEnabled()) {
-            titleBlock = false;
-            warning = warning.isEmpty()
-                    ? "开启标题限制前请先开启通知使用权"
-                    : warning + "；开启标题限制前请先开启通知使用权";
+        if (titleBlock && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())) {
+            String missing = "标题关键词限制已保存，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效";
+            warning = warning.isEmpty() ? missing : warning + "；" + missing;
         }
         pref.setTitleBlockEnabled(titleBlock);
         pref.setTitleBlockKeywords(value(p, "title_keywords"));
@@ -891,14 +888,22 @@ public class WebRemoteServer {
             sb.append("<div>正在播放：未检测到可读标题</div>");
         }
         if (pref.isLocked()) {
-            if (pref.isDailyLimitReached()) {
-                int total = pref.getDailyLimitMinutes();
-                sb.append("<div>当前状态：已锁屏（今日观看已经超")
-                        .append(total / 60).append("小时").append(total % 60)
-                        .append("分，需家长解锁）</div>");
+            if (pref.isRewardActive()) {
+                sb.append("<div>当前状态：已锁屏（剩余奖励时间")
+                        .append(esc(formatRemaining(pref.getRewardRemainingMillis() / 1000L)))
+                        .append("）</div>");
+            } else if (pref.isDailyLimitReached()) {
+                String exceeded = formatExceededMinutes(pref.getDailyLimitMinutes());
+                if (pref.isChallengeEnabled()) {
+                    sb.append("<div>当前状态：已锁屏（今日观看已超")
+                            .append(exceeded).append("，可答题挑战解锁）</div>");
+                } else {
+                    sb.append("<div>当前状态：已锁屏（今日观看已超")
+                            .append(exceeded).append("，可家长解锁）</div>");
+                }
             } else if (pref.isDailyLimitEnabled()) {
                 long remainMinutes = (pref.getDailyRemainingSeconds() + 59) / 60;
-                sb.append("<div>当前状态：已锁屏（今日可观看剩余")
+                sb.append("<div>当前状态：已锁屏（剩余观看时间")
                         .append(remainMinutes / 60).append("小时")
                         .append(remainMinutes % 60).append("分）</div>");
             } else {
@@ -962,7 +967,7 @@ public class WebRemoteServer {
         sb.append("</div>");
 
         sb.append("<form method=post action=/reset-reward style=\"margin:10px 0\">")
-                .append("<button type=submit class=btn-unlock>重置奖励时长</button></form>");
+                .append("<button type=submit class=btn-unlock>重置剩余奖励时长</button></form>");
 
         sb.append("<form method=post action=/save>");
 
@@ -1137,6 +1142,9 @@ public class WebRemoteServer {
                 .append(pref.isAppBlockEnabled() ? " checked" : "")
                 .append("> 启用应用使用限制 <span class=hint>已受限应用：")
                 .append(blockedCount).append(" 个</span></label>");
+        if (pref.isAppBlockEnabled() && !isAccessibilityEnabled()) {
+            sb.append("<p class=hint style=\"color:#e63946\">应用使用限制已开启，但缺少无障碍权限，当前不生效；权限恢复后自动生效。</p>");
+        }
         sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
                 .append("oninput=\"filterAppList('blockedApps',this.value)\" ")
                 .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
@@ -1221,6 +1229,9 @@ public class WebRemoteServer {
         sb.append("<label><input type=checkbox name=title_block value=1")
                 .append(pref.isTitleBlockEnabled() ? " checked" : "")
                 .append("> 启用标题关键词限制（仅对选中的应用生效）</label>");
+        if (pref.isTitleBlockEnabled() && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())) {
+            sb.append("<p class=hint style=\"color:#e63946\">标题关键词限制已开启，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效。</p>");
+        }
         sb.append("<label>限制关键词（多个用空格分隔）<input type=text name=title_keywords value=\"")
                 .append(esc(pref.getTitleBlockKeywords()))
                 .append("\" placeholder=\"例如：动画 游戏\"></label>");
@@ -1497,9 +1508,18 @@ public class WebRemoteServer {
     }
 
     /** 剩余时长向上取整到分钟。 */
+    private static String formatExceededMinutes(int minutes) {
+        int safe = Math.max(0, minutes);
+        int hours = safe / 60;
+        int mins = safe % 60;
+        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
+    }
+
     private static String formatRemaining(long seconds) {
         long minutes = (Math.max(0, seconds) + 59) / 60;
-        return (minutes / 60) + "小时" + (minutes % 60) + "分";
+        return minutes >= 60
+                ? ((minutes / 60) + "小时" + (minutes % 60) + "分")
+                : ((minutes % 60) + "分");
     }
 
     private static String formatTime(long time) {        if (time <= 0) return "无";

@@ -523,7 +523,7 @@
             android:layout_height="@dimen/btn_height"
             android:layout_margin="@dimen/btn_margin"
             android:minWidth="220dp"
-            android:text="重置奖励时长"
+            android:text="重置剩余奖励时长"
             android:textSize="@dimen/text_body"
             android:background="@drawable/btn_settings_bg"
             android:textColor="@color/btn_text"
