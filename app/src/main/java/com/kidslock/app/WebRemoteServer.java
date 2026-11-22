@@ -964,9 +964,10 @@ public class WebRemoteServer {
         sb.append("<div class=card><b>答题日志</b><div class=hint>共 ").append(total)
                 .append(" 条，当前第 ").append(page + 1).append(" 页</div>");
         sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px\">");
-        sb.append("<tr><th>开始</th><th>类型</th><th>取题</th><th>科目</th><th>对</th><th>错</th><th>时长</th><th>结果</th></tr>");
+        sb.append("<tr><th>开始</th><th>结束</th><th>类型</th><th>取题</th><th>科目</th><th>对</th><th>错</th><th>时长</th><th>结果</th></tr>");
         for (LogStore.AnswerLog r : rows) {
             sb.append("<tr><td>").append(esc(formatLogTime(r.startedAt))).append("</td><td>")
+                    .append(esc(formatLogTime(r.endedAt))).append("</td><td>")
                     .append(esc(r.type)).append("</td><td>").append(r.total).append("</td><td>")
                     .append(esc(formatSubjects(r.subjects))).append("</td><td>").append(r.correct)
                     .append("</td><td>").append(r.wrong).append("</td><td>")
