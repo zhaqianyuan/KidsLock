@@ -26,6 +26,7 @@ public class BootReceiver extends BroadcastReceiver {
     private static final String ACTION_QUICKBOOT = "android.intent.action.QUICKBOOT_POWERON";
     private static final String ACTION_VENDOR_BOOT = "com.android.intent.action.BOOT_COMPLETED";
     private static final String ACTION_LOCKED_BOOT = "android.intent.action.LOCKED_BOOT_COMPLETED";
+    private static final String ACTION_USER_UNLOCKED = "android.intent.action.USER_UNLOCKED";
     private static final String DIRECT_BOOT_PREF = "kids_lock_directboot";
 
     @Override
@@ -37,6 +38,14 @@ public class BootReceiver extends BroadcastReceiver {
         // 直接启动（FBE 设备解锁前）：普通 SharedPreferences 可能还不可用
         if (ACTION_LOCKED_BOOT.equals(action)) {
             recordLockedBoot(context);
+            return;
+        }
+
+        // FBE 设备：解锁前不能读 credential encrypted 存储；解锁后补启动服务和锁屏。
+        if (ACTION_USER_UNLOCKED.equals(action)) {
+            if (isUserLocked(context)) return;
+            PrefManager pref = new PrefManager(context);
+            handleBoot(context, pref);
             return;
         }
 

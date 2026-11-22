@@ -71,6 +71,18 @@ public class WebRemoteServer {
         DEFAULT_SUBJECT_PREFIX.put("政治", "politics");
     }
     private static final long SESSION_MS = 30 * 60 * 1000L;
+    private static final int WEB_MAX_PIN_FAILS = 5;
+    private static final long WEB_PIN_FAIL_WINDOW_MS = 5 * 60 * 1000L;
+    private static final long WEB_PIN_BASE_LOCK_MS = 60 * 1000L;
+    private static final long WEB_PIN_MAX_LOCK_MS = 30 * 60 * 1000L;
+    private static final int WEB_MAX_TRACKED_IPS = 500;
+
+    private static final class WebLoginAttempt {
+        int failures;
+        long windowStart;
+        long lockedUntil;
+        int lockLevel;
+    }
 
     private final Context context;
     private final int port;
@@ -94,6 +106,7 @@ public class WebRemoteServer {
         }
     }
     private final Map<String, Long> sessions = new HashMap<>();
+    private final Map<String, WebLoginAttempt> webLoginAttempts = new HashMap<>();
     private final SharedPreferences sessionPrefs;
     /** 一次性提示消息（session token -> msg），刷新页面后不再重复显示。 */
     private final Map<String, String> flashMessages = new HashMap<>();
@@ -170,6 +183,13 @@ public class WebRemoteServer {
 
     private void handle(Socket socket) {
         try (Socket s = socket) {
+            String clientIp = "unknown";
+            try {
+                if (s.getInetAddress() != null) {
+                    clientIp = s.getInetAddress().getHostAddress();
+                }
+            } catch (Exception ignore) {
+            }
             InputStream in = s.getInputStream();
             OutputStream out = s.getOutputStream();
 
@@ -217,7 +237,7 @@ public class WebRemoteServer {
                 return;
             }
             if ("/login".equals(path) && "POST".equals(method)) {
-                handleLogin(out, params);
+                handleLogin(out, params, clientIp);
                 return;
             }
             if ("/logout".equals(path)) {
@@ -391,15 +411,17 @@ public class WebRemoteServer {
         }
     }
 
-    private void handleLogin(OutputStream out, Map<String, String> params) throws IOException {
-        String pin = value(params, "pin").trim();
-        if (pref.isPinLocked()) {
-            long sec = Math.max(1, pref.getPinLockRemainingMillis() / 1000);
+    private void handleLogin(OutputStream out, Map<String, String> params, String clientIp) throws IOException {
+        String ip = clientIp == null || clientIp.isEmpty() ? "unknown" : clientIp;
+        long lockRemaining = webLockRemaining(ip);
+        if (lockRemaining > 0) {
+            long sec = Math.max(1, lockRemaining / 1000);
             writeHtml(out, 200, "OK", loginPage(DashboardMessages.get("PIN_RETRY", "seconds", String.valueOf(sec))));
             return;
         }
+        String pin = value(params, "pin").trim();
         if (pin.equals(pref.getParentPin())) {
-            pref.resetPinFailures();
+            resetWebFailures(ip);
             String token = UUID.randomUUID().toString().replace("-", "");
             long expireAt = System.currentTimeMillis() + SESSION_MS;
             synchronized (sessions) {
@@ -409,8 +431,62 @@ public class WebRemoteServer {
             String cookie = "Set-Cookie: KIDSWEB=" + token + "; Path=/; HttpOnly; Max-Age=86400\r\n";
             writeHtml(out, 302, "Found", "", cookie + "Location: /dashboard\r\n");
         } else {
-            pref.recordPinFailure();
+            recordWebFailure(ip);
             writeHtml(out, 200, "OK", loginPage(DashboardMessages.get("PIN_WRONG")));
+        }
+    }
+
+    /** Web 登录按来源 IP 独立限速；锁定期内不累加、不续期。 */
+    private long webLockRemaining(String ip) {
+        synchronized (webLoginAttempts) {
+            WebLoginAttempt a = webLoginAttempts.get(ip);
+            if (a == null) return 0;
+            long now = System.currentTimeMillis();
+            long remain = a.lockedUntil - now;
+            if (remain <= 0 && now - a.windowStart > WEB_PIN_FAIL_WINDOW_MS) {
+                webLoginAttempts.remove(ip);
+                return 0;
+            }
+            return Math.max(0, remain);
+        }
+    }
+
+    private void recordWebFailure(String ip) {
+        long now = System.currentTimeMillis();
+        synchronized (webLoginAttempts) {
+            WebLoginAttempt a = webLoginAttempts.get(ip);
+            if (a == null) {
+                a = new WebLoginAttempt();
+                a.windowStart = now;
+                webLoginAttempts.put(ip, a);
+            }
+            if (now - a.windowStart > WEB_PIN_FAIL_WINDOW_MS && a.lockedUntil <= now) {
+                a.failures = 0;
+                a.windowStart = now;
+            }
+            a.failures++;
+            if (a.failures >= WEB_MAX_PIN_FAILS) {
+                a.lockLevel = Math.min(5, a.lockLevel + 1);
+                long lockMs = WEB_PIN_BASE_LOCK_MS * (1L << (a.lockLevel - 1));
+                a.lockedUntil = now + Math.min(lockMs, WEB_PIN_MAX_LOCK_MS);
+                a.failures = 0;
+                a.windowStart = now;
+            }
+            if (webLoginAttempts.size() > WEB_MAX_TRACKED_IPS) {
+                for (String key : new ArrayList<>(webLoginAttempts.keySet())) {
+                    WebLoginAttempt old = webLoginAttempts.get(key);
+                    if (old != null && old.lockedUntil <= now
+                            && now - old.windowStart > WEB_PIN_FAIL_WINDOW_MS) {
+                        webLoginAttempts.remove(key);
+                    }
+                }
+            }
+        }
+    }
+
+    private void resetWebFailures(String ip) {
+        synchronized (webLoginAttempts) {
+            webLoginAttempts.remove(ip);
         }
     }
 
@@ -490,7 +566,6 @@ public class WebRemoteServer {
         }
         pref.setLocked(false);
         pref.setHomeAliasEnabled(context, false);
-        pref.resetPinFailures();
         pref.startTimer(pref.getIntervalMinutes());
         try {
             LockService.requestFreeWindow(context);

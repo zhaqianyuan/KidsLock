@@ -415,6 +415,10 @@ public class MainActivity extends AppCompatActivity {
         if (btnTitleBlockToggle != null) {
             btnTitleBlockToggle.setOnClickListener(v -> {
                 if (!requireEditMode()) return;
+                if (!pref.isTitleBlockEnabled() && !isAccessibilityEnabled()) {
+                    toast("请先开启锁屏守护（无障碍），否则标题限制无法生效");
+                    return;
+                }
                 if (!pref.isTitleBlockEnabled() && !isNotificationAccessEnabled()) {
                     toast("请先开启通知使用权，否则标题限制无法生效");
                     return;
@@ -1839,8 +1843,7 @@ public class MainActivity extends AppCompatActivity {
     /** 桌面模式应用筛选区的显示与可编辑状态。 */
     private void updateAppMonitorUi(boolean editable) {
         boolean access = isNotificationAccessEnabled();
-        if (!access && pref.isTitleBlockEnabled()) pref.setTitleBlockEnabled(false);
-        if (!isAccessibilityEnabled() && pref.isAppBlockEnabled()) pref.setAppBlockEnabled(false);
+        boolean accessibilityEnabled = isAccessibilityEnabled();
 
         tvNotificationAccessStatus.setText(access
                 ? "通知使用权：已开启，可读取界面标题"
@@ -1855,8 +1858,10 @@ public class MainActivity extends AppCompatActivity {
 
         boolean block = pref.isAppBlockEnabled();
         int count = pref.getBlockedApps().size();
-        tvAppBlockStatus.setText("应用使用限制：" + (block ? "开" : "关")
-                + " · 已选 " + count + " 个应用");
+        String appSuffix = block && !accessibilityEnabled
+                ? " · 缺少无障碍，当前不生效"
+                : " · 已选 " + count + " 个应用";
+        tvAppBlockStatus.setText("应用使用限制：" + (block ? "开" : "关") + appSuffix);
         if (btnAppBlockToggle != null) {
             btnAppBlockToggle.setText(block ? "应用使用限制：开" : "应用使用限制：关");
             btnAppBlockToggle.setEnabled(true);
@@ -1871,7 +1876,9 @@ public class MainActivity extends AppCompatActivity {
         boolean titleBlock = pref.isTitleBlockEnabled();
         String keywords = pref.getTitleBlockKeywords();
         String titleSuffix;
-        if (keywords == null || keywords.trim().isEmpty()) {
+        if (titleBlock && (!access || !accessibilityEnabled)) {
+            titleSuffix = " · 缺少通知使用权或无障碍，当前不生效";
+        } else if (keywords == null || keywords.trim().isEmpty()) {
             titleSuffix = " · 尚未在 Web 设置关键词";
         } else if (pref.getTitleBlockApps().isEmpty()) {
             titleSuffix = " · 尚未在 Web 选择应用";
