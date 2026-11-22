@@ -594,7 +594,10 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         btnNotificationPermission.setOnClickListener(v -> onNotificationPermissionClicked());
-        btnAppDetails.setOnClickListener(v -> openAppDetails());
+        btnAppDetails.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            openAppDetails();
+        });
         btnAutoStartToggle.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             pref.setAutoStart(!pref.isAutoStart());
@@ -1011,7 +1014,7 @@ public class MainActivity extends AppCompatActivity {
         tvBatteryStatus.setTextColor(getResources().getColor(
                 ignoringBattery ? R.color.correct_green : R.color.warning_orange));
         btnBatteryOptimization.setText(ignoringBattery ? "电池优化：已忽略" : "加入电池优化白名单");
-        btnBatteryOptimization.setEnabled(true);
+        btnBatteryOptimization.setEnabled(editable);
         btnBatteryOptimization.setAlpha(editable ? 1f : 0.4f);
 
         // 允许通知：Android 5~12 也有系统通知开关，统一展示
@@ -1037,14 +1040,14 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // 应用信息页（厂商自启动管理的入口）+ 开机自动锁屏开关
-        btnAppDetails.setEnabled(true);
+        btnAppDetails.setEnabled(editable);
         btnAppDetails.setAlpha(editable ? 1f : 0.4f);
         btnAutoStartToggle.setText("开机自动锁屏：" + (autoStart ? "开" : "关"));
-        btnAutoStartToggle.setEnabled(true);
+        btnAutoStartToggle.setEnabled(editable);
         btnAutoStartToggle.setAlpha(editable ? 1f : 0.4f);
-        btnBootTest.setEnabled(true);
+        btnBootTest.setEnabled(editable);
         btnBootTest.setAlpha(editable ? 1f : 0.4f);
-        btnSetHome.setEnabled(true);
+        btnSetHome.setEnabled(editable);
         btnSetHome.setAlpha(editable ? 1f : 0.4f);
 
         // 桌面模式：显示当前默认桌面是否本应用
