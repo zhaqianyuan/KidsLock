@@ -111,6 +111,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnWebToggle, btnWebPort;
     private Button btnEditMode;
     private TextView tvEditModeStatus;
+    private TextView tvDefaultPinWarning;
 
     // 出题间隔步进按钮
     private Button btnIntervalMinus10, btnIntervalMinus1, btnIntervalPlus1, btnIntervalPlus10;
@@ -249,6 +250,7 @@ public class MainActivity extends AppCompatActivity {
         tvDelaySeconds = findViewById(R.id.tvDelaySeconds);
         btnEditMode = findViewById(R.id.btnEditMode);
         tvEditModeStatus = findViewById(R.id.tvEditModeStatus);
+        tvDefaultPinWarning = findViewById(R.id.tvDefaultPinWarning);
         btnUninstallBlock = findViewById(R.id.btnUninstallBlock);
         tvUninstallStatus = findViewById(R.id.tvUninstallStatus);
         btnReleaseOwner = findViewById(R.id.btnReleaseOwner);
@@ -1422,6 +1424,12 @@ public class MainActivity extends AppCompatActivity {
         updateStatus();
     }
 
+    private void updateDefaultPinWarning() {
+        if (tvDefaultPinWarning == null) return;
+        tvDefaultPinWarning.setVisibility(pref.isUsingDefaultPin()
+                ? View.VISIBLE : View.GONE);
+    }
+
     private void showPinDialog() {
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setTitle("设置家长PIN码（4位数字）");
@@ -1440,6 +1448,7 @@ public class MainActivity extends AppCompatActivity {
             String pin = input.getText().toString().trim();
             if (pin.length() == 4) {
                 pref.setParentPin(pin);
+                updateStatus();
                 toast("PIN码已设置");
             } else {
                 toast("PIN码必须是4位数字");
@@ -2257,6 +2266,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateStatus() {
+        updateDefaultPinWarning();
         refreshSubjectScopeIfChanged();
         // 模式
         boolean child = pref.isChildMode();

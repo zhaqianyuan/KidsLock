@@ -1093,6 +1093,11 @@ public class PrefManager {
         prefs.edit().putString(KEY_PARENT_PIN, pin).apply();
     }
 
+    /** 当前是否仍在使用出厂默认 PIN。 */
+    public boolean isUsingDefaultPin() {
+        return DEFAULT_PARENT_PIN.equals(getParentPin());
+    }
+
     // --- PIN 防暴力尝试 ---
     public boolean isPinLocked() {
         return System.currentTimeMillis() < prefs.getLong(KEY_PIN_LOCK_UNTIL, 0);
