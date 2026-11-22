@@ -37,6 +37,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.NotificationManagerCompat;
 
 import java.net.ServerSocket;
 import java.text.SimpleDateFormat;
@@ -62,6 +63,16 @@ public class MainActivity extends AppCompatActivity {
     private PrefManager pref;
     private QuestionBank bank;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private String pendingAdjustToast;
+    private final Runnable adjustToastRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (pendingAdjustToast != null) {
+                toast(pendingAdjustToast);
+                pendingAdjustToast = null;
+            }
+        }
+    };
     private String lastSubjectScopeSignature;
 
     private TextView tvStatus, tvRemaining, tvMode, tvGrade, tvSubjects, tvInterval, tvUnlockCount;
@@ -200,6 +211,7 @@ public class MainActivity extends AppCompatActivity {
         super.onPause();
         pref.setSettingsVisible(false);
         handler.removeCallbacks(updateRunnable);
+        handler.removeCallbacks(adjustToastRunnable);
         // 离开设置页自动退出设置模式；进入应用选择页时保留设置模式
         if (openingAppPicker) {
             handler.removeCallbacks(editTimeoutRunnable);
@@ -374,7 +386,7 @@ public class MainActivity extends AppCompatActivity {
             btnNotificationAccess.setOnClickListener(v -> {
                 if (!requireEditMode()) return;
                 if (isNotificationAccessEnabled()) {
-                    confirmDisable("关闭通知使用权", "关闭后将无法读取播放器标题，标题关键词限制会失效，确定进入关闭页面吗？",
+                    confirmDisable("关闭通知使用权", "关闭后将无法读取界面标题，标题关键词限制会失效，确定进入关闭页面吗？",
                             () -> openNotificationAccessSettings(true));
                 } else {
                     openNotificationAccessSettings(false);
@@ -465,13 +477,23 @@ public class MainActivity extends AppCompatActivity {
         });
         btnDelayMinus.setOnClickListener(v -> {
             if (!requireEditMode()) return;
+            if (!pref.isWrongAdvanceDelay()) {
+                toast("请先选择延时模式");
+                return;
+            }
             pref.setWrongDelaySeconds(pref.getWrongDelaySeconds() - 1);
             updateStatus();
+            queueAdjustToast("延时 " + pref.getWrongDelaySeconds() + " 秒");
         });
         btnDelayPlus.setOnClickListener(v -> {
             if (!requireEditMode()) return;
+            if (!pref.isWrongAdvanceDelay()) {
+                toast("请先选择延时模式");
+                return;
+            }
             pref.setWrongDelaySeconds(pref.getWrongDelaySeconds() + 1);
             updateStatus();
+            queueAdjustToast("延时 " + pref.getWrongDelaySeconds() + " 秒");
         });
 
         // 在线题库（NAS 后台）：仅家长模式可改
@@ -571,7 +593,7 @@ public class MainActivity extends AppCompatActivity {
                 openBatteryOptimizationSettings(false);
             }
         });
-        btnNotificationPermission.setOnClickListener(v -> requestNotificationPermission());
+        btnNotificationPermission.setOnClickListener(v -> onNotificationPermissionClicked());
         btnAppDetails.setOnClickListener(v -> openAppDetails());
         btnAutoStartToggle.setOnClickListener(v -> {
             if (!requireEditMode()) return;
@@ -992,23 +1014,18 @@ public class MainActivity extends AppCompatActivity {
         btnBatteryOptimization.setEnabled(true);
         btnBatteryOptimization.setAlpha(editable ? 1f : 0.4f);
 
-        // 通知权限（Android 13+）
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            boolean notify = hasNotificationPermission();
-            tvNotifyStatus.setVisibility(View.VISIBLE);
-            btnNotificationPermission.setVisibility(View.VISIBLE);
-            tvNotifyStatus.setText(notify
-                    ? "通知权限：已开启"
-                    : "通知权限：未开启（前台服务通知不可见）");
-            tvNotifyStatus.setTextColor(getResources().getColor(
-                    notify ? R.color.correct_green : R.color.warning_orange));
-            btnNotificationPermission.setText(notify ? "通知权限已开启" : "允许通知");
-            btnNotificationPermission.setEnabled(!notify);
-            btnNotificationPermission.setAlpha(!editable ? 0.4f : (notify ? 0.6f : 1f));
-        } else {
-            tvNotifyStatus.setVisibility(View.GONE);
-            btnNotificationPermission.setVisibility(View.GONE);
-        }
+        // 允许通知：Android 5~12 也有系统通知开关，统一展示
+        boolean notify = areNotificationsAllowed();
+        tvNotifyStatus.setVisibility(View.VISIBLE);
+        btnNotificationPermission.setVisibility(View.VISIBLE);
+        tvNotifyStatus.setText(notify
+                ? "允许通知：已开启"
+                : "允许通知：未开启（前台服务通知不可见）");
+        tvNotifyStatus.setTextColor(getResources().getColor(
+                notify ? R.color.correct_green : R.color.warning_orange));
+        btnNotificationPermission.setText(notify ? "允许通知：已开启" : "允许通知");
+        btnNotificationPermission.setEnabled(true);
+        btnNotificationPermission.setAlpha(editable ? 1f : 0.4f);
 
         // 防绕过能力提示：两项都没开时红色警告
         boolean accessibility = isAccessibilityEnabled();
@@ -1234,12 +1251,35 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private boolean areNotificationsAllowed() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission()) {
+            return false;
+        }
+        try {
+            return NotificationManagerCompat.from(this).areNotificationsEnabled();
+        } catch (Exception e) {
+            return hasNotificationPermission();
+        }
+    }
+
+    private void onNotificationPermissionClicked() {
+        if (!requireEditMode()) return;
+        if (areNotificationsAllowed()) {
+            confirmDisable("关闭允许通知",
+                    "关闭后前台服务通知和通知兜底可能不可见，确定进入系统通知设置吗？",
+                    this::openNotificationSettings);
+            return;
+        }
+        requestNotificationPermission();
+    }
+
     private void requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (hasNotificationPermission()) {
-                toast("通知权限已开启");
-                return;
-            }
+        if (areNotificationsAllowed()) {
+            toast("允许通知：已开启");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && !hasNotificationPermission()) {
             try {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
             } catch (Exception e) {
@@ -1247,7 +1287,11 @@ public class MainActivity extends AppCompatActivity {
             }
             return;
         }
-        // Android 8.0~12 没有运行时权限，只能尝试打开系统通知设置
+        // 已授权但系统通知/渠道被关闭时，进入系统通知设置
+        openNotificationSettings();
+    }
+
+    private void openNotificationSettings() {
         if (tryStart(notificationSettingsIntent())) return;
         if (tryStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + getPackageName())))) {
@@ -1270,8 +1314,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void showNotificationAdbHelp() {
         new AlertDialog.Builder(this)
-                .setTitle("开启通知权限")
-                .setMessage("电视系统里没有找到通知权限/通知设置入口，可以在电脑上执行：\n\n"
+                .setTitle("开启允许通知")
+                .setMessage("电视系统里没有找到允许通知/通知设置入口，可以在电脑上执行：\n\n"
                         + "Android 13+ 直接授权：\n"
                         + "adb shell pm grant com.kidslock.app android.permission.POST_NOTIFICATIONS\n\n"
                         + "仍然不行时用 appops 放行：\n"
@@ -1289,12 +1333,12 @@ public class MainActivity extends AppCompatActivity {
             boolean granted = grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (granted) {
-                toast("通知权限已开启");
+                toast("允许通知：已开启");
             } else if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
                 // 系统没有权限弹窗，或用户选了「不再询问」：给出 adb 授权方式
                 showNotificationAdbHelp();
             } else {
-                toast("未授予通知权限，前台服务通知将不可见");
+                toast("未允许通知，前台服务通知将不可见");
             }
             updateStatus();
         }
@@ -1556,7 +1600,9 @@ public class MainActivity extends AppCompatActivity {
         pref.setDailyLimitMinutes(total);
         if (total == 0) {
             pref.setDailyLimitEnabled(false);
-            toast("时长设为 0 小时 0 分，等效关闭每日限制");
+            queueAdjustToast("时长设为 0 小时 0 分，等效关闭每日限制");
+        } else {
+            queueAdjustToast("每日总时长限制：" + (total / 60) + " 小时 " + (total % 60) + " 分");
         }
         updateStatus();
     }
@@ -1628,7 +1674,7 @@ public class MainActivity extends AppCompatActivity {
         int oldValue = pref.getIntervalMinutes();
         int newValue = Math.min(120, Math.max(1, oldValue + delta));
         if (newValue == oldValue) {
-            toast("出题间隔已是 " + newValue + " 分钟（范围 1~120）");
+            queueAdjustToast("出题间隔已是 " + newValue + " 分钟（范围 1~120）");
             return;
         }
         pref.setIntervalMinutes(newValue);
@@ -1640,7 +1686,7 @@ public class MainActivity extends AppCompatActivity {
             restarted = true;
         }
         updateStatus();
-        toast("出题间隔 " + newValue + " 分钟" + (restarted ? "，计时已重新开始" : ""));
+        queueAdjustToast("出题间隔 " + newValue + " 分钟" + (restarted ? "，计时已重新开始" : ""));
     }
 
     // ==================== 桌面模式：应用列表筛选 ====================
@@ -1783,12 +1829,12 @@ public class MainActivity extends AppCompatActivity {
         if (!isAccessibilityEnabled() && pref.isAppBlockEnabled()) pref.setAppBlockEnabled(false);
 
         tvNotificationAccessStatus.setText(access
-                ? "通知使用权：已开启，可读取播放器标题"
-                : "通知使用权：未开启，播放器标题不可用");
+                ? "通知使用权：已开启，可读取界面标题"
+                : "通知使用权：未开启，标题关键词限制不可用");
         tvNotificationAccessStatus.setTextColor(getResources().getColor(
                 access ? R.color.correct_green : R.color.warning_orange));
         if (btnNotificationAccess != null) {
-            btnNotificationAccess.setText(access ? "通知使用权：已开启" : "开启通知使用权（读取播放器标题）");
+            btnNotificationAccess.setText(access ? "通知使用权：已开启" : "开启通知使用权（读取界面标题）");
             btnNotificationAccess.setEnabled(true);
             btnNotificationAccess.setAlpha(editable ? 1f : 0.4f);
         }
@@ -1816,7 +1862,7 @@ public class MainActivity extends AppCompatActivity {
         } else if (pref.getTitleBlockApps().isEmpty()) {
             titleSuffix = " · 尚未在 Web 选择应用";
         } else {
-            titleSuffix = " · " + keywords;
+            titleSuffix = " · 已设置关键词";
         }
         if (tvTitleBlockStatus != null) {
             tvTitleBlockStatus.setText("标题关键词限制：" + (titleBlock ? "开" : "关") + titleSuffix);
@@ -1881,7 +1927,7 @@ public class MainActivity extends AppCompatActivity {
                 + "adb shell cmd notification allow_listener "
                 + "com.kidslock.app/.NowPlayingService";
         new AlertDialog.Builder(this)
-                .setTitle(disable ? "关闭通知使用权" : "开启通知使用权")
+                .setTitle(disable ? "关闭通知使用权" : "开启通知使用权（读取界面标题）")
                 .setMessage(message)
                 .setPositiveButton("知道了", null)
                 .show();
@@ -2376,11 +2422,11 @@ public class MainActivity extends AppCompatActivity {
         btnAdvanceManual.setEnabled(true);
         tvDelaySeconds.setText("延时 " + pref.getWrongDelaySeconds() + " 秒");
         tvDelaySeconds.setAlpha(editable ? (delay ? 1f : 0.4f) : 0.4f);
-        boolean delayEditable = editable && delay;
-        btnDelayMinus.setEnabled(delayEditable);
-        btnDelayPlus.setEnabled(delayEditable);
-        btnDelayMinus.setAlpha(delayEditable ? 1f : 0.4f);
-        btnDelayPlus.setAlpha(delayEditable ? 1f : 0.4f);
+        // 保持可聚焦/可点击：非设置模式点击时由 requireEditMode() 触发 PIN 验证。
+        btnDelayMinus.setEnabled(true);
+        btnDelayPlus.setEnabled(true);
+        btnDelayMinus.setAlpha(editable && delay ? 1f : 0.4f);
+        btnDelayPlus.setAlpha(editable && delay ? 1f : 0.4f);
     }
 
     // ==================== 出题范围（学科多选 + 每学科版本） ====================
@@ -2606,6 +2652,12 @@ public class MainActivity extends AppCompatActivity {
             sb.append(list.get(i));
         }
         return sb.toString();
+    }
+
+    private void queueAdjustToast(String msg) {
+        pendingAdjustToast = msg;
+        handler.removeCallbacks(adjustToastRunnable);
+        handler.postDelayed(adjustToastRunnable, 400L);
     }
 
     private void toast(String msg) {
