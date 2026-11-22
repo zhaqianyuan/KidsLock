@@ -861,7 +861,7 @@ public class WebRemoteServer {
             to = tmp;
         }
         int page = Math.max(0, parseInt(value(params, "page"), 0));
-        int limit = 100;
+        int limit = "50".equals(value(params, "size")) ? 50 : 100;
         String type = value(params, "type").trim();
         String pkg = value(params, "pkg").trim();
         String fromText = logDate(from);
@@ -902,6 +902,10 @@ public class WebRemoteServer {
             }
             sb.append("</select>");
         }
+        sb.append("<label>每页<select name=size>")
+                .append("<option value=50").append(limit == 50 ? " selected" : "").append(">50 条</option>")
+                .append("<option value=100").append(limit == 100 ? " selected" : "").append(">100 条</option>")
+                .append("</select></label>");
         sb.append("</div><button type=submit>查询</button></form>");
 
         if (appKind) {
@@ -1005,20 +1009,22 @@ public class WebRemoteServer {
         sb.append("<div style=\"display:flex;gap:10px;margin-top:10px;align-items:center\">");
         if (page > 0) {
             sb.append("<a class=btn-refresh style=text-decoration:none;padding:8px 18px href=\"")
-                    .append(logsUrl(kind, from, to, type, pkg, page - 1)).append("\">上一页</a>");
+                    .append(logsUrl(kind, from, to, type, pkg, page - 1, limit)).append("\">上一页</a>");
         }
         if ((page + 1) * limit < total) {
             sb.append("<a class=btn-refresh style=text-decoration:none;padding:8px 18px href=\"")
-                    .append(logsUrl(kind, from, to, type, pkg, page + 1)).append("\">下一页</a>");
+                    .append(logsUrl(kind, from, to, type, pkg, page + 1, limit)).append("\">下一页</a>");
         }
         sb.append("</div>");
     }
 
-    private String logsUrl(String kind, long from, long to, String type, String pkg, int page) {
+    private String logsUrl(String kind, long from, long to, String type, String pkg,
+                           int page, int limit) {
         return "/logs?kind=" + (kind == null ? "" : kind)
                 + "&from=" + logDate(from) + "&to=" + logDate(to)
                 + "&type=" + urlEncode(type)
                 + "&pkg=" + urlEncode(pkg)
+                + "&size=" + limit
                 + "&page=" + Math.max(0, page);
     }
 
