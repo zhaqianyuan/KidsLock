@@ -367,6 +367,20 @@ public class WebRemoteServer {
                 writeHtml(out, 200, "OK", dashboardPage(grade, takeFlash(session)));
                 return;
             }
+            if ("/reset-reward".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                pref.clearReward();
+                boolean locked = pref.isDailyLimitReached();
+                if (locked) {
+                    LockService.requestLockNow(context);
+                }
+                setFlash(session, locked ? "奖励时长已重置，已进入锁屏" : "奖励时长已重置");
+                redirect(out, "/dashboard");
+                return;
+            }
             if ("/save".equals(path) && "POST".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
@@ -939,13 +953,16 @@ public class WebRemoteServer {
         }
         sb.append("<div>今日已观看总时长：")
                 .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</div>");
-        sb.append("<div>今日奖励时长（每次奖励的时长总和）：")
+        sb.append("<div>今日奖励时长：")
                 .append(esc(formatDuration(pref.getDailyRewardSeconds()))).append("</div>");
         sb.append("<div>奖励时长剩余：")
                 .append(pref.isRewardActive()
                         ? esc(formatRemaining(pref.getRewardRemainingMillis() / 1000L)) : "无")
                 .append("</div>");
         sb.append("</div>");
+
+        sb.append("<form method=post action=/reset-reward style=\"margin:10px 0\">")
+                .append("<button type=submit class=btn-unlock>重置奖励时长</button></form>");
 
         sb.append("<form method=post action=/save>");
 

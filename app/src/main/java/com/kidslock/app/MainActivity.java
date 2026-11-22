@@ -110,6 +110,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnChallengeToggle, btnChallengeQMinus, btnChallengeQPlus;
     private Button btnChallengeWrongMinus, btnChallengeWrongPlus;
     private Button btnRewardHourMinus, btnRewardHourPlus, btnRewardMinMinus, btnRewardMinPlus;
+    private Button btnResetReward;
     private Button btnReleaseOwner;
     private TextView tvWebStatus;
     private Button btnWebToggle, btnWebPort;
@@ -302,6 +303,7 @@ public class MainActivity extends AppCompatActivity {
         btnRewardHourPlus = findViewById(R.id.btnRewardHourPlus);
         btnRewardMinMinus = findViewById(R.id.btnRewardMinMinus);
         btnRewardMinPlus = findViewById(R.id.btnRewardMinPlus);
+        btnResetReward = findViewById(R.id.btnResetReward);
         tvWebStatus = findViewById(R.id.tvWebStatus);
         btnWebToggle = findViewById(R.id.btnWebToggle);
         btnWebPort = findViewById(R.id.btnWebPort);
@@ -405,6 +407,17 @@ public class MainActivity extends AppCompatActivity {
         btnRewardHourPlus.setOnClickListener(v -> changeRewardMinutes(60));
         btnRewardMinMinus.setOnClickListener(v -> changeRewardMinutes(-1));
         btnRewardMinPlus.setOnClickListener(v -> changeRewardMinutes(1));
+        btnResetReward.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            pref.clearReward();
+            if (pref.isDailyLimitReached()) {
+                LockService.requestLockNow(this);
+                toast("奖励时长已重置，已进入锁屏");
+            } else {
+                toast("奖励时长已重置");
+            }
+            updateStatus();
+        });
         btnChallengeToggle.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             pref.setChallengeEnabled(!pref.isChallengeEnabled());
@@ -1689,6 +1702,10 @@ public class MainActivity extends AppCompatActivity {
         btnChallengeToggle.setAlpha(editable ? 1f : 0.4f);
         tvChallengeQuestions.setText("挑战题数：" + pref.getChallengeQuestions() + " 题");
         tvChallengeWrong.setText("允许错题数：" + pref.getChallengeMaxWrong() + " 题");
+        if (btnResetReward != null) {
+            btnResetReward.setEnabled(true);
+            btnResetReward.setAlpha(editable ? 1f : 0.4f);
+        }
         int[] ids = {R.id.btnChallengeQMinus, R.id.btnChallengeQPlus,
                 R.id.btnChallengeWrongMinus, R.id.btnChallengeWrongPlus,
                 R.id.btnRewardHourMinus, R.id.btnRewardHourPlus,
@@ -1746,7 +1763,7 @@ public class MainActivity extends AppCompatActivity {
                     + "\n今日答题次数：锁屏 " + lockRounds + " 轮 · 主动 " + practiceRounds
                     + " 轮 · 限时用完 " + pref.getDailyLimitRounds()
                     + " 轮 · 答题挑战 " + pref.getDailyChallengeRounds() + " 轮"
-                    + "\n今日奖励时长（每次奖励的时长总和）：" + formatDuration(pref.getDailyRewardSeconds())
+                    + "\n今日奖励时长：" + formatDuration(pref.getDailyRewardSeconds())
                     + "\n奖励时长剩余：" + (pref.isRewardActive()
                     ? formatRemainingDuration(pref.getRewardRemainingMillis() / 1000L) : "无"));
         }
