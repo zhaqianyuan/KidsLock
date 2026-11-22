@@ -807,11 +807,6 @@ public class WebRemoteServer {
         StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · Web 远程设置"));
         sb.append("<h1>儿童锁屏 · Web 远程设置</h1>");
         sb.append("<p class=hint>请输入家长 PIN 登录。</p>");
-        if (pref.isUsingDefaultPin()) {
-            sb.append("<div style=\"background:#e0a800;color:#1b263b;padding:10px;")
-                    .append("border-radius:8px;margin:12px 0;font-weight:bold\">")
-                    .append("⚠ 默认PIN码：1234，请尽快修改</div>");
-        }
         if (error != null && !error.isEmpty()) {
             sb.append("<div class=err>").append(esc(error)).append("</div>");
         }
@@ -825,6 +820,11 @@ public class WebRemoteServer {
     private String dashboardPage(int grade, String msg) {
         StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · Web 远程设置"));
         sb.append("<h1>儿童锁屏 · Web 远程设置</h1>");
+        if (pref.isUsingDefaultPin()) {
+            sb.append("<div style=\"background:#e0a800;color:#1b263b;padding:10px;")
+                    .append("border-radius:8px;margin:12px 0;font-weight:bold\">")
+                    .append("⚠ 默认PIN码：1234，请尽快修改</div>");
+        }
         if (msg != null && !msg.isEmpty()) {
             sb.append("<div class=msg>").append(esc(msg)).append("</div>");
         }
