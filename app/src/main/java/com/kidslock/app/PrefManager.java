@@ -135,6 +135,7 @@ public class PrefManager {
     /** 上次执行「开机自动锁屏」的 boot count，避免无障碍服务重绑时重复锁屏。 */
     private static final String KEY_LAST_AUTOSTART_BOOT = "last_autostart_boot_count";
     /** Web 远程管理：默认关闭，默认端口 8080。 */
+    private static final String KEY_LOG_ENABLED = "log_enabled";
     private static final String KEY_LOG_RETENTION_DAYS = "log_retention_days";
     private static final String KEY_LOGGED_APPS = "logged_apps";
     private static final String KEY_WEB_REMOTE_ENABLED = "web_remote_enabled";
@@ -733,6 +734,14 @@ public class PrefManager {
     }
 
     // --- 日志设置 ---
+    public boolean isLogEnabled() {
+        return prefs.getBoolean(KEY_LOG_ENABLED, false);
+    }
+
+    public void setLogEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_LOG_ENABLED, enabled).apply();
+    }
+
     public int getLogRetentionDays() {
         return Math.min(365, Math.max(1, prefs.getInt(KEY_LOG_RETENTION_DAYS, 30)));
     }
@@ -841,6 +850,18 @@ public class PrefManager {
                 .remove(KEY_REWARD_END_TIME)
                 .remove(KEY_REWARD_END_ELAPSED)
                 .apply();
+    }
+
+    /** 重置剩余奖励，并从今日奖励总时长中扣掉尚未使用的奖励。 */
+    public void resetRewardRemaining() {
+        long remaining = getRewardRemainingMillis();
+        if (remaining > 0) {
+            long usedSeconds = (remaining + 999L) / 1000L;
+            long totalSeconds = getDailyRewardSeconds();
+            prefs.edit().putLong(KEY_DAILY_REWARD_SECONDS,
+                    Math.max(0L, totalSeconds - usedSeconds)).apply();
+        }
+        clearReward();
     }
 
     public void recordLimitRound() {

@@ -318,8 +318,12 @@ public class GuardAccessibilityService extends AccessibilityService {
 
     private void trackAppUsage(String pkg) {
         if (pkg == null || pkg.isEmpty() || pref == null) return;
+        if (!pref.isLogEnabled()) {
+            closeActiveAppLog(System.currentTimeMillis());
+            return;
+        }
         long now = System.currentTimeMillis();
-        if (!pkg.equals(activeAppLogPkg)) {
+        if (!pkg.equals(activeAppLogPkg) || (activeAppLogId == 0 && pref.isLoggedApp(pkg))) {
             closeActiveAppLog(now);
             if (pref.isLoggedApp(pkg) && !getPackageName().equals(pkg)) {
                 String label;

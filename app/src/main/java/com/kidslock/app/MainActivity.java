@@ -409,7 +409,7 @@ public class MainActivity extends AppCompatActivity {
         btnRewardMinPlus.setOnClickListener(v -> changeRewardMinutes(1));
         btnResetReward.setOnClickListener(v -> {
             if (!requireEditMode()) return;
-            pref.clearReward();
+            pref.resetRewardRemaining();
             if (pref.isDailyLimitReached()) {
                 LockService.requestLockNow(this);
                 toast("剩余奖励时长已重置，已进入锁屏");

@@ -70,6 +70,7 @@ public final class LogStore {
     public void recordAnswer(long startedAt, long endedAt, String type, int total,
                              Map<String, Integer> subjects, int correct, int wrong,
                              int durationSeconds, String result) {
+        if (!new PrefManager(appContext).isLogEnabled()) return;
         try {
             JSONObject subjectJson = new JSONObject();
             if (subjects != null) {
@@ -98,6 +99,7 @@ public final class LogStore {
 
     public long startAppSession(String pkg, String label, String title, long openedAt) {
         if (pkg == null || pkg.trim().isEmpty()) return 0;
+        if (!new PrefManager(appContext).isLogEnabled()) return 0;
         synchronized (LOCK) {
             try {
                 SQLiteDatabase db = helper.getWritableDatabase();

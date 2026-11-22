@@ -374,7 +374,7 @@ public class WebRemoteServer {
                     redirect(out, "/");
                     return;
                 }
-                pref.clearReward();
+                pref.resetRewardRemaining();
                 boolean locked = pref.isDailyLimitReached();
                 if (locked) {
                     LockService.requestLockNow(context);
@@ -397,7 +397,12 @@ public class WebRemoteServer {
                     return;
                 }
                 int days = clamp(parseInt(value(params, "retention_days"), pref.getLogRetentionDays()), 1, 365);
+                boolean logEnabled = params.containsKey("log_enabled");
                 pref.setLogRetentionDays(days);
+                pref.setLogEnabled(logEnabled);
+                if (!logEnabled) {
+                    LogStore.get(context).closeAllOpenSessions(System.currentTimeMillis());
+                }
                 Set<String> logApps = new HashSet<>();
                 for (String key : params.keySet()) {
                     if (key != null && key.startsWith("logapp_")) {
@@ -878,7 +883,7 @@ public class WebRemoteServer {
         sb.append("<div class=row><label>开始日期<input type=date name=from value=\"").append(fromText).append("\"></label>");
         sb.append("<label>结束日期<input type=date name=to value=\"").append(toText).append("\"></label>");
         if (appKind) {
-            sb.append("<label>应用<select name=pkg><option value=\"\">全部应用</option>");
+            sb.append("<select name=pkg><option value=\"\">全部应用</option>");
             for (ResolveInfo info : webLauncherApps()) {
                 if (info.activityInfo == null) continue;
                 String p = info.activityInfo.packageName;
@@ -886,7 +891,7 @@ public class WebRemoteServer {
                         .append(p.equals(pkg) ? " selected" : "").append(">")
                         .append(esc(appLabel(p))).append("</option>");
             }
-            sb.append("</select></label>");
+            sb.append("</select>");
         } else {
             sb.append("<label>类型<select name=type><option value=\"\">全部类型</option>");
             for (String t : new String[]{"主动答题", "间隔答题", "超时答题", "挑战答题"}) {
@@ -905,18 +910,35 @@ public class WebRemoteServer {
         }
 
         sb.append("<div class=card><b>日志设置</b>");
+        if (!pref.isLogEnabled()) {
+            sb.append("<div class=err>日志功能当前已关闭，不记录新的答题或应用日志。</div>");
+        }
         sb.append("<form method=post action=/logs/settings>");
+        sb.append("<label><input type=checkbox name=log_enabled value=1")
+                .append(pref.isLogEnabled() ? " checked" : "")
+                .append("> 启用日志功能</label>");
         sb.append("<label>日志保留天数（1~365）<input type=number name=retention_days min=1 max=365 value=")
                 .append(pref.getLogRetentionDays()).append("></label>");
         sb.append("<p class=hint>只记录勾选的应用；不勾选任何应用时不记录应用使用日志。</p>");
         Set<String> logged = pref.getLoggedApps();
-        sb.append("<div style=\"max-height:300px;overflow:auto;border:1px solid #415a77;border-radius:8px;padding:8px\">");
+        sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
+                .append("oninput=\"filterAppList('logApps',this.value)\" ")
+                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
+                .append("border:1px solid #415a77;border-radius:8px\">");
+        sb.append("<div id=logApps style=\"max-height:300px;overflow:auto;border:1px solid #415a77;border-radius:8px;padding:8px\">");
         for (ResolveInfo info : webLauncherApps()) {
             if (info.activityInfo == null) continue;
             String p = info.activityInfo.packageName;
-            sb.append("<label style=\"display:block;padding:4px 0\"><input type=checkbox name=logapp_")
+            String label = appLabel(p);
+            String searchText = (label + " " + p).toLowerCase(Locale.ROOT);
+            sb.append("<label data-name=\"").append(esc(searchText))
+                    .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=logapp_")
                     .append(esc(p)).append(" value=1").append(logged.contains(p) ? " checked" : "")
-                    .append("> ").append(esc(appLabel(p))).append(" <span class=hint>")
+                    .append("> <img src=\"/app-icon?pkg=").append(esc(p))
+                    .append("&v=").append(appIconVersion(p))
+                    .append("\" loading=lazy style=\"width:24px;height:24px;vertical-align:middle;")
+                    .append("border-radius:4px;margin-right:6px\"> ")
+                    .append(esc(label)).append(" <span class=hint>")
                     .append(esc(p)).append("</span></label>");
         }
         sb.append("</div>");
@@ -925,6 +947,11 @@ public class WebRemoteServer {
                 .append("<button type=submit class=btn-refresh>清理 1 天以前的日志</button></form>");
         sb.append("</div>");
         sb.append("<p class=hint>当前保留：").append(pref.getLogRetentionDays()).append(" 天</p>");
+        sb.append("<script>function filterAppList(id,q){q=(q||'').toLowerCase();")
+                .append("var box=document.getElementById(id);if(!box)return;")
+                .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
+                .append("var name=labels[i].getAttribute('data-name')||'';")
+                .append("labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>");
         sb.append("</body></html>");
         return sb.toString();
     }
@@ -942,7 +969,7 @@ public class WebRemoteServer {
                     .append(esc(r.type)).append("</td><td>").append(r.total).append("</td><td>")
                     .append(esc(formatSubjects(r.subjects))).append("</td><td>").append(r.correct)
                     .append("</td><td>").append(r.wrong).append("</td><td>")
-                    .append(esc(formatDuration(r.durationSeconds))).append("</td><td>")
+                    .append(esc(formatLogDuration(r.durationSeconds))).append("</td><td>")
                     .append(esc(r.result)).append("</td></tr>");
         }
         sb.append("</table></div>");
@@ -964,7 +991,7 @@ public class WebRemoteServer {
                     .append(r.closedAt == null ? "进行中" : esc(formatLogTime(r.closedAt)))
                     .append("</td><td>").append(esc(r.label == null || r.label.isEmpty() ? r.pkg : r.label))
                     .append("</td><td>").append(esc(r.title == null ? "" : r.title))
-                    .append("</td><td>").append(esc(formatDuration(r.durationSeconds))).append("</td></tr>");
+                    .append("</td><td>").append(esc(formatLogDuration(r.durationSeconds))).append("</td></tr>");
         }
         sb.append("</table></div>");
         appendLogPager(sb, "app", from, to, "", pkg, page, total, limit);
@@ -1029,6 +1056,11 @@ public class WebRemoteServer {
         } catch (Exception e) {
             return fallback;
         }
+    }
+
+    private String formatLogDuration(int seconds) {
+        int safe = Math.max(0, seconds);
+        return safe < 60 ? (safe + "秒") : formatDuration(safe);
     }
 
     private String formatLogTime(long time) {
