@@ -869,7 +869,8 @@ public class WebRemoteServer {
 
         StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · 日志"));
         sb.append("<h1>儿童锁屏 · 日志</h1>");
-        sb.append("<p><a href=/dashboard style=color:#a9c1d9>返回管理页</a></p>");
+        sb.append("<form method=get action=/dashboard style=\"margin:10px 0\">")
+                .append("<button type=submit class=btn-refresh>返回管理页</button></form>");
         String flash = takeFlash(session);
         if (!flash.isEmpty()) sb.append("<div class=msg>").append(esc(flash)).append("</div>");
 
@@ -893,13 +894,13 @@ public class WebRemoteServer {
             }
             sb.append("</select>");
         } else {
-            sb.append("<label>类型<select name=type><option value=\"\">全部类型</option>");
+            sb.append("<select name=type><option value=\"\">全部类型</option>");
             for (String t : new String[]{"主动答题", "间隔答题", "超时答题", "挑战答题"}) {
                 sb.append("<option value=\"").append(esc(t)).append("\"")
                         .append(t.equals(type) ? " selected" : "").append(">")
                         .append(esc(t)).append("</option>");
             }
-            sb.append("</select></label>");
+            sb.append("</select>");
         }
         sb.append("</div><button type=submit>查询</button></form>");
 
@@ -1585,7 +1586,8 @@ public class WebRemoteServer {
 
         sb.append("<button type=submit>保存设置</button>");
         sb.append("</form>");
-        sb.append("<p class=hint><a href=/logout style=color:#778da9>退出登录</a></p>");
+        sb.append("<form method=get action=/logout style=\"margin:12px 0\">")
+                .append("<button type=submit class=btn-refresh>退出登录</button></form>");
         sb.append("<script>function filterAppList(id,q){q=(q||'').toLowerCase();")
                 .append("var box=document.getElementById(id);if(!box)return;")
                 .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
