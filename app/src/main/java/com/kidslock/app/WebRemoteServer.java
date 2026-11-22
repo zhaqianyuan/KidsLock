@@ -861,7 +861,10 @@ public class WebRemoteServer {
             to = tmp;
         }
         int page = Math.max(0, parseInt(value(params, "page"), 0));
-        int limit = "50".equals(value(params, "size")) ? 50 : 100;
+        String sizeParam = value(params, "size").trim();
+        int limit = "30".equals(sizeParam) ? 30
+                : "50".equals(sizeParam) ? 50
+                : "100".equals(sizeParam) ? 100 : 20;
         String type = value(params, "type").trim();
         String pkg = value(params, "pkg").trim();
         String fromText = logDate(from);
@@ -902,10 +905,6 @@ public class WebRemoteServer {
             }
             sb.append("</select>");
         }
-        sb.append("<label>每页<select name=size>")
-                .append("<option value=50").append(limit == 50 ? " selected" : "").append(">50 条</option>")
-                .append("<option value=100").append(limit == 100 ? " selected" : "").append(">100 条</option>")
-                .append("</select></label>");
         sb.append("</div><button type=submit>查询</button></form>");
 
         if (appKind) {
@@ -965,8 +964,7 @@ public class WebRemoteServer {
                                  String type, int page, int limit) {
         List<LogStore.AnswerLog> rows = store.queryAnswers(from, to, type, limit, page * limit);
         int total = store.countAnswers(from, to);
-        sb.append("<div class=card><b>答题日志</b><div class=hint>共 ").append(total)
-                .append(" 条，当前第 ").append(page + 1).append(" 页</div>");
+        sb.append("<div class=card><b>答题日志</b>");
         sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px\">");
         sb.append("<tr><th>开始</th><th>结束</th><th>类型</th><th>取题</th><th>科目</th><th>对</th><th>错</th><th>时长</th><th>结果</th></tr>");
         for (LogStore.AnswerLog r : rows) {
@@ -987,8 +985,7 @@ public class WebRemoteServer {
                               String pkg, int page, int limit) {
         List<LogStore.AppLog> rows = store.queryApps(from, to, pkg, limit, page * limit);
         int total = store.countApps(from, to);
-        sb.append("<div class=card><b>应用使用日志</b><div class=hint>共 ").append(total)
-                .append(" 条，当前第 ").append(page + 1).append(" 页<br>")
+        sb.append("<div class=card><b>应用使用日志</b><div class=hint>")
                 .append("应用日志需要无障碍服务；未选中任何应用时不会产生记录。</div>");
         sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px\">");
         sb.append("<tr><th>打开</th><th>关闭</th><th>应用</th><th>标题</th><th>时长</th></tr>");
@@ -1006,7 +1003,15 @@ public class WebRemoteServer {
 
     private void appendLogPager(StringBuilder sb, String kind, long from, long to,
                                 String type, String pkg, int page, int total, int limit) {
-        sb.append("<div style=\"display:flex;gap:10px;margin-top:10px;align-items:center\">");
+        sb.append("<div style=\"display:flex;gap:10px;margin-top:10px;align-items:center;")
+                .append("flex-wrap:nowrap;overflow-x:auto\">");
+        sb.append("<form method=get action=/logs style=\"display:flex;gap:10px;")
+                .append("align-items:center;margin:0;flex-wrap:nowrap\">");
+        sb.append("<input type=hidden name=kind value=\"").append(esc(kind)).append("\">");
+        sb.append("<input type=hidden name=from value=\"").append(logDate(from)).append("\">");
+        sb.append("<input type=hidden name=to value=\"").append(logDate(to)).append("\">");
+        sb.append("<input type=hidden name=type value=\"").append(esc(type)).append("\">");
+        sb.append("<input type=hidden name=pkg value=\"").append(esc(pkg)).append("\">");
         if (page > 0) {
             sb.append("<a class=btn-refresh style=text-decoration:none;padding:8px 18px href=\"")
                     .append(logsUrl(kind, from, to, type, pkg, page - 1, limit)).append("\">上一页</a>");
@@ -1015,7 +1020,17 @@ public class WebRemoteServer {
             sb.append("<a class=btn-refresh style=text-decoration:none;padding:8px 18px href=\"")
                     .append(logsUrl(kind, from, to, type, pkg, page + 1, limit)).append("\">下一页</a>");
         }
-        sb.append("</div>");
+        sb.append("<span class=hint style=\"white-space:nowrap\">共 ").append(total)
+                .append(" 条 · 当前第 ").append(page + 1).append(" 页</span>");
+        sb.append("<label style=\"margin:0;white-space:nowrap\">每页<select name=size ")
+                .append("onchange=\"this.form.submit()\" style=\"width:auto;padding:6px;margin-left:4px\">");
+        for (int size : new int[]{20, 30, 50, 100}) {
+            sb.append("<option value=").append(size)
+                    .append(size == limit ? " selected" : "").append(">")
+                    .append(size).append(" 条</option>");
+        }
+        sb.append("</select></label>");
+        sb.append("</form></div>");
     }
 
     private String logsUrl(String kind, long from, long to, String type, String pkg,
