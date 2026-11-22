@@ -265,6 +265,7 @@ public class LockScreenActivity extends AppCompatActivity {
             if (parent != null) parent.removeView(promptLayer);
             promptLayer = null;
         }
+        focusFirstOption();
     }
 
     private void suppressClosedPrompt(PromptManager.Prompt prompt) {
@@ -669,6 +670,19 @@ public class LockScreenActivity extends AppCompatActivity {
         }
     }
 
+    /** 让遥控器焦点始终优先落在选项上，而不是家长解锁按钮。 */
+    private void focusFirstOption() {
+        if (optionButtons == null || optionButtons.length == 0) return;
+        for (Button b : optionButtons) {
+            if (b != null && b.getVisibility() == View.VISIBLE && b.getText() != null
+                    && b.getText().length() > 0) {
+                b.setFocusable(true);
+                b.requestFocus();
+                return;
+            }
+        }
+    }
+
     private void loadCurrent() {
         current = round.get(roundIndex);
         currentOptions = current.options;
@@ -704,6 +718,7 @@ public class LockScreenActivity extends AppCompatActivity {
         }
         updateProgress();
         tvFeedback.setVisibility(View.GONE);
+        focusFirstOption();
     }
 
     private void onOptionSelected(int index) {
@@ -759,6 +774,7 @@ public class LockScreenActivity extends AppCompatActivity {
             tvFeedback.setTextColor(getResources().getColor(R.color.wrong_red));
             tvFeedback.setVisibility(View.VISIBLE);
         }
+        focusFirstOption();
     }
 
     /** 手动模式：任意操作进入下一题。 */
@@ -1011,6 +1027,7 @@ public class LockScreenActivity extends AppCompatActivity {
             } else {
                 handler.postDelayed(this::loadCurrent, 900);
             }
+            focusFirstOption();
             return;
         }
 
@@ -1045,6 +1062,7 @@ public class LockScreenActivity extends AppCompatActivity {
         tvFeedback.setText(fb);
         tvFeedback.setTextColor(getResources().getColor(R.color.wrong_red));
         tvFeedback.setVisibility(View.VISIBLE);
+        focusFirstOption();
     }
 
     // ==================== 家长PIN ====================
@@ -1139,6 +1157,7 @@ public class LockScreenActivity extends AppCompatActivity {
             layoutMain.setVisibility(View.VISIBLE);
             pinInput.setLength(0);
             updatePinDisplay();
+            focusFirstOption();
         }
         // 锁屏主界面按返回不退出
     }
