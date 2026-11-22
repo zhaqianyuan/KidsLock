@@ -677,7 +677,7 @@ public class LockScreenActivity extends AppCompatActivity {
             if (b != null && b.getVisibility() == View.VISIBLE && b.getText() != null
                     && b.getText().length() > 0) {
                 b.setFocusable(true);
-                b.requestFocus();
+                b.post(b::requestFocus);
                 return;
             }
         }
@@ -718,12 +718,14 @@ public class LockScreenActivity extends AppCompatActivity {
         }
         updateProgress();
         tvFeedback.setVisibility(View.GONE);
+        if (btnParentUnlock != null) btnParentUnlock.setFocusable(true);
         focusFirstOption();
     }
 
     private void onOptionSelected(int index) {
         if (current == null || index >= currentOptions.size()) return;
         for (Button b : optionButtons) b.setEnabled(false);
+        if (btnParentUnlock != null) btnParentUnlock.setFocusable(false);
 
         String selected = currentOptions.get(index);
         boolean correct = selected.equals(current.answer);
