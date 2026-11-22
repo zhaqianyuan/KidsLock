@@ -244,6 +244,7 @@ public class LockService extends Service {
                 // 达到每日上限：立即锁屏答题
                 if (pref.isChildMode() && pref.isDailyLimitReached()) {
                     Log.i(TAG, "Daily free watch limit reached, locking");
+                    pref.clearReward();
                     triggerLock();
                     return;
                 }

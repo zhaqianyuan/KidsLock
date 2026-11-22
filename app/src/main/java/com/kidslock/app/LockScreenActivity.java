@@ -77,6 +77,11 @@ public class LockScreenActivity extends AppCompatActivity {
     private View promptLayer;
     /** 答错后等待"任意操作"进入下一题（手动模式）。 */
     private boolean waitingAdvance;
+    /** 今日时限用完且答题挑战开启时的挑战模式。 */
+    private boolean challengeMode;
+    /** 当前挑战轮次累计答错数。 */
+    private int challengeWrong;
+    private boolean challengeResetPending;
 
     private PrefManager pref;
     private QuestionBank bank;
@@ -125,8 +130,10 @@ public class LockScreenActivity extends AppCompatActivity {
         setContentView(R.layout.activity_lock_screen);
 
         bank = QuestionBank.loadFromAssets(this);
-        requiredCount = pref.getUnlockCount();
         practiceMode = getIntent().getBooleanExtra(EXTRA_PRACTICE, false);
+        challengeMode = !practiceMode && pref.isDailyLimitReached()
+                && pref.isChallengeEnabled();
+        requiredCount = challengeMode ? pref.getChallengeQuestions() : pref.getUnlockCount();
 
         // 家长模式不参与锁屏：防止模式切换竞态下残留的锁屏界面
         if (!practiceMode && pref.isParentMode()) {
@@ -379,14 +386,16 @@ public class LockScreenActivity extends AppCompatActivity {
             btnParentUnlock.setText("退出答题");
             btnParentUnlock.setOnClickListener(v -> exitPractice());
         } else {
-            if (pref.isDailyLimitReached()) {
+            if (pref.isRewardActive()) {
+                tvLockTitle.setText("屏幕已锁定（剩余奖励时间"
+                        + formatRemaining(pref.getRewardRemainingMillis()) + "）");
+            } else if (pref.isDailyLimitReached()) {
                 int total = pref.getDailyLimitMinutes();
                 tvLockTitle.setText("屏幕已锁定（今日观看已经超"
                         + (total / 60) + "小时" + (total % 60) + "分，需家长解锁）");
             } else if (pref.isDailyLimitEnabled()) {
-                long remainMinutes = (pref.getDailyRemainingSeconds() + 59) / 60;
-                tvLockTitle.setText("屏幕已锁定（今日可观看剩余"
-                        + (remainMinutes / 60) + "小时" + (remainMinutes % 60) + "分）");
+                tvLockTitle.setText("屏幕已锁定（剩余观看时间"
+                        + formatRemaining(pref.getDailyRemainingSeconds() * 1000L) + "）");
             } else {
                 tvLockTitle.setText(R.string.screen_locked);
             }
@@ -413,6 +422,8 @@ public class LockScreenActivity extends AppCompatActivity {
 
     private void loadRound() {
         waitingAdvance = false;
+        if (challengeMode) challengeWrong = 0;
+        recordRoundStart();
         submitPendingRoundResults();
         // 在线模式：后台线程拉题（Android 6+ 禁止主线程网络）；失败自动回退内置题库
         if (pref.isOnline() && !pref.getServerUrl().isEmpty() && !pref.getChildId().isEmpty()) {
@@ -507,6 +518,7 @@ public class LockScreenActivity extends AppCompatActivity {
                         round = finalResult.size() > requiredCount
                                 ? new ArrayList<>(finalResult.subList(0, requiredCount))
                                 : finalResult;
+                        if (challengeMode) padChallengeRound(round);
                         roundIndex = 0;
                         loadCurrent();
                     } else {
@@ -606,6 +618,7 @@ public class LockScreenActivity extends AppCompatActivity {
         List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(grade));
         round = bank.getRound(grade, subjects, currentEditionScope(grade, subjects),
                 requiredCount, pref.getMasteryJson());
+        if (challengeMode) padChallengeRound(round);
         if (!pref.isOnline() || pref.getServerUrl().isEmpty() || pref.getChildId().isEmpty()) {
             pref.setLastFetchResult(round.isEmpty() ? "local_empty" : "local_ok");
         }
@@ -620,6 +633,29 @@ public class LockScreenActivity extends AppCompatActivity {
         }
         roundIndex = 0;
         loadCurrent();
+    }
+
+    /** 挑战题数固定；题库不足时重复已有题目，避免中途补题。 */
+    private void padChallengeRound(List<QuestionBank.Question> list) {
+        if (!challengeMode || list == null || list.isEmpty()) return;
+        List<QuestionBank.Question> base = new ArrayList<>(list);
+        int i = 0;
+        while (list.size() < requiredCount) {
+            list.add(base.get(i % base.size()));
+            i++;
+        }
+    }
+
+    private void recordRoundStart() {
+        if (practiceMode) {
+            pref.recordRound(true);
+        } else if (challengeMode) {
+            pref.recordChallengeRound();
+        } else if (pref.isDailyLimitReached()) {
+            pref.recordLimitRound();
+        } else {
+            pref.recordRound(false);
+        }
     }
 
     private void loadCurrent() {
@@ -667,6 +703,11 @@ public class LockScreenActivity extends AppCompatActivity {
         boolean correct = selected.equals(current.answer);
         recordResult(current.knowledge, correct);
 
+        if (challengeMode) {
+            handleChallengeAnswer(correct, index);
+            return;
+        }
+
         if (correct) {
             pref.recordAnswer(current.knowledge, true);
             optionButtons[index].setBackgroundResource(R.drawable.btn_option_correct);
@@ -682,7 +723,6 @@ public class LockScreenActivity extends AppCompatActivity {
             }
         } else {
             pref.recordAnswer(current.knowledge, false);
-            pref.recordRound(practiceMode);
             optionButtons[index].setBackgroundResource(R.drawable.btn_option_wrong);
             for (int i = 0; i < currentOptions.size() && i < optionButtons.length; i++) {
                 if (currentOptions.get(i).equals(current.answer)) {
@@ -713,6 +753,15 @@ public class LockScreenActivity extends AppCompatActivity {
     private void advanceWrongAnswer() {
         if (!waitingAdvance) return;
         waitingAdvance = false;
+        if (challengeMode) {
+            if (challengeResetPending) {
+                challengeResetPending = false;
+                startChallengeRound();
+            } else {
+                advanceChallengeQuestion();
+            }
+            return;
+        }
         loadRound();
     }
 
@@ -734,10 +783,25 @@ public class LockScreenActivity extends AppCompatActivity {
         return super.dispatchTouchEvent(event);
     }
 
+    private String formatRemaining(long millis) {
+        long minutes = (Math.max(0L, millis) + 59_999L) / 60_000L;
+        long hours = minutes / 60;
+        long mins = minutes % 60;
+        return hours > 0 ? (hours + "小时" + mins + "分") : (mins + "分");
+    }
+
     private void updateProgress() {
         int total = round != null ? round.size() : requiredCount;
-        tvProgress.setText("第 " + (roundIndex + 1) + "/" + total + " 题 · "
-                + (practiceMode ? "全部答对即可结束" : "本轮全部答对即可解锁"));
+        if (challengeMode) {
+            tvProgress.setText("第 " + (roundIndex + 1) + "/" + total + " 题 · 错误 "
+                    + challengeWrong + "/" + pref.getChallengeMaxWrong());
+        } else if (pref.isDailyLimitReached()) {
+            tvProgress.setText("第 " + (roundIndex + 1) + "/" + total + " 题 · 当前第 "
+                    + pref.getDailyLimitRounds() + " 轮");
+        } else {
+            tvProgress.setText("第 " + (roundIndex + 1) + "/" + total + " 题 · "
+                    + (practiceMode ? "全部答对即可结束" : "本轮全部答对即可解锁"));
+        }
     }
 
     /** 记录一次答题结果，用于本轮结束后回传后台。 */
@@ -767,7 +831,10 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 本轮全对：锁屏模式走解锁；主动答题模式直接退出。 */
     private void onRoundComplete() {
-        pref.recordRound(practiceMode);
+        if (challengeMode) {
+            onChallengeComplete();
+            return;
+        }
         if (practiceMode) {
             exitPractice();
             return;
@@ -815,6 +882,8 @@ public class LockScreenActivity extends AppCompatActivity {
             stats.put("correct", pref.getDailyCorrectCount());
             stats.put("wrong", pref.getDailyWrongCount());
             stats.put("lock_rounds", pref.getDailyLockRounds());
+            stats.put("limit_rounds", pref.getDailyLimitRounds());
+            stats.put("challenge_rounds", pref.getDailyChallengeRounds());
             stats.put("practice_rounds", pref.getDailyPracticeRounds());
             stats.put("watch_seconds", pref.getDailyTotalSeconds());
             return stats.toString();
@@ -825,11 +894,91 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 家长 PIN 解锁：临时放行（保持孩子模式，进入自由窗口，到点再锁）。 */
     private void unlockParent() {
-        // 只有每日上限循环答题状态才清零当天限制用量；普通间隔锁屏解锁不清零
         if (pref.isDailyLimitReached()) {
-            pref.resetDailyWatch();
+            startRewardUnlock();
+        } else {
+            unlockChild();
         }
+    }
+
+    /** 今日时限用完后，家长解锁/挑战成功发放奖励时长，不再清零每日已用时长。 */
+    private void startRewardUnlock() {
+        pref.startReward(pref.getRewardMinutes());
         unlockChild();
+    }
+
+    private void onChallengeComplete() {
+        if (challengeWrong > pref.getChallengeMaxWrong()) {
+            startChallengeRound();
+            return;
+        }
+        startRewardUnlock();
+    }
+
+    private void startChallengeRound() {
+        challengeMode = true;
+        challengeWrong = 0;
+        challengeResetPending = false;
+        requiredCount = pref.getChallengeQuestions();
+        loadRound();
+    }
+
+    private void advanceChallengeQuestion() {
+        waitingAdvance = false;
+        roundIndex++;
+        if (roundIndex >= round.size()) {
+            onChallengeComplete();
+        } else {
+            loadCurrent();
+        }
+    }
+
+    private void handleChallengeAnswer(boolean correct, int index) {
+        if (correct) {
+            optionButtons[index].setBackgroundResource(R.drawable.btn_option_correct);
+            tvFeedback.setText("答对了！");
+            tvFeedback.setTextColor(getResources().getColor(R.color.correct_green));
+            tvFeedback.setVisibility(View.VISIBLE);
+            roundIndex++;
+            if (roundIndex >= round.size()) {
+                handler.postDelayed(this::onChallengeComplete, 700);
+            } else {
+                handler.postDelayed(this::loadCurrent, 900);
+            }
+            return;
+        }
+
+        challengeWrong++;
+        optionButtons[index].setBackgroundResource(R.drawable.btn_option_wrong);
+        for (int i = 0; i < currentOptions.size() && i < optionButtons.length; i++) {
+            if (currentOptions.get(i).equals(current.answer)) {
+                optionButtons[i].setBackgroundResource(R.drawable.btn_option_correct);
+                break;
+            }
+        }
+        String fb = "答错了。正确答案：" + current.answer + "。";
+        if (current.explanation != null && !current.explanation.isEmpty()) {
+            fb += " " + current.explanation;
+        }
+        boolean reset = challengeWrong > pref.getChallengeMaxWrong();
+        if (reset) {
+            fb += "\n错误次数已超过允许值，本轮挑战将重置。";
+        } else {
+            fb += "\n错误 " + challengeWrong + "/" + pref.getChallengeMaxWrong() + "，继续下一题。";
+        }
+        if (pref.isWrongAdvanceDelay()) {
+            int sec = pref.getWrongDelaySeconds();
+            fb += "\n（" + sec + " 秒后继续）";
+            handler.postDelayed(reset ? this::startChallengeRound : this::advanceChallengeQuestion,
+                    sec * 1000L);
+        } else {
+            challengeResetPending = reset;
+            fb += "\n（按任意键或点击屏幕继续）";
+            waitingAdvance = true;
+        }
+        tvFeedback.setText(fb);
+        tvFeedback.setTextColor(getResources().getColor(R.color.wrong_red));
+        tvFeedback.setVisibility(View.VISIBLE);
     }
 
     // ==================== 家长PIN ====================

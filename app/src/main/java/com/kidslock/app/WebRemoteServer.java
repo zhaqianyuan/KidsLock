@@ -562,7 +562,7 @@ public class WebRemoteServer {
     /** 远程家长解锁：与锁屏页家长 PIN 解锁一致，进入自由观看并关闭锁屏页。 */
     private void remoteUnlock() {
         if (pref.isDailyLimitReached()) {
-            pref.resetDailyWatch();
+            pref.startReward(pref.getRewardMinutes());
         }
         pref.setLocked(false);
         pref.setHomeAliasEnabled(context, false);
@@ -639,10 +639,20 @@ public class WebRemoteServer {
         int dailyHour = clamp(parseInt(value(p, "daily_hour"), 0), 0, 23);
         int dailyMin = clamp(parseInt(value(p, "daily_min"), 0), 0, 59);
         int dailyTotal = dailyHour * 60 + dailyMin;
+        int rewardHour = clamp(parseInt(value(p, "reward_hour"), pref.getRewardMinutes() / 60), 0, 23);
+        int rewardMin = clamp(parseInt(value(p, "reward_min"), pref.getRewardMinutes() % 60), 0, 59);
+        int rewardTotal = Math.max(1, Math.min(1439, rewardHour * 60 + rewardMin));
+        boolean challengeOn = p.containsKey("challenge_on");
+        int challengeQuestions = clamp(parseInt(value(p, "challenge_questions"), pref.getChallengeQuestions()), 1, 100);
+        int challengeMaxWrong = clamp(parseInt(value(p, "challenge_max_wrong"), pref.getChallengeMaxWrong()), 0, 50);
         boolean wasDailyLocked = pref.isLocked() && pref.isDailyLimitReached();
 
         pref.setDailyLimitMinutes(dailyTotal);
         pref.setDailyLimitEnabled(dailyOn && dailyTotal > 0);
+        pref.setRewardMinutes(rewardTotal);
+        pref.setChallengeEnabled(challengeOn);
+        pref.setChallengeQuestions(challengeQuestions);
+        pref.setChallengeMaxWrong(challengeMaxWrong);
 
         pref.setGrade(grade);
         normalizeScopeForGrade(grade);
@@ -917,7 +927,10 @@ public class WebRemoteServer {
                 .append(" 题 · 对 ").append(pref.getDailyCorrectCount())
                 .append(" · 错 ").append(pref.getDailyWrongCount()).append("</div>");
         sb.append("<div>答题次数：锁屏 ").append(pref.getDailyLockRounds())
-                .append(" 轮 · 主动 ").append(pref.getDailyPracticeRounds()).append(" 轮</div>");
+                .append(" 轮 · 主动 ").append(pref.getDailyPracticeRounds())
+                .append(" 轮 · 限时用完 ").append(pref.getDailyLimitRounds())
+                .append(" 轮 · 答题挑战 ").append(pref.getDailyChallengeRounds())
+                .append(" 轮</div>");
         if (pref.isDailyLimitEnabled()) {
             sb.append("<div>今日可观看剩余：")
                     .append(esc(formatRemaining(pref.getDailyRemainingSeconds()))).append("</div>");
@@ -1061,6 +1074,20 @@ public class WebRemoteServer {
         }
         sb.append("<br>今日已观看总时长：")
                 .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</p>");
+
+        sb.append("<h2>答题挑战</h2>");
+        sb.append("<div class=row><label>奖励小时（0-23）<input type=number name=reward_hour min=0 max=23 value=")
+                .append(pref.getRewardMinutes() / 60).append("></label>");
+        sb.append("<label>奖励分钟（0-59）<input type=number name=reward_min min=0 max=59 value=")
+                .append(pref.getRewardMinutes() % 60).append("></label></div>");
+        sb.append("<label><input type=checkbox name=challenge_on value=1")
+                .append(pref.isChallengeEnabled() ? " checked" : "")
+                .append("> 启用答题挑战</label>");
+        sb.append("<label>挑战题数（1~100）<input type=number name=challenge_questions min=1 max=100 value=")
+                .append(pref.getChallengeQuestions()).append("></label>");
+        sb.append("<label>允许错题数（0~50）<input type=number name=challenge_max_wrong min=0 max=50 value=")
+                .append(pref.getChallengeMaxWrong()).append("></label>");
+        sb.append("<p class=hint>挑战期间每轮固定取题；答完固定题数且错误不超过允许值即成功，成功或家长解锁发放奖励时长。</p>");
 
         sb.append("<h2>答错后跳转方式</h2><div class=row>");
         sb.append(radio("wrong", "delay", "延时自动跳转", pref.isWrongAdvanceDelay()));

@@ -103,6 +103,14 @@ public class PrefManager {
     /** 每日自由观看总时长限制（0 分钟 = 关闭）。 */
     private static final String KEY_DAILY_LIMIT_ENABLED = "daily_limit_enabled";
     private static final String KEY_DAILY_LIMIT_MINUTES = "daily_limit_minutes";
+    private static final String KEY_CHALLENGE_ENABLED = "challenge_enabled";
+    private static final String KEY_CHALLENGE_QUESTIONS = "challenge_questions";
+    private static final String KEY_CHALLENGE_MAX_WRONG = "challenge_max_wrong";
+    private static final String KEY_REWARD_MINUTES = "reward_minutes";
+    private static final String KEY_REWARD_END_TIME = "reward_end_time";
+    private static final String KEY_REWARD_END_ELAPSED = "reward_end_elapsed";
+    private static final String KEY_DAILY_LIMIT_ROUNDS = "daily_limit_rounds";
+    private static final String KEY_DAILY_CHALLENGE_ROUNDS = "daily_challenge_rounds";
     private static final String KEY_DAILY_DATE = "daily_date";
     /** 用于每日限制判断的已用秒数；家长解锁会清零。 */
     private static final String KEY_DAILY_WATCH_SECONDS = "daily_watch_seconds";
@@ -712,10 +720,98 @@ public class PrefManager {
         if (seconds <= 0) return;
         ensureDailyReset();
         ensureDailyTotalInitialized();
+        SharedPreferences.Editor editor = prefs.edit()
+                .putLong(KEY_DAILY_TOTAL_SECONDS, getDailyTotalSeconds() + seconds);
+        // 奖励期间只累计真实观看总时长，不再增加每日限制已用量。
+        if (!isRewardActive()) {
+            editor.putLong(KEY_DAILY_WATCH_SECONDS, getDailyUsedSeconds() + seconds);
+        }
+        editor.apply();
+    }
+
+    // --- 答题挑战 / 奖励时长 ---
+    public boolean isChallengeEnabled() {
+        return prefs.getBoolean(KEY_CHALLENGE_ENABLED, false);
+    }
+
+    public void setChallengeEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_CHALLENGE_ENABLED, enabled).apply();
+    }
+
+    public int getChallengeQuestions() {
+        int value = prefs.getInt(KEY_CHALLENGE_QUESTIONS, 20);
+        return Math.min(100, Math.max(1, value));
+    }
+
+    public void setChallengeQuestions(int count) {
+        prefs.edit().putInt(KEY_CHALLENGE_QUESTIONS, Math.min(100, Math.max(1, count))).apply();
+    }
+
+    public int getChallengeMaxWrong() {
+        int value = prefs.getInt(KEY_CHALLENGE_MAX_WRONG, 3);
+        return Math.min(50, Math.max(0, value));
+    }
+
+    public void setChallengeMaxWrong(int count) {
+        prefs.edit().putInt(KEY_CHALLENGE_MAX_WRONG, Math.min(50, Math.max(0, count))).apply();
+    }
+
+    public int getRewardMinutes() {
+        int value = prefs.getInt(KEY_REWARD_MINUTES, 30);
+        return Math.min(1439, Math.max(1, value));
+    }
+
+    public void setRewardMinutes(int minutes) {
+        prefs.edit().putInt(KEY_REWARD_MINUTES, Math.min(1439, Math.max(1, minutes))).apply();
+    }
+
+    public void startReward(int minutes) {
+        long duration = (long) Math.min(1439, Math.max(1, minutes)) * 60 * 1000L;
         prefs.edit()
-                .putLong(KEY_DAILY_WATCH_SECONDS, getDailyUsedSeconds() + seconds)
-                .putLong(KEY_DAILY_TOTAL_SECONDS, getDailyTotalSeconds() + seconds)
+                .putLong(KEY_REWARD_END_TIME, System.currentTimeMillis() + duration)
+                .putLong(KEY_REWARD_END_ELAPSED, SystemClock.elapsedRealtime() + duration)
                 .apply();
+    }
+
+    public boolean isRewardActive() {
+        return getRewardRemainingMillis() > 0;
+    }
+
+    public long getRewardRemainingMillis() {
+        long endWall = prefs.getLong(KEY_REWARD_END_TIME, 0);
+        if (endWall <= 0) return 0;
+        long wallRemaining = Math.max(0, endWall - System.currentTimeMillis());
+        long endElapsed = prefs.getLong(KEY_REWARD_END_ELAPSED, 0);
+        if (endElapsed <= 0) return wallRemaining;
+        long elapsedRemaining = Math.max(0, endElapsed - SystemClock.elapsedRealtime());
+        return Math.min(wallRemaining, elapsedRemaining);
+    }
+
+    public void clearReward() {
+        prefs.edit()
+                .remove(KEY_REWARD_END_TIME)
+                .remove(KEY_REWARD_END_ELAPSED)
+                .apply();
+    }
+
+    public void recordLimitRound() {
+        ensureDailyReset();
+        prefs.edit().putInt(KEY_DAILY_LIMIT_ROUNDS, getDailyLimitRounds() + 1).apply();
+    }
+
+    public int getDailyLimitRounds() {
+        ensureDailyReset();
+        return prefs.getInt(KEY_DAILY_LIMIT_ROUNDS, 0);
+    }
+
+    public void recordChallengeRound() {
+        ensureDailyReset();
+        prefs.edit().putInt(KEY_DAILY_CHALLENGE_ROUNDS, getDailyChallengeRounds() + 1).apply();
+    }
+
+    public int getDailyChallengeRounds() {
+        ensureDailyReset();
+        return prefs.getInt(KEY_DAILY_CHALLENGE_ROUNDS, 0);
     }
 
     /** 家长解锁：只清零限制用量，保留今日已观看总时长。 */
@@ -727,6 +823,7 @@ public class PrefManager {
     /** 今日是否已达自由观看上限。 */
     public boolean isDailyLimitReached() {
         return isDailyLimitEnabled()
+                && !isRewardActive()
                 && getDailyUsedSeconds() >= getDailyLimitMinutes() * 60L;
     }
 
