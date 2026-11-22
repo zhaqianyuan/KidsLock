@@ -1776,13 +1776,15 @@ public class MainActivity extends AppCompatActivity {
         long total = Math.max(0, seconds);
         long hours = total / 3600;
         long minutes = (total % 3600) / 60;
-        return hours + "小时" + minutes + "分";
+        return hours > 0 ? (hours + "小时" + minutes + "分钟") : (minutes + "分钟");
     }
 
     /** 剩余时长向上取整到分钟，避免剩余 59 秒显示成 0 分。 */
     private String formatRemainingDuration(long seconds) {
         long minutes = (Math.max(0, seconds) + 59) / 60;
-        return (minutes / 60) + "小时" + (minutes % 60) + "分";
+        long hours = minutes / 60;
+        long mins = minutes % 60;
+        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
     }
 
     /** 调整出题间隔（1~120 分钟）；孩子模式计时中则按新间隔重新开始计时。 */

@@ -798,7 +798,7 @@ public class LockScreenActivity extends AppCompatActivity {
         long minutes = (Math.max(0L, millis) + 59_999L) / 60_000L;
         long hours = minutes / 60;
         long mins = minutes % 60;
-        return hours > 0 ? (hours + "小时" + mins + "分") : (mins + "分");
+        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
     }
 
     private void updateProgress() {

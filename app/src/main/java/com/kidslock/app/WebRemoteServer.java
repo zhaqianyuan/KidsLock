@@ -902,10 +902,9 @@ public class WebRemoteServer {
                             .append(exceeded).append("，可家长解锁）</div>");
                 }
             } else if (pref.isDailyLimitEnabled()) {
-                long remainMinutes = (pref.getDailyRemainingSeconds() + 59) / 60;
                 sb.append("<div>当前状态：已锁屏（剩余观看时间")
-                        .append(remainMinutes / 60).append("小时")
-                        .append(remainMinutes % 60).append("分）</div>");
+                        .append(esc(formatRemaining(pref.getDailyRemainingSeconds())))
+                        .append("）</div>");
             } else {
                 sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
             }
@@ -1504,7 +1503,9 @@ public class WebRemoteServer {
 
     private static String formatDuration(long seconds) {
         long total = Math.max(0, seconds);
-        return (total / 3600) + "小时" + ((total % 3600) / 60) + "分";
+        long hours = total / 3600;
+        long minutes = (total % 3600) / 60;
+        return hours > 0 ? (hours + "小时" + minutes + "分钟") : (minutes + "分钟");
     }
 
     /** 剩余时长向上取整到分钟。 */
@@ -1517,9 +1518,9 @@ public class WebRemoteServer {
 
     private static String formatRemaining(long seconds) {
         long minutes = (Math.max(0, seconds) + 59) / 60;
-        return minutes >= 60
-                ? ((minutes / 60) + "小时" + (minutes % 60) + "分")
-                : ((minutes % 60) + "分");
+        long hours = minutes / 60;
+        long mins = minutes % 60;
+        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
     }
 
     private static String formatTime(long time) {        if (time <= 0) return "无";
