@@ -1010,6 +1010,10 @@ public class WebRemoteServer {
 
     private void appendLogPager(StringBuilder sb, String kind, long from, long to,
                                 String type, String pkg, int page, int total, int limit) {
+        int totalPages = Math.max(1, (total + limit - 1) / limit);
+        int startNo = total <= 0 ? 0 : Math.min(total, page * limit + 1);
+        int endNo = total <= 0 ? 0 : Math.min(total, (page + 1) * limit);
+        String range = total <= 0 ? "当前 0 条" : ("当前 " + startNo + "-" + endNo + " 条");
         sb.append("<div style=\"display:flex;gap:10px;margin-top:10px;align-items:center;")
                 .append("flex-wrap:nowrap;overflow-x:auto\">");
         sb.append("<form method=get action=/logs style=\"display:flex;gap:10px;")
@@ -1020,6 +1024,18 @@ public class WebRemoteServer {
         sb.append("<input type=hidden name=type value=\"").append(esc(type)).append("\">");
         sb.append("<input type=hidden name=pkg value=\"").append(esc(pkg)).append("\">");
         sb.append("<input type=hidden name=scroll value=1>");
+        sb.append("<span class=hint style=\"white-space:nowrap\">共 ").append(total)
+                .append(" 条 · ").append(range)
+                .append(" · 当前第 ").append(page + 1).append(" 页 · 共 ")
+                .append(totalPages).append(" 页</span>");
+        sb.append("<select name=size onchange=\"this.form.submit()\" ")
+                .append("style=\"width:auto;padding:6px\">");
+        for (int size : new int[]{20, 30, 50, 100}) {
+            sb.append("<option value=").append(size)
+                    .append(size == limit ? " selected" : "").append(">")
+                    .append(size).append(" 条</option>");
+        }
+        sb.append("</select>");
         if (page > 0) {
             sb.append("<a class=btn-refresh style=text-decoration:none;padding:8px 18px href=\"")
                     .append(logsUrl(kind, from, to, type, pkg, page - 1, limit)).append("\">上一页</a>");
@@ -1028,16 +1044,6 @@ public class WebRemoteServer {
             sb.append("<a class=btn-refresh style=text-decoration:none;padding:8px 18px href=\"")
                     .append(logsUrl(kind, from, to, type, pkg, page + 1, limit)).append("\">下一页</a>");
         }
-        sb.append("<span class=hint style=\"white-space:nowrap\">共 ").append(total)
-                .append(" 条 · 当前第 ").append(page + 1).append(" 页</span>");
-        sb.append("<label style=\"margin:0;white-space:nowrap\">每页<select name=size ")
-                .append("onchange=\"this.form.submit()\" style=\"width:auto;padding:6px;margin-left:4px\">");
-        for (int size : new int[]{20, 30, 50, 100}) {
-            sb.append("<option value=").append(size)
-                    .append(size == limit ? " selected" : "").append(">")
-                    .append(size).append(" 条</option>");
-        }
-        sb.append("</select></label>");
         sb.append("</form></div>");
     }
 

@@ -229,10 +229,11 @@ public final class LogStore {
                     where.append(" AND type=?");
                     args.add(type.trim());
                 }
-                c = helper.getReadableDatabase().query("answer_log", null,
-                        where.toString(), args.toArray(new String[0]),
-                        null, null, "started_at DESC",
-                        Math.max(1, limit) + " OFFSET " + Math.max(0, offset));
+                c = helper.getReadableDatabase().rawQuery(
+                        "SELECT * FROM answer_log WHERE " + where +
+                                " ORDER BY started_at DESC LIMIT " + Math.max(1, limit) +
+                                " OFFSET " + Math.max(0, offset),
+                        args.toArray(new String[0]));
                 while (c.moveToNext()) {
                     AnswerLog row = new AnswerLog();
                     row.id = c.getLong(c.getColumnIndexOrThrow("id"));
@@ -270,10 +271,11 @@ public final class LogStore {
                     where.append(" AND pkg=?");
                     args.add(pkg.trim());
                 }
-                c = helper.getReadableDatabase().query("app_usage_log", null,
-                        where.toString(), args.toArray(new String[0]),
-                        null, null, "opened_at DESC",
-                        Math.max(1, limit) + " OFFSET " + Math.max(0, offset));
+                c = helper.getReadableDatabase().rawQuery(
+                        "SELECT * FROM app_usage_log WHERE " + where +
+                                " ORDER BY opened_at DESC LIMIT " + Math.max(1, limit) +
+                                " OFFSET " + Math.max(0, offset),
+                        args.toArray(new String[0]));
                 while (c.moveToNext()) {
                     AppLog row = new AppLog();
                     row.id = c.getLong(c.getColumnIndexOrThrow("id"));
