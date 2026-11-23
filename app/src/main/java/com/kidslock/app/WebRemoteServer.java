@@ -33,6 +33,7 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -40,6 +41,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -372,13 +374,56 @@ public class WebRemoteServer {
                     redirect(out, "/");
                     return;
                 }
-                pref.clearReward();
+                pref.resetRewardRemaining();
                 boolean locked = pref.isDailyLimitReached();
                 if (locked) {
                     LockService.requestLockNow(context);
                 }
                 setFlash(session, locked ? "奖励时长已重置，已进入锁屏" : "奖励时长已重置");
                 redirect(out, "/dashboard");
+                return;
+            }
+            if ("/logs".equals(path) && "GET".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                writeHtml(out, 200, "OK", logsPage(params, session));
+                return;
+            }
+            if ("/logs/settings".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                int days = clamp(parseInt(value(params, "retention_days"), pref.getLogRetentionDays()), 1, 365);
+                boolean logEnabled = params.containsKey("log_enabled");
+                pref.setLogRetentionDays(days);
+                pref.setLogEnabled(logEnabled);
+                if (!logEnabled) {
+                    LogStore.get(context).closeAllOpenSessions(System.currentTimeMillis());
+                }
+                Set<String> logApps = new HashSet<>();
+                for (String key : params.keySet()) {
+                    if (key != null && key.startsWith("logapp_")) {
+                        String pkg = key.substring("logapp_".length()).trim();
+                        if (!pkg.isEmpty()) logApps.add(pkg);
+                    }
+                }
+                pref.setLoggedApps(logApps);
+                LogStore.get(context).cleanup(days);
+                setFlash(session, "日志设置已保存");
+                redirect(out, "/logs");
+                return;
+            }
+            if ("/logs/clear".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                LogStore.get(context).cleanup(1);
+                setFlash(session, "已清理 1 天以前的日志");
+                redirect(out, "/logs");
                 return;
             }
             if ("/save".equals(path) && "POST".equals(method)) {
@@ -802,6 +847,275 @@ public class WebRemoteServer {
                 + esc(ok ? okText : badText) + "</span></div>";
     }
 
+    // ==================== 日志页面 ====================
+
+    private String logsPage(Map<String, String> params, String session) {
+        LogStore store = LogStore.get(context);
+        long now = System.currentTimeMillis();
+        boolean appKind = "app".equals(value(params, "kind"));
+        long from = parseLogDate(value(params, "from"), now - 7L * 24 * 60 * 60 * 1000L, false);
+        long to = parseLogDate(value(params, "to"), now, true);
+        if (from > to) {
+            long tmp = from;
+            from = to;
+            to = tmp;
+        }
+        int page = Math.max(0, parseInt(value(params, "page"), 0));
+        String sizeParam = value(params, "size").trim();
+        int limit = "30".equals(sizeParam) ? 30
+                : "50".equals(sizeParam) ? 50
+                : "100".equals(sizeParam) ? 100 : 20;
+        String type = value(params, "type").trim();
+        String pkg = value(params, "pkg").trim();
+        String fromText = logDate(from);
+        String toText = logDate(to);
+
+        StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · 日志"));
+        sb.append("<h1>儿童锁屏 · 日志</h1>");
+        String flash = takeFlash(session);
+        if (!flash.isEmpty()) sb.append("<div class=msg>").append(esc(flash)).append("</div>");
+
+        sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0\">");
+        sb.append("<a href=/logs?kind=answer class=btn-refresh style=text-decoration:none;margin:0;padding:8px 18px>答题日志</a>");
+        sb.append("<a href=/logs?kind=app class=btn-refresh style=text-decoration:none;margin:0;padding:8px 18px>应用使用日志</a>");
+        sb.append("<a href=/dashboard class=btn-refresh style=\"display:inline-block;")
+                .append("text-decoration:none;margin:0;padding:8px 18px\">返回管理页</a>");
+        sb.append("</div>");
+
+        sb.append("<form method=get action=/logs class=card>");
+        sb.append("<input type=hidden name=kind value=\"").append(appKind ? "app" : "answer").append("\">");
+        sb.append("<div class=row><label>开始：<input type=date name=from value=\"").append(fromText).append("\"></label>");
+        sb.append("<label>结束：<input type=date name=to value=\"").append(toText).append("\"></label>");
+        if (appKind) {
+            sb.append("<select name=pkg style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">全部应用</option>");
+            for (ResolveInfo info : webLauncherApps()) {
+                if (info.activityInfo == null) continue;
+                String p = info.activityInfo.packageName;
+                sb.append("<option value=\"").append(esc(p)).append("\"")
+                        .append(p.equals(pkg) ? " selected" : "").append(">")
+                        .append(esc(appLabel(p))).append("</option>");
+            }
+            sb.append("</select>");
+        } else {
+            sb.append("<select name=type style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">全部类型</option>");
+            for (String t : new String[]{"主动答题", "间隔答题", "超时答题", "挑战答题"}) {
+                sb.append("<option value=\"").append(esc(t)).append("\"")
+                        .append(t.equals(type) ? " selected" : "").append(">")
+                        .append(esc(t)).append("</option>");
+            }
+            sb.append("</select>");
+        }
+        sb.append("<button type=submit style=\"width:auto;margin:0;height:42px;padding:0 24px;")
+                .append("font-size:16px;box-sizing:border-box;flex:0 0 auto;white-space:nowrap\">查询</button>");
+        sb.append("</div></form>");
+
+        if (appKind) {
+            appLogsTable(sb, store, from, to, pkg, page, limit);
+        } else {
+            answerLogsTable(sb, store, from, to, type, page, limit);
+        }
+
+        sb.append("<div class=card><b>日志设置</b>");
+        if (!pref.isLogEnabled()) {
+            sb.append("<div class=err>日志功能当前已关闭，不记录新的答题或应用日志。</div>");
+        }
+        sb.append("<form method=post action=/logs/settings>");
+        sb.append("<label><input type=checkbox name=log_enabled value=1")
+                .append(pref.isLogEnabled() ? " checked" : "")
+                .append("> 启用日志功能</label>");
+        sb.append("<label>日志保留天数（1~365）<input type=number name=retention_days min=1 max=365 value=")
+                .append(pref.getLogRetentionDays()).append("></label>");
+        sb.append("<p class=hint>只记录勾选的应用；不勾选任何应用时不记录应用使用日志。</p>");
+        Set<String> logged = pref.getLoggedApps();
+        sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
+                .append("oninput=\"filterAppList('logApps',this.value)\" ")
+                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
+                .append("border:1px solid #415a77;border-radius:8px\">");
+        sb.append("<div id=logApps style=\"max-height:300px;overflow:auto;border:1px solid #415a77;border-radius:8px;padding:8px\">");
+        for (ResolveInfo info : webLauncherApps()) {
+            if (info.activityInfo == null) continue;
+            String p = info.activityInfo.packageName;
+            String label = appLabel(p);
+            String searchText = (label + " " + p).toLowerCase(Locale.ROOT);
+            sb.append("<label data-name=\"").append(esc(searchText))
+                    .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=logapp_")
+                    .append(esc(p)).append(" value=1").append(logged.contains(p) ? " checked" : "")
+                    .append("> <img src=\"/app-icon?pkg=").append(esc(p))
+                    .append("&v=").append(appIconVersion(p))
+                    .append("\" loading=lazy style=\"width:24px;height:24px;vertical-align:middle;")
+                    .append("border-radius:4px;margin-right:6px\"> ")
+                    .append(esc(label)).append(" <span class=hint>")
+                    .append(esc(p)).append("</span></label>");
+        }
+        sb.append("</div>");
+        sb.append("<button type=submit>保存日志设置</button></form>");
+        sb.append("<form method=post action=/logs/clear style=\"margin-top:8px\">")
+                .append("<button type=submit class=btn-refresh>清理 1 天以前的日志</button></form>");
+        sb.append("</div>");
+        sb.append("<p class=hint>当前保留：").append(pref.getLogRetentionDays()).append(" 天</p>");
+        sb.append("<script>function filterAppList(id,q){q=(q||'').toLowerCase();")
+                .append("var box=document.getElementById(id);if(!box)return;")
+                .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
+                .append("var name=labels[i].getAttribute('data-name')||'';")
+                .append("labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>");
+        if ("1".equals(value(params, "scroll"))) {
+            sb.append("<script>window.addEventListener('load',function(){")
+                    .append("var e=document.getElementById('logList');")
+                    .append("if(e)e.scrollIntoView();});</script>");
+        }
+        sb.append("</body></html>");
+        return sb.toString();
+    }
+
+    private void answerLogsTable(StringBuilder sb, LogStore store, long from, long to,
+                                 String type, int page, int limit) {
+        List<LogStore.AnswerLog> rows = store.queryAnswers(from, to, type, limit, page * limit);
+        int total = store.countAnswers(from, to);
+        sb.append("<div class=card id=logList><b>答题日志</b>");
+        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px\">");
+        sb.append("<tr><th>开始</th><th>结束</th><th>类型</th><th>取题</th><th>科目</th><th>对</th><th>错</th><th>时长</th><th>结果</th></tr>");
+        for (LogStore.AnswerLog r : rows) {
+            sb.append("<tr><td>").append(esc(formatLogTime(r.startedAt))).append("</td><td>")
+                    .append(esc(formatLogTime(r.endedAt))).append("</td><td>")
+                    .append(esc(r.type)).append("</td><td>").append(r.total).append("</td><td>")
+                    .append(esc(formatSubjects(r.subjects))).append("</td><td>").append(r.correct)
+                    .append("</td><td>").append(r.wrong).append("</td><td>")
+                    .append(esc(formatLogDuration(r.durationSeconds))).append("</td><td>")
+                    .append(esc(r.result)).append("</td></tr>");
+        }
+        sb.append("</table></div>");
+        appendLogPager(sb, "answer", from, to, type, "", page, total, limit);
+        sb.append("</div>");
+    }
+
+    private void appLogsTable(StringBuilder sb, LogStore store, long from, long to,
+                              String pkg, int page, int limit) {
+        List<LogStore.AppLog> rows = store.queryApps(from, to, pkg, limit, page * limit);
+        int total = store.countApps(from, to);
+        sb.append("<div class=card id=logList><b>应用使用日志</b><div class=hint>")
+                .append("应用日志需要无障碍服务；未选中任何应用时不会产生记录。</div>");
+        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px\">");
+        sb.append("<tr><th>打开</th><th>关闭</th><th>应用</th><th>标题</th><th>时长</th></tr>");
+        for (LogStore.AppLog r : rows) {
+            sb.append("<tr><td>").append(esc(formatLogTime(r.openedAt))).append("</td><td>")
+                    .append(r.closedAt == null ? "进行中" : esc(formatLogTime(r.closedAt)))
+                    .append("</td><td>").append(esc(r.label == null || r.label.isEmpty() ? r.pkg : r.label))
+                    .append("</td><td>").append(esc(r.title == null ? "" : r.title))
+                    .append("</td><td>").append(esc(formatLogDuration(r.durationSeconds))).append("</td></tr>");
+        }
+        sb.append("</table></div>");
+        appendLogPager(sb, "app", from, to, "", pkg, page, total, limit);
+        sb.append("</div>");
+    }
+
+    private void appendLogPager(StringBuilder sb, String kind, long from, long to,
+                                String type, String pkg, int page, int total, int limit) {
+        int totalPages = Math.max(1, (total + limit - 1) / limit);
+        int startNo = total <= 0 ? 0 : Math.min(total, page * limit + 1);
+        int endNo = total <= 0 ? 0 : Math.min(total, (page + 1) * limit);
+        String range = total <= 0 ? "当前 0 条" : ("当前 " + startNo + "-" + endNo + " 条");
+        sb.append("<div style=\"display:flex;gap:10px;margin-top:10px;align-items:center;")
+                .append("flex-wrap:nowrap;overflow-x:auto\">");
+        sb.append("<form method=get action=/logs style=\"display:flex;gap:10px;")
+                .append("align-items:center;margin:0;flex-wrap:nowrap\">");
+        sb.append("<input type=hidden name=kind value=\"").append(esc(kind)).append("\">");
+        sb.append("<input type=hidden name=from value=\"").append(logDate(from)).append("\">");
+        sb.append("<input type=hidden name=to value=\"").append(logDate(to)).append("\">");
+        sb.append("<input type=hidden name=type value=\"").append(esc(type)).append("\">");
+        sb.append("<input type=hidden name=pkg value=\"").append(esc(pkg)).append("\">");
+        sb.append("<input type=hidden name=scroll value=1>");
+        sb.append("<span class=hint style=\"white-space:nowrap\">共 ").append(total)
+                .append(" 条 · ").append(range)
+                .append(" · 当前第 ").append(page + 1).append(" 页 · 共 ")
+                .append(totalPages).append(" 页</span>");
+        sb.append("<select name=size onchange=\"this.form.submit()\" ")
+                .append("style=\"width:auto;padding:6px\">");
+        for (int size : new int[]{20, 30, 50, 100}) {
+            sb.append("<option value=").append(size)
+                    .append(size == limit ? " selected" : "").append(">")
+                    .append(size).append(" 条</option>");
+        }
+        sb.append("</select>");
+        if (page > 0) {
+            sb.append("<a class=btn-refresh style=text-decoration:none;padding:8px 18px href=\"")
+                    .append(logsUrl(kind, from, to, type, pkg, page - 1, limit)).append("\">上一页</a>");
+        }
+        if ((page + 1) * limit < total) {
+            sb.append("<a class=btn-refresh style=text-decoration:none;padding:8px 18px href=\"")
+                    .append(logsUrl(kind, from, to, type, pkg, page + 1, limit)).append("\">下一页</a>");
+        }
+        sb.append("</form></div>");
+    }
+
+    private String logsUrl(String kind, long from, long to, String type, String pkg,
+                           int page, int limit) {
+        return "/logs?kind=" + (kind == null ? "" : kind)
+                + "&from=" + logDate(from) + "&to=" + logDate(to)
+                + "&type=" + urlEncode(type)
+                + "&pkg=" + urlEncode(pkg)
+                + "&size=" + limit
+                + "&page=" + Math.max(0, page);
+    }
+
+    private String urlEncode(String value) {
+        try {
+            return URLEncoder.encode(value == null ? "" : value, "UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private String formatSubjects(String json) {
+        try {
+            JSONObject obj = new JSONObject(json == null ? "{}" : json);
+            StringBuilder sb = new StringBuilder();
+            Iterator<String> it = obj.keys();
+            while (it.hasNext()) {
+                String key = it.next();
+                if (sb.length() > 0) sb.append(" ");
+                sb.append(key).append(" ").append(obj.optInt(key, 0));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return json == null ? "" : json;
+        }
+    }
+
+    private long parseLogDate(String text, long fallback, boolean endOfDay) {
+        if (text == null || text.trim().isEmpty()) return fallback;
+        try {
+            SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
+            fmt.setLenient(false);
+            Date date = fmt.parse(text.trim());
+            if (date == null) return fallback;
+            long value = date.getTime();
+            return endOfDay ? value + 24L * 60 * 60 * 1000L - 1 : value;
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private String formatLogDuration(int seconds) {
+        int safe = Math.max(0, seconds);
+        return safe < 60 ? (safe + "秒") : formatDuration(safe);
+    }
+
+    private String formatLogTime(long time) {
+        try {
+            return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(new Date(time));
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private String logDate(long time) {
+        try {
+            return new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(new Date(time));
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     // ==================== 页面 ====================
 
     private String pageHead(String title) {
@@ -923,6 +1237,7 @@ public class WebRemoteServer {
         sb.append("<button type=button class=btn-refresh onclick=\"location.reload()\">刷新页面</button>");
         sb.append("<form method=get action=/builtin-admin style=\"margin:0\">"
                 + "<button type=submit class=btn-refresh>内置题库管理</button></form>");
+        sb.append("<a href=/logs class=btn-refresh style=\"display:inline-block;text-decoration:none;padding:8px 18px\">日志</a>");
         sb.append("</div>");
         if (pref.isLocked()) {
             sb.append("<form method=post action=/unlock style=\"margin:10px 0\">"
@@ -1307,7 +1622,8 @@ public class WebRemoteServer {
 
         sb.append("<button type=submit>保存设置</button>");
         sb.append("</form>");
-        sb.append("<p class=hint><a href=/logout style=color:#778da9>退出登录</a></p>");
+        sb.append("<form method=get action=/logout style=\"margin:12px 0\">")
+                .append("<button type=submit class=btn-refresh>退出登录</button></form>");
         sb.append("<script>function filterAppList(id,q){q=(q||'').toLowerCase();")
                 .append("var box=document.getElementById(id);if(!box)return;")
                 .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")

@@ -1,0 +1,367 @@
+package com.kidslock.app;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+import android.util.Log;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+/** 本地日志：答题轮次 + 选中应用的使用会话。所有数据库操作串行执行。 */
+public final class LogStore {
+    private static final String TAG = "LogStore";
+    private static final String DB_NAME = "kidslock_logs.db";
+    private static final int DB_VERSION = 1;
+    private static final Object LOCK = new Object();
+    private static volatile LogStore instance;
+
+    public static final class AnswerLog {
+        public long id;
+        public long startedAt;
+        public long endedAt;
+        public String type;
+        public int total;
+        public String subjects;
+        public int correct;
+        public int wrong;
+        public int durationSeconds;
+        public String result;
+    }
+
+    public static final class AppLog {
+        public long id;
+        public String pkg;
+        public String label;
+        public String title;
+        public long openedAt;
+        public Long closedAt;
+        public int durationSeconds;
+    }
+
+    private final Helper helper;
+    private final Context appContext;
+
+    public static LogStore get(Context context) {
+        LogStore local = instance;
+        if (local == null) {
+            synchronized (LogStore.class) {
+                local = instance;
+                if (local == null) {
+                    local = new LogStore(context.getApplicationContext());
+                    instance = local;
+                }
+            }
+        }
+        return local;
+    }
+
+    private LogStore(Context context) {
+        appContext = context;
+        helper = new Helper(context);
+    }
+
+    public void recordAnswer(long startedAt, long endedAt, String type, int total,
+                             Map<String, Integer> subjects, int correct, int wrong,
+                             int durationSeconds, String result) {
+        if (!new PrefManager(appContext).isLogEnabled()) return;
+        try {
+            JSONObject subjectJson = new JSONObject();
+            if (subjects != null) {
+                for (Map.Entry<String, Integer> e : subjects.entrySet()) {
+                    subjectJson.put(e.getKey(), e.getValue());
+                }
+            }
+            ContentValues values = new ContentValues();
+            values.put("started_at", startedAt);
+            values.put("ended_at", endedAt);
+            values.put("type", type == null ? "" : type);
+            values.put("total", total);
+            values.put("subjects", subjectJson.toString());
+            values.put("correct", correct);
+            values.put("wrong", wrong);
+            values.put("duration_seconds", Math.max(0, durationSeconds));
+            values.put("result", result == null ? "" : result);
+            synchronized (LOCK) {
+                helper.getWritableDatabase().insert("answer_log", null, values);
+                cleanupLocked(new PrefManager(appContext).getLogRetentionDays());
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "recordAnswer failed", e);
+        }
+    }
+
+    public long startAppSession(String pkg, String label, String title, long openedAt) {
+        if (pkg == null || pkg.trim().isEmpty()) return 0;
+        if (!new PrefManager(appContext).isLogEnabled()) return 0;
+        synchronized (LOCK) {
+            try {
+                SQLiteDatabase db = helper.getWritableDatabase();
+                closeOpenLocked(db, openedAt);
+                ContentValues values = new ContentValues();
+                values.put("pkg", pkg);
+                values.put("label", label == null ? "" : label);
+                values.put("title", title == null ? "" : title);
+                values.put("opened_at", openedAt);
+                long id = db.insert("app_usage_log", null, values);
+                cleanupLocked(new PrefManager(appContext).getLogRetentionDays());
+                return id;
+            } catch (Exception e) {
+                Log.w(TAG, "startAppSession failed", e);
+                return 0;
+            }
+        }
+    }
+
+    public void updateAppTitle(long id, String title, long at) {
+        if (id <= 0 || title == null || title.trim().isEmpty()) return;
+        synchronized (LOCK) {
+            try {
+                ContentValues values = new ContentValues();
+                values.put("title", title.trim());
+                helper.getWritableDatabase().update("app_usage_log", values,
+                        "id=? AND closed_at IS NULL", new String[]{String.valueOf(id)});
+            } catch (Exception e) {
+                Log.w(TAG, "updateAppTitle failed", e);
+            }
+        }
+    }
+
+    public void closeAppSession(long id, String title, long closedAt) {
+        synchronized (LOCK) {
+            try {
+                SQLiteDatabase db = helper.getWritableDatabase();
+                if (id > 0) {
+                    closeOneLocked(db, id, title, closedAt);
+                } else {
+                    closeOpenLocked(db, closedAt);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "closeAppSession failed", e);
+            }
+        }
+    }
+
+    public void closeAllOpenSessions(long at) {
+        synchronized (LOCK) {
+            try {
+                closeOpenLocked(helper.getWritableDatabase(), at);
+            } catch (Exception e) {
+                Log.w(TAG, "closeAllOpenSessions failed", e);
+            }
+        }
+    }
+
+    private void closeOpenLocked(SQLiteDatabase db, long at) {
+        try {
+            ContentValues values = new ContentValues();
+            values.put("closed_at", at);
+            db.update("app_usage_log", values, "closed_at IS NULL", null);
+            db.execSQL("UPDATE app_usage_log SET duration_seconds = " +
+                    "MAX(0, (closed_at - opened_at) / 1000) WHERE closed_at IS NOT NULL " +
+                    "AND (duration_seconds IS NULL OR duration_seconds < 0)");
+        } catch (Exception e) {
+            Log.w(TAG, "closeOpenLocked failed", e);
+        }
+    }
+
+    private void closeOneLocked(SQLiteDatabase db, long id, String title, long at) {
+        Cursor c = null;
+        try {
+            c = db.query("app_usage_log", new String[]{"opened_at", "title"},
+                    "id=? AND closed_at IS NULL", new String[]{String.valueOf(id)},
+                    null, null, null);
+            if (!c.moveToFirst()) return;
+            long openedAt = c.getLong(0);
+            String existingTitle = c.getString(1);
+            ContentValues values = new ContentValues();
+            values.put("closed_at", at);
+            values.put("duration_seconds", Math.max(0, (at - openedAt) / 1000));
+            if (title != null && !title.trim().isEmpty()) {
+                values.put("title", title.trim());
+            } else if (existingTitle == null) {
+                values.put("title", "");
+            }
+            db.update("app_usage_log", values, "id=?", new String[]{String.valueOf(id)});
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
+    public int cleanup(int days) {
+        synchronized (LOCK) {
+            try {
+                return cleanupLocked(days);
+            } catch (Exception e) {
+                Log.w(TAG, "cleanup failed", e);
+                return 0;
+            }
+        }
+    }
+
+    private int cleanupLocked(int days) {
+        long cutoff = System.currentTimeMillis() - Math.max(1, days) * 24L * 60L * 60L * 1000L;
+        SQLiteDatabase db = helper.getWritableDatabase();
+        int removed = db.delete("answer_log", "started_at < ?",
+                new String[]{String.valueOf(cutoff)});
+        removed += db.delete("app_usage_log", "opened_at < ?",
+                new String[]{String.valueOf(cutoff)});
+        return removed;
+    }
+
+    public List<AnswerLog> queryAnswers(long from, long to, String type,
+                                        int limit, int offset) {
+        List<AnswerLog> out = new ArrayList<>();
+        synchronized (LOCK) {
+            Cursor c = null;
+            try {
+                StringBuilder where = new StringBuilder("started_at >= ? AND started_at <= ?");
+                List<String> args = new ArrayList<>();
+                args.add(String.valueOf(from));
+                args.add(String.valueOf(to));
+                if (type != null && !type.trim().isEmpty()) {
+                    where.append(" AND type=?");
+                    args.add(type.trim());
+                }
+                c = helper.getReadableDatabase().rawQuery(
+                        "SELECT * FROM answer_log WHERE " + where +
+                                " ORDER BY started_at DESC LIMIT " + Math.max(1, limit) +
+                                " OFFSET " + Math.max(0, offset),
+                        args.toArray(new String[0]));
+                while (c.moveToNext()) {
+                    AnswerLog row = new AnswerLog();
+                    row.id = c.getLong(c.getColumnIndexOrThrow("id"));
+                    row.startedAt = c.getLong(c.getColumnIndexOrThrow("started_at"));
+                    row.endedAt = c.getLong(c.getColumnIndexOrThrow("ended_at"));
+                    row.type = c.getString(c.getColumnIndexOrThrow("type"));
+                    row.total = c.getInt(c.getColumnIndexOrThrow("total"));
+                    row.subjects = c.getString(c.getColumnIndexOrThrow("subjects"));
+                    row.correct = c.getInt(c.getColumnIndexOrThrow("correct"));
+                    row.wrong = c.getInt(c.getColumnIndexOrThrow("wrong"));
+                    row.durationSeconds = c.getInt(c.getColumnIndexOrThrow("duration_seconds"));
+                    row.result = c.getString(c.getColumnIndexOrThrow("result"));
+                    out.add(row);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "queryAnswers failed", e);
+            } finally {
+                if (c != null) c.close();
+            }
+        }
+        return out;
+    }
+
+    public List<AppLog> queryApps(long from, long to, String pkg,
+                                  int limit, int offset) {
+        List<AppLog> out = new ArrayList<>();
+        synchronized (LOCK) {
+            Cursor c = null;
+            try {
+                StringBuilder where = new StringBuilder("opened_at >= ? AND opened_at <= ?");
+                List<String> args = new ArrayList<>();
+                args.add(String.valueOf(from));
+                args.add(String.valueOf(to));
+                if (pkg != null && !pkg.trim().isEmpty()) {
+                    where.append(" AND pkg=?");
+                    args.add(pkg.trim());
+                }
+                c = helper.getReadableDatabase().rawQuery(
+                        "SELECT * FROM app_usage_log WHERE " + where +
+                                " ORDER BY opened_at DESC LIMIT " + Math.max(1, limit) +
+                                " OFFSET " + Math.max(0, offset),
+                        args.toArray(new String[0]));
+                while (c.moveToNext()) {
+                    AppLog row = new AppLog();
+                    row.id = c.getLong(c.getColumnIndexOrThrow("id"));
+                    row.pkg = c.getString(c.getColumnIndexOrThrow("pkg"));
+                    row.label = c.getString(c.getColumnIndexOrThrow("label"));
+                    row.title = c.getString(c.getColumnIndexOrThrow("title"));
+                    row.openedAt = c.getLong(c.getColumnIndexOrThrow("opened_at"));
+                    int closedIndex = c.getColumnIndexOrThrow("closed_at");
+                    row.closedAt = c.isNull(closedIndex) ? null : c.getLong(closedIndex);
+                    row.durationSeconds = c.getInt(c.getColumnIndexOrThrow("duration_seconds"));
+                    out.add(row);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "queryApps failed", e);
+            } finally {
+                if (c != null) c.close();
+            }
+        }
+        return out;
+    }
+
+    public int countAnswers(long from, long to) {
+        synchronized (LOCK) {
+            Cursor c = null;
+            try {
+                c = helper.getReadableDatabase().rawQuery(
+                        "SELECT COUNT(*) FROM answer_log WHERE started_at >= ? AND started_at <= ?",
+                        new String[]{String.valueOf(from), String.valueOf(to)});
+                return c.moveToFirst() ? c.getInt(0) : 0;
+            } catch (Exception e) {
+                return 0;
+            } finally {
+                if (c != null) c.close();
+            }
+        }
+    }
+
+    public int countApps(long from, long to) {
+        synchronized (LOCK) {
+            Cursor c = null;
+            try {
+                c = helper.getReadableDatabase().rawQuery(
+                        "SELECT COUNT(*) FROM app_usage_log WHERE opened_at >= ? AND opened_at <= ?",
+                        new String[]{String.valueOf(from), String.valueOf(to)});
+                return c.moveToFirst() ? c.getInt(0) : 0;
+            } catch (Exception e) {
+                return 0;
+            } finally {
+                if (c != null) c.close();
+            }
+        }
+    }
+
+    private static final class Helper extends SQLiteOpenHelper {
+        Helper(Context context) {
+            super(context, DB_NAME, null, DB_VERSION);
+        }
+
+        @Override
+        public void onCreate(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS answer_log (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                    "started_at INTEGER NOT NULL," +
+                    "ended_at INTEGER NOT NULL," +
+                    "type TEXT NOT NULL," +
+                    "total INTEGER NOT NULL," +
+                    "subjects TEXT NOT NULL," +
+                    "correct INTEGER NOT NULL," +
+                    "wrong INTEGER NOT NULL," +
+                    "duration_seconds INTEGER NOT NULL," +
+                    "result TEXT NOT NULL)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_answer_started ON answer_log(started_at)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS app_usage_log (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                    "pkg TEXT NOT NULL," +
+                    "label TEXT," +
+                    "title TEXT," +
+                    "opened_at INTEGER NOT NULL," +
+                    "closed_at INTEGER," +
+                    "duration_seconds INTEGER)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_opened ON app_usage_log(opened_at)");
+        }
+
+        @Override
+        public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+            // 日志表只做增量升级，当前版本无需迁移。
+        }
+    }
+}

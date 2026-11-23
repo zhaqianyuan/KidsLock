@@ -82,6 +82,11 @@ public class LockScreenActivity extends AppCompatActivity {
     /** 当前挑战轮次累计答错数。 */
     private int challengeWrong;
     private boolean challengeResetPending;
+    private long answerLogStartedAt;
+    private int answerLogCorrect;
+    private int answerLogWrong;
+    private int answerLogTotal;
+    private final Map<String, Integer> answerLogSubjects = new LinkedHashMap<>();
 
     private PrefManager pref;
     private QuestionBank bank;
@@ -260,6 +265,7 @@ public class LockScreenActivity extends AppCompatActivity {
             if (parent != null) parent.removeView(promptLayer);
             promptLayer = null;
         }
+        focusFirstOption();
     }
 
     private void suppressClosedPrompt(PromptManager.Prompt prompt) {
@@ -524,6 +530,7 @@ public class LockScreenActivity extends AppCompatActivity {
                                 : finalResult;
                         if (challengeMode) padChallengeRound(round);
                         roundIndex = 0;
+                        startAnswerLog();
                         loadCurrent();
                     } else {
                         pref.setLastFetchResult(onlineFetched
@@ -636,6 +643,7 @@ public class LockScreenActivity extends AppCompatActivity {
             return;
         }
         roundIndex = 0;
+        startAnswerLog();
         loadCurrent();
     }
 
@@ -659,6 +667,19 @@ public class LockScreenActivity extends AppCompatActivity {
             pref.recordLimitRound();
         } else {
             pref.recordRound(false);
+        }
+    }
+
+    /** 让遥控器焦点始终优先落在选项上，而不是家长解锁按钮。 */
+    private void focusFirstOption() {
+        if (optionButtons == null || optionButtons.length == 0) return;
+        for (Button b : optionButtons) {
+            if (b != null && b.getVisibility() == View.VISIBLE && b.getText() != null
+                    && b.getText().length() > 0) {
+                b.setFocusable(true);
+                b.post(b::requestFocus);
+                return;
+            }
         }
     }
 
@@ -697,11 +718,14 @@ public class LockScreenActivity extends AppCompatActivity {
         }
         updateProgress();
         tvFeedback.setVisibility(View.GONE);
+        if (btnParentUnlock != null) btnParentUnlock.setFocusable(true);
+        focusFirstOption();
     }
 
     private void onOptionSelected(int index) {
         if (current == null || index >= currentOptions.size()) return;
         for (Button b : optionButtons) b.setEnabled(false);
+        if (btnParentUnlock != null) btnParentUnlock.setFocusable(false);
 
         String selected = currentOptions.get(index);
         boolean correct = selected.equals(current.answer);
@@ -727,6 +751,7 @@ public class LockScreenActivity extends AppCompatActivity {
             }
         } else {
             pref.recordAnswer(current.knowledge, false);
+            finishAnswerLog("未完成");
             optionButtons[index].setBackgroundResource(R.drawable.btn_option_wrong);
             for (int i = 0; i < currentOptions.size() && i < optionButtons.length; i++) {
                 if (currentOptions.get(i).equals(current.answer)) {
@@ -751,6 +776,7 @@ public class LockScreenActivity extends AppCompatActivity {
             tvFeedback.setTextColor(getResources().getColor(R.color.wrong_red));
             tvFeedback.setVisibility(View.VISIBLE);
         }
+        focusFirstOption();
     }
 
     /** 手动模式：任意操作进入下一题。 */
@@ -816,8 +842,49 @@ public class LockScreenActivity extends AppCompatActivity {
     }
 
     /** 记录一次答题结果，用于本轮结束后回传后台。 */
+    private void startAnswerLog() {
+        if (round == null || round.isEmpty()) return;
+        finishAnswerLog("未完成");
+        answerLogStartedAt = System.currentTimeMillis();
+        answerLogCorrect = 0;
+        answerLogWrong = 0;
+        answerLogTotal = round.size();
+        answerLogSubjects.clear();
+        for (QuestionBank.Question q : round) {
+            String subject = q == null || q.subject == null || q.subject.trim().isEmpty()
+                    ? "未知" : q.subject.trim();
+            Integer count = answerLogSubjects.get(subject);
+            answerLogSubjects.put(subject, count == null ? 1 : count + 1);
+        }
+    }
+
+    private void finishAnswerLog(String result) {
+        if (answerLogStartedAt <= 0) return;
+        long endedAt = System.currentTimeMillis();
+        String type = practiceMode ? "主动答题"
+                : challengeMode ? "挑战答题"
+                : pref.isDailyLimitReached() ? "超时答题" : "间隔答题";
+        LogStore.get(this).recordAnswer(
+                answerLogStartedAt,
+                endedAt,
+                type,
+                answerLogTotal,
+                new LinkedHashMap<>(answerLogSubjects),
+                answerLogCorrect,
+                answerLogWrong,
+                (int) Math.max(0, (endedAt - answerLogStartedAt) / 1000L),
+                result);
+        answerLogStartedAt = 0;
+        answerLogCorrect = 0;
+        answerLogWrong = 0;
+        answerLogTotal = 0;
+        answerLogSubjects.clear();
+    }
+
     private void recordResult(String knowledge, boolean correct) {
         pref.recordAnswer(correct);
+        if (correct) answerLogCorrect++;
+        else answerLogWrong++;
         try {
             JSONObject r = new JSONObject();
             r.put("knowledge", knowledge == null ? "" : knowledge);
@@ -850,6 +917,7 @@ public class LockScreenActivity extends AppCompatActivity {
             exitPractice();
             return;
         }
+        finishAnswerLog("完成");
         // 今日自由观看已用完：答完本轮也不解锁，继续下一轮，直到家长解锁或第二天
         if (pref.isDailyLimitReached()) {
             Toast.makeText(this, "今日自由观看时间已用完，继续答题；家长解锁可停止",
@@ -862,6 +930,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 主动答题：退出答题（无需 PIN）；onPause 会恢复计时。 */
     private void exitPractice() {
+        finishAnswerLog("退出");
         submitPendingRoundResults();
         Toast.makeText(this, "退出答题，计时继续", Toast.LENGTH_SHORT).show();
         finish();
@@ -905,6 +974,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 家长 PIN 解锁：临时放行（保持孩子模式，进入自由窗口，到点再锁）。 */
     private void unlockParent() {
+        finishAnswerLog("家长解锁");
         if (pref.isDailyLimitReached()) {
             startRewardUnlock();
         } else {
@@ -920,13 +990,16 @@ public class LockScreenActivity extends AppCompatActivity {
 
     private void onChallengeComplete() {
         if (challengeWrong > pref.getChallengeMaxWrong()) {
+            finishAnswerLog("失败");
             startChallengeRound();
             return;
         }
+        finishAnswerLog("成功");
         startRewardUnlock();
     }
 
     private void startChallengeRound() {
+        finishAnswerLog("失败");
         challengeMode = true;
         challengeWrong = 0;
         challengeResetPending = false;
@@ -956,6 +1029,7 @@ public class LockScreenActivity extends AppCompatActivity {
             } else {
                 handler.postDelayed(this::loadCurrent, 900);
             }
+            focusFirstOption();
             return;
         }
 
@@ -990,6 +1064,7 @@ public class LockScreenActivity extends AppCompatActivity {
         tvFeedback.setText(fb);
         tvFeedback.setTextColor(getResources().getColor(R.color.wrong_red));
         tvFeedback.setVisibility(View.VISIBLE);
+        focusFirstOption();
     }
 
     // ==================== 家长PIN ====================
@@ -1084,6 +1159,7 @@ public class LockScreenActivity extends AppCompatActivity {
             layoutMain.setVisibility(View.VISIBLE);
             pinInput.setLength(0);
             updatePinDisplay();
+            focusFirstOption();
         }
         // 锁屏主界面按返回不退出
     }
@@ -1137,6 +1213,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        finishAnswerLog("中止");
         if (promptLayer != null) {
             ViewGroup parent = (ViewGroup) promptLayer.getParent();
             if (parent != null) parent.removeView(promptLayer);
