@@ -416,8 +416,11 @@ def record_heartbeat(payload, client_ip):
         old_web = _as_bool(old.get("web_enabled"))
         new_ip = client_ip or old_ip
         new_web = _as_bool(payload.get("web_enabled"))
+        old_last_seen = int(old.get("last_seen") or 0)
+        coming_back = (bool(old.get("has_heartbeat")) and old_last_seen > 0
+                       and now - old_last_seen > HEARTBEAT_TIMEOUT_MS)
         probe_changed = (not old or old_ip != new_ip or old_port != web_port
-                         or old_web != new_web)
+                         or old_web != new_web or coming_back)
         record = old
         if probe_changed:
             record["probe_epoch"] = int(old.get("probe_epoch") or 0) + 1
@@ -565,18 +568,26 @@ def _web_url(rec):
 
 def _web_status(rec, now):
     has_hb = bool(rec.get("has_heartbeat"))
-    web_enabled = _as_bool(rec.get("web_enabled"))
     hb_port = int(rec.get("web_port") or 0)
-    if has_hb and not web_enabled:
-        return "Web 关闭", 0
     port = hb_port or int(rec.get("manual_port") or 0) or 8080
+    if has_hb:
+        last_seen = int(rec.get("last_seen") or 0)
+        app_online = last_seen > 0 and now - last_seen <= HEARTBEAT_TIMEOUT_MS
+        if not app_online:
+            return devices_msg("status", "WEB_PAUSED"), port
+        if not _as_bool(rec.get("web_enabled")):
+            return devices_msg("status", "WEB_OFF"), port
+        ok = rec.get("last_web_ok")
+        if ok is None:
+            return devices_msg("status", "WEB_PROBING"), port
+        if hb_port:
+            if ok is True:
+                return devices_msg("status", "WEB_ON"), port
+            return devices_msg("status", "WEB_ON_ERROR"), port
+        return devices_msg("status", "WEB_UNKNOWN"), port
     ok = rec.get("last_web_ok")
     if ok is None:
         return devices_msg("status", "WEB_PROBING"), port
-    if has_hb and hb_port:
-        if ok is True:
-            return devices_msg("status", "WEB_ON"), port
-        return devices_msg("status", "WEB_ON_ERROR"), port
     if ok is True:
         return devices_msg("status", "WEB_ON"), port
     return devices_msg("status", "WEB_UNKNOWN"), port
@@ -592,8 +603,7 @@ def _device_view(rec, now):
     if has_hb:
         app_online = last_seen > 0 and now - last_seen <= HEARTBEAT_TIMEOUT_MS
         app_label = devices_msg("status", "ONLINE" if app_online else "OFFLINE")
-        web_reachable = web_ok and _as_bool(rec.get("web_enabled"))
-        device_only_online = (not app_online) and (ping_ok or web_reachable)
+        device_only_online = (not app_online) and ping_ok
         if app_online:
             device_label = devices_msg("status", "ONLINE")
         elif device_only_online:
@@ -710,7 +720,12 @@ def _probe_loop():
                 now = _now_ms()
                 has_hb = bool(rec.get("has_heartbeat"))
                 hb_port = int(rec.get("web_port") or 0)
-                if not (has_hb and not _as_bool(rec.get("web_enabled"))):
+                last_seen = int(rec.get("last_seen") or 0)
+                heartbeat_online = (has_hb and last_seen > 0
+                                    and now - last_seen <= HEARTBEAT_TIMEOUT_MS)
+                if has_hb and not heartbeat_online:
+                    web_ok = None
+                elif not (has_hb and not _as_bool(rec.get("web_enabled"))):
                     port = hb_port or int(rec.get("manual_port") or 0) or 8080
                     web_ok = _probe_web(ip, port)
                 else:
