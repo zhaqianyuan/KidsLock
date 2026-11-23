@@ -1,0 +1,17 @@
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Roboto,system-ui,sans-serif}
+  body{background:#f4f7fb;padding:24px 20px}
+  .app{max-width:1500px;margin:0 auto;background:#fff;border-radius:28px;box-shadow:0 20px 40px -12px rgba(0,20,30,.15);padding:28px 32px 32px}
+  h1{font-size:26px;font-weight:600;color:#0b2b3c;display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .subhead{color:#54738a;font-size:14px;margin-bottom:22px;border-left:3px solid #2f8fbb;padding:10px 16px;background:#f0f7fc;border-radius:0 12px 12px 0;line-height:1.6;word-break:break-all}
+  .toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}
+  .btn-group{display:flex;flex-wrap:wrap;gap:10px}
+  button{background:#fff;border:1px solid #cbdae6;border-radius:40px;padding:10px 18px;font-size:14px;font-weight:500;color:#1e4a62;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:.15s;box-shadow:0 2px 4px rgba(0,0,0,.02)}
+  button i{font-size:14px;color:#3e7a9b}
+  button:hover:not(:disabled){background:#e5f0f8;border-color:#7fb3d0;transform:translateY(-1px)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.primary{background:#1d6f9c;border-color:#1d6f9c;color:#fff}
+  button.primary i{color:#fff}
+  button.primary:hover:not(:disabled){background:#0d5277}
+  button.danger{background:#fff6f5;border-color:#f1b5b0;color:#b13e3e}
+  button.danger i{color:#b13e3e}
+  button.danger:hover:not(:disabled){background:#ffe5e2;border-color:#e0857c}

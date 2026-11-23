@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 /** 可选设备心跳：上报 Web 端口和权限状态；失败不影响取题和锁屏。 */
 public final class DeviceHeartbeat {
     private static final String TAG = "DeviceHeartbeat";
-    private static final long INTERVAL_MS = 5L * 60L * 1000L;
+    private static final long INTERVAL_MS = 60L * 1000L;
     private static DeviceHeartbeat instance;
 
     private final Context context;
@@ -55,6 +55,7 @@ public final class DeviceHeartbeat {
 
             JSONObject body = new JSONObject();
             body.put("device_id", pref.getDeviceId());
+            body.put("child_id", pref.getChildId());
             body.put("android_id", androidId());
             body.put("model", Build.MODEL == null ? "" : Build.MODEL);
             body.put("app_version", appVersion());

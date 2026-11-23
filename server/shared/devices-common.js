@@ -1,0 +1,131 @@
+(function (global) {
+  'use strict';
+
+  var Common = global.Common;
+  var PERM_LABELS = {
+    accessibility: '无障碍',
+    notification_access: '通知使用权',
+    overlay: '悬浮窗',
+    notifications: '通知权限'
+  };
+
+  function toast(msg, error) {
+    var el = document.getElementById('adminToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'toast show' + (error ? ' error' : '');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(function () { el.className = 'toast'; }, 2500);
+  }
+
+  function badgeClass(status) {
+    if (status === 'Web 开启') return 'web-ok';
+    if (status === 'Web 关闭' || status.indexOf('异常') >= 0) return 'web-bad';
+    return 'web-unknown';
+  }
+
+  function permissionHtml(d) {
+    if (!d.permissions_reported) {
+      return '<div class="permissions-hint"><i class="fas fa-circle-info"></i> '
+        + '权限无法获取，请更新客户端版本</div>';
+    }
+    var html = '<div class="permissions' + (d.permissions_stale ? ' stale' : '') + '">';
+    Object.keys(PERM_LABELS).forEach(function (key) {
+      var ok = !!(d.permissions && d.permissions[key]);
+      html += '<span class="perm ' + (ok ? 'ok' : 'bad') + '">'
+        + (ok ? '✔ ' : '✘ ') + Common.esc(PERM_LABELS[key]) + '</span>';
+    });
+    html += '</div>';
+    if (d.permissions_stale) {
+      html += '<div class="permissions-hint">客户端离线，显示最后一次上报的权限状态</div>';
+    }
+    return html;
+  }
+
+  function card(d) {
+    var appClass = d.app_old && d.app_online ? 'old' : (d.app_online ? 'online' : 'offline');
+    var html = '<div class="device-card" data-key="' + Common.esc(d.key) + '">';
+    html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
+      + Common.esc(d.model || '未知设备') + '</div><div class="device-id">'
+      + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
+      + '<span class="device-badge ' + appClass + '">' + Common.esc(d.app_label) + '</span></div>';
+    html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
+      + Common.esc(d.app_version || '-') + '</div>';
+    html += '<div class="device-grid">';
+    html += '<div class="device-field"><label>App 在线</label><span>' + Common.esc(d.app_label) + '</span></div>';
+    html += '<div class="device-field"><label>Web 状态</label><span><span class="device-badge '
+      + badgeClass(d.web_status || '') + '">' + Common.esc(d.web_status || 'Web 未知') + '</span></span></div>';
+    html += '<div class="device-field"><label>最近心跳</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
+    html += '<div class="device-field"><label>最近取题</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
+    html += '<div class="device-field"><label>Web 端口</label><span>' + Common.esc(String(d.web_port || 8080)) + '</span></div>';
+    html += '<div class="device-field"><label>最后 Web 探测</label><span>' + Common.esc(Common.formatTime(d.last_web_probe)) + '</span></div>';
+    html += '</div>';
+    html += permissionHtml(d);
+    html += '<div class="device-actions">';
+    if (d.web_url) {
+      html += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener">'
+        + '<i class="fas fa-arrow-up-right-from-square"></i> 打开管理页</a>';
+    }
+    if (d.can_edit_port) {
+      html += '<button type="button" onclick="DevicesPage.editPort(\'' + Common.esc(d.key) + '\','
+        + Number(d.web_port || 8080) + ')"><i class="fas fa-pen"></i> 修改端口</button>';
+    }
+    html += '</div></div>';
+    return html;
+  }
+
+  async function load() {
+    var list = document.getElementById('devicesList');
+    var status = document.getElementById('devicesStatus');
+    if (!list) return;
+    status.textContent = '正在读取设备状态...';
+    try {
+      var data = await Common.fetchJson('/api/devices');
+      var devices = data.devices || [];
+      status.textContent = '共 ' + devices.length + ' 台设备';
+      list.innerHTML = devices.length
+        ? '<div class="devices-list">' + devices.map(card).join('') + '</div>'
+        : '<div class="empty">还没有设备记录。新版 App 心跳或旧客户端取题后会自动出现。</div>';
+    } catch (e) {
+      status.textContent = '读取失败：' + (e.message || e);
+      list.innerHTML = '';
+    }
+  }
+
+  async function editPort(key, current) {
+    var value = global.prompt('请输入 Web 管理端口（1024~65535）', String(current || 8080));
+    if (value == null || value === '') return;
+    try {
+      await Common.fetchJson('/api/devices/port', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({key: key, port: Number(value)})
+      });
+      toast('端口已保存');
+      load();
+    } catch (e) {
+      toast('保存失败：' + (e.message || e), true);
+    }
+  }
+
+  async function clearDevices() {
+    if (!global.confirm('清理设备列表？清理后心跳或取题时会重新加入。')) return;
+    try {
+      await Common.fetchJson('/api/devices/clear', {method: 'POST'});
+      toast('设备列表已清理');
+      load();
+    } catch (e) {
+      toast('清理失败：' + (e.message || e), true);
+    }
+  }
+
+  global.DevicesPage = {load: load, editPort: editPort, clearDevices: clearDevices};
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var refresh = document.getElementById('devicesRefreshBtn');
+    var clear = document.getElementById('devicesClearBtn');
+    if (refresh) refresh.addEventListener('click', load);
+    if (clear) clear.addEventListener('click', clearDevices);
+    load();
+  });
+})(window);

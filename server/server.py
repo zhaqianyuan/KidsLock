@@ -11,8 +11,7 @@
 - 单文件部署：构建脚本把 shared/ 资源写入 EMBEDDED_ASSETS。
 """
 
-import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime
-from html import escape as html_escape
+import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -75,6 +74,11 @@ ADMIN_QUESTION_FORM = _asset_path("admin-question-form.js")
 ADMIN_SUBJECT_PANEL = _asset_path("admin-subject-panel.js")
 ADMIN_IMPORT_PANEL = _asset_path("admin-import-panel.js")
 ADMIN_SHELL = _asset_path("admin-shell.js")
+COMMON_CSS = _asset_path("common.css")
+COMMON_JS = _asset_path("common.js")
+DEVICES_PAGE = _asset_path("devices-page.html")
+DEVICES_CSS = _asset_path("devices.css")
+DEVICES_JS = _asset_path("devices-common.js")
 
 # 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
 EMBEDDED_ASSETS = {}
@@ -120,6 +124,11 @@ ASSET_FILES = {
     "/admin-subject-panel.js": ("admin-subject-panel.js", ADMIN_SUBJECT_PANEL, "application/javascript; charset=utf-8"),
     "/admin-import-panel.js": ("admin-import-panel.js", ADMIN_IMPORT_PANEL, "application/javascript; charset=utf-8"),
     "/admin-shell.js": ("admin-shell.js", ADMIN_SHELL, "application/javascript; charset=utf-8"),
+    "/common.css": ("common.css", COMMON_CSS, "text/css; charset=utf-8"),
+    "/common.js": ("common.js", COMMON_JS, "application/javascript; charset=utf-8"),
+    "/devices-page.html": ("devices-page.html", DEVICES_PAGE, "text/html; charset=utf-8"),
+    "/devices.css": ("devices.css", DEVICES_CSS, "text/css; charset=utf-8"),
+    "/devices-common.js": ("devices-common.js", DEVICES_JS, "application/javascript; charset=utf-8"),
 }
 
 # 题库文件和内存数据共用一把锁，所有写操作必须先拿锁。
@@ -200,14 +209,17 @@ MASTERY_FILE = os.path.join(DIR, "mastery.json")
 mastery = json.load(open(MASTERY_FILE, encoding="utf-8")) if os.path.exists(MASTERY_FILE) else {}
 MASTERY_LOCK = threading.Lock()
 
-# ==================== 设备心跳 ====================
+# ==================== 设备心跳、取题记录与探测 ====================
 DEVICES_FILE = os.path.join(DIR, "devices.json")
 DEVICES_LOCK = threading.Lock()
-DEVICE_ONLINE_MS = 30 * 60 * 1000
+HEARTBEAT_TIMEOUT_MS = 10 * 60 * 1000
+FETCH_TIMEOUT_MS = 30 * 60 * 1000
+PROBE_INTERVAL_SEC = 10 * 60
+PING_AVAILABLE = shutil.which("ping") is not None
 
 
 def _load_devices():
-    """读取设备心跳记录；文件损坏时不阻止服务启动。"""
+    """读取设备记录；文件损坏时从空列表继续。"""
     if not os.path.exists(DEVICES_FILE):
         return {}
     try:
@@ -222,7 +234,7 @@ DEVICES = _load_devices()
 
 
 def _save_devices_unlocked():
-    """原子写入设备心跳文件；调用方必须持有 DEVICES_LOCK。"""
+    """原子写入设备文件；调用方持有 DEVICES_LOCK。"""
     fd, tmp_path = tempfile.mkstemp(prefix="devices.", suffix=".tmp", dir=DIR)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -239,121 +251,276 @@ def _as_bool(value):
     return value is True or str(value).strip().lower() in ("1", "true", "yes", "on")
 
 
-def _device_text(value, limit=128):
+def _text(value, limit=128):
     return str(value or "").strip()[:limit]
 
 
+def _now_ms():
+    return int(time.time() * 1000)
+
+
+def _find_device_key(child_id="", ip="", device_id=""):
+    """查找可合并的记录：device_id > child_id > 来源 IP 的取题记录。"""
+    if device_id and device_id in DEVICES:
+        return device_id
+    if child_id:
+        for key, rec in DEVICES.items():
+            if str(rec.get("child_id") or "") == child_id:
+                return key
+    if ip:
+        for key, rec in DEVICES.items():
+            if str(rec.get("ip") or "") == ip and not rec.get("has_heartbeat"):
+                return key
+    return ""
+
+
+def _device_key_for_fetch(child_id, ip):
+    found = _find_device_key(child_id=child_id, ip=ip)
+    if found:
+        return found
+    return ("child:" + child_id) if child_id else ("ip:" + ip)
+
+
 def record_heartbeat(payload, client_ip):
-    """记录一次设备心跳；未知字段忽略，缺省字段保持兼容。"""
+    """保存心跳；心跳失败/旧后台请求不会影响取题。"""
     if not isinstance(payload, dict):
         raise ValueError("invalid payload")
-    device_id = _device_text(payload.get("device_id"), 128)
+    device_id = _text(payload.get("device_id"), 128)
     if not device_id or not re.fullmatch(r"[A-Za-z0-9_.:-]+", device_id):
         raise ValueError("device_id required")
+    child_id = _text(payload.get("child_id"), 128)
     try:
-        port = int(payload.get("web_port", 0) or 0)
+        web_port = int(payload.get("web_port", 0) or 0)
     except (TypeError, ValueError):
-        port = 0
-    if port < 1024 or port > 65535:
-        port = 0
-    now = int(time.time() * 1000)
+        web_port = 0
+    if web_port < 1024 or web_port > 65535:
+        web_port = 0
+    now = _now_ms()
     with DEVICES_LOCK:
-        old = DEVICES.get(device_id) or {}
-        record = {
+        old_key = _find_device_key(child_id=child_id, ip=client_ip, device_id=device_id)
+        old = dict(DEVICES.get(old_key) or {})
+        if old_key and old_key != device_id:
+            DEVICES.pop(old_key, None)
+        permissions_reported = any(k in payload for k in (
+            "accessibility_enabled", "notification_access_enabled",
+            "overlay_allowed", "notifications_allowed"))
+        record = old
+        record.update({
+            "key": device_id,
             "device_id": device_id,
-            "android_id": _device_text(payload.get("android_id"), 128),
-            "model": _device_text(payload.get("model"), 80),
-            "app_version": _device_text(payload.get("app_version"), 40),
-            "ip": client_ip or _device_text(old.get("ip"), 64),
-            "web_port": port,
+            "child_id": child_id,
+            "source": "heartbeat",
+            "has_heartbeat": True,
+            "android_id": _text(payload.get("android_id"), 128),
+            "model": _text(payload.get("model"), 80),
+            "app_version": _text(payload.get("app_version"), 40),
+            "ip": client_ip or _text(old.get("ip"), 64),
+            "web_port": web_port,
             "web_enabled": _as_bool(payload.get("web_enabled")),
             "accessibility_enabled": _as_bool(payload.get("accessibility_enabled")),
             "notification_access_enabled": _as_bool(payload.get("notification_access_enabled")),
             "overlay_allowed": _as_bool(payload.get("overlay_allowed")),
             "notifications_allowed": _as_bool(payload.get("notifications_allowed")),
-            "lock_service_running": _as_bool(payload.get("lock_service_running")),
+            "permissions_reported": permissions_reported,
             "child_mode": _as_bool(payload.get("child_mode")),
-            "first_seen": int(old.get("first_seen", now)),
+            "first_seen": int(old.get("first_seen") or now),
             "last_seen": now,
-        }
+        })
+        if "last_fetch" not in record:
+            record["last_fetch"] = 0
+        if "manual_port" not in record:
+            record["manual_port"] = 0
         DEVICES[device_id] = record
         _save_devices_unlocked()
         return record
 
 
-def _fmt_time(ms):
-    try:
-        return datetime.datetime.fromtimestamp(int(ms) / 1000).strftime("%Y-%m-%d %H:%M:%S")
-    except Exception:
-        return ""
+def touch_fetch_device(child_id, client_ip):
+    """旧 App 没有心跳时，用取题行为建立/刷新设备记录。"""
+    child_id = _text(child_id, 128)
+    if not child_id and not client_ip:
+        return
+    now = _now_ms()
+    with DEVICES_LOCK:
+        key = _device_key_for_fetch(child_id, client_ip)
+        rec = dict(DEVICES.get(key) or {})
+        if not rec.get("has_heartbeat"):
+            rec.setdefault("device_id", "")
+            rec.setdefault("source", "fetch")
+            rec.setdefault("permissions_reported", False)
+            rec.setdefault("web_port", 0)
+            rec.setdefault("web_enabled", False)
+            rec.setdefault("manual_port", 0)
+            rec.setdefault("first_seen", now)
+            rec["key"] = key
+            rec["child_id"] = child_id
+            rec["ip"] = client_ip or rec.get("ip", "")
+            rec["last_fetch"] = now
+            DEVICES[key] = rec
+            _save_devices_unlocked()
 
 
-def _device_web_url(record):
-    ip = str(record.get("ip") or "").strip()
-    port = int(record.get("web_port") or 0) or 8080
+def _web_url(rec):
+    ip = str(rec.get("ip") or "").strip()
     if not ip:
         return ""
+    port = int(rec.get("web_port") or 0) or int(rec.get("manual_port") or 0) or 8080
     if ":" in ip and not ip.startswith("["):
         ip = "[" + ip + "]"
     return "http://%s:%d/" % (ip, port)
 
 
-def render_devices_page():
-    """生成设备状态页：心跳在线、权限状态、Web 管理入口。"""
-    now = int(time.time() * 1000)
+def _web_status(rec, now):
+    has_hb = bool(rec.get("has_heartbeat"))
+    web_enabled = _as_bool(rec.get("web_enabled"))
+    hb_port = int(rec.get("web_port") or 0)
+    if has_hb and not web_enabled:
+        return "Web 关闭", 0
+    port = hb_port or int(rec.get("manual_port") or 0) or 8080
+    ok = rec.get("last_web_ok")
+    if has_hb and hb_port:
+        if ok is True:
+            return "Web 开启", port
+        return "Web 开启（异常）", port
+    if ok is True:
+        return "Web 开启", port
+    return "Web 未知", port
+
+
+def _device_view(rec, now):
+    last_seen = int(rec.get("last_seen") or 0)
+    last_fetch = int(rec.get("last_fetch") or 0)
+    has_hb = bool(rec.get("has_heartbeat"))
+    web_ok = rec.get("last_web_ok") is True
+    ping_ok = rec.get("last_ping_ok") is True
+    if has_hb:
+        app_online = last_seen > 0 and now - last_seen <= HEARTBEAT_TIMEOUT_MS
+        app_label = "在线" if app_online else "离线"
+        old_client = False
+    else:
+        app_online = ((last_fetch > 0 and now - last_fetch <= FETCH_TIMEOUT_MS)
+                      or web_ok or ping_ok)
+        app_label = "在线（旧客户端）" if app_online else "离线"
+        old_client = True
+    web_status, port = _web_status(rec, now)
+    perms = {
+        "accessibility": _as_bool(rec.get("accessibility_enabled")),
+        "notification_access": _as_bool(rec.get("notification_access_enabled")),
+        "overlay": _as_bool(rec.get("overlay_allowed")),
+        "notifications": _as_bool(rec.get("notifications_allowed")),
+    }
+    return {
+        "key": rec.get("key") or "",
+        "device_id": rec.get("device_id") or "",
+        "child_id": rec.get("child_id") or "",
+        "model": rec.get("model") or "未知设备",
+        "app_version": rec.get("app_version") or "",
+        "ip": rec.get("ip") or "",
+        "web_port": int(rec.get("web_port") or 0) or int(rec.get("manual_port") or 0) or 8080,
+        "web_url": _web_url(rec),
+        "last_seen": last_seen,
+        "last_fetch": last_fetch,
+        "last_web_probe": int(rec.get("last_web_probe") or 0),
+        "app_online": app_online,
+        "app_label": app_label,
+        "app_old": old_client,
+        "has_heartbeat": has_hb,
+        "web_status": web_status,
+        "can_edit_port": not (has_hb and int(rec.get("web_port") or 0) > 0),
+        "permissions_reported": bool(rec.get("permissions_reported")),
+        "permissions_stale": has_hb and not app_online,
+        "permissions": perms,
+    }
+
+
+def devices_payload():
+    now = _now_ms()
     with DEVICES_LOCK:
-        rows = sorted(DEVICES.values(), key=lambda x: int(x.get("last_seen") or 0), reverse=True)
-    body = []
-    for d in rows:
-        last = int(d.get("last_seen") or 0)
-        online = last > 0 and now - last <= DEVICE_ONLINE_MS
-        ip = html_escape(str(d.get("ip") or ""))
-        port = int(d.get("web_port") or 0) or 8080
-        url = _device_web_url(d)
-        perms = []
-        for label, key in (("无障碍", "accessibility_enabled"),
-                           ("通知使用权", "notification_access_enabled"),
-                           ("悬浮窗", "overlay_allowed"),
-                           ("通知权限", "notifications_allowed")):
-            ok = _as_bool(d.get(key))
-            perms.append('<span class="%s">%s %s</span>' % ("ok" if ok else "bad", "✔" if ok else "✘", label))
-        web = "Web开启" if _as_bool(d.get("web_enabled")) else "Web关闭"
-        link = ('<a class="link" href="%s" target="_blank" rel="noopener">打开管理页</a>' % html_escape(url)) if url else "-"
-        body.append("""
-<tr>
-<td>%s<div class="sub">%s</div></td>
-<td>%s<div class="sub">%s</div></td>
-<td>%s</td>
-<td>%s<div class="sub">%s</div></td>
-<td><span class="%s">%s</span><div class="sub">%s</div></td>
-<td>%s</td>
-<td>%s</td>
-</tr>""" % (
-            html_escape(str(d.get("model") or "未知设备")),
-            html_escape(str(d.get("device_id") or "")),
-            ip or "-", html_escape(str(d.get("android_id") or "")),
-            html_escape(str(d.get("app_version") or "-")),
-            ("%d" % port), web,
-            "ok" if online else "bad", "在线" if online else "离线",
-            html_escape(_fmt_time(last)) or "-",
-            " ".join(perms), link,
-        ))
-    if not body:
-        body.append('<tr><td colspan="7" class="empty">还没有设备心跳。新版 App 连接 server.py 后会自动出现。</td></tr>')
-    return """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>设备状态</title><style>
-body{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:#f4f7fa;color:#20303c;margin:0;padding:20px}
-h1{font-size:22px;margin:0 0 4px}p.sub{color:#64798a;font-size:13px}
-.wrap{max-width:1100px;margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
-table{width:100%%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px #dce7ef}
-th,td{padding:11px 10px;border-bottom:1px solid #e6eef4;text-align:left;vertical-align:top;font-size:14px}
-th{background:#eaf3f9;color:#31566e;font-weight:600}.sub{color:#7b8f9e;font-size:12px;margin-top:3px;word-break:break-all}
-.ok{color:#198754;font-weight:600}.bad{color:#c0392b;font-weight:600}.link{color:#0b6fa4;text-decoration:none}
-.empty{text-align:center;color:#7b8f9e;padding:26px}a.back{color:#0b6fa4;text-decoration:none;font-size:14px}
-</style></head><body><div class="wrap"><div class="top"><div><h1>设备状态</h1><p class="sub">在线判定：最近 30 分钟内收到心跳。点击“打开管理页”进入对应电视 Web 后台。</p></div><a class="back" href="/admin">返回题库后台</a></div>
-<table><thead><tr><th>设备</th><th>IP</th><th>App</th><th>Web 端口</th><th>状态</th><th>权限</th><th>Web 管理</th></tr></thead><tbody>%s</tbody></table>
-<p class="sub">最后更新：%s · 设备数：%d</p></div></body></html>""" % ("".join(body), html_escape(_fmt_time(now)), len(rows))
+        items = list(DEVICES.values())
+    views = [_device_view(rec, now) for rec in items]
+    views.sort(key=lambda x: int(x.get("last_seen") or x.get("last_fetch") or 0), reverse=True)
+    return {"ok": True, "devices": views}
+
+
+def clear_devices():
+    with DEVICES_LOCK:
+        DEVICES.clear()
+        _save_devices_unlocked()
+
+
+def set_manual_port(key, port):
+    try:
+        port = int(port)
+    except (TypeError, ValueError):
+        raise ValueError("invalid port")
+    if port < 1024 or port > 65535:
+        raise ValueError("invalid port")
+    with DEVICES_LOCK:
+        rec = DEVICES.get(key)
+        if not rec:
+            raise ValueError("device not found")
+        if rec.get("has_heartbeat") and int(rec.get("web_port") or 0) > 0:
+            raise ValueError("heartbeat port takes precedence")
+        rec["manual_port"] = port
+        _save_devices_unlocked()
+
+
+def _probe_web(ip, port):
+    try:
+        with socket.create_connection((ip, int(port)), timeout=1.5):
+            return True
+    except Exception:
+        return False
+
+
+def _probe_ping(ip):
+    if not PING_AVAILABLE or not ip:
+        return None
+    cmd = ["ping", "-n", "1", "-w", "1000", ip] if os.name == "nt" else ["ping", "-c", "1", "-W", "1", ip]
+    try:
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=3).returncode == 0
+    except Exception:
+        return False
+
+
+def _probe_loop():
+    time.sleep(5)
+    while True:
+        try:
+            with DEVICES_LOCK:
+                keys = list(DEVICES.keys())
+            for key in keys:
+                with DEVICES_LOCK:
+                    rec = dict(DEVICES.get(key) or {})
+                ip = str(rec.get("ip") or "")
+                if not ip:
+                    continue
+                now = _now_ms()
+                has_hb = bool(rec.get("has_heartbeat"))
+                hb_port = int(rec.get("web_port") or 0)
+                if not (has_hb and not _as_bool(rec.get("web_enabled"))):
+                    port = hb_port or int(rec.get("manual_port") or 0) or 8080
+                    web_ok = _probe_web(ip, port)
+                else:
+                    web_ok = rec.get("last_web_ok")
+                ping_ok = _probe_ping(ip)
+                with DEVICES_LOCK:
+                    cur = DEVICES.get(key)
+                    if cur is not None:
+                        cur["last_web_probe"] = now
+                        cur["last_web_ok"] = web_ok
+                        cur["last_ping_ok"] = ping_ok
+                        _save_devices_unlocked()
+        except Exception:
+            pass
+        time.sleep(PROBE_INTERVAL_SEC)
+
+
+def start_probe_thread():
+    threading.Thread(target=_probe_loop, name="device-probe", daemon=True).start()
+    if not PING_AVAILABLE:
+        print("ping 不可用，已禁用 Ping 探测（只写日志，不影响设备在线判断）", flush=True)
 
 
 def save_mastery():
@@ -729,8 +896,6 @@ def render_admin_page(mode, title):
 
 
 ADMIN_HTML = render_admin_page("online", "题库后台 · 编辑器")
-ADMIN_HTML = ADMIN_HTML.replace('<div class="app">',
-    '<div class="app"><div style="text-align:right;padding:8px 16px 0"><a href="/devices" style="color:#1d6f9c;text-decoration:none;font-size:14px">设备状态</a></div>', 1)
 
 
 # ---------------- HTTP 处理器 ----------------
@@ -869,10 +1034,22 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send_json(500, {"ok": False, "error": msg("READ_ASSET_FAILED", detail=e)})
             return self._send_binary(200, data, content_type)
+        if p in ("/", ""):
+            self.send_response(302)
+            self.send_header("Location", "/devices")
+            self.end_headers()
+            return
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
         if p in ("/devices", "/devices/"):
-            return self._send_html(200, render_devices_page())
+            try:
+                return self._send_html(200, read_asset("devices-page.html", DEVICES_PAGE).decode("utf-8"))
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": str(e)})
+        if p == "/api/devices":
+            return self._send_json(200, devices_payload())
+        if p == "/api/devices/port":
+            return self._send_json(405, {"ok": False, "error": "method not allowed"})
         if p == "/api/admin/bootstrap":
             with BANK_LOCK:
                 bank = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
@@ -1003,6 +1180,10 @@ class H(BaseHTTPRequestHandler):
                 edition_match = _first("edition_match", "")
             except ValueError:
                 return self._send_tv_json(400, {"error": msg("BAD_PARAMS")})
+            try:
+                touch_fetch_device(child, self.client_address[0])
+            except Exception:
+                pass
             subjects = []
             seen_subjects = set()
             for key in ("subjects", "subject"):
@@ -1183,10 +1364,24 @@ class H(BaseHTTPRequestHandler):
                 return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": msg("BAD_JSON", detail="empty")})
             raw = self.rfile.read(n)
             try:
-                payload = json.loads(raw.decode("utf-8") or "{}")
-                record_heartbeat(payload, self.client_address[0])
+                record_heartbeat(json.loads(raw.decode("utf-8") or "{}"), self.client_address[0])
             except Exception as e:
                 return self._send_json(400, {"ok": False, "code": "HEARTBEAT_INVALID", "error": str(e)})
+            return self._send_json(200, {"ok": True})
+
+        if p == "/api/devices/clear":
+            clear_devices()
+            return self._send_json(200, {"ok": True})
+
+        if p == "/api/devices/port":
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n <= 0 or n > 8192:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": msg("BAD_JSON", detail="empty")})
+            try:
+                payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                set_manual_port(str(payload.get("key") or ""), payload.get("port"))
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "PORT_INVALID", "error": str(e)})
             return self._send_json(200, {"ok": True})
 
         if p == "/api/questions/save":
@@ -1365,6 +1560,10 @@ class H(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", 0))
             form = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8")).items()}
             child_id = form.get("child_id", "")
+            try:
+                touch_fetch_device(child_id, self.client_address[0])
+            except Exception:
+                pass
             m = mastery.setdefault(child_id, {})
             try: results = json.loads(form.get("results", "[]"))
             except Exception: results = []
@@ -1406,4 +1605,5 @@ if __name__ == "__main__":
     print("openpyxl：%s" % ("已安装" if HAS_OPENPYXL else "未安装（Excel 导入导出不可用，请 pip install openpyxl）"), flush=True)
     print("答题接口：http://0.0.0.0:%d/api/next   （电视里填 http://本机IP:%d）" % (port, port), flush=True)
     print("编辑后台：http://0.0.0.0:%d/admin     （浏览器打开此地址）" % port, flush=True)
+    start_probe_thread()
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
