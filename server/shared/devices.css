@@ -35,3 +35,8 @@
   .devices-page .btn-group { display:grid; grid-template-columns:1fr 1fr; }
   .devices-page .btn-group button { width:100%; justify-content:center; }
 }
+.devices-page .status { min-height:20px; color:#54738a; font-size:13px; margin:0 0 12px; }
+.devices-page .empty { text-align:center; padding:50px 20px; color:#7f9eb3; font-size:15px; border:1px dashed #d8e4ed; border-radius:18px; background:#fbfdff; }
+.devices-page .toast { position:fixed; bottom:28px; left:50%; transform:translateX(-50%); background:#1d4c63; color:#fff; padding:11px 26px; border-radius:60px; font-size:14px; font-weight:500; box-shadow:0 10px 25px -5px rgba(0,0,0,.3); z-index:2000; opacity:0; transition:.2s; pointer-events:none; max-width:90vw; }
+.devices-page .toast.show { opacity:1; }
+.devices-page .toast.error { background:#b13e3e; color:#fff; }
