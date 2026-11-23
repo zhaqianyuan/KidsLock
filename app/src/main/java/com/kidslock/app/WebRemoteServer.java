@@ -876,8 +876,8 @@ public class WebRemoteServer {
         if (!flash.isEmpty()) sb.append("<div class=msg>").append(esc(flash)).append("</div>");
 
         sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0\">");
-        sb.append("<a href=/logs?kind=answer class=btn-refresh style=text-decoration:none;padding:8px 18px>答题日志</a>");
-        sb.append("<a href=/logs?kind=app class=btn-refresh style=text-decoration:none;padding:8px 18px>应用使用日志</a>");
+        sb.append("<a href=/logs?kind=answer class=btn-refresh style=text-decoration:none;margin:0;padding:8px 18px>答题日志</a>");
+        sb.append("<a href=/logs?kind=app class=btn-refresh style=text-decoration:none;margin:0;padding:8px 18px>应用使用日志</a>");
         sb.append("<a href=/dashboard class=btn-refresh style=\"display:inline-block;")
                 .append("text-decoration:none;margin:0;padding:8px 18px\">返回管理页</a>");
         sb.append("</div>");
