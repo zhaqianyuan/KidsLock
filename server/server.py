@@ -235,7 +235,11 @@ MASTERY_LOCK = threading.Lock()
 # ==================== 设备心跳、取题记录与探测 ====================
 DEVICES_FILE = os.path.join(DIR, "devices.json")
 DEVICES_LOCK = threading.Lock()
-HEARTBEAT_TIMEOUT_MS = 10 * 60 * 1000
+HEARTBEAT_INTERVAL_MS = 60 * 1000
+HEARTBEAT_MISSED_LIMIT = 3
+HEARTBEAT_GRACE_MS = 30 * 1000
+HEARTBEAT_TIMEOUT_MS = (HEARTBEAT_INTERVAL_MS * HEARTBEAT_MISSED_LIMIT
+                        + HEARTBEAT_GRACE_MS)
 FETCH_TIMEOUT_MS = 30 * 60 * 1000
 PROBE_INTERVAL_SEC = 10 * 60
 PROBE_WAKE = threading.Event()
@@ -584,9 +588,15 @@ def _device_view(rec, now):
     has_hb = bool(rec.get("has_heartbeat"))
     web_ok = rec.get("last_web_ok") is True
     ping_ok = rec.get("last_ping_ok") is True
+    device_only_online = False
     if has_hb:
         app_online = last_seen > 0 and now - last_seen <= HEARTBEAT_TIMEOUT_MS
-        app_label = devices_msg("status", "ONLINE" if app_online else "OFFLINE")
+        if app_online:
+            app_label = devices_msg("status", "ONLINE")
+        else:
+            web_reachable = web_ok and _as_bool(rec.get("web_enabled"))
+            device_only_online = ping_ok or web_reachable
+            app_label = devices_msg("status", "DEVICE_ONLY_ONLINE" if device_only_online else "OFFLINE")
         old_client = False
     else:
         app_online = ((last_fetch > 0 and now - last_fetch <= FETCH_TIMEOUT_MS)
@@ -613,6 +623,7 @@ def _device_view(rec, now):
         "last_fetch": last_fetch,
         "last_web_probe": int(rec.get("last_web_probe") or 0),
         "app_online": app_online,
+        "device_only_online": device_only_online,
         "app_label": app_label,
         "app_old": old_client,
         "has_heartbeat": has_hb,

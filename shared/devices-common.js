@@ -45,7 +45,8 @@
   }
 
   function card(d) {
-    var appClass = d.app_old && d.app_online ? 'old' : (d.app_online ? 'online' : 'offline');
+    var appClass = d.device_only_online ? 'device-only'
+      : (d.app_old && d.app_online ? 'old' : (d.app_online ? 'online' : 'offline'));
     var key = Common.esc(d.key);
     var html = '<div class="device-card" data-key="' + key + '">';
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
