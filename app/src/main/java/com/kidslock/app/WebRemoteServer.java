@@ -875,10 +875,10 @@ public class WebRemoteServer {
         String flash = takeFlash(session);
         if (!flash.isEmpty()) sb.append("<div class=msg>").append(esc(flash)).append("</div>");
 
-        sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;margin:12px 0\">");
+        sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0\">");
         sb.append("<a href=/logs?kind=answer class=btn-refresh style=text-decoration:none;padding:8px 18px>答题日志</a>");
         sb.append("<a href=/logs?kind=app class=btn-refresh style=text-decoration:none;padding:8px 18px>应用使用日志</a>");
-        sb.append("<form method=get action=/dashboard style=\"margin:0\">")
+        sb.append("<form method=get action=/dashboard style=\"display:flex;align-items:center;margin:0\">")
                 .append("<button type=submit class=btn-refresh style=\"width:auto;margin:0;padding:8px 18px\">返回管理页</button></form>");
         sb.append("</div>");
 
@@ -887,7 +887,7 @@ public class WebRemoteServer {
         sb.append("<div class=row><label>开始日期<input type=date name=from value=\"").append(fromText).append("\"></label>");
         sb.append("<label>结束日期<input type=date name=to value=\"").append(toText).append("\"></label>");
         if (appKind) {
-            sb.append("<select name=pkg><option value=\"\">全部应用</option>");
+            sb.append("<select name=pkg style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">全部应用</option>");
             for (ResolveInfo info : webLauncherApps()) {
                 if (info.activityInfo == null) continue;
                 String p = info.activityInfo.packageName;
@@ -897,7 +897,7 @@ public class WebRemoteServer {
             }
             sb.append("</select>");
         } else {
-            sb.append("<select name=type><option value=\"\">全部类型</option>");
+            sb.append("<select name=type style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">全部类型</option>");
             for (String t : new String[]{"主动答题", "间隔答题", "超时答题", "挑战答题"}) {
                 sb.append("<option value=\"").append(esc(t)).append("\"")
                         .append(t.equals(type) ? " selected" : "").append(">")
@@ -906,7 +906,7 @@ public class WebRemoteServer {
             sb.append("</select>");
         }
         sb.append("<button type=submit style=\"width:auto;margin:0;height:42px;padding:0 24px;")
-                .append("font-size:16px;box-sizing:border-box\">查询</button>");
+                .append("font-size:16px;box-sizing:border-box;flex:0 0 auto;white-space:nowrap\">查询</button>");
         sb.append("</div></form>");
 
         if (appKind) {
