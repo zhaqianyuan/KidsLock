@@ -11,7 +11,7 @@
 - 单文件部署：构建脚本把 shared/ 资源写入 EMBEDDED_ASSETS。
 """
 
-import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil
+import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil, ipaddress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -259,36 +259,57 @@ def _now_ms():
     return int(time.time() * 1000)
 
 
-def _find_device_key(child_id="", ip="", device_id=""):
-    """查找可合并的记录：device_id > child_id > 来源 IP 的取题记录。"""
+def _norm_ip(value):
+    raw = str(value or "").strip()
+    try:
+        ip = ipaddress.ip_address(raw)
+        if ip.version == 6 and ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ip)
+    except Exception:
+        return raw
+
+
+def _find_device_key(child_id="", ip="", device_id="", old_fetch_only=False):
+    """自动合并：device_id 精确；或 child_id 和 IP 同时相同。"""
     if device_id and device_id in DEVICES:
         return device_id
-    if child_id:
-        for key, rec in DEVICES.items():
-            if str(rec.get("child_id") or "") == child_id:
-                return key
-    if ip:
-        for key, rec in DEVICES.items():
-            if str(rec.get("ip") or "") == ip and not rec.get("has_heartbeat"):
-                return key
-    return ""
+    child_id = _text(child_id, 128)
+    ip = _norm_ip(ip)
+    if not child_id or not ip:
+        return ""
+    candidates = []
+    for key, rec in DEVICES.items():
+        if _text(rec.get("child_id"), 128) != child_id:
+            continue
+        if _norm_ip(rec.get("ip")) != ip:
+            continue
+        if old_fetch_only and rec.get("has_heartbeat"):
+            continue
+        candidates.append(key)
+    return candidates[0] if len(candidates) == 1 else ""
 
 
 def _device_key_for_fetch(child_id, ip):
     found = _find_device_key(child_id=child_id, ip=ip)
     if found:
         return found
-    return ("child:" + child_id) if child_id else ("ip:" + ip)
+    child_id = _text(child_id, 128)
+    ip = _norm_ip(ip)
+    if child_id:
+        return "child:" + child_id + ("@" + ip if ip else "")
+    return "ip:" + ip
 
 
 def record_heartbeat(payload, client_ip):
-    """保存心跳；心跳失败/旧后台请求不会影响取题。"""
+    """保存心跳；自动合并需要旧记录无心跳且 child_id 和 IP 同时相同。"""
     if not isinstance(payload, dict):
         raise ValueError("invalid payload")
     device_id = _text(payload.get("device_id"), 128)
     if not device_id or not re.fullmatch(r"[A-Za-z0-9_.:-]+", device_id):
         raise ValueError("device_id required")
     child_id = _text(payload.get("child_id"), 128)
+    client_ip = _norm_ip(client_ip)
     try:
         web_port = int(payload.get("web_port", 0) or 0)
     except (TypeError, ValueError):
@@ -297,7 +318,8 @@ def record_heartbeat(payload, client_ip):
         web_port = 0
     now = _now_ms()
     with DEVICES_LOCK:
-        old_key = _find_device_key(child_id=child_id, ip=client_ip, device_id=device_id)
+        old_key = _find_device_key(child_id=child_id, ip=client_ip,
+                                   device_id=device_id, old_fetch_only=True)
         old = dict(DEVICES.get(old_key) or {})
         if old_key and old_key != device_id:
             DEVICES.pop(old_key, None)
@@ -338,26 +360,89 @@ def record_heartbeat(payload, client_ip):
 def touch_fetch_device(child_id, client_ip):
     """旧 App 没有心跳时，用取题行为建立/刷新设备记录。"""
     child_id = _text(child_id, 128)
+    client_ip = _norm_ip(client_ip)
     if not child_id and not client_ip:
         return
     now = _now_ms()
     with DEVICES_LOCK:
         key = _device_key_for_fetch(child_id, client_ip)
         rec = dict(DEVICES.get(key) or {})
+        rec.setdefault("device_id", "")
+        rec.setdefault("source", "fetch")
+        rec.setdefault("permissions_reported", False)
+        rec.setdefault("web_port", 0)
+        rec.setdefault("web_enabled", False)
+        rec.setdefault("manual_port", 0)
+        rec.setdefault("first_seen", now)
+        rec["key"] = key
+        rec["child_id"] = child_id or rec.get("child_id", "")
+        rec["ip"] = client_ip or rec.get("ip", "")
+        rec["last_fetch"] = now
         if not rec.get("has_heartbeat"):
-            rec.setdefault("device_id", "")
-            rec.setdefault("source", "fetch")
-            rec.setdefault("permissions_reported", False)
-            rec.setdefault("web_port", 0)
-            rec.setdefault("web_enabled", False)
-            rec.setdefault("manual_port", 0)
-            rec.setdefault("first_seen", now)
-            rec["key"] = key
-            rec["child_id"] = child_id
-            rec["ip"] = client_ip or rec.get("ip", "")
-            rec["last_fetch"] = now
-            DEVICES[key] = rec
-            _save_devices_unlocked()
+            rec["has_heartbeat"] = False
+        DEVICES[key] = rec
+        _save_devices_unlocked()
+
+
+def delete_device(key):
+    with DEVICES_LOCK:
+        if key not in DEVICES:
+            raise ValueError("device not found")
+        DEVICES.pop(key, None)
+        _save_devices_unlocked()
+
+
+def merge_devices(source_key, target_key):
+    """手动合并两条设备记录，保留 target_key，删除 source_key。"""
+    if not source_key or not target_key or source_key == target_key:
+        raise ValueError("invalid merge keys")
+    with DEVICES_LOCK:
+        src = DEVICES.get(source_key)
+        dst = DEVICES.get(target_key)
+        if not src or not dst:
+            raise ValueError("device not found")
+        src = dict(src); dst = dict(dst)
+        def _num(rec, name):
+            try: return int(rec.get(name) or 0)
+            except Exception: return 0
+        def _later(src_rec, dst_rec, field):
+            return src_rec.get(field) if _num(src_rec, field) > _num(dst_rec, field) else dst_rec.get(field)
+        first_src = _num(src, "first_seen"); first_dst = _num(dst, "first_seen")
+        dst["first_seen"] = min([x for x in (first_src, first_dst) if x > 0] or [0])
+        dst["last_fetch"] = max(_num(src, "last_fetch"), _num(dst, "last_fetch"))
+        dst["last_seen"] = max(_num(src, "last_seen"), _num(dst, "last_seen"))
+        probe_src = _num(src, "last_web_probe"); probe_dst = _num(dst, "last_web_probe")
+        if probe_src > probe_dst:
+            dst["last_web_probe"] = src.get("last_web_probe")
+            dst["last_web_ok"] = src.get("last_web_ok")
+        dst["last_ping_ok"] = (src.get("last_ping_ok") if probe_src > probe_dst
+                                else dst.get("last_ping_ok"))
+        dst["manual_port"] = int(dst.get("manual_port") or 0) or int(src.get("manual_port") or 0)
+        for field in ("child_id", "ip", "model", "app_version", "android_id", "web_port", "web_enabled"):
+            if not dst.get(field) and src.get(field):
+                dst[field] = src.get(field)
+        if src.get("has_heartbeat") and not dst.get("has_heartbeat"):
+            for field in ("device_id", "source", "has_heartbeat", "web_port", "web_enabled",
+                          "accessibility_enabled", "notification_access_enabled",
+                          "overlay_allowed", "notifications_allowed",
+                          "permissions_reported", "child_mode"):
+                dst[field] = src.get(field)
+        elif src.get("has_heartbeat"):
+            dst["has_heartbeat"] = True
+            dst["source"] = "heartbeat"
+        if not dst.get("permissions_reported") and src.get("permissions_reported"):
+            for field in ("accessibility_enabled", "notification_access_enabled",
+                          "overlay_allowed", "notifications_allowed", "permissions_reported"):
+                dst[field] = src.get(field)
+        final_key = target_key
+        if dst.get("has_heartbeat") and dst.get("device_id"):
+            final_key = str(dst.get("device_id"))
+            dst["key"] = final_key
+        DEVICES.pop(target_key, None)
+        DEVICES.pop(source_key, None)
+        DEVICES[final_key] = dst
+        _save_devices_unlocked()
+        return dst
 
 
 def _web_url(rec):
@@ -1371,6 +1456,28 @@ class H(BaseHTTPRequestHandler):
 
         if p == "/api/devices/clear":
             clear_devices()
+            return self._send_json(200, {"ok": True})
+
+        if p == "/api/devices/delete":
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n <= 0 or n > 8192:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": msg("BAD_JSON", detail="empty")})
+            try:
+                payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                delete_device(str(payload.get("key") or ""))
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "DEVICE_DELETE_INVALID", "error": str(e)})
+            return self._send_json(200, {"ok": True})
+
+        if p == "/api/devices/merge":
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n <= 0 or n > 8192:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": msg("BAD_JSON", detail="empty")})
+            try:
+                payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                merge_devices(str(payload.get("source_key") or ""), str(payload.get("target_key") or ""))
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "DEVICE_MERGE_INVALID", "error": str(e)})
             return self._send_json(200, {"ok": True})
 
         if p == "/api/devices/port":

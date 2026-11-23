@@ -8,6 +8,8 @@
     overlay: '悬浮窗',
     notifications: '通知权限'
   };
+  var currentDevices = [];
+  var mergeSource = '';
 
   function toast(msg, error) {
     var el = document.getElementById('adminToast');
@@ -44,7 +46,8 @@
 
   function card(d) {
     var appClass = d.app_old && d.app_online ? 'old' : (d.app_online ? 'online' : 'offline');
-    var html = '<div class="device-card" data-key="' + Common.esc(d.key) + '">';
+    var key = Common.esc(d.key);
+    var html = '<div class="device-card" data-key="' + key + '">';
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
       + Common.esc(d.model || '未知设备') + '</div><div class="device-id">'
       + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
@@ -67,9 +70,13 @@
         + '<i class="fas fa-arrow-up-right-from-square"></i> 打开管理页</a>';
     }
     if (d.can_edit_port) {
-      html += '<button type="button" onclick="DevicesPage.editPort(\'' + Common.esc(d.key) + '\','
-        + Number(d.web_port || 8080) + ')"><i class="fas fa-pen"></i> 修改端口</button>';
+      html += '<button type="button" data-action="port" data-key="' + key + '" data-port="'
+        + Number(d.web_port || 8080) + '"><i class="fas fa-pen"></i> 修改端口</button>';
     }
+    html += '<button type="button" data-action="merge" data-key="' + key + '">'
+      + '<i class="fas fa-code-merge"></i> 合并到…</button>';
+    html += '<button type="button" class="danger" data-action="delete" data-key="' + key + '">'
+      + '<i class="fas fa-trash-alt"></i> 清理</button>';
     html += '</div></div>';
     return html;
   }
@@ -81,12 +88,13 @@
     status.textContent = '正在读取设备状态...';
     try {
       var data = await Common.fetchJson('/api/devices');
-      var devices = data.devices || [];
-      status.textContent = '共 ' + devices.length + ' 台设备';
-      list.innerHTML = devices.length
-        ? '<div class="devices-list">' + devices.map(card).join('') + '</div>'
+      currentDevices = data.devices || [];
+      status.textContent = '共 ' + currentDevices.length + ' 台设备';
+      list.innerHTML = currentDevices.length
+        ? '<div class="devices-list">' + currentDevices.map(card).join('') + '</div>'
         : '<div class="empty">还没有设备记录。新版 App 心跳或旧客户端取题后会自动出现。</div>';
     } catch (e) {
+      currentDevices = [];
       status.textContent = '读取失败：' + (e.message || e);
       list.innerHTML = '';
     }
@@ -97,8 +105,7 @@
     if (value == null || value === '') return;
     try {
       await Common.fetchJson('/api/devices/port', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({key: key, port: Number(value)})
       });
       toast('端口已保存');
@@ -108,24 +115,83 @@
     }
   }
 
-  async function clearDevices() {
-    if (!global.confirm('清理设备列表？清理后心跳或取题时会重新加入。')) return;
+  async function removeDevice(key) {
+    if (!global.confirm('清理这台设备？清理后心跳或取题时会重新加入。')) return;
     try {
-      await Common.fetchJson('/api/devices/clear', {method: 'POST'});
-      toast('设备列表已清理');
+      await Common.fetchJson('/api/devices/delete', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({key: key})
+      });
+      toast('设备已清理');
       load();
     } catch (e) {
       toast('清理失败：' + (e.message || e), true);
     }
   }
 
-  global.DevicesPage = {load: load, editPort: editPort, clearDevices: clearDevices};
+  function closeMerge() {
+    var modal = document.getElementById('mergeModal');
+    if (modal) modal.classList.remove('open');
+    mergeSource = '';
+  }
+
+  function openMerge(key) {
+    var source = currentDevices.filter(function (d) { return d.key === key; })[0];
+    var targets = currentDevices.filter(function (d) { return d.key !== key; });
+    if (!source || !targets.length) {
+      toast('没有可合并的目标设备', true);
+      return;
+    }
+    var select = document.getElementById('mergeTarget');
+    select.innerHTML = targets.map(function (d) {
+      return '<option value="' + Common.esc(d.key) + '">'
+        + Common.esc(d.model || d.key) + ' · ' + Common.esc(d.ip || '-')
+        + ' · ' + Common.esc(d.child_id || d.device_id || '') + '</option>';
+    }).join('');
+    mergeSource = key;
+    var modal = document.getElementById('mergeModal');
+    if (modal) modal.classList.add('open');
+  }
+
+  async function confirmMerge() {
+    var target = document.getElementById('mergeTarget').value;
+    if (!mergeSource || !target) return;
+    if (!global.confirm('确认把来源设备合并到目标设备？来源记录会被删除。')) return;
+    try {
+      await Common.fetchJson('/api/devices/merge', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({source_key: mergeSource, target_key: target})
+      });
+      closeMerge();
+      toast('设备已合并');
+      load();
+    } catch (e) {
+      toast('合并失败：' + (e.message || e), true);
+    }
+  }
+
+  global.DevicesPage = {load: load, editPort: editPort};
 
   document.addEventListener('DOMContentLoaded', function () {
     var refresh = document.getElementById('devicesRefreshBtn');
-    var clear = document.getElementById('devicesClearBtn');
+    var list = document.getElementById('devicesList');
+    var cancel = document.getElementById('mergeCancel');
+    var confirm = document.getElementById('mergeConfirm');
     if (refresh) refresh.addEventListener('click', load);
-    if (clear) clear.addEventListener('click', clearDevices);
+    if (cancel) cancel.addEventListener('click', closeMerge);
+    if (confirm) confirm.addEventListener('click', confirmMerge);
+    if (list) list.addEventListener('click', function (event) {
+      var btn = event.target.closest('button[data-action]');
+      if (!btn) return;
+      var key = btn.getAttribute('data-key');
+      if (btn.getAttribute('data-action') === 'port') {
+        editPort(key, btn.getAttribute('data-port'));
+      } else if (btn.getAttribute('data-action') === 'delete') {
+        removeDevice(key);
+      } else if (btn.getAttribute('data-action') === 'merge') {
+        openMerge(key);
+      }
+    });
     load();
   });
 })(window);

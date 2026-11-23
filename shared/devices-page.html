@@ -22,12 +22,23 @@
     <div class="btn-group">
       <button type="button" onclick="location.href='/admin'"><i class="fas fa-book-open"></i> 在线题库</button>
       <button type="button" id="devicesRefreshBtn"><i class="fas fa-rotate"></i> 刷新</button>
-      <button type="button" class="danger" id="devicesClearBtn"><i class="fas fa-trash-alt"></i> 清理设备</button>
     </div>
   </div>
 
   <div id="devicesStatus" class="status"></div>
   <div id="devicesList"></div>
+</div>
+
+<div id="mergeModal" class="device-modal" aria-hidden="true">
+  <div class="device-modal-box">
+    <h2>合并设备</h2>
+    <p class="device-modal-hint">选择要保留的目标设备。来源记录会合并到目标并删除。</p>
+    <select id="mergeTarget"></select>
+    <div class="device-modal-actions">
+      <button type="button" id="mergeCancel">取消</button>
+      <button type="button" class="primary" id="mergeConfirm">确认合并</button>
+    </div>
+  </div>
 </div>
 <div id="adminToast" class="toast"></div>
 </body>
