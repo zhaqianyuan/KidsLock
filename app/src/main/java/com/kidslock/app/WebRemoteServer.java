@@ -884,8 +884,8 @@ public class WebRemoteServer {
 
         sb.append("<form method=get action=/logs class=card>");
         sb.append("<input type=hidden name=kind value=\"").append(appKind ? "app" : "answer").append("\">");
-        sb.append("<div class=row><label>开始日期<input type=date name=from value=\"").append(fromText).append("\"></label>");
-        sb.append("<label>结束日期<input type=date name=to value=\"").append(toText).append("\"></label>");
+        sb.append("<div class=row><label>开始：<input type=date name=from value=\"").append(fromText).append("\"></label>");
+        sb.append("<label>结束：<input type=date name=to value=\"").append(toText).append("\"></label>");
         if (appKind) {
             sb.append("<select name=pkg style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">全部应用</option>");
             for (ResolveInfo info : webLauncherApps()) {
