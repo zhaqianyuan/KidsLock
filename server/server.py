@@ -591,17 +591,21 @@ def _device_view(rec, now):
     device_only_online = False
     if has_hb:
         app_online = last_seen > 0 and now - last_seen <= HEARTBEAT_TIMEOUT_MS
+        app_label = devices_msg("status", "ONLINE" if app_online else "OFFLINE")
+        web_reachable = web_ok and _as_bool(rec.get("web_enabled"))
+        device_only_online = (not app_online) and (ping_ok or web_reachable)
         if app_online:
-            app_label = devices_msg("status", "ONLINE")
+            device_label = devices_msg("status", "ONLINE")
+        elif device_only_online:
+            device_label = devices_msg("status", "DEVICE_ONLY_ONLINE")
         else:
-            web_reachable = web_ok and _as_bool(rec.get("web_enabled"))
-            device_only_online = ping_ok or web_reachable
-            app_label = devices_msg("status", "DEVICE_ONLY_ONLINE" if device_only_online else "OFFLINE")
+            device_label = devices_msg("status", "OFFLINE")
         old_client = False
     else:
         app_online = ((last_fetch > 0 and now - last_fetch <= FETCH_TIMEOUT_MS)
                       or web_ok or ping_ok)
-        app_label = devices_msg("status", "OLD_ONLINE" if app_online else "OFFLINE")
+        app_label = devices_msg("status", "NO_HEARTBEAT")
+        device_label = devices_msg("status", "OLD_ONLINE" if app_online else "OFFLINE")
         old_client = True
     web_status, port = _web_status(rec, now)
     perms = {
@@ -625,6 +629,7 @@ def _device_view(rec, now):
         "app_online": app_online,
         "device_only_online": device_only_online,
         "app_label": app_label,
+        "device_label": device_label,
         "app_old": old_client,
         "has_heartbeat": has_hb,
         "web_status": web_status,

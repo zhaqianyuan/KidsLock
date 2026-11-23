@@ -29,6 +29,7 @@
     "WEB_UNKNOWN": "Web 未知",
     "UNKNOWN_DEVICE": "未知设备",
     "WEB_PROBING": "Web 探测中",
-    "DEVICE_ONLY_ONLINE": "仅设备在线"
+    "DEVICE_ONLY_ONLINE": "仅设备在线",
+    "NO_HEARTBEAT": "无心跳"
   }
 }

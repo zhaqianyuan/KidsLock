@@ -52,7 +52,7 @@
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
       + Common.esc(d.model || '未知设备') + '</div><div class="device-id">'
       + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
-      + '<span class="device-badge ' + appClass + '">' + Common.esc(d.app_label) + '</span></div>';
+      + '<span class="device-badge ' + appClass + '">' + Common.esc(d.device_label || d.app_label) + '</span></div>';
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
       + Common.esc(d.app_version || '-') + '</div>';
     html += '<div class="device-grid">';
