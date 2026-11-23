@@ -872,14 +872,14 @@ public class WebRemoteServer {
 
         StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · 日志"));
         sb.append("<h1>儿童锁屏 · 日志</h1>");
-        sb.append("<form method=get action=/dashboard style=\"margin:10px 0\">")
-                .append("<button type=submit class=btn-refresh>返回管理页</button></form>");
         String flash = takeFlash(session);
         if (!flash.isEmpty()) sb.append("<div class=msg>").append(esc(flash)).append("</div>");
 
         sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;margin:12px 0\">");
         sb.append("<a href=/logs?kind=answer class=btn-refresh style=text-decoration:none;padding:8px 18px>答题日志</a>");
         sb.append("<a href=/logs?kind=app class=btn-refresh style=text-decoration:none;padding:8px 18px>应用使用日志</a>");
+        sb.append("<form method=get action=/dashboard style=\"margin:0\">")
+                .append("<button type=submit class=btn-refresh style=\"width:auto;margin:0;padding:8px 18px\">返回管理页</button></form>");
         sb.append("</div>");
 
         sb.append("<form method=get action=/logs class=card>");
@@ -905,7 +905,9 @@ public class WebRemoteServer {
             }
             sb.append("</select>");
         }
-        sb.append("</div><button type=submit>查询</button></form>");
+        sb.append("<button type=submit style=\"width:auto;margin:0;height:42px;padding:0 24px;")
+                .append("font-size:16px;box-sizing:border-box\">查询</button>");
+        sb.append("</div></form>");
 
         if (appKind) {
             appLogsTable(sb, store, from, to, pkg, page, limit);
@@ -956,6 +958,11 @@ public class WebRemoteServer {
                 .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
                 .append("var name=labels[i].getAttribute('data-name')||'';")
                 .append("labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>");
+        if ("1".equals(value(params, "scroll"))) {
+            sb.append("<script>window.addEventListener('load',function(){")
+                    .append("var e=document.getElementById('logList');")
+                    .append("if(e)e.scrollIntoView();});</script>");
+        }
         sb.append("</body></html>");
         return sb.toString();
     }
@@ -964,7 +971,7 @@ public class WebRemoteServer {
                                  String type, int page, int limit) {
         List<LogStore.AnswerLog> rows = store.queryAnswers(from, to, type, limit, page * limit);
         int total = store.countAnswers(from, to);
-        sb.append("<div class=card><b>答题日志</b>");
+        sb.append("<div class=card id=logList><b>答题日志</b>");
         sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px\">");
         sb.append("<tr><th>开始</th><th>结束</th><th>类型</th><th>取题</th><th>科目</th><th>对</th><th>错</th><th>时长</th><th>结果</th></tr>");
         for (LogStore.AnswerLog r : rows) {
@@ -985,7 +992,7 @@ public class WebRemoteServer {
                               String pkg, int page, int limit) {
         List<LogStore.AppLog> rows = store.queryApps(from, to, pkg, limit, page * limit);
         int total = store.countApps(from, to);
-        sb.append("<div class=card><b>应用使用日志</b><div class=hint>")
+        sb.append("<div class=card id=logList><b>应用使用日志</b><div class=hint>")
                 .append("应用日志需要无障碍服务；未选中任何应用时不会产生记录。</div>");
         sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px\">");
         sb.append("<tr><th>打开</th><th>关闭</th><th>应用</th><th>标题</th><th>时长</th></tr>");
@@ -1012,6 +1019,7 @@ public class WebRemoteServer {
         sb.append("<input type=hidden name=to value=\"").append(logDate(to)).append("\">");
         sb.append("<input type=hidden name=type value=\"").append(esc(type)).append("\">");
         sb.append("<input type=hidden name=pkg value=\"").append(esc(pkg)).append("\">");
+        sb.append("<input type=hidden name=scroll value=1>");
         if (page > 0) {
             sb.append("<a class=btn-refresh style=text-decoration:none;padding:8px 18px href=\"")
                     .append(logsUrl(kind, from, to, type, pkg, page - 1, limit)).append("\">上一页</a>");
