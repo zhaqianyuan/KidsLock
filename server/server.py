@@ -262,7 +262,9 @@ def _run_ping3(ip):
     if not HAS_PING3:
         return False
     try:
-        return ping3.ping(ip, timeout=1) is not None
+        result = ping3.ping(ip, timeout=1)
+        # ping3 失败可能返回 None（超时）或 False（错误）；只有数字延迟才是成功。
+        return isinstance(result, (int, float)) and not isinstance(result, bool)
     except Exception:
         return False
 
