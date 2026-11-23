@@ -878,8 +878,8 @@ public class WebRemoteServer {
         sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0\">");
         sb.append("<a href=/logs?kind=answer class=btn-refresh style=text-decoration:none;padding:8px 18px>答题日志</a>");
         sb.append("<a href=/logs?kind=app class=btn-refresh style=text-decoration:none;padding:8px 18px>应用使用日志</a>");
-        sb.append("<form method=get action=/dashboard style=\"display:flex;align-items:center;margin:0\">")
-                .append("<button type=submit class=btn-refresh style=\"width:auto;margin:0;padding:8px 18px\">返回管理页</button></form>");
+        sb.append("<a href=/dashboard class=btn-refresh style=\"display:inline-block;")
+                .append("text-decoration:none;margin:0;padding:8px 18px\">返回管理页</a>");
         sb.append("</div>");
 
         sb.append("<form method=get action=/logs class=card>");
