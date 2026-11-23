@@ -238,6 +238,7 @@ DEVICES_LOCK = threading.Lock()
 HEARTBEAT_TIMEOUT_MS = 10 * 60 * 1000
 FETCH_TIMEOUT_MS = 30 * 60 * 1000
 PROBE_INTERVAL_SEC = 10 * 60
+PROBE_WAKE = threading.Event()
 
 
 def _run_system_ping(ip):
@@ -406,7 +407,24 @@ def record_heartbeat(payload, client_ip):
         permissions_reported = any(k in payload for k in (
             "accessibility_enabled", "notification_access_enabled",
             "overlay_allowed", "notifications_allowed"))
+        old_ip = _norm_ip(old.get("ip"))
+        old_port = int(old.get("web_port") or 0)
+        old_web = _as_bool(old.get("web_enabled"))
+        new_ip = client_ip or old_ip
+        new_web = _as_bool(payload.get("web_enabled"))
+        probe_changed = (not old or old_ip != new_ip or old_port != web_port
+                         or old_web != new_web)
         record = old
+        if probe_changed:
+            record["probe_epoch"] = int(old.get("probe_epoch") or 0) + 1
+            record["last_web_ok"] = None
+            record["last_web_probe"] = 0
+            if old_ip != new_ip:
+                record["last_ping_ok"] = None
+            record["probe_pending"] = True
+        else:
+            record.setdefault("probe_epoch", 1)
+            record.setdefault("probe_pending", False)
         record.update({
             "key": device_id,
             "device_id": device_id,
@@ -434,6 +452,8 @@ def record_heartbeat(payload, client_ip):
             record["manual_port"] = 0
         DEVICES[device_id] = record
         _save_devices_unlocked()
+        if probe_changed:
+            PROBE_WAKE.set()
         return record
 
 
@@ -520,8 +540,12 @@ def merge_devices(source_key, target_key):
             dst["key"] = final_key
         DEVICES.pop(target_key, None)
         DEVICES.pop(source_key, None)
+        dst["probe_epoch"] = int(max(int(src.get("probe_epoch") or 0),
+                                     int(dst.get("probe_epoch") or 0))) + 1
+        dst["probe_pending"] = True
         DEVICES[final_key] = dst
         _save_devices_unlocked()
+        PROBE_WAKE.set()
         return dst
 
 
@@ -543,6 +567,8 @@ def _web_status(rec, now):
         return "Web 关闭", 0
     port = hb_port or int(rec.get("manual_port") or 0) or 8080
     ok = rec.get("last_web_ok")
+    if ok is None:
+        return devices_msg("status", "WEB_PROBING"), port
     if has_hb and hb_port:
         if ok is True:
             return devices_msg("status", "WEB_ON"), port
@@ -626,8 +652,14 @@ def set_manual_port(key, port):
             raise ValueError("device not found")
         if rec.get("has_heartbeat") and int(rec.get("web_port") or 0) > 0:
             raise ValueError("heartbeat port takes precedence")
-        rec["manual_port"] = port
-        _save_devices_unlocked()
+        if int(rec.get("manual_port") or 0) != port:
+            rec["manual_port"] = port
+            rec["probe_epoch"] = int(rec.get("probe_epoch") or 0) + 1
+            rec["last_web_ok"] = None
+            rec["last_web_probe"] = 0
+            rec["probe_pending"] = True
+            _save_devices_unlocked()
+            PROBE_WAKE.set()
 
 
 def _probe_web(ip, port):
@@ -647,7 +679,7 @@ def _probe_ping(ip):
 
 
 def _probe_loop():
-    time.sleep(5)
+    PROBE_WAKE.wait(5)
     while True:
         try:
             with DEVICES_LOCK:
@@ -658,6 +690,7 @@ def _probe_loop():
                 ip = str(rec.get("ip") or "")
                 if not ip:
                     continue
+                epoch = int(rec.get("probe_epoch") or 0)
                 now = _now_ms()
                 has_hb = bool(rec.get("has_heartbeat"))
                 hb_port = int(rec.get("web_port") or 0)
@@ -665,18 +698,19 @@ def _probe_loop():
                     port = hb_port or int(rec.get("manual_port") or 0) or 8080
                     web_ok = _probe_web(ip, port)
                 else:
-                    web_ok = rec.get("last_web_ok")
+                    web_ok = None
                 ping_ok = _probe_ping(ip)
                 with DEVICES_LOCK:
                     cur = DEVICES.get(key)
-                    if cur is not None:
+                    if cur is not None and int(cur.get("probe_epoch") or 0) == epoch:
                         cur["last_web_probe"] = now
                         cur["last_web_ok"] = web_ok
                         cur["last_ping_ok"] = ping_ok
+                        cur["probe_pending"] = False
                         _save_devices_unlocked()
         except Exception:
             pass
-        time.sleep(PROBE_INTERVAL_SEC)
+        PROBE_WAKE.wait(PROBE_INTERVAL_SEC)
 
 
 def start_probe_thread():

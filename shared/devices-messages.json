@@ -27,6 +27,7 @@
     "WEB_ON_ERROR": "Web 开启（异常）",
     "WEB_OFF": "Web 关闭",
     "WEB_UNKNOWN": "Web 未知",
-    "UNKNOWN_DEVICE": "未知设备"
+    "UNKNOWN_DEVICE": "未知设备",
+    "WEB_PROBING": "Web 探测中"
   }
 }
