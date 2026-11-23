@@ -153,6 +153,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         pref = new PrefManager(this);
+        DeviceHeartbeat.start(this);
         bank = QuestionBank.loadFromAssets(this);
 
         // 恢复防卸载策略（只有设备所有者 + 设置开启时才生效）

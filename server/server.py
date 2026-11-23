@@ -11,7 +11,8 @@
 - 单文件部署：构建脚本把 shared/ 资源写入 EMBEDDED_ASSETS。
 """
 
-import json, random, os, sys, threading, tempfile, io, re, base64
+import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime
+from html import escape as html_escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -198,6 +199,161 @@ QUESTIONS = BANK_DATA["questions"]
 MASTERY_FILE = os.path.join(DIR, "mastery.json")
 mastery = json.load(open(MASTERY_FILE, encoding="utf-8")) if os.path.exists(MASTERY_FILE) else {}
 MASTERY_LOCK = threading.Lock()
+
+# ==================== 设备心跳 ====================
+DEVICES_FILE = os.path.join(DIR, "devices.json")
+DEVICES_LOCK = threading.Lock()
+DEVICE_ONLINE_MS = 30 * 60 * 1000
+
+
+def _load_devices():
+    """读取设备心跳记录；文件损坏时不阻止服务启动。"""
+    if not os.path.exists(DEVICES_FILE):
+        return {}
+    try:
+        with open(DEVICES_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+DEVICES = _load_devices()
+
+
+def _save_devices_unlocked():
+    """原子写入设备心跳文件；调用方必须持有 DEVICES_LOCK。"""
+    fd, tmp_path = tempfile.mkstemp(prefix="devices.", suffix=".tmp", dir=DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(DEVICES, f, ensure_ascii=False, indent=1)
+            f.flush(); os.fsync(f.fileno())
+        os.replace(tmp_path, DEVICES_FILE)
+    finally:
+        if os.path.exists(tmp_path):
+            try: os.remove(tmp_path)
+            except OSError: pass
+
+
+def _as_bool(value):
+    return value is True or str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _device_text(value, limit=128):
+    return str(value or "").strip()[:limit]
+
+
+def record_heartbeat(payload, client_ip):
+    """记录一次设备心跳；未知字段忽略，缺省字段保持兼容。"""
+    if not isinstance(payload, dict):
+        raise ValueError("invalid payload")
+    device_id = _device_text(payload.get("device_id"), 128)
+    if not device_id or not re.fullmatch(r"[A-Za-z0-9_.:-]+", device_id):
+        raise ValueError("device_id required")
+    try:
+        port = int(payload.get("web_port", 0) or 0)
+    except (TypeError, ValueError):
+        port = 0
+    if port < 1024 or port > 65535:
+        port = 0
+    now = int(time.time() * 1000)
+    with DEVICES_LOCK:
+        old = DEVICES.get(device_id) or {}
+        record = {
+            "device_id": device_id,
+            "android_id": _device_text(payload.get("android_id"), 128),
+            "model": _device_text(payload.get("model"), 80),
+            "app_version": _device_text(payload.get("app_version"), 40),
+            "ip": client_ip or _device_text(old.get("ip"), 64),
+            "web_port": port,
+            "web_enabled": _as_bool(payload.get("web_enabled")),
+            "accessibility_enabled": _as_bool(payload.get("accessibility_enabled")),
+            "notification_access_enabled": _as_bool(payload.get("notification_access_enabled")),
+            "overlay_allowed": _as_bool(payload.get("overlay_allowed")),
+            "notifications_allowed": _as_bool(payload.get("notifications_allowed")),
+            "lock_service_running": _as_bool(payload.get("lock_service_running")),
+            "child_mode": _as_bool(payload.get("child_mode")),
+            "first_seen": int(old.get("first_seen", now)),
+            "last_seen": now,
+        }
+        DEVICES[device_id] = record
+        _save_devices_unlocked()
+        return record
+
+
+def _fmt_time(ms):
+    try:
+        return datetime.datetime.fromtimestamp(int(ms) / 1000).strftime("%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return ""
+
+
+def _device_web_url(record):
+    ip = str(record.get("ip") or "").strip()
+    port = int(record.get("web_port") or 0) or 8080
+    if not ip:
+        return ""
+    if ":" in ip and not ip.startswith("["):
+        ip = "[" + ip + "]"
+    return "http://%s:%d/" % (ip, port)
+
+
+def render_devices_page():
+    """生成设备状态页：心跳在线、权限状态、Web 管理入口。"""
+    now = int(time.time() * 1000)
+    with DEVICES_LOCK:
+        rows = sorted(DEVICES.values(), key=lambda x: int(x.get("last_seen") or 0), reverse=True)
+    body = []
+    for d in rows:
+        last = int(d.get("last_seen") or 0)
+        online = last > 0 and now - last <= DEVICE_ONLINE_MS
+        ip = html_escape(str(d.get("ip") or ""))
+        port = int(d.get("web_port") or 0) or 8080
+        url = _device_web_url(d)
+        perms = []
+        for label, key in (("无障碍", "accessibility_enabled"),
+                           ("通知使用权", "notification_access_enabled"),
+                           ("悬浮窗", "overlay_allowed"),
+                           ("通知权限", "notifications_allowed")):
+            ok = _as_bool(d.get(key))
+            perms.append('<span class="%s">%s %s</span>' % ("ok" if ok else "bad", "✔" if ok else "✘", label))
+        web = "Web开启" if _as_bool(d.get("web_enabled")) else "Web关闭"
+        link = ('<a class="link" href="%s" target="_blank" rel="noopener">打开管理页</a>' % html_escape(url)) if url else "-"
+        body.append("""
+<tr>
+<td>%s<div class="sub">%s</div></td>
+<td>%s<div class="sub">%s</div></td>
+<td>%s</td>
+<td>%s<div class="sub">%s</div></td>
+<td><span class="%s">%s</span><div class="sub">%s</div></td>
+<td>%s</td>
+<td>%s</td>
+</tr>""" % (
+            html_escape(str(d.get("model") or "未知设备")),
+            html_escape(str(d.get("device_id") or "")),
+            ip or "-", html_escape(str(d.get("android_id") or "")),
+            html_escape(str(d.get("app_version") or "-")),
+            ("%d" % port), web,
+            "ok" if online else "bad", "在线" if online else "离线",
+            html_escape(_fmt_time(last)) or "-",
+            " ".join(perms), link,
+        ))
+    if not body:
+        body.append('<tr><td colspan="7" class="empty">还没有设备心跳。新版 App 连接 server.py 后会自动出现。</td></tr>')
+    return """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设备状态</title><style>
+body{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:#f4f7fa;color:#20303c;margin:0;padding:20px}
+h1{font-size:22px;margin:0 0 4px}p.sub{color:#64798a;font-size:13px}
+.wrap{max-width:1100px;margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+table{width:100%%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px #dce7ef}
+th,td{padding:11px 10px;border-bottom:1px solid #e6eef4;text-align:left;vertical-align:top;font-size:14px}
+th{background:#eaf3f9;color:#31566e;font-weight:600}.sub{color:#7b8f9e;font-size:12px;margin-top:3px;word-break:break-all}
+.ok{color:#198754;font-weight:600}.bad{color:#c0392b;font-weight:600}.link{color:#0b6fa4;text-decoration:none}
+.empty{text-align:center;color:#7b8f9e;padding:26px}a.back{color:#0b6fa4;text-decoration:none;font-size:14px}
+</style></head><body><div class="wrap"><div class="top"><div><h1>设备状态</h1><p class="sub">在线判定：最近 30 分钟内收到心跳。点击“打开管理页”进入对应电视 Web 后台。</p></div><a class="back" href="/admin">返回题库后台</a></div>
+<table><thead><tr><th>设备</th><th>IP</th><th>App</th><th>Web 端口</th><th>状态</th><th>权限</th><th>Web 管理</th></tr></thead><tbody>%s</tbody></table>
+<p class="sub">最后更新：%s · 设备数：%d</p></div></body></html>""" % ("".join(body), html_escape(_fmt_time(now)), len(rows))
 
 
 def save_mastery():
@@ -573,6 +729,8 @@ def render_admin_page(mode, title):
 
 
 ADMIN_HTML = render_admin_page("online", "题库后台 · 编辑器")
+ADMIN_HTML = ADMIN_HTML.replace('<div class="app">',
+    '<div class="app"><div style="text-align:right;padding:8px 16px 0"><a href="/devices" style="color:#1d6f9c;text-decoration:none;font-size:14px">设备状态</a></div>', 1)
 
 
 # ---------------- HTTP 处理器 ----------------
@@ -713,6 +871,8 @@ class H(BaseHTTPRequestHandler):
             return self._send_binary(200, data, content_type)
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
+        if p in ("/devices", "/devices/"):
+            return self._send_html(200, render_devices_page())
         if p == "/api/admin/bootstrap":
             with BANK_LOCK:
                 bank = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
@@ -1016,6 +1176,18 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         """处理单题保存/删除、导入、学科和掌握度写入。"""
         u = urlparse(self.path); p = u.path
+
+        if p == "/api/device/heartbeat":
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n <= 0 or n > 65536:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": msg("BAD_JSON", detail="empty")})
+            raw = self.rfile.read(n)
+            try:
+                payload = json.loads(raw.decode("utf-8") or "{}")
+                record_heartbeat(payload, self.client_address[0])
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "HEARTBEAT_INVALID", "error": str(e)})
+            return self._send_json(200, {"ok": True})
 
         if p == "/api/questions/save":
             n = int(self.headers.get("Content-Length", 0) or 0)
