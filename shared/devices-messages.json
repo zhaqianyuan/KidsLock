@@ -1,0 +1,32 @@
+{
+  "errors": {
+    "BAD_JSON": "请求数据格式错误：{detail}",
+    "DEVICE_NOT_FOUND": "设备不存在",
+    "DEVICE_DELETE_INVALID": "设备清理失败：{detail}",
+    "DEVICE_MERGE_INVALID": "设备合并失败：{detail}",
+    "PORT_INVALID": "端口无效：{detail}",
+    "HEARTBEAT_INVALID": "心跳数据无效：{detail}"
+  },
+  "logs": {
+    "IPUTILS_INSTALLED": "iputils-ping：已安装",
+    "IPUTILS_INSTALLED_NO_NET_RAW": "iputils-ping：已安装（容器可能缺少 NET_RAW）",
+    "IPUTILS_MISSING": "iputils-ping：未安装",
+    "PING3_INSTALLED": "ping3：已安装",
+    "PING3_INSTALLED_NO_NET_RAW": "ping3：已安装（容器可能缺少 NET_RAW）",
+    "PING3_MISSING": "ping3：未安装",
+    "PING_INSTALL_HINT": "请先安装：apt install iputils-ping 或先执行：pip install ping3",
+    "PING_BACKEND_IPUTILS": "Ping 探测：使用 iputils-ping",
+    "PING_BACKEND_PING3": "Ping 探测：使用 ping3",
+    "PING_DISABLED": "Ping 探测：已关闭"
+  },
+  "status": {
+    "ONLINE": "在线",
+    "OFFLINE": "离线",
+    "OLD_ONLINE": "在线（旧客户端）",
+    "WEB_ON": "Web 开启",
+    "WEB_ON_ERROR": "Web 开启（异常）",
+    "WEB_OFF": "Web 关闭",
+    "WEB_UNKNOWN": "Web 未知",
+    "UNKNOWN_DEVICE": "未知设备"
+  }
+}
