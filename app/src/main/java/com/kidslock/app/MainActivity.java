@@ -493,14 +493,14 @@ public class MainActivity extends AppCompatActivity {
             pref.setAppFilter(new HashSet<>(appFilterPackages));
             refreshAppFilterTiles();
             updateStatus();
-            toast("已全选应用");
+            toast(getString(R.string.settings_toast_1));
         });
         btnAppFilterNone.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             pref.setAppFilter(new HashSet<String>());
             refreshAppFilterTiles();
             updateStatus();
-            toast("已取消全部应用（桌面将不显示应用）");
+            toast(getString(R.string.settings_toast_2));
         });
 
         // 解锁题数
@@ -530,7 +530,7 @@ public class MainActivity extends AppCompatActivity {
         btnDelayMinus.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             if (!pref.isWrongAdvanceDelay()) {
-                toast("请先选择延时模式");
+                toast(getString(R.string.settings_toast_3));
                 return;
             }
             pref.setWrongDelaySeconds(pref.getWrongDelaySeconds() - 1);
@@ -540,7 +540,7 @@ public class MainActivity extends AppCompatActivity {
         btnDelayPlus.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             if (!pref.isWrongAdvanceDelay()) {
-                toast("请先选择延时模式");
+                toast(getString(R.string.settings_toast_4));
                 return;
             }
             pref.setWrongDelaySeconds(pref.getWrongDelaySeconds() + 1);
@@ -557,15 +557,15 @@ public class MainActivity extends AppCompatActivity {
             if (!requireEditMode()) return;
             if (pref.isOnline()) {
                 pref.setOnline(false);
-                toast("已关闭联网拉题，改用内置题库");
+                toast(getString(R.string.settings_toast_5));
             } else {
                 if (pref.getServerUrl().isEmpty() || pref.getChildId().isEmpty()) {
-                    toast("请先配置服务器地址与孩子ID");
+                    toast(getString(R.string.settings_toast_6));
                     showServerDialog();
                     return;
                 }
                 pref.setOnline(true);
-                toast("已开启联网拉题");
+                toast(getString(R.string.settings_toast_7));
             }
             updateStatus();
         });
@@ -573,7 +573,7 @@ public class MainActivity extends AppCompatActivity {
         // PIN（家长模式即可修改）：先验证原 PIN，再设置新 PIN（不需要进入设置模式）
         findViewById(R.id.btnSetPin).setOnClickListener(v -> {
             if (!pref.isParentMode()) {
-                toast("请先切换到家长模式");
+                toast(getString(R.string.settings_toast_8));
                 return;
             }
             verifyParentPin("修改家长PIN：请先验证原PIN", this::showPinDialog);
@@ -588,7 +588,7 @@ public class MainActivity extends AppCompatActivity {
             }
             boolean next = !pref.isUninstallBlocked();
             if (!applyUninstallBlock(next)) {
-                toast("设置失败，请确认设备所有者状态");
+                toast(getString(R.string.settings_toast_9));
                 return;
             }
             pref.setUninstallBlocked(next);
@@ -600,7 +600,7 @@ public class MainActivity extends AppCompatActivity {
         btnReleaseOwner.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             if (!isDeviceOwner()) {
-                toast("当前不是设备所有者");
+                toast(getString(R.string.settings_toast_10));
                 return;
             }
             new AlertDialog.Builder(this)
@@ -662,7 +662,7 @@ public class MainActivity extends AppCompatActivity {
             if (!requireEditMode()) return;
             pref.setBootTestOkAt(0);
             pref.setBootTestPendingAt(System.currentTimeMillis());
-            toast("已标记。请用遥控器「重启」或拔电源重启，开机后回到本页查看结果");
+            toast(getString(R.string.settings_toast_11));
             updateStatus();
         });
 
@@ -678,14 +678,14 @@ public class MainActivity extends AppCompatActivity {
                 }
                 pref.setWebRemoteEnabled(true);
                 startWebService();
-                toast("Web 远程管理已开启");
+                toast(getString(R.string.settings_toast_12));
             } else {
                 pref.setWebRemoteEnabled(false);
                 try {
                     stopService(new Intent(this, WebRemoteService.class));
                 } catch (Exception ignore) {
                 }
-                toast("Web 远程管理已关闭");
+                toast(getString(R.string.settings_toast_13));
             }
             updateStatus();
         });
@@ -709,7 +709,7 @@ public class MainActivity extends AppCompatActivity {
                 pref.setHomeModeEnabled(false);
                 applyDeviceOwnerHome(false);
                 appFilterBuilt = false;
-                toast("已关闭桌面模式：请把默认桌面改回原桌面");
+                toast(getString(R.string.settings_toast_14));
                 updateStatus();
             }
         });
@@ -746,7 +746,7 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception e) {
             openingAppPicker = false;
             resetEditTimeout();
-            toast("无法打开应用选择页");
+            toast(getString(R.string.settings_toast_15));
         }
     }
 
@@ -761,7 +761,7 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception e) {
             openingAppPicker = false;
             resetEditTimeout();
-            toast("无法打开应用选择页");
+            toast(getString(R.string.settings_toast_16));
         }
     }
 
@@ -773,7 +773,7 @@ public class MainActivity extends AppCompatActivity {
             if (data != null && data.getBooleanExtra(AppPickerActivity.EXTRA_IDLE_TIMEOUT, false)) {
                 editMode = false;
                 handler.removeCallbacks(editTimeoutRunnable);
-                toast("30 秒无操作，已退出设置模式，选择未保存");
+                toast(getString(R.string.settings_toast_17));
             } else {
                 editMode = true;
                 resetEditTimeout();
@@ -796,7 +796,7 @@ public class MainActivity extends AppCompatActivity {
     private void enterEditMode() {
         editMode = true;
         resetEditTimeout();
-        toast("已进入设置模式（30 秒无操作自动退出，锁屏计时继续）");
+        toast(getString(R.string.settings_toast_18));
         updateStatus();
     }
 
@@ -821,7 +821,7 @@ public class MainActivity extends AppCompatActivity {
         public void run() {
             if (!editMode) return;
             editMode = false;
-            toast("设置模式已超时退出（30 秒无操作）");
+            toast(getString(R.string.settings_toast_19));
             updateStatus();
         }
     };
@@ -864,7 +864,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
             if (dpm == null || !dpm.isDeviceOwnerApp(getPackageName())) {
-                toast("当前不是设备所有者");
+                toast(getString(R.string.settings_toast_20));
                 return;
             }
             dpm.clearDeviceOwnerApp(getPackageName());
@@ -873,7 +873,7 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception ignore) {
             }
             pref.setUninstallBlocked(false);
-            toast("已解除设备所有者，可重新启用桌面模式或用普通方式卸载");
+            toast(getString(R.string.settings_toast_21));
         } catch (Exception e) {
             toast("解除失败：" + e.getMessage());
         }
@@ -1149,9 +1149,9 @@ public class MainActivity extends AppCompatActivity {
         if (isOurHomeCandidate()) {
             updateStatus();
             if (isDeviceOwner() && isOurHomeDefault()) {
-                toast("桌面模式已开启（默认桌面：本应用）");
+                toast(getString(R.string.settings_toast_22));
             } else {
-                toast("已开启桌面模式：请在接下来的界面选择「儿童锁屏」作为桌面");
+                toast(getString(R.string.settings_toast_23));
                 openHomeSettings();
             }
             return;
@@ -1161,7 +1161,7 @@ public class MainActivity extends AppCompatActivity {
         applyDeviceOwnerHome(false);
         appFilterBuilt = false;
         updateStatus();
-        toast("本机系统不支持第三方桌面，已自动关闭桌面模式");
+        toast(getString(R.string.settings_toast_24));
     }
 
     /** 当前默认桌面是否为本应用（KidsHomeAlias）。 */
@@ -1332,7 +1332,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void requestNotificationPermission() {
         if (areNotificationsAllowed()) {
-            toast("允许通知：已开启");
+            toast(getString(R.string.settings_toast_25));
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -1352,7 +1352,7 @@ public class MainActivity extends AppCompatActivity {
         if (tryStart(notificationSettingsIntent())) return;
         if (tryStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + getPackageName())))) {
-            toast("请在应用信息页中允许通知");
+            toast(getString(R.string.settings_toast_26));
             return;
         }
         showNotificationAdbHelp();
@@ -1390,12 +1390,12 @@ public class MainActivity extends AppCompatActivity {
             boolean granted = grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (granted) {
-                toast("允许通知：已开启");
+                toast(getString(R.string.settings_toast_27));
             } else if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
                 // 系统没有权限弹窗，或用户选了「不再询问」：给出 adb 授权方式
                 showNotificationAdbHelp();
             } else {
-                toast("未允许通知，前台服务通知将不可见");
+                toast(getString(R.string.settings_toast_28));
             }
             updateStatus();
         }
@@ -1456,7 +1456,7 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             }
             pref.recordPinFailure();
-            toast("PIN码错误");
+            toast(getString(R.string.settings_toast_29));
             return false;
         });
         dialog.show();
@@ -1470,7 +1470,7 @@ public class MainActivity extends AppCompatActivity {
         pref.setHomeAliasEnabled(this, false);
         pref.stopTimer();
         stopService(new Intent(this, LockService.class));
-        toast("已切换到家长模式，不再弹题");
+        toast(getString(R.string.settings_toast_30));
         updateStatus();
     }
 
@@ -1492,16 +1492,16 @@ public class MainActivity extends AppCompatActivity {
 
         builder.setPositiveButton("确定", (dialog, which) -> {
             if (!pref.isParentMode()) {
-                toast("请先切换到家长模式");
+                toast(getString(R.string.settings_toast_31));
                 return;
             }
             String pin = input.getText().toString().trim();
             if (pin.length() == 4) {
                 pref.setParentPin(pin);
                 updateStatus();
-                toast("PIN码已设置");
+                toast(getString(R.string.settings_toast_32));
             } else {
-                toast("PIN码必须是4位数字");
+                toast(getString(R.string.settings_toast_33));
             }
         });
         builder.setNegativeButton("取消", null);
@@ -1534,7 +1534,7 @@ public class MainActivity extends AppCompatActivity {
                     String url = etUrl.getText().toString().trim();
                     String child = etChild.getText().toString().trim();
                     if (url.isEmpty() || child.isEmpty()) {
-                        toast("地址与孩子ID都不能为空");
+                        toast(getString(R.string.settings_toast_34));
                         return;
                     }
                     pref.setServerUrl(url);
@@ -1557,7 +1557,7 @@ public class MainActivity extends AppCompatActivity {
     private void testServer(final String url, final String child) {
         final int grade = pref.getGrade();
         final String edition = ""; // 连接测试不限定版本
-        toast("测试连接中…");
+        toast(getString(R.string.settings_toast_35));
         new Thread(() -> {
             List<QuestionBank.Question> r = QuestionBank.fetchRoundFromServer(url, child, grade, edition, 1);
             runOnUiThread(() -> toast(r != null && !r.isEmpty() ? "连接成功，已能拉取题目" : "连接失败，请检查地址/后台是否启动"));
@@ -1583,7 +1583,7 @@ public class MainActivity extends AppCompatActivity {
                 startService(intent);
             }
         } catch (Exception e) {
-            toast("启动 Web 远程管理服务失败");
+            toast(getString(R.string.settings_toast_36));
         }
     }
 
@@ -1615,11 +1615,11 @@ public class MainActivity extends AppCompatActivity {
                     try {
                         port = Integer.parseInt(input.getText().toString().trim());
                     } catch (Exception e) {
-                        toast("端口格式不正确");
+                        toast(getString(R.string.settings_toast_37));
                         return;
                     }
                     if (port < 1024 || port > 65535) {
-                        toast("端口范围 1024–65535");
+                        toast(getString(R.string.settings_toast_38));
                         return;
                     }
                     if (port != pref.getWebPort() && !isPortAvailable(port)) {
@@ -2066,7 +2066,7 @@ public class MainActivity extends AppCompatActivity {
             labels.add(appFilterLabels.get(i));
         }
         if (packages.isEmpty()) {
-            toast("没有可选择的应用");
+            toast(getString(R.string.settings_toast_39));
             return;
         }
 
@@ -2638,7 +2638,7 @@ public class MainActivity extends AppCompatActivity {
                 if (!requireEditMode()) return;
                 List<String> selected = pref.getSelectedSubjects(all);
                 if (selected.contains(subject) && selected.size() <= 1) {
-                    toast("至少保留一个学科");
+                    toast(getString(R.string.settings_toast_40));
                     return;
                 }
                 pref.setSubjectSelected(subject, !selected.contains(subject), all);
