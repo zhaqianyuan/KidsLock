@@ -857,17 +857,31 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** 解除设备所有者：恢复普通安装（防卸载失效，桌面模式可重新启用）。 */
+    /** 解除设备所有者：先清卸载拦截，再清除 owner，避免残留标记阻止卸载。 */
     private void releaseDeviceOwner() {
+        DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+        if (dpm == null || !dpm.isDeviceOwnerApp(getPackageName())) {
+            toast(getString(R.string.settings_toast_10));
+            return;
+        }
+        ComponentName admin = new ComponentName(this, KidsDeviceAdminReceiver.class);
         try {
-            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
-            if (dpm == null || !dpm.isDeviceOwnerApp(getPackageName())) {
-                toast(getString(R.string.settings_toast_10));
+            // 必须在仍是 owner 时调用；清除 owner 后就再也清不掉这个标记了。
+            dpm.setUninstallBlocked(admin, getPackageName(), false);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                    && dpm.isUninstallBlocked(admin, getPackageName())) {
+                toast(getString(R.string.device_owner_release_failed,
+                        getString(R.string.device_owner_release_block_failed)));
                 return;
             }
+        } catch (Exception e) {
+            toast(getString(R.string.device_owner_release_failed, e.getMessage()));
+            return;
+        }
+        try {
             dpm.clearDeviceOwnerApp(getPackageName());
             try {
-                dpm.removeActiveAdmin(new ComponentName(this, KidsDeviceAdminReceiver.class));
+                dpm.removeActiveAdmin(admin);
             } catch (Exception ignore) {
             }
             pref.setUninstallBlocked(false);
