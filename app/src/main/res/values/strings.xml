@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">儿童锁屏</string>
-    <string name="app_description">儿童电视锁屏 · 答题解锁</string>
 
     <!-- Lock Screen -->
     <string name="screen_locked">屏幕已锁定</string>
-    <string name="what_pronounce">这个字读什么？</string>
     <string name="parent_unlock">家长解锁</string>
 
     <!-- PIN -->
@@ -15,29 +13,18 @@
 
     <!-- Settings -->
     <string name="settings_title">儿童锁屏设置</string>
-    <string name="section_timer">计时控制</string>
-    <string name="section_config">参数配置</string>
-    <string name="btn_start_timer">开始计时</string>
-    <string name="btn_stop_timer">停止计时</string>
-    <string name="btn_lock_now">立即锁屏</string>
-    <string name="btn_unlock">解锁</string>
     <string name="btn_set_pin">设置家长PIN</string>
 
     <!-- 锁屏守护（无障碍） -->
     <string name="guard_accessibility_desc">锁屏期间检测前台应用，一旦切到其他应用就自动回到答题界面。</string>
 
     <!-- Notification -->
-    <string name="notif_title">儿童锁屏运行中</string>
-    <string name="notif_remaining">剩余观看时间</string>
-    <string name="channel_name">儿童锁屏计时</string>
-    <string name="channel_desc">观看时间计时通知</string>
 
     <!-- Web Remote -->
     <string name="web_title">儿童锁屏 · Web 远程设置</string>
     <string name="web_login_hint">请输入家长 PIN 登录。</string>
     <string name="web_pin_label">家长 PIN</string>
     <string name="web_login">登录</string>
-    <string name="web_default_pin_warning">⚠ 默认PIN码：1234，请尽快修改</string>
 
     <!-- Web Dashboard -->
     <string name="web_version_label">版本：</string>
@@ -55,7 +42,6 @@
     <string name="web_message_title">给孩子发消息</string>
     <string name="web_message_placeholder">输入要显示给孩子的内容</string>
     <string name="web_send_message">发送消息</string>
-    <string name="web_child_mode">开启孩子模式（立即锁屏）</string>
 
     <!-- Web Status -->
     <string name="web_status_locked_reward">当前状态：已锁屏（剩余奖励时间 %1$s）</string>
@@ -76,9 +62,6 @@
     <string name="web_today_total">今日已观看总时长：%1$s</string>
     <string name="web_today_reward">今日奖励时长：%1$s</string>
     <string name="web_reward_remaining">奖励时长剩余：%1$s</string>
-    <string name="web_reward_none">无</string>
-    <string name="web_reset_reward">重置剩余奖励时长</string>
-    <string name="web_run_mode">运行模式</string>
     <string name="web_child_mode_option">孩子模式（答题解锁）</string>
     <string name="web_parent_mode_option">家长模式（不弹题）</string>
     <string name="web_grade_title">出题年级</string>
@@ -109,6 +92,7 @@
     <string name="log_type_interval">间隔答题</string>
     <string name="log_type_timeout">超时答题</string>
     <string name="log_type_challenge">挑战答题</string>
+    <string name="log_type_unknown">其他</string>
 
     <!-- Lock screen batch -->
     <string name="lock_prompt_app_block">应用受限</string>
@@ -134,71 +118,68 @@
     <string name="lock_daily_used_toast">今日自由观看时间已用完，继续答题；家长解锁可停止</string>
     <string name="lock_exit_toast">退出答题，计时继续</string>
     <string name="lock_pin_locked">尝试次数过多，请 %1$d 秒后再试</string>
-    <string name="lock_pin_wrong">PIN码错误</string>
+    <string name="pin_wrong">PIN码错误</string>
     <string name="lock_progress_challenge">第 %1$d/%2$d 题 · 错误 %3$d/%4$d</string>
     <string name="lock_progress_round">第 %1$d/%2$d 题 · 当前第 %3$d 轮</string>
     <string name="lock_progress_normal">第 %1$d/%2$d 题 · %3$s</string>
     <string name="lock_all_correct_practice">全部答对即可结束</string>
     <string name="lock_all_correct_unlock">本轮全部答对即可解锁</string>
-<string name="web_log_start">开始</string>
-<string name="web_log_end">结束</string>
-<string name="web_log_type">类型</string>
-<string name="web_log_total">取题</string>
-<string name="web_log_subjects">科目</string>
-<string name="web_log_correct">对</string>
-<string name="web_log_wrong">错</string>
-<string name="web_log_duration">时长</string>
-<string name="web_log_result">结果</string>
-<string name="web_log_apps_hint">应用日志需要无障碍服务；未选中任何应用时不会产生记录。</string>
-<string name="web_log_opened">打开</string>
-<string name="web_log_closed">关闭</string>
-<string name="web_log_app">应用</string>
-<string name="web_log_title">标题</string>
-<string name="web_log_in_progress">进行中</string>
-<string name="web_log_range_empty">当前 0 条</string>
-<string name="web_log_range">当前 %1$d-%2$d 条</string>
-<string name="web_log_page_info">当前第 %1$d 页 · 共 %2$d 页</string>
-<string name="web_log_entries">%1$d 条</string>
-<string name="web_log_prev">上一页</string>
-<string name="web_log_next">下一页</string>
-<string name="web_section_interval">出题间隔与解锁题数</string>
-<string name="web_section_daily">每日自由观看总时长</string>
-<string name="web_section_challenge">答题挑战</string>
-<string name="web_section_wrong">答错后跳转方式</string>
-<string name="web_section_online">在线题库（可选）</string>
-<string name="web_section_app_block">应用使用限制</string>
-<string name="web_log_empty">暂无日志</string>
-<string name="web_interval_label">出题间隔（分钟，1~120）</string>
-<string name="web_unlock_label">解锁题数（1~20）</string>
-<string name="web_daily_enable">启用每日总时长限制（0:00 = 关闭）</string>
-<string name="web_daily_hour">小时（0~23）</string>
-<string name="web_daily_min">分钟（0~59）</string>
-<string name="web_daily_remaining_prefix">今日可观看剩余：</string>
-<string name="web_daily_remaining_off">今日可观看剩余：未启用</string>
-<string name="web_daily_total_prefix">今日已观看总时长：</string>
-<string name="web_reward_hour">奖励小时（0~23）</string>
-<string name="web_reward_min">奖励分钟（0~59）</string>
-<string name="web_challenge_enable">启用答题挑战</string>
-<string name="web_challenge_questions">挑战题数（1~100）</string>
-<string name="web_challenge_max_wrong">允许错题数（0~50）</string>
-<string name="web_challenge_hint">挑战期间每轮固定取题；答完固定题数且错误不超过允许值即成功，成功或家长解锁发放奖励时长。</string>
-<string name="web_wrong_delay">延时自动跳转</string>
-<string name="web_wrong_manual">任意操作跳转</string>
-<string name="web_wrong_seconds">延时秒数（1~60）</string>
-<string name="web_online_enable">启用在线题库</string>
-<string name="web_server_url">服务器地址</string>
-<string name="web_child_id">孩子ID</string>
-<string name="web_app_block_enable">启用应用使用限制</string>
-<string name="web_app_block_count">已受限应用：%1$d 个</string>
-<string name="web_app_block_no_a11y">应用使用限制已开启，但缺少无障碍权限，当前不生效；权限恢复后自动生效。</string>
-<string name="web_app_block_search">搜索应用名称或包名</string>
-<string name="web_save_settings">保存设置</string>
-<string name="log_result_complete">完成</string>
-<string name="log_result_exit">退出</string>
-<string name="log_result_success">成功</string>
-<string name="log_result_fail">失败</string>
-<string name="log_result_abort">中止</string>
-<string name="log_result_parent">家长解锁</string>
+    <string name="web_log_start">开始</string>
+    <string name="web_log_end">结束</string>
+    <string name="web_log_type">类型</string>
+    <string name="web_log_total">取题</string>
+    <string name="web_log_subjects">科目</string>
+    <string name="web_log_correct">对</string>
+    <string name="web_log_wrong">错</string>
+    <string name="web_log_duration">时长</string>
+    <string name="web_log_result">结果</string>
+    <string name="web_log_apps_hint">应用日志需要无障碍服务；未选中任何应用时不会产生记录。</string>
+    <string name="web_log_opened">打开</string>
+    <string name="web_log_closed">关闭</string>
+    <string name="web_log_app">应用</string>
+    <string name="web_log_title">标题</string>
+    <string name="web_log_in_progress">进行中</string>
+    <string name="web_log_range_empty">当前 0 条</string>
+    <string name="web_log_range">当前 %1$d-%2$d 条</string>
+    <string name="web_log_page_info">当前第 %1$d 页 · 共 %2$d 页</string>
+    <string name="web_log_entries">%1$d 条</string>
+    <string name="web_log_prev">上一页</string>
+    <string name="web_log_next">下一页</string>
+    <string name="web_section_interval">出题间隔与解锁题数</string>
+    <string name="web_section_online">在线题库（可选）</string>
+    <string name="web_section_app_block">应用使用限制</string>
+    <string name="web_log_empty">暂无日志</string>
+    <string name="web_interval_label">出题间隔（分钟，1~120）</string>
+    <string name="web_unlock_label">解锁题数（1~20）</string>
+    <string name="web_daily_enable">启用每日总时长限制（0:00 = 关闭）</string>
+    <string name="web_daily_hour">小时（0~23）</string>
+    <string name="web_daily_min">分钟（0~59）</string>
+    <string name="web_daily_remaining_prefix">今日可观看剩余：</string>
+    <string name="web_daily_total_prefix">今日已观看总时长：</string>
+    <string name="web_reward_hour">奖励小时（0~23）</string>
+    <string name="web_reward_min">奖励分钟（0~59）</string>
+    <string name="web_challenge_enable">启用答题挑战</string>
+    <string name="web_challenge_questions">挑战题数（1~100）</string>
+    <string name="web_challenge_max_wrong">允许错题数（0~50）</string>
+    <string name="web_challenge_hint">挑战期间每轮固定取题；答完固定题数且错误不超过允许值即成功，成功或家长解锁发放奖励时长。</string>
+    <string name="web_wrong_delay">延时自动跳转</string>
+    <string name="web_wrong_manual">任意操作跳转</string>
+    <string name="web_wrong_seconds">延时秒数（1~60）</string>
+    <string name="web_online_enable">启用在线题库</string>
+    <string name="web_server_url">服务器地址</string>
+    <string name="web_child_id">孩子ID</string>
+    <string name="web_app_block_enable">启用应用使用限制</string>
+    <string name="web_app_block_count">已受限应用：%1$d 个</string>
+    <string name="web_app_block_no_a11y">应用使用限制已开启，但缺少无障碍权限，当前不生效；权限恢复后自动生效。</string>
+    <string name="web_app_block_search">搜索应用名称或包名</string>
+    <string name="web_save_settings">保存设置</string>
+    <string name="log_result_complete">完成</string>
+    <string name="log_result_exit">退出</string>
+    <string name="log_result_success">成功</string>
+    <string name="log_result_fail">失败</string>
+    <string name="log_result_abort">中止</string>
+    <string name="log_result_parent">家长解锁</string>
+    <string name="log_result_incomplete">未完成</string>
 
     <!-- Settings batch -->
     <string name="settings_switch_parent_pin">切换到家长模式（需验证PIN）</string>
@@ -219,19 +200,19 @@
     <string name="settings_need_notification">请先开启通知使用权，否则标题限制无法生效</string>
     <string name="settings_title_block_on">标题关键词限制已开启</string>
     <string name="settings_title_block_off">标题关键词限制已关闭</string>
-<string name="notif_running">儿童锁屏运行中</string>
-<string name="notif_locked">电视已锁定，答对题目即可解锁</string>
-<string name="notif_practice">主动答题中，计时已暂停</string>
-<string name="notif_free">自由观看中，剩余：%1$s 后答题</string>
-<string name="notif_idle">儿童锁屏待命</string>
-<string name="notif_alert_title">儿童锁屏：该答题了</string>
-<string name="notif_alert_text">点此打开答题界面（未开启悬浮窗时无法自动弹出）</string>
-<string name="channel_timer_name">儿童锁屏计时</string>
-<string name="channel_timer_desc">观看时间计时通知</string>
-<string name="channel_alert_name">儿童锁屏提醒</string>
-<string name="channel_alert_desc">到点答题提醒（全屏弹出）</string>
+    <string name="notif_running">儿童锁屏运行中</string>
+    <string name="notif_locked">电视已锁定，答对题目即可解锁</string>
+    <string name="notif_practice">主动答题中，计时已暂停</string>
+    <string name="notif_free">自由观看中，剩余：%1$s 后答题</string>
+    <string name="notif_idle">儿童锁屏待命</string>
+    <string name="notif_alert_title">儿童锁屏：该答题了</string>
+    <string name="notif_alert_text">点此打开答题界面（未开启悬浮窗时无法自动弹出）</string>
+    <string name="channel_timer_name">儿童锁屏计时</string>
+    <string name="channel_timer_desc">观看时间计时通知</string>
+    <string name="channel_alert_name">儿童锁屏提醒</string>
+    <string name="channel_alert_desc">到点答题提醒（全屏弹出）</string>
 
-    <string name="settings_section_mode">运行模式</string>
+    <string name="section_mode">运行模式</string>
     <string name="settings_section_actions">操作</string>
     <string name="settings_section_child">孩子信息（按此出题）</string>
     <string name="settings_section_quiz">出题设置</string>
@@ -246,10 +227,8 @@
     <string name="settings_section_web">Web 远程管理（可选）</string>
     <string name="settings_section_app_list">应用列表筛选（桌面模式）</string>
     <string name="settings_section_monitor">应用监控与使用限制</string>
-    <string name="settings_text_1">⚠ 默认PIN码：1234，请尽快修改</string>
     <string name="settings_text_2">主动答题（暂停计时）</string>
     <string name="settings_text_3">切换模式</string>
-    <string name="settings_text_4">开启孩子模式（立即锁屏）</string>
     <string name="settings_text_5">进入设置模式（需PIN）</string>
     <string name="settings_text_6">− 降年级</string>
     <string name="settings_text_7">升年级 +</string>
@@ -264,7 +243,6 @@
     <string name="settings_text_16">− 分</string>
     <string name="settings_text_17">00 分</string>
     <string name="settings_text_18">+ 分</string>
-    <string name="settings_text_19">重置剩余奖励时长</string>
     <string name="settings_text_20">答题挑战：关</string>
     <string name="settings_text_21">− 5 题</string>
     <string name="settings_text_22">+ 5 题</string>
@@ -281,7 +259,6 @@
     <string name="settings_text_33">解除设备所有者（恢复普通安装）</string>
     <string name="settings_text_34">开启锁屏守护（无障碍）</string>
     <string name="settings_text_35">开启悬浮窗权限</string>
-    <string name="settings_text_36">允许通知</string>
     <string name="settings_text_37">⚠ 未开启「锁屏守护」和「悬浮窗」：电视 HOME 键可能绕过锁屏，建议先到上方开启</string>
     <string name="settings_text_38">收不到开机广播？① 用遥控器「重启」或拔电源重启，不要只按待机；② 首次安装后先打开一次本应用再重启；③ 在电视「安全中心 / 应用管理」里允许本应用自启动</string>
     <string name="settings_text_39">加入电池优化白名单</string>
@@ -302,7 +279,6 @@
     <string name="settings_toast_1">已全选应用</string>
     <string name="settings_toast_2">已取消全部应用（桌面将不显示应用）</string>
     <string name="settings_toast_3">请先选择延时模式</string>
-    <string name="settings_toast_4">请先选择延时模式</string>
     <string name="settings_toast_5">已关闭联网拉题，改用内置题库</string>
     <string name="settings_toast_6">请先配置服务器地址与孩子ID</string>
     <string name="settings_toast_7">已开启联网拉题</string>
@@ -314,22 +290,17 @@
     <string name="settings_toast_13">Web 远程管理已关闭</string>
     <string name="settings_toast_14">已关闭桌面模式：请把默认桌面改回原桌面</string>
     <string name="settings_toast_15">无法打开应用选择页</string>
-    <string name="settings_toast_16">无法打开应用选择页</string>
     <string name="settings_toast_17">30 秒无操作，已退出设置模式，选择未保存</string>
     <string name="settings_toast_18">已进入设置模式（30 秒无操作自动退出，锁屏计时继续）</string>
     <string name="settings_toast_19">设置模式已超时退出（30 秒无操作）</string>
-    <string name="settings_toast_20">当前不是设备所有者</string>
     <string name="settings_toast_21">已解除设备所有者，可重新启用桌面模式或用普通方式卸载</string>
     <string name="settings_toast_22">桌面模式已开启（默认桌面：本应用）</string>
     <string name="settings_toast_23">已开启桌面模式：请在接下来的界面选择「儿童锁屏」作为桌面</string>
     <string name="settings_toast_24">本机系统不支持第三方桌面，已自动关闭桌面模式</string>
     <string name="settings_toast_25">允许通知：已开启</string>
     <string name="settings_toast_26">请在应用信息页中允许通知</string>
-    <string name="settings_toast_27">允许通知：已开启</string>
     <string name="settings_toast_28">未允许通知，前台服务通知将不可见</string>
-    <string name="settings_toast_29">PIN码错误</string>
     <string name="settings_toast_30">已切换到家长模式，不再弹题</string>
-    <string name="settings_toast_31">请先切换到家长模式</string>
     <string name="settings_toast_32">PIN码已设置</string>
     <string name="settings_toast_33">PIN码必须是4位数字</string>
     <string name="settings_toast_34">地址与孩子ID都不能为空</string>
@@ -346,7 +317,6 @@
     <string name="settings_uninstall_off">已关闭卸载拦截（设备所有者仍在时仍需 adb 移除）</string>
     <string name="settings_autostart">开机自动锁屏：%1$s</string>
     <string name="settings_port_busy">端口 %1$d 已被占用，请先修改端口</string>
-    <string name="settings_on">已开启</string>
     <string name="settings_off">已关闭</string>
 
     <!-- Web 远程管理：状态/日志/诊断文案 -->
@@ -373,9 +343,7 @@
     <string name="web_limit_reached">（已达上限）</string>
     <string name="web_perm_accessibility">无障碍权限</string>
     <string name="web_perm_overlay">悬浮窗权限</string>
-    <string name="web_perm_notifications">允许通知</string>
     <string name="web_perm_notification_access">通知使用权</string>
-    <string name="web_status_on">已开启</string>
     <string name="web_status_off">未开启</string>
     <string name="web_watchdog_running">运行中（最近心跳 %1$s）</string>
     <string name="web_watchdog_stale">未运行/心跳过期（最近 %1$s）</string>
@@ -403,4 +371,19 @@
     <string name="web_builtin_editor_title">内置题库 · 编辑器</string>
     <string name="web_builtin_loading">正在读取内置题库...</string>
     <string name="web_builtin_no_excel">内置题库暂不支持 Excel / 在线掌握度</string>
+
+    <!-- 文案去重后的统一键 -->
+    <string name="default_pin_warning">⚠ 默认PIN码：1234，请尽快修改</string>
+    <string name="child_mode_now">开启孩子模式（立即锁屏）</string>
+    <string name="reset_reward">重置剩余奖励时长</string>
+    <string name="permission_notifications">允许通知</string>
+    <string name="status_on">已开启</string>
+
+    <!-- Web 远程管理：日志/状态/诊断补充 -->
+    <string name="web_log_apps_filter_hint">只记录勾选的应用；不勾选任何应用时不记录应用使用日志。</string>
+    <string name="web_message_hint">锁屏答题中发送的消息会等答完/家长解锁后显示。</string>
+    <string name="web_permissions_card_title">权限状态</string>
+    <string name="web_last_lock">上次锁屏：%1$s · %2$s</string>
+    <string name="web_last_lock_none">上次锁屏：无</string>
+    <string name="web_logout">退出登录</string>
 </resources>

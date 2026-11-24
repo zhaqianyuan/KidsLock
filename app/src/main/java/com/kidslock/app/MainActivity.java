@@ -540,7 +540,7 @@ public class MainActivity extends AppCompatActivity {
         btnDelayPlus.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             if (!pref.isWrongAdvanceDelay()) {
-                toast(getString(R.string.settings_toast_4));
+                toast(getString(R.string.settings_toast_3));
                 return;
             }
             pref.setWrongDelaySeconds(pref.getWrongDelaySeconds() + 1);
@@ -653,7 +653,7 @@ public class MainActivity extends AppCompatActivity {
         btnAutoStartToggle.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             pref.setAutoStart(!pref.isAutoStart());
-            toast(getString(R.string.settings_autostart, getString(pref.isAutoStart() ? R.string.settings_on : R.string.settings_off)));
+            toast(getString(R.string.settings_autostart, getString(pref.isAutoStart() ? R.string.status_on : R.string.settings_off)));
             updateStatus();
         });
 
@@ -761,7 +761,7 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception e) {
             openingAppPicker = false;
             resetEditTimeout();
-            toast(getString(R.string.settings_toast_16));
+            toast(getString(R.string.settings_toast_15));
         }
     }
 
@@ -864,7 +864,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
             if (dpm == null || !dpm.isDeviceOwnerApp(getPackageName())) {
-                toast(getString(R.string.settings_toast_20));
+                toast(getString(R.string.settings_toast_10));
                 return;
             }
             dpm.clearDeviceOwnerApp(getPackageName());
@@ -1390,7 +1390,7 @@ public class MainActivity extends AppCompatActivity {
             boolean granted = grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (granted) {
-                toast(getString(R.string.settings_toast_27));
+                toast(getString(R.string.settings_toast_25));
             } else if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
                 // 系统没有权限弹窗，或用户选了「不再询问」：给出 adb 授权方式
                 showNotificationAdbHelp();
@@ -1456,7 +1456,7 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             }
             pref.recordPinFailure();
-            toast(getString(R.string.settings_toast_29));
+            toast(getString(R.string.pin_wrong));
             return false;
         });
         dialog.show();
@@ -1492,7 +1492,7 @@ public class MainActivity extends AppCompatActivity {
 
         builder.setPositiveButton("确定", (dialog, which) -> {
             if (!pref.isParentMode()) {
-                toast(getString(R.string.settings_toast_31));
+                toast(getString(R.string.settings_toast_8));
                 return;
             }
             String pin = input.getText().toString().trim();

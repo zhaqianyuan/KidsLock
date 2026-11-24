@@ -5,9 +5,9 @@ final class BuiltinAdminPage {
     private BuiltinAdminPage() {
     }
 
-    static String html(String template, String message) {
+    static String html(String template, String message, String title) {
         String page = template == null ? "" : template;
-        page = page.replace("{{TITLE}}", "内置题库 · 编辑器")
+        page = page.replace("{{TITLE}}", title == null ? "" : title)
                    .replace("{{MODE}}", "builtin")
                    .replace("{{BODY_CLASS}}", "admin-builtin");
         if (message != null && !message.isEmpty()) {
