@@ -387,7 +387,7 @@ public class WebRemoteServer {
                 if (locked) {
                     LockService.requestLockNow(context);
                 }
-                setFlash(session, locked ? "奖励时长已重置，已进入锁屏" : "奖励时长已重置");
+                setFlash(session, locked ? context.getString(R.string.web_flash_reward_reset_locked) : context.getString(R.string.web_flash_reward_reset));
                 redirect(out, "/dashboard");
                 return;
             }
@@ -420,7 +420,7 @@ public class WebRemoteServer {
                 }
                 pref.setLoggedApps(logApps);
                 LogStore.get(context).cleanup(days);
-                setFlash(session, "日志设置已保存");
+                setFlash(session, context.getString(R.string.web_flash_logs_saved));
                 redirect(out, "/logs");
                 return;
             }
@@ -430,7 +430,7 @@ public class WebRemoteServer {
                     return;
                 }
                 LogStore.get(context).cleanup(1);
-                setFlash(session, "已清理 1 天以前的日志");
+                setFlash(session, context.getString(R.string.web_flash_logs_cleared));
                 redirect(out, "/logs");
                 return;
             }
@@ -748,7 +748,7 @@ public class WebRemoteServer {
         String warning = "";
         boolean appBlock = p.containsKey("app_block");
         if (appBlock && !isAccessibilityEnabled()) {
-            warning = "应用使用限制已保存，但缺少无障碍权限，当前不生效；权限恢复后自动生效";
+            warning = context.getString(R.string.web_warn_app_block_saved);
         }
         pref.setAppBlockEnabled(appBlock);
         Set<String> blocked = new HashSet<>();
@@ -762,7 +762,7 @@ public class WebRemoteServer {
         pref.setBlockedApps(blocked);
         boolean titleBlock = p.containsKey("title_block");
         if (titleBlock && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())) {
-            String missing = "标题关键词限制已保存，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效";
+            String missing = context.getString(R.string.web_warn_title_block_saved);
             warning = warning.isEmpty() ? missing : warning + "；" + missing;
         }
         pref.setTitleBlockEnabled(titleBlock);
@@ -1135,7 +1135,7 @@ public class WebRemoteServer {
 
     private String formatLogDuration(int seconds) {
         int safe = Math.max(0, seconds);
-        return safe < 60 ? (safe + "秒") : formatDuration(safe);
+        return safe < 60 ? (safe + context.getString(R.string.web_unit_seconds)) : formatDuration(safe);
     }
 
     private String formatLogTime(long time) {
@@ -1234,7 +1234,7 @@ public class WebRemoteServer {
             if (playingPkg != null && !playingPkg.isEmpty()) {
                 sb.append(" · ").append(esc(appLabel(playingPkg)));
             }
-            if (uiFallback) sb.append(" · 界面识别");
+            if (uiFallback) sb.append(" · " + context.getString(R.string.web_ui_fallback_tag));
             sb.append("</div>");
         } else {
             sb.append("<div>").append(esc(context.getString(R.string.web_playing_unknown))).append("</div>");
@@ -1367,7 +1367,7 @@ public class WebRemoteServer {
                 onlineAv = QuestionBank.fetchAvailability(pref.getServerUrl(), grade,
                         subjects, scopeEditionParameter(subjects, editionScope));
             }
-            StringBuilder local = new StringBuilder("题库数：");
+            StringBuilder local = new StringBuilder(context.getString(R.string.web_bank_count_label));
             int localTotal = 0;
             boolean firstSubject = true;
             for (String subject : selected) {
@@ -1400,24 +1400,24 @@ public class WebRemoteServer {
                 localTotal += count;
                 if (!firstSubject) local.append(" · ");
                 firstSubject = false;
-                local.append(esc(subject)).append(" ").append(count).append(" 题");
+                local.append(esc(subject)).append(" ").append(count).append(" " + context.getString(R.string.web_unit_questions));
                 if (fallback) {
                     local.append(anyEdition
-                            ? "(回退内置题库·同科任意版本)"
-                            : "(回退内置题库)");
+                            ? context.getString(R.string.web_fallback_builtin_any)
+                            : context.getString(R.string.web_fallback_builtin));
                 } else if (anyEdition) {
-                    local.append(offlineLocal ? "(内置同科任意版本)" : "(同科任意版本)");
+                    local.append(offlineLocal ? context.getString(R.string.web_builtin_any) : context.getString(R.string.web_any_edition_same_subject));
                 }
             }
             sb.append("<p class=hint>").append(local).append("</p>");
             String last = pref.getLastFetchResult();
             String lastText = "";
-            if ("online_ok".equals(last)) lastText = "上次在线取题：成功";
-            else if ("online_partial_local".equals(last)) lastText = "上次取题：部分学科回退内置题库";
-            else if ("online_empty_local".equals(last)) lastText = "上次在线取题：该范围无题，已回退内置题库";
-            else if ("online_error_local".equals(last)) lastText = "上次在线取题：连接失败，已回退内置题库";
-            else if ("local_empty".equals(last)) lastText = "上次取题：内置题库该范围无题";
-            else if ("local_ok".equals(last)) lastText = "上次取题：使用内置题库";
+            if ("online_ok".equals(last)) lastText = context.getString(R.string.web_last_fetch_ok);
+            else if ("online_partial_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_partial);
+            else if ("online_empty_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_empty);
+            else if ("online_error_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_failed);
+            else if ("local_empty".equals(last)) lastText = context.getString(R.string.web_last_fetch_builtin_empty);
+            else if ("local_ok".equals(last)) lastText = context.getString(R.string.web_last_fetch_builtin);
             if (!lastText.isEmpty()) sb.append("<p class=hint>").append(esc(lastText)).append("</p>");
             if (localTotal == 0 && !"online_ok".equals(last)) {
                 sb.append("<p class=hint>题库该范围无题，需家长 PIN 解锁或补充题库。</p>");
@@ -1441,7 +1441,7 @@ public class WebRemoteServer {
         sb.append("<p class=hint>");
         if (pref.isDailyLimitEnabled()) {
             sb.append(esc(context.getString(R.string.web_daily_remaining_prefix))).append(esc(formatRemaining(pref.getDailyRemainingSeconds())))
-                    .append(pref.isDailyLimitReached() ? "（已达上限）" : "");
+                    .append(pref.isDailyLimitReached() ? context.getString(R.string.web_limit_reached) : "");
         } else {
             sb.append(esc(context.getString(R.string.web_daily_remaining_off)));
         }
@@ -1610,10 +1610,10 @@ public class WebRemoteServer {
 
         // 权限状态 / 自启动与后台诊断：放在所有设置项之后、保存按钮之前
         sb.append("<div class=card><b>权限状态</b>");
-        sb.append(statusLine("无障碍权限", isAccessibilityEnabled(), "已开启", "未开启"));
-        sb.append(statusLine("悬浮窗权限", canDrawOverlays(), "已开启", "未开启"));
-        sb.append(statusLine("允许通知", areNotificationsAllowed(), "已开启", "未开启"));
-        sb.append(statusLine("通知使用权", isNotificationAccessEnabled(), "已开启", "未开启"));
+        sb.append(statusLine(context.getString(R.string.web_perm_accessibility), isAccessibilityEnabled(), context.getString(R.string.web_status_on), context.getString(R.string.web_status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_overlay), canDrawOverlays(), context.getString(R.string.web_status_on), context.getString(R.string.web_status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_notifications), areNotificationsAllowed(), context.getString(R.string.web_status_on), context.getString(R.string.web_status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(), context.getString(R.string.web_status_on), context.getString(R.string.web_status_off)));
         sb.append("</div>");
 
         sb.append("<div class=card><b>自启动与后台（诊断）</b>");
@@ -1621,27 +1621,27 @@ public class WebRemoteServer {
         boolean serviceAlive = heartbeat > 0
                 && System.currentTimeMillis() - heartbeat < 3 * 60 * 1000L;
         String serviceText = serviceAlive
-                ? "运行中（最近心跳 " + formatTime(heartbeat) + "）"
+                ? context.getString(R.string.web_watchdog_running, formatTime(heartbeat))
                 : (heartbeat > 0
-                ? "未运行/心跳过期（最近 " + formatTime(heartbeat) + "）"
-                : "未运行（无心跳记录）");
-        sb.append(statusLine("后台服务", serviceAlive, serviceText, serviceText));
+                ? context.getString(R.string.web_watchdog_stale, formatTime(heartbeat))
+                : context.getString(R.string.web_watchdog_stopped));
+        sb.append(statusLine(context.getString(R.string.web_watchdog_label), serviceAlive, serviceText, serviceText));
         String batteryText;
         boolean batteryIgnored;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             batteryIgnored = true;
-            batteryText = "系统不支持（Android 6 以下）";
+            batteryText = context.getString(R.string.web_battery_unsupported);
         } else {
             try {
                 PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
                 batteryIgnored = pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
-                batteryText = batteryIgnored ? "已忽略（后台更稳）" : "未忽略（可能被系统清理）";
+                batteryText = batteryIgnored ? context.getString(R.string.web_battery_ignored) : context.getString(R.string.web_battery_not_ignored);
             } catch (Exception e) {
                 batteryIgnored = false;
-                batteryText = "无法读取";
+                batteryText = context.getString(R.string.web_battery_unknown);
             }
         }
-        sb.append(statusLine("电池优化", batteryIgnored, batteryText, batteryText));
+        sb.append(statusLine(context.getString(R.string.web_battery_label), batteryIgnored, batteryText, batteryText));
         long lockAt = pref.getLastLockAt();
         if (lockAt <= 0) {
             sb.append("<div>上次锁屏：无</div>");
@@ -1674,7 +1674,7 @@ public class WebRemoteServer {
     }
 
     private String appLabel(String pkg) {
-        if (pkg == null || pkg.isEmpty()) return "未知应用";
+        if (pkg == null || pkg.isEmpty()) return context.getString(R.string.web_app_unknown);
         try {
             return context.getPackageManager()
                     .getApplicationLabel(context.getPackageManager().getApplicationInfo(pkg, 0))
@@ -1844,56 +1844,56 @@ public class WebRemoteServer {
             if (!name.startsWith("v")) name = "v" + name;
             return name;
         } catch (Exception e) {
-            return "未知";
+            return context.getString(R.string.web_unknown);
         }
     }
 
-    private static String formatDuration(long seconds) {
+    private String formatDuration(long seconds) {
         long total = Math.max(0, seconds);
         long hours = total / 3600;
         long minutes = (total % 3600) / 60;
-        return hours > 0 ? (hours + "小时" + minutes + "分钟") : (minutes + "分钟");
+        return hours > 0 ? (hours + context.getString(R.string.web_unit_hours) + minutes + context.getString(R.string.web_unit_minutes)) : (minutes + context.getString(R.string.web_unit_minutes));
     }
 
     /** 剩余时长向上取整到分钟。 */
-    private static String formatExceededMinutes(int minutes) {
+    private String formatExceededMinutes(int minutes) {
         int safe = Math.max(0, minutes);
         int hours = safe / 60;
         int mins = safe % 60;
-        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
+        return hours > 0 ? (hours + context.getString(R.string.web_unit_hours) + mins + context.getString(R.string.web_unit_minutes)) : (mins + context.getString(R.string.web_unit_minutes));
     }
 
-    private static String formatRemaining(long seconds) {
+    private String formatRemaining(long seconds) {
         long minutes = (Math.max(0, seconds) + 59) / 60;
         long hours = minutes / 60;
         long mins = minutes % 60;
-        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
+        return hours > 0 ? (hours + context.getString(R.string.web_unit_hours) + mins + context.getString(R.string.web_unit_minutes)) : (mins + context.getString(R.string.web_unit_minutes));
     }
 
-    private static String formatTime(long time) {        if (time <= 0) return "无";
+    private String formatTime(long time) {        if (time <= 0) return context.getString(R.string.web_none);
         try {
             return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(time));
         } catch (Exception e) {
-            return "未知";
+            return context.getString(R.string.web_unknown);
         }
     }
 
     /** 与 App 设置页「上次锁屏」一致的结果描述。 */
     private String lockSurfaceLabel() {
-        if (!pref.isLastLockShown()) return "未显示（缺悬浮窗或无障碍）";
+        if (!pref.isLastLockShown()) return context.getString(R.string.web_lock_not_shown);
         String surface = pref.getLastLockSurface();
-        if ("overlay".equals(surface)) return "悬浮窗覆盖";
-        if ("activity".equals(surface)) return "直接拉起答题页";
-        return "已显示";
+        if ("overlay".equals(surface)) return context.getString(R.string.web_lock_surface_overlay);
+        if ("activity".equals(surface)) return context.getString(R.string.web_lock_surface_activity);
+        return context.getString(R.string.web_lock_surface_shown);
     }
 
-    private static String gradeLabel(int grade) {
-        if (grade <= 6) return "小学" + grade + "年级";
+    private String gradeLabel(int grade) {
+        if (grade <= 6) return context.getString(R.string.web_grade_primary) + grade + context.getString(R.string.web_grade_suffix);
         switch (grade) {
-            case 7: return "初一";
-            case 8: return "初二";
-            case 9: return "初三";
-            default: return grade + "年级";
+            case 7: return context.getString(R.string.web_grade_j1);
+            case 8: return context.getString(R.string.web_grade_j2);
+            case 9: return context.getString(R.string.web_grade_j3);
+            default: return grade + context.getString(R.string.web_grade_suffix);
         }
     }
 
@@ -1983,12 +1983,12 @@ public class WebRemoteServer {
                 JSONObject outJson = new JSONObject();
                 outJson.put("ok", true);
                 outJson.put("mode", "builtin");
-                outJson.put("title", "内置题库 · 编辑器");
+                outJson.put("title", context.getString(R.string.web_builtin_editor_title));
                 outJson.put("version", versionText());
                 outJson.put("headerIcon", "fa-book");
-                outJson.put("subtitle", "正在读取内置题库...");
+                outJson.put("subtitle", context.getString(R.string.web_builtin_loading));
                 outJson.put("subtitleIcon", "");
-                outJson.put("footerNote", "内置题库暂不支持 Excel / 在线掌握度");
+                outJson.put("footerNote", context.getString(R.string.web_builtin_no_excel));
                 outJson.put("path", BuiltinBank.file(context).getAbsolutePath());
                 outJson.put("bank", root);
                 outJson.put("meta", meta);
