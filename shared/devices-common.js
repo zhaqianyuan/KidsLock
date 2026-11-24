@@ -20,10 +20,17 @@
     el._timer = setTimeout(function () { el.className = 'toast'; }, 2500);
   }
 
-  function badgeClass(status) {
-    if (status === 'Web 开启') return 'web-ok';
-    if (status === 'Web 关闭' || status.indexOf('异常') >= 0) return 'web-bad';
+  function badgeClass(state) {
+    if (state === 'WEB_ON') return 'web-ok';
+    if (state === 'WEB_OFF' || state === 'WEB_ON_ERROR') return 'web-bad';
     return 'web-unknown';
+  }
+
+  function appClass(d) {
+    if (d.device_state === 'DEVICE_ONLY_ONLINE') return 'device-only';
+    if (d.device_state === 'ONLINE') return 'online';
+    if (d.device_state === 'OLD_ONLINE') return 'old';
+    return 'offline';
   }
 
   function permissionHtml(d) {
@@ -45,20 +52,18 @@
   }
 
   function card(d) {
-    var appClass = d.device_only_online ? 'device-only'
-      : (d.app_old && d.app_online ? 'old' : (d.app_online ? 'online' : 'offline'));
     var key = Common.esc(d.key);
     var html = '<div class="device-card" data-key="' + key + '">';
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
       + Common.esc(d.model || '未知设备') + '</div><div class="device-id">'
       + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
-      + '<span class="device-badge ' + appClass + '">' + Common.esc(d.device_label || d.app_label) + '</span></div>';
+      + '<span class="device-badge ' + appClass(d) + '">' + Common.esc(d.device_label || d.app_label) + '</span></div>';
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
       + Common.esc(d.app_version || '-') + '</div>';
     html += '<div class="device-grid">';
     html += '<div class="device-field"><label>App 在线</label><span>' + Common.esc(d.app_label) + '</span></div>';
     html += '<div class="device-field"><label>Web 状态</label><span><span class="device-badge '
-      + badgeClass(d.web_status || '') + '">' + Common.esc(d.web_status || 'Web 未知') + '</span></span></div>';
+      + badgeClass(d.web_state || '') + '">' + Common.esc(d.web_status || 'Web 未知') + '</span></span></div>';
     html += '<div class="device-field"><label>最近心跳</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
     html += '<div class="device-field"><label>最近取题</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
     html += '<div class="device-field"><label>Web 端口</label><span>' + Common.esc(String(d.web_port || 8080)) + '</span></div>';

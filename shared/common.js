@@ -7,6 +7,10 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  function escapeAttr(value) {
+    return String(value == null ? '' : value).replace(/"/g, '&quot;');
+  }
+
   function formatTime(value) {
     if (!value) return '-';
     var d = new Date(Number(value));
@@ -29,5 +33,5 @@
     return data;
   }
 
-  global.Common = {esc: esc, formatTime: formatTime, fetchJson: fetchJson};
+  global.Common = {esc: esc, escapeAttr: escapeAttr, formatTime: formatTime, fetchJson: fetchJson};
 })(window);

@@ -99,13 +99,12 @@
 
 
   function escapeHtml(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
+    return global.Common && global.Common.esc ? global.Common.esc(s) : String(s == null ? '' : s);
   }
 
   function escapeAttr(s) {
-    return String(s == null ? '' : s).replace(/"/g, '&quot;');
+    return global.Common && global.Common.escapeAttr
+      ? global.Common.escapeAttr(s) : String(s == null ? '' : s);
   }
 
   global.AdminCommon = {
