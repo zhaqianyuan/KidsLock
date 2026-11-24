@@ -106,3 +106,11 @@ shared/              HTML/CSS/JS 公共资源
 - 不删除用户数据；
 - 不覆盖未确认的配置；
 - 修改后说明构建、安装、测试状态。
+
+
+## 前端文案
+
+- 前端不再使用 `shared/ui-messages.json`。
+- 题库前端静态文案直接保留在 JS/HTML。
+- 不为前端静态文案新增 JSON 文案层。
+- App 原生文案统一使用 `strings.xml`，不在 Java 中硬编码。
