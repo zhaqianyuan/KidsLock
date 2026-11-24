@@ -1063,22 +1063,29 @@ public class MainActivity extends AppCompatActivity {
         // 一直收不到开机广播时给出排查步骤
         tvBootHint.setVisibility(bootCount == 0 ? View.VISIBLE : View.GONE);
 
-        // 服务心跳：只有孩子模式且锁屏/计时中才需要常驻
-        long heartbeat = pref.getLastHeartbeat();
-        boolean need = pref.isChildMode() && (pref.isLocked() || pref.isTimerActive());
-        boolean alive = heartbeat > 0 && System.currentTimeMillis() - heartbeat < 3 * 60 * 1000L;
-        if (!need) {
-            tvHeartbeatStatus.setText(R.string.heartbeat_idle);
-            tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.text_secondary));
-        } else if (alive) {
-            tvHeartbeatStatus.setText(getString(R.string.heartbeat_running, formatTime(heartbeat)));
-            tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.correct_green));
-        } else {
-            tvHeartbeatStatus.setText(heartbeat > 0
-                    ? getString(R.string.heartbeat_stale_at, formatTime(heartbeat))
-                    : getString(R.string.heartbeat_stale));
-            tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.wrong_red));
+        // 后台服务：只有孩子模式且锁屏/计时中才需要常驻
+        long heartbeat = pref.getServiceHeartbeatAt();
+        int serviceState = KeepAlive.serviceState(pref);
+        String serviceText;
+        switch (serviceState) {
+            case KeepAlive.SERVICE_RUNNING:
+                serviceText = getString(R.string.service_status_running, formatTime(heartbeat));
+                tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.correct_green));
+                break;
+            case KeepAlive.SERVICE_STALE:
+                serviceText = getString(R.string.service_status_stale, formatTime(heartbeat));
+                tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.wrong_red));
+                break;
+            case KeepAlive.SERVICE_STOPPED:
+                serviceText = getString(R.string.service_status_stopped);
+                tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.wrong_red));
+                break;
+            default:
+                serviceText = getString(R.string.service_status_idle);
+                tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.text_secondary));
+                break;
         }
+        tvHeartbeatStatus.setText(getString(R.string.service_status, serviceText));
 
         // 电池优化白名单
         boolean ignoringBattery = isIgnoringBatteryOptimizations();

@@ -752,7 +752,7 @@ public class LockService extends Service {
         long now = System.currentTimeMillis();
         if (force || now - lastHeartbeatWrite >= HEARTBEAT_WRITE_INTERVAL_MS) {
             lastHeartbeatWrite = now;
-            pref.setLastHeartbeat(now);
+            pref.setServiceHeartbeatAt(now);
         }
     }
 

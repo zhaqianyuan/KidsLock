@@ -20,7 +20,7 @@ public class WatchdogReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         PrefManager pref = new PrefManager(context);
         boolean need = KeepAlive.needKeepAlive(pref);
-        boolean alive = KeepAlive.isHeartbeatFresh(pref);
+        boolean alive = KeepAlive.isServiceHeartbeatFresh(pref);
         Log.i(TAG, "watchdog tick, needKeepAlive=" + need + ", alive=" + alive);
 
         if (!need) {
