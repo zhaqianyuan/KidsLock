@@ -28,6 +28,7 @@
 - HTML、CSS、JS 放在仓库根 `shared/`。
 - 设备页与题库页按需加载资源，不加载无关资源。
 - 共享资源使用 `common.css` / `common.js`；各页面专用资源分别命名。
+- App 独有页面（Web 远程管理）资源放 `app/src/main/assets/web-remote/`，不进入 server 包；`shared/` 只放 App 与 server 共用的页面。
 
 ## 临时文件
 

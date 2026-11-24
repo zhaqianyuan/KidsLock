@@ -324,6 +324,10 @@ public class WebRemoteServer {
                 writeAsset(out, "common.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/web.css".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "web-remote/web.css", "text/css; charset=utf-8");
+                return;
+            }
             if ("/admin-common.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-common.js", "application/javascript; charset=utf-8");
                 return;
@@ -1185,35 +1189,36 @@ public class WebRemoteServer {
     private String pageHead(String title) {
         return "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
                 + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                + "<title>" + esc(title) + "</title><style>"
-                + "body{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:#0d1b2a;color:#e0e1dd;margin:0;padding:16px;max-width:720px;margin:0 auto}"
-                + "h1{font-size:20px}h2{font-size:16px;color:#778da9;margin:22px 0 8px}"
-                + "label{display:block;margin:10px 0}"
-                + "input[type=number],input[type=text],input[type=password],select{width:100%;padding:10px;border-radius:8px;border:1px solid #415a77;background:#1b263b;color:#e0e1dd;font-size:16px;box-sizing:border-box}"
-                + ".row{display:flex;gap:12px;flex-wrap:wrap}.row label{margin:0}"
-                + ".subject{display:flex;gap:8px;align-items:center;margin:8px 0}.subject select{flex:1}"
-                + "button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px;border:0;background:#415a77;color:#fff}"
-                + ".msg{background:#2a9d5c;padding:10px;border-radius:8px;margin:12px 0}"
-                + ".err{background:#e63946;padding:10px;border-radius:8px;margin:12px 0}"
-                + ".hint{color:#778da9;font-size:14px;line-height:1.6}"
-                + ".card{background:#1b263b;padding:12px;border-radius:10px;margin:12px 0;line-height:1.8}"
-                + ".btn-refresh{width:auto;padding:8px 18px;font-size:15px;margin:4px 0 0;background:#415a77;color:#fff;border:0;border-radius:8px}"
-                + ".btn-unlock{width:auto;padding:10px 20px;font-size:16px;margin:6px 0;background:#2a9d5c;color:#fff;border:0;border-radius:8px}"
-                + "</style></head><body>";
+                + "<title>" + esc(title) + "</title>"
+                + "<link rel=\"stylesheet\" href=\"/web.css?v=1\"></head><body>";
     }
 
     private String loginPage(String error) {
-        StringBuilder sb = new StringBuilder(pageHead(context.getString(R.string.web_title)));
-        sb.append("<h1>").append(esc(context.getString(R.string.web_title))).append("</h1>");
-        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_login_hint))).append("</p>");
-        if (error != null && !error.isEmpty()) {
-            sb.append("<div class=err>").append(esc(error)).append("</div>");
+        Map<String, String> tokens = new HashMap<>();
+        tokens.put("title", esc(context.getString(R.string.web_title)));
+        tokens.put("login_hint", esc(context.getString(R.string.web_login_hint)));
+        tokens.put("pin_label", esc(context.getString(R.string.web_pin_label)));
+        tokens.put("login", esc(context.getString(R.string.web_login)));
+        tokens.put("error", error == null || error.isEmpty()
+                ? ""
+                : "<div class=err>" + esc(error) + "</div>");
+        return renderTemplate("web-remote/login.html", tokens);
+    }
+
+    /** 读取 assets 模板并替换 {{token}}；调用方负责对文本 token 做转义。 */
+    private String renderTemplate(String asset, Map<String, String> tokens) {
+        String html;
+        try {
+            html = readAssetText(asset);
+        } catch (IOException e) {
+            return "<html><body>" + esc(AdminMessages.get("errors", "READ_ASSET_FAILED",
+                    "detail", e.getMessage() == null ? "" : e.getMessage())) + "</body></html>";
         }
-        sb.append("<form method=post action=/login>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_pin_label))).append("<input type=password name=pin inputmode=numeric maxlength=4 autofocus></label>");
-        sb.append("<button type=submit>").append(esc(context.getString(R.string.web_login))).append("</button></form>");
-        sb.append("</body></html>");
-        return sb.toString();
+        for (Map.Entry<String, String> token : tokens.entrySet()) {
+            String value = token.getValue();
+            html = html.replace("{{" + token.getKey() + "}}", value == null ? "" : value);
+        }
+        return html;
     }
 
     private String dashboardPage(String msg) {

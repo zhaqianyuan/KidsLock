@@ -1,0 +1,16 @@
+body{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:#0d1b2a;color:#e0e1dd;margin:0 auto;padding:16px;max-width:720px}
+h1{font-size:20px}
+h2{font-size:16px;color:#778da9;margin:22px 0 8px}
+label{display:block;margin:10px 0}
+input[type=number],input[type=text],input[type=password],select{width:100%;padding:10px;border-radius:8px;border:1px solid #415a77;background:#1b263b;color:#e0e1dd;font-size:16px;box-sizing:border-box}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row label{margin:0}
+.subject{display:flex;gap:8px;align-items:center;margin:8px 0}
+.subject select{flex:1}
+button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px;border:0;background:#415a77;color:#fff}
+.msg{background:#2a9d5c;padding:10px;border-radius:8px;margin:12px 0}
+.err{background:#e63946;padding:10px;border-radius:8px;margin:12px 0}
+.hint{color:#778da9;font-size:14px;line-height:1.6}
+.card{background:#1b263b;padding:12px;border-radius:10px;margin:12px 0;line-height:1.8}
+.btn-refresh{width:auto;padding:8px 18px;font-size:15px;margin:4px 0 0;background:#415a77;color:#fff;border:0;border-radius:8px}
+.btn-unlock{width:auto;padding:10px 20px;font-size:16px;margin:6px 0;background:#2a9d5c;color:#fff;border:0;border-radius:8px}

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<link rel="stylesheet" href="/web.css?v=1">
+</head>
+<body>
+<h1>{{title}}</h1>
+<p class=hint>{{login_hint}}</p>
+{{error}}
+<form method=post action=/login>
+<label>{{pin_label}}<input type=password name=pin inputmode=numeric maxlength=4 autofocus></label>
+<button type=submit>{{login}}</button></form>
+</body></html>
