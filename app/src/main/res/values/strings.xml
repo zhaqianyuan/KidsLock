@@ -103,4 +103,10 @@
     <string name="web_save_log_settings">保存日志设置</string>
     <string name="web_clean_old_logs">清理 1 天以前的日志</string>
     <string name="web_retention_current">当前保留：%1$d 天</string>
+
+    <!-- Answer log types -->
+    <string name="log_type_active">主动答题</string>
+    <string name="log_type_interval">间隔答题</string>
+    <string name="log_type_timeout">超时答题</string>
+    <string name="log_type_challenge">挑战答题</string>
 </resources>

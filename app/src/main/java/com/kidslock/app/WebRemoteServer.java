@@ -914,10 +914,15 @@ public class WebRemoteServer {
             sb.append("</select>");
         } else {
             sb.append("<select name=type style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">").append(esc(context.getString(R.string.web_all_types))).append("</option>");
-            for (String t : new String[]{"主动答题", "间隔答题", "超时答题", "挑战答题"}) {
-                sb.append("<option value=\"").append(esc(t)).append("\"")
-                        .append(t.equals(type) ? " selected" : "").append(">")
-                        .append(esc(t)).append("</option>");
+            String[] typeCodes = {"active", "interval", "timeout", "challenge"};
+            int[] typeLabels = {R.string.log_type_active, R.string.log_type_interval,
+                    R.string.log_type_timeout, R.string.log_type_challenge};
+            for (int ti = 0; ti < typeCodes.length; ti++) {
+                String code = typeCodes[ti];
+                String label = context.getString(typeLabels[ti]);
+                sb.append("<option value=\"").append(esc(code)).append("\"")
+                        .append(code.equals(type) ? " selected" : "").append(">")
+                        .append(esc(label)).append("</option>");
             }
             sb.append("</select>");
         }
@@ -983,6 +988,14 @@ public class WebRemoteServer {
         return sb.toString();
     }
 
+    private String answerTypeLabel(String type) {
+        if ("active".equals(type)) return context.getString(R.string.log_type_active);
+        if ("interval".equals(type)) return context.getString(R.string.log_type_interval);
+        if ("timeout".equals(type)) return context.getString(R.string.log_type_timeout);
+        if ("challenge".equals(type)) return context.getString(R.string.log_type_challenge);
+        return type == null ? "" : type;
+    }
+
     private void answerLogsTable(StringBuilder sb, LogStore store, long from, long to,
                                  String type, int page, int limit) {
         List<LogStore.AnswerLog> rows = store.queryAnswers(from, to, type, limit, page * limit);
@@ -993,7 +1006,7 @@ public class WebRemoteServer {
         for (LogStore.AnswerLog r : rows) {
             sb.append("<tr><td>").append(esc(formatLogTime(r.startedAt))).append("</td><td>")
                     .append(esc(formatLogTime(r.endedAt))).append("</td><td>")
-                    .append(esc(r.type)).append("</td><td>").append(r.total).append("</td><td>")
+                    .append(esc(answerTypeLabel(r.type))).append("</td><td>").append(r.total).append("</td><td>")
                     .append(esc(formatSubjects(r.subjects))).append("</td><td>").append(r.correct)
                     .append("</td><td>").append(r.wrong).append("</td><td>")
                     .append(esc(formatLogDuration(r.durationSeconds))).append("</td><td>")
