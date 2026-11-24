@@ -9,15 +9,11 @@
 <body>
 <h1>{{title}}</h1>
 {{flash}}
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
-<button type=button class=btn-refresh onclick="location.reload()">{{refresh}}</button>
-<form method=get action=/builtin-admin style="margin:0"><button type=submit class=btn-refresh>{{builtin_admin}}</button></form>
-<a href=/dashboard class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">{{manage}}</a>
-<a href=/settings class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">{{settings}}</a>
-</div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0">
 <a href=/logs?kind=answer class=btn-refresh style="text-decoration:none;margin:0;padding:8px 18px">{{answer_logs}}</a>
 <a href=/logs?kind=app class=btn-refresh style="text-decoration:none;margin:0;padding:8px 18px">{{app_logs}}</a>
+<a href=/dashboard class=btn-refresh style="display:inline-block;text-decoration:none;margin:0;padding:8px 18px">{{manage}}</a>
+<a href=/settings class=btn-refresh style="display:inline-block;text-decoration:none;margin:0;padding:8px 18px">{{settings}}</a>
 </div>
 
 <form method=get action=/logs class=card>

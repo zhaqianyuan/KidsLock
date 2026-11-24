@@ -913,9 +913,7 @@ public class WebRemoteServer {
         tokens.put("flash", flash.isEmpty() ? "" : "<div class=msg>" + esc(flash) + "</div>");
         token(tokens, "answer_logs", R.string.web_answer_logs);
         token(tokens, "app_logs", R.string.web_app_logs);
-        token(tokens, "refresh", R.string.web_refresh);
-        token(tokens, "builtin_admin", R.string.web_builtin_admin);
-        tokens.put("manage", navLink("/dashboard", context.getString(R.string.web_manage)));
+        token(tokens, "manage", R.string.web_manage);
         token(tokens, "settings", R.string.web_settings);
         token(tokens, "start_label", R.string.web_start_label);
         token(tokens, "end_label", R.string.web_end_label);
@@ -1333,7 +1331,7 @@ public class WebRemoteServer {
         tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
         token(tokens, "refresh", R.string.web_refresh);
         token(tokens, "builtin_admin", R.string.web_builtin_admin);
-        tokens.put("manage", navLink("/dashboard", context.getString(R.string.web_manage)));
+        token(tokens, "manage", R.string.web_manage);
         token(tokens, "logs", R.string.web_logs);
 
         token(tokens, "mode_title", R.string.section_mode);
@@ -1481,11 +1479,6 @@ public class WebRemoteServer {
 
     private void token(Map<String, String> tokens, String name, int resId) {
         tokens.put(name, esc(context.getString(resId)));
-    }
-
-    private String navLink(String href, String label) {
-        return "<a href=" + href + " class=btn-refresh style=\"display:inline-block;text-decoration:none;"
-                + "padding:8px 18px;margin:0\">" + esc(label) + "</a>";
     }
 
     private String coverageBlock(int grade, List<String> subjects, List<String> selected) {
