@@ -221,17 +221,17 @@ public class LockScreenActivity extends AppCompatActivity {
         Button exit = root.findViewById(R.id.btnMessageExit);
         if (title != null) {
             title.setText(prompt.type == PromptManager.TYPE_APP_BLOCK
-                    ? "应用受限"
-                    : prompt.type == PromptManager.TYPE_TITLE_BLOCK ? "内容受限" : prompt.title);
+                    ? getString(R.string.lock_prompt_app_block)
+                    : prompt.type == PromptManager.TYPE_TITLE_BLOCK ? getString(R.string.lock_prompt_title_block) : prompt.title);
         }
         if (text != null) text.setText(prompt.text);
         if (exit != null) {
             if (PromptManager.hasNext()) {
-                exit.setText("下一条消息");
+                exit.setText(R.string.lock_prompt_next);
             } else if (promptOnlyMode) {
-                exit.setText(prompt.type == PromptManager.TYPE_MESSAGE ? "返回" : "返回桌面");
+                exit.setText(prompt.type == PromptManager.TYPE_MESSAGE ? R.string.lock_prompt_back : R.string.lock_prompt_back_home);
             } else {
-                exit.setText("返回答题");
+                exit.setText(R.string.lock_prompt_back_quiz);
             }
             exit.setOnClickListener(v -> handlePromptAction());
             exit.setFocusable(true);
@@ -388,24 +388,18 @@ public class LockScreenActivity extends AppCompatActivity {
     private void applyPracticeUi() {
         if (practiceMode) {
             boolean timing = pref.isChildMode() && pref.isTimerActive() && !pref.isTimerPaused();
-            tvLockTitle.setText(timing ? "主动答题（计时暂停）" : "主动答题");
-            btnParentUnlock.setText("退出答题");
+            tvLockTitle.setText(timing ? R.string.lock_practice_title_timing : R.string.lock_practice_title);
+            btnParentUnlock.setText(R.string.lock_exit_practice);
             btnParentUnlock.setOnClickListener(v -> exitPractice());
         } else {
             if (pref.isRewardActive()) {
-                tvLockTitle.setText("屏幕已锁定（剩余奖励时间"
-                        + formatRemaining(pref.getRewardRemainingMillis()) + "）");
+                tvLockTitle.setText(getString(R.string.lock_locked_reward, formatRemaining(pref.getRewardRemainingMillis())));
             } else if (pref.isDailyLimitReached() && challengeMode) {
-                tvLockTitle.setText("屏幕已锁定（今日观看已超"
-                        + formatExceeded(pref.getDailyLimitMinutes())
-                        + "，可答题挑战解锁）");
+                tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge, formatExceeded(pref.getDailyLimitMinutes())));
             } else if (pref.isDailyLimitReached()) {
-                tvLockTitle.setText("屏幕已锁定（今日观看已超"
-                        + formatExceeded(pref.getDailyLimitMinutes())
-                        + "，可家长解锁）");
+                tvLockTitle.setText(getString(R.string.lock_locked_daily_parent, formatExceeded(pref.getDailyLimitMinutes())));
             } else if (pref.isDailyLimitEnabled()) {
-                tvLockTitle.setText("屏幕已锁定（剩余观看时间"
-                        + formatRemaining(pref.getDailyRemainingSeconds() * 1000L) + "）");
+                tvLockTitle.setText(getString(R.string.lock_locked_daily_remaining, formatRemaining(pref.getDailyRemainingSeconds() * 1000L)));
             } else {
                 tvLockTitle.setText(R.string.screen_locked);
             }
@@ -739,7 +733,7 @@ public class LockScreenActivity extends AppCompatActivity {
         if (correct) {
             pref.recordAnswer(current.knowledge, true);
             optionButtons[index].setBackgroundResource(R.drawable.btn_option_correct);
-            tvFeedback.setText("答对啦！");
+            tvFeedback.setText(R.string.lock_correct);
             tvFeedback.setTextColor(getResources().getColor(R.color.correct_green));
             tvFeedback.setVisibility(View.VISIBLE);
 
@@ -760,16 +754,16 @@ public class LockScreenActivity extends AppCompatActivity {
                 }
             }
             // 反馈 + 参考答案/解析
-            String fb = "答错了。正确答案：" + current.answer + "。";
+            String fb = getString(R.string.lock_wrong_answer, current.answer);
             if (current.explanation != null && !current.explanation.isEmpty()) {
                 fb += " " + current.explanation;
             }
             if (pref.isWrongAdvanceDelay()) {
                 int sec = pref.getWrongDelaySeconds();
-                fb += "\n（" + sec + " 秒后自动进入下一题）";
+                fb += getString(R.string.lock_next_delay, sec);
                 handler.postDelayed(this::loadRound, sec * 1000L);
             } else {
-                fb += "\n（按任意键或点击屏幕进入下一题）";
+                fb += getString(R.string.lock_next_manual);
                 waitingAdvance = true;
             }
             tvFeedback.setText(fb);
@@ -830,14 +824,11 @@ public class LockScreenActivity extends AppCompatActivity {
     private void updateProgress() {
         int total = round != null ? round.size() : requiredCount;
         if (challengeMode) {
-            tvProgress.setText("第 " + (roundIndex + 1) + "/" + total + " 题 · 错误 "
-                    + challengeWrong + "/" + pref.getChallengeMaxWrong());
+            tvProgress.setText(getString(R.string.lock_progress_challenge, roundIndex + 1, total, challengeWrong, pref.getChallengeMaxWrong()));
         } else if (pref.isDailyLimitReached()) {
-            tvProgress.setText("第 " + (roundIndex + 1) + "/" + total + " 题 · 当前第 "
-                    + pref.getDailyLimitRounds() + " 轮");
+            tvProgress.setText(getString(R.string.lock_progress_round, roundIndex + 1, total, pref.getDailyLimitRounds()));
         } else {
-            tvProgress.setText("第 " + (roundIndex + 1) + "/" + total + " 题 · "
-                    + (practiceMode ? "全部答对即可结束" : "本轮全部答对即可解锁"));
+            tvProgress.setText(getString(R.string.lock_progress_normal, roundIndex + 1, total, getString(practiceMode ? R.string.lock_all_correct_practice : R.string.lock_all_correct_unlock)));
         }
     }
 
@@ -920,7 +911,7 @@ public class LockScreenActivity extends AppCompatActivity {
         finishAnswerLog("完成");
         // 今日自由观看已用完：答完本轮也不解锁，继续下一轮，直到家长解锁或第二天
         if (pref.isDailyLimitReached()) {
-            Toast.makeText(this, "今日自由观看时间已用完，继续答题；家长解锁可停止",
+            Toast.makeText(this, R.string.lock_daily_used_toast,
                     Toast.LENGTH_LONG).show();
             loadRound();
             return;
@@ -932,7 +923,7 @@ public class LockScreenActivity extends AppCompatActivity {
     private void exitPractice() {
         finishAnswerLog("退出");
         submitPendingRoundResults();
-        Toast.makeText(this, "退出答题，计时继续", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, R.string.lock_exit_toast, Toast.LENGTH_SHORT).show();
         finish();
     }
 
@@ -1098,7 +1089,7 @@ public class LockScreenActivity extends AppCompatActivity {
     private void checkPin() {
         if (pref.isPinLocked()) {
             long remainingSec = pref.getPinLockRemainingMillis() / 1000;
-            Toast.makeText(this, "尝试次数过多，请 " + remainingSec + " 秒后再试", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.lock_pin_locked, remainingSec), Toast.LENGTH_SHORT).show();
             pinInput.setLength(0);
             updatePinDisplay();
             return;
@@ -1110,7 +1101,7 @@ public class LockScreenActivity extends AppCompatActivity {
             unlockParent();
         } else {
             pref.recordPinFailure();
-            Toast.makeText(this, "PIN码错误", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.lock_pin_wrong, Toast.LENGTH_SHORT).show();
             pinInput.setLength(0);
             updatePinDisplay();
         }
