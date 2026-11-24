@@ -97,7 +97,7 @@ public class WebRemoteServer {
         final String field;
 
         ApiException(int status, String code, String field) {
-            this(status, code, field, Messages.get(code));
+            this(status, code, field, AdminMessages.get("errors", code));
         }
 
         ApiException(int status, String code, String field, String message) {
@@ -126,7 +126,7 @@ public class WebRemoteServer {
         this.sessionPrefs = this.context.getSharedPreferences("kidslock_web_sessions", Context.MODE_PRIVATE);
         loadSessions();
         this.bank = QuestionBank.loadFromAssets(this.context);
-        Messages.init(this.context);
+        AdminMessages.init(this.context);
         DashboardMessages.init(this.context);
     }
 
@@ -304,6 +304,14 @@ public class WebRemoteServer {
                 writeAsset(out, "admin.css", "text/css; charset=utf-8");
                 return;
             }
+            if ("/common.css".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "common.css", "text/css; charset=utf-8");
+                return;
+            }
+            if ("/common.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "common.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/admin-common.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-common.js", "application/javascript; charset=utf-8");
                 return;
@@ -354,7 +362,7 @@ public class WebRemoteServer {
             }
             if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path) || "/api/mastery/reset".equals(path)) {
                 if (session == null) {
-                    writeJson(out, 401, "{\"ok\":false,\"error\":" + JSONObject.quote(Messages.get("UNAUTHORIZED")) + "}");
+                    writeJson(out, 401, "{\"ok\":false,\"error\":" + JSONObject.quote(AdminMessages.get("errors", "UNAUTHORIZED")) + "}");
                     return;
                 }
                 handleBuiltinApi(out, path, method, params, body);
@@ -1875,7 +1883,7 @@ public class WebRemoteServer {
             JSONObject root = BuiltinBank.loadRoot(context);
             writeHtml(out, 200, "OK", BuiltinAdminPage.html(readAssetText("admin-page.html"), ""));
         } catch (Exception e) {
-            writeHtml(out, 500, "Error", "<html><body>" + esc(Messages.get("BUILTIN_PAGE_LOAD_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage())) + "</body></html>");
+            writeHtml(out, 500, "Error", "<html><body>" + esc(AdminMessages.get("errors", "BUILTIN_PAGE_LOAD_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage())) + "</body></html>");
         }
     }
 
@@ -1904,7 +1912,7 @@ public class WebRemoteServer {
             JSONObject root = BuiltinBank.loadRoot(context);
             String text = new String(body == null ? new byte[0] : body, StandardCharsets.UTF_8);
             if ("/api/export.xlsx".equals(path) || "/api/mastery".equals(path) || "/api/mastery/reset".equals(path)) {
-                writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":" + JSONObject.quote(Messages.get("BUILTIN_UNSUPPORTED")) + "}");
+                writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":" + JSONObject.quote(AdminMessages.get("errors", "BUILTIN_UNSUPPORTED")) + "}");
                 return;
             }
             if ("/api/questions".equals(path) && "GET".equals(method)) {
@@ -1993,9 +2001,9 @@ public class WebRemoteServer {
                 String subject = q.optString("subject").trim();
                 String stem = q.optString("stem").trim();
                 int grade = q.optInt("grade", 0);
-                if (subject.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "subject", Messages.get("SUBJECT_REQUIRED"));
-                if (stem.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "stem", Messages.get("STEM_REQUIRED"));
-                if (grade < 1 || grade > 9) throw new ApiException(400, "ANSWER_INVALID", "grade", Messages.get("GRADE_INVALID"));
+                if (subject.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "subject", AdminMessages.get("errors", "SUBJECT_REQUIRED"));
+                if (stem.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "stem", AdminMessages.get("errors", "STEM_REQUIRED"));
+                if (grade < 1 || grade > 9) throw new ApiException(400, "ANSWER_INVALID", "grade", AdminMessages.get("errors", "GRADE_INVALID"));
                 ensureSubject(root, subject);
 
                 String id = q.optString("id").trim();
@@ -2013,7 +2021,7 @@ public class WebRemoteServer {
                 }
                 if (id.isEmpty()) id = oldId.isEmpty() ? generateId(root, subject, grade) : oldId;
                 if (!id.matches("[a-z][a-z0-9_]*")) {
-                    throw new ApiException(400, "ANSWER_INVALID", "id", Messages.get("ID_INVALID"));
+                    throw new ApiException(400, "ANSWER_INVALID", "id", AdminMessages.get("errors", "ID_INVALID"));
                 }
                 for (int i = 0; i < questions.length(); i++) {
                     if (i != existing && id.equals(questions.getJSONObject(i).optString("id"))) {
@@ -2027,7 +2035,7 @@ public class WebRemoteServer {
                 JSONArray options = q.optJSONArray("options");
                 if ("bool".equals(type)) {
                     if (!"正确".equals(answer) && !"错误".equals(answer)) {
-                        throw new ApiException(400, "ANSWER_INVALID", "answer", Messages.get("BOOL_ANSWER_INVALID"));
+                        throw new ApiException(400, "ANSWER_INVALID", "answer", AdminMessages.get("errors", "BOOL_ANSWER_INVALID"));
                     }
                 } else if ("choice".equals(type)) {
                     int count = 0;
@@ -2040,9 +2048,9 @@ public class WebRemoteServer {
                             if (opt.equals(answer)) answerFound = true;
                         }
                     }
-                    if (count < 2) throw new ApiException(400, "ANSWER_INVALID", "options", Messages.get("CHOICE_OPTIONS_MIN"));
-                    if (answer.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "answer", Messages.get("ANSWER_REQUIRED"));
-                    if (!answerFound) throw new ApiException(400, "ANSWER_INVALID", "answer", Messages.get("ANSWER_NOT_IN_OPTIONS", "answer", answer));
+                    if (count < 2) throw new ApiException(400, "ANSWER_INVALID", "options", AdminMessages.get("errors", "CHOICE_OPTIONS_MIN"));
+                    if (answer.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "answer", AdminMessages.get("errors", "ANSWER_REQUIRED"));
+                    if (!answerFound) throw new ApiException(400, "ANSWER_INVALID", "answer", AdminMessages.get("errors", "ANSWER_NOT_IN_OPTIONS", "answer", answer));
                 }
 
                 q.remove("_old_id");
@@ -2051,7 +2059,7 @@ public class WebRemoteServer {
                 for (int i = 0; i < questions.length(); i++) {
                     if (i != existing && contentKey.equals(questionContentKey(questions.getJSONObject(i)))) {
                         throw new ApiException(409, "DUPLICATE_QUESTION", "stem",
-                                Messages.get("DUPLICATE_QUESTION", "id", questions.getJSONObject(i).optString("id")));
+                                AdminMessages.get("errors", "DUPLICATE_QUESTION", "id", questions.getJSONObject(i).optString("id")));
                     }
                 }
                 if (existing >= 0) questions.put(existing, q);
@@ -2059,7 +2067,7 @@ public class WebRemoteServer {
                 try {
                     BuiltinBank.save(context, root);
                 } catch (Exception e) {
-                    throw new ApiException(500, "SAVE_FAILED", "", Messages.get("SAVE_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage()));
+                    throw new ApiException(500, "SAVE_FAILED", "", AdminMessages.get("errors", "SAVE_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage()));
                 }
                 reloadBank();
                 writeJson(out, 200, "{\"ok\":true,\"question\":" + q.toString() + "}");
@@ -2086,7 +2094,7 @@ public class WebRemoteServer {
                     try {
                         BuiltinBank.save(context, root);
                     } catch (Exception e) {
-                        throw new ApiException(500, "SAVE_FAILED", "", Messages.get("SAVE_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage()));
+                        throw new ApiException(500, "SAVE_FAILED", "", AdminMessages.get("errors", "SAVE_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage()));
                     }
                     reloadBank();
                 }
@@ -2209,7 +2217,7 @@ public class WebRemoteServer {
             if ("/api/import".equals(path) && "POST".equals(method)) {
                 String importType = params.containsKey("type") ? params.get("type") : "json";
                 if (!"json".equals(importType)) {
-                    writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":" + JSONObject.quote(Messages.get("BUILTIN_XLSX_UNSUPPORTED")) + "}");
+                    writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":" + JSONObject.quote(AdminMessages.get("errors", "BUILTIN_XLSX_UNSUPPORTED")) + "}");
                     return;
                 }
                 JSONArray imported;
@@ -2225,7 +2233,7 @@ public class WebRemoteServer {
                         imported = new JSONArray(text);
                     } catch (Exception e2) {
                         throw new ApiException(400, "IMPORT_JSON_PARSE_FAILED", "",
-                                Messages.get("IMPORT_JSON_PARSE_FAILED", "detail", e2.getMessage() == null ? "" : e2.getMessage()));
+                                AdminMessages.get("errors", "IMPORT_JSON_PARSE_FAILED", "detail", e2.getMessage() == null ? "" : e2.getMessage()));
                     }
                 }
                 if (imported == null) throw new ApiException(400, "IMPORT_JSON_MISSING", "");
@@ -2279,7 +2287,7 @@ public class WebRemoteServer {
                         BuiltinBank.save(context, root);
                     } catch (Exception e) {
                         throw new ApiException(500, "IMPORT_WRITE_FAILED", "",
-                                Messages.get("IMPORT_WRITE_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage()));
+                                AdminMessages.get("errors", "IMPORT_WRITE_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage()));
                     }
                     reloadBank();
                 }
@@ -2289,16 +2297,16 @@ public class WebRemoteServer {
                         + ",\"skipped_blank_rows\":" + skippedBlankRows + "}");
                 return;
             }
-            writeJson(out, 404, "{\"ok\":false,\"error\":" + JSONObject.quote(Messages.get("NOT_FOUND")) + "}");
+            writeJson(out, 404, "{\"ok\":false,\"error\":" + JSONObject.quote(AdminMessages.get("errors", "NOT_FOUND")) + "}");
         } catch (ApiException e) {
             writeJson(out, e.status, "{\"ok\":false,\"code\":" + JSONObject.quote(e.code)
                     + ",\"field\":" + JSONObject.quote(e.field == null ? "" : e.field)
-                    + ",\"error\":" + JSONObject.quote(e.getMessage() == null ? Messages.get("API_ERROR", "detail", "") : e.getMessage()) + "}");
+                    + ",\"error\":" + JSONObject.quote(e.getMessage() == null ? AdminMessages.get("errors", "API_ERROR", "detail", "") : e.getMessage()) + "}");
         } catch (Exception e) {
             String detail = e.getMessage() == null ? "" : e.getMessage();
             String code = detail.contains("写") || detail.contains("save") ? "SAVE_FAILED" : "API_ERROR";
             int status = "SAVE_FAILED".equals(code) ? 500 : 400;
-            String err = Messages.get(code, "detail", detail);
+            String err = AdminMessages.get("errors", code, "detail", detail);
             writeJson(out, status, "{\"ok\":false,\"code\":" + JSONObject.quote(code)
                     + ",\"field\":\"\",\"error\":" + JSONObject.quote(err) + "}");
         }
@@ -2455,7 +2463,7 @@ public class WebRemoteServer {
                 }
                 obj.put("field", obj.optString("field", ""));
                 String err = obj.optString("error", "");
-                if (err.isEmpty()) err = Messages.get(errCode);
+                if (err.isEmpty()) err = AdminMessages.get("errors", errCode);
                 obj.put("error", err);
                 json = obj.toString();
             }

@@ -56,5 +56,10 @@
     "MASTERY_WRITE_FAILED": "写入 mastery.json 失败：{detail}",
     "OPERATION_FAILED": "操作失败：{detail}",
     "BUILTIN_PAGE_LOAD_FAILED": "内置题库读取失败：{detail}"
-  }
+  },
+  "logs": {
+    "OPENPYXL_INSTALLED": "openpyxl：已安装",
+    "OPENPYXL_MISSING": "openpyxl：未安装，请先执行：pip install openpyxl"
+  },
+  "status": {}
 }

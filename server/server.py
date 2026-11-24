@@ -11,7 +11,7 @@
 - 单文件部署：构建脚本把 shared/ 资源写入 EMBEDDED_ASSETS。
 """
 
-import json, random, os, sys, threading, tempfile, io, re, base64
+import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil, ipaddress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -23,6 +23,13 @@ try:
     HAS_OPENPYXL = True
 except ImportError:
     HAS_OPENPYXL = False
+
+try:
+    import ping3
+    HAS_PING3 = True
+except ImportError:
+    ping3 = None
+    HAS_PING3 = False
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
@@ -66,7 +73,8 @@ ADMIN_COMMON = _asset_path("admin-common.js")
 ADMIN_CORE = _asset_path("admin-core.js")
 ADMIN_PAGE = _asset_path("admin-page.js")
 ADMIN_PAGE_HTML = _asset_path("admin-page.html")
-ADMIN_MESSAGES = _asset_path("admin-messages.json")
+ADMIN_MESSAGES_FILE = _asset_path("admin-messages.json")
+DEVICES_MESSAGES_FILE = _asset_path("devices-messages.json")
 ADMIN_MASTERY = _asset_path("admin-mastery.js")
 ADMIN_BOOT = _asset_path("admin-boot.js")
 ADMIN_API = _asset_path("admin-api.js")
@@ -74,6 +82,11 @@ ADMIN_QUESTION_FORM = _asset_path("admin-question-form.js")
 ADMIN_SUBJECT_PANEL = _asset_path("admin-subject-panel.js")
 ADMIN_IMPORT_PANEL = _asset_path("admin-import-panel.js")
 ADMIN_SHELL = _asset_path("admin-shell.js")
+COMMON_CSS = _asset_path("common.css")
+COMMON_JS = _asset_path("common.js")
+DEVICES_PAGE = _asset_path("devices-page.html")
+DEVICES_CSS = _asset_path("devices.css")
+DEVICES_JS = _asset_path("devices-common.js")
 
 # 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
 EMBEDDED_ASSETS = {}
@@ -87,21 +100,36 @@ def read_asset(name, path):
     with open(path, "rb") as f:
         return f.read()
 
-MESSAGES = json.loads(read_asset("admin-messages.json", ADMIN_MESSAGES).decode("utf-8")).get("errors", {})
+ADMIN_MESSAGES = json.loads(
+    read_asset("admin-messages.json", ADMIN_MESSAGES_FILE).decode("utf-8"))
+try:
+    DEVICES_MESSAGES = json.loads(
+        read_asset("devices-messages.json", DEVICES_MESSAGES_FILE).decode("utf-8"))
+except Exception:
+    DEVICES_MESSAGES = {"errors": {}, "logs": {}, "status": {}}
 
 
-def msg(key: str, **kwargs) -> str:
-    """按错误码取共享文案，并替换 {name} 形式的占位符。"""
-    text = MESSAGES.get(key, key)
+def _section_message(messages, section, key, **kwargs):
+    text = (messages.get(section) or {}).get(key, key)
     for name, value in kwargs.items():
         text = text.replace("{" + name + "}", str(value))
     return text
 
 
+def admin_msg(section: str, key: str, **kwargs) -> str:
+    """按分类取题库后台文案。"""
+    return _section_message(ADMIN_MESSAGES, section, key, **kwargs)
+
+
+def devices_msg(section: str, key: str, **kwargs) -> str:
+    """按分类取设备后台文案。"""
+    return _section_message(DEVICES_MESSAGES, section, key, **kwargs)
+
+
 class AdminError(ValueError):
     """带错误码和字段的题库后台业务异常。"""
     def __init__(self, code: str, field: str = "", **params):
-        super().__init__(msg(code, **params))
+        super().__init__(admin_msg("errors", code, **params))
         self.code = code
         self.field = field
         self.params = params
@@ -119,6 +147,11 @@ ASSET_FILES = {
     "/admin-subject-panel.js": ("admin-subject-panel.js", ADMIN_SUBJECT_PANEL, "application/javascript; charset=utf-8"),
     "/admin-import-panel.js": ("admin-import-panel.js", ADMIN_IMPORT_PANEL, "application/javascript; charset=utf-8"),
     "/admin-shell.js": ("admin-shell.js", ADMIN_SHELL, "application/javascript; charset=utf-8"),
+    "/common.css": ("common.css", COMMON_CSS, "text/css; charset=utf-8"),
+    "/common.js": ("common.js", COMMON_JS, "application/javascript; charset=utf-8"),
+    "/devices-page.html": ("devices-page.html", DEVICES_PAGE, "text/html; charset=utf-8"),
+    "/devices.css": ("devices.css", DEVICES_CSS, "text/css; charset=utf-8"),
+    "/devices-common.js": ("devices-common.js", DEVICES_JS, "application/javascript; charset=utf-8"),
 }
 
 # 题库文件和内存数据共用一把锁，所有写操作必须先拿锁。
@@ -189,7 +222,7 @@ def load_bank():
     with open(BANK, encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
-        raise ValueError(msg("BANK_FORMAT_INVALID"))
+        raise ValueError(admin_msg("errors", "BANK_FORMAT_INVALID"))
     return _ensure_subjects(data)
 
 BANK_DATA = load_bank()
@@ -198,6 +231,525 @@ QUESTIONS = BANK_DATA["questions"]
 MASTERY_FILE = os.path.join(DIR, "mastery.json")
 mastery = json.load(open(MASTERY_FILE, encoding="utf-8")) if os.path.exists(MASTERY_FILE) else {}
 MASTERY_LOCK = threading.Lock()
+
+# ==================== 设备心跳、取题记录与探测 ====================
+DEVICES_FILE = os.path.join(DIR, "devices.json")
+DEVICES_LOCK = threading.Lock()
+HEARTBEAT_INTERVAL_MS = 60 * 1000
+HEARTBEAT_MISSED_LIMIT = 3
+HEARTBEAT_GRACE_MS = 30 * 1000
+HEARTBEAT_TIMEOUT_MS = (HEARTBEAT_INTERVAL_MS * HEARTBEAT_MISSED_LIMIT
+                        + HEARTBEAT_GRACE_MS)
+FETCH_TIMEOUT_MS = 30 * 60 * 1000
+PROBE_INTERVAL_SEC = 10 * 60
+PROBE_WAKE = threading.Event()
+
+
+def _run_system_ping(ip):
+    binary = shutil.which("ping")
+    if not binary:
+        return False
+    cmd = ([binary, "-n", "1", "-w", "1000", ip] if os.name == "nt"
+           else [binary, "-c", "1", "-W", "1", ip])
+    try:
+        return subprocess.run(cmd, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=3).returncode == 0
+    except Exception:
+        return False
+
+
+def _run_ping3(ip):
+    if not HAS_PING3:
+        return False
+    try:
+        result = ping3.ping(ip, timeout=1)
+        # ping3 失败可能返回 None（超时）或 False（错误）；只有数字延迟才是成功。
+        return isinstance(result, (int, float)) and not isinstance(result, bool)
+    except Exception:
+        return False
+
+
+def _detect_ping_backend():
+    """检测 ping 能力；真正的 NET_RAW 判断靠回环实测。"""
+    logs = []
+    system_bin = shutil.which("ping")
+    system_ok = bool(system_bin and _run_system_ping("127.0.0.1"))
+    if not system_bin:
+        logs.append("IPUTILS_MISSING")
+    elif system_ok:
+        logs.append("IPUTILS_INSTALLED")
+    else:
+        logs.append("IPUTILS_INSTALLED_NO_NET_RAW")
+
+    ping3_ok = bool(HAS_PING3 and _run_ping3("127.0.0.1"))
+    if not HAS_PING3:
+        logs.append("PING3_MISSING")
+    elif ping3_ok:
+        logs.append("PING3_INSTALLED")
+    else:
+        logs.append("PING3_INSTALLED_NO_NET_RAW")
+
+    if system_ok:
+        backend = "system"
+        logs.append("PING_BACKEND_IPUTILS")
+    elif ping3_ok:
+        backend = "ping3"
+        logs.append("PING_BACKEND_PING3")
+    else:
+        backend = ""
+        logs.append("PING_DISABLED")
+        logs.append("PING_INSTALL_HINT")
+    return bool(backend), backend, logs
+
+
+PING_AVAILABLE, PING_BACKEND, PING_LOG_KEYS = _detect_ping_backend()
+
+
+def _load_devices():
+    """读取设备记录；文件损坏时从空列表继续。"""
+    if not os.path.exists(DEVICES_FILE):
+        return {}
+    try:
+        with open(DEVICES_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+DEVICES = _load_devices()
+
+
+def _save_devices_unlocked():
+    """原子写入设备文件；调用方持有 DEVICES_LOCK。"""
+    fd, tmp_path = tempfile.mkstemp(prefix="devices.", suffix=".tmp", dir=DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(DEVICES, f, ensure_ascii=False, indent=1)
+            f.flush(); os.fsync(f.fileno())
+        os.replace(tmp_path, DEVICES_FILE)
+    finally:
+        if os.path.exists(tmp_path):
+            try: os.remove(tmp_path)
+            except OSError: pass
+
+
+def _as_bool(value):
+    return value is True or str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _text(value, limit=128):
+    return str(value or "").strip()[:limit]
+
+
+def _now_ms():
+    return int(time.time() * 1000)
+
+
+def _norm_ip(value):
+    raw = str(value or "").strip()
+    try:
+        ip = ipaddress.ip_address(raw)
+        if ip.version == 6 and ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ip)
+    except Exception:
+        return raw
+
+
+def _find_device_key(child_id="", ip="", device_id="", old_fetch_only=False):
+    """自动合并：device_id 精确；或 child_id 和 IP 同时相同。"""
+    if device_id and device_id in DEVICES:
+        return device_id
+    child_id = _text(child_id, 128)
+    ip = _norm_ip(ip)
+    if not child_id or not ip:
+        return ""
+    candidates = []
+    for key, rec in DEVICES.items():
+        if _text(rec.get("child_id"), 128) != child_id:
+            continue
+        if _norm_ip(rec.get("ip")) != ip:
+            continue
+        if old_fetch_only and rec.get("has_heartbeat"):
+            continue
+        candidates.append(key)
+    return candidates[0] if len(candidates) == 1 else ""
+
+
+def _device_key_for_fetch(child_id, ip):
+    found = _find_device_key(child_id=child_id, ip=ip)
+    if found:
+        return found
+    child_id = _text(child_id, 128)
+    ip = _norm_ip(ip)
+    if child_id:
+        return "child:" + child_id + ("@" + ip if ip else "")
+    return "ip:" + ip
+
+
+def record_heartbeat(payload, client_ip):
+    """保存心跳；自动合并需要旧记录无心跳且 child_id 和 IP 同时相同。"""
+    if not isinstance(payload, dict):
+        raise ValueError("invalid payload")
+    device_id = _text(payload.get("device_id"), 128)
+    if not device_id or not re.fullmatch(r"[A-Za-z0-9_.:-]+", device_id):
+        raise ValueError("device_id required")
+    child_id = _text(payload.get("child_id"), 128)
+    client_ip = _norm_ip(client_ip)
+    try:
+        web_port = int(payload.get("web_port", 0) or 0)
+    except (TypeError, ValueError):
+        web_port = 0
+    if web_port < 1024 or web_port > 65535:
+        web_port = 0
+    now = _now_ms()
+    with DEVICES_LOCK:
+        old_key = _find_device_key(child_id=child_id, ip=client_ip,
+                                   device_id=device_id, old_fetch_only=True)
+        old = dict(DEVICES.get(old_key) or {})
+        if old_key and old_key != device_id:
+            DEVICES.pop(old_key, None)
+        permissions_reported = any(k in payload for k in (
+            "accessibility_enabled", "notification_access_enabled",
+            "overlay_allowed", "notifications_allowed"))
+        old_ip = _norm_ip(old.get("ip"))
+        old_port = int(old.get("web_port") or 0)
+        old_web = _as_bool(old.get("web_enabled"))
+        new_ip = client_ip or old_ip
+        new_web = _as_bool(payload.get("web_enabled"))
+        old_last_seen = int(old.get("last_seen") or 0)
+        coming_back = (bool(old.get("has_heartbeat")) and old_last_seen > 0
+                       and now - old_last_seen > HEARTBEAT_TIMEOUT_MS)
+        probe_changed = (not old or old_ip != new_ip or old_port != web_port
+                         or old_web != new_web or coming_back)
+        record = old
+        if probe_changed:
+            record["probe_epoch"] = int(old.get("probe_epoch") or 0) + 1
+            record["last_web_ok"] = None
+            record["last_web_probe"] = 0
+            if old_ip != new_ip:
+                record["last_ping_ok"] = None
+            record["probe_pending"] = True
+        else:
+            record.setdefault("probe_epoch", 1)
+            record.setdefault("probe_pending", False)
+        record.update({
+            "key": device_id,
+            "device_id": device_id,
+            "child_id": child_id,
+            "source": "heartbeat",
+            "has_heartbeat": True,
+            "android_id": _text(payload.get("android_id"), 128),
+            "model": _text(payload.get("model"), 80),
+            "app_version": _text(payload.get("app_version"), 40),
+            "ip": client_ip or _text(old.get("ip"), 64),
+            "web_port": web_port,
+            "web_enabled": _as_bool(payload.get("web_enabled")),
+            "accessibility_enabled": _as_bool(payload.get("accessibility_enabled")),
+            "notification_access_enabled": _as_bool(payload.get("notification_access_enabled")),
+            "overlay_allowed": _as_bool(payload.get("overlay_allowed")),
+            "notifications_allowed": _as_bool(payload.get("notifications_allowed")),
+            "permissions_reported": permissions_reported,
+            "child_mode": _as_bool(payload.get("child_mode")),
+            "first_seen": int(old.get("first_seen") or now),
+            "last_seen": now,
+        })
+        if "last_fetch" not in record:
+            record["last_fetch"] = 0
+        if "manual_port" not in record:
+            record["manual_port"] = 0
+        DEVICES[device_id] = record
+        _save_devices_unlocked()
+        if probe_changed:
+            PROBE_WAKE.set()
+        return record
+
+
+def touch_fetch_device(child_id, client_ip):
+    """旧 App 没有心跳时，用取题行为建立/刷新设备记录。"""
+    child_id = _text(child_id, 128)
+    client_ip = _norm_ip(client_ip)
+    if not child_id and not client_ip:
+        return
+    now = _now_ms()
+    with DEVICES_LOCK:
+        key = _device_key_for_fetch(child_id, client_ip)
+        rec = dict(DEVICES.get(key) or {})
+        rec.setdefault("device_id", "")
+        rec.setdefault("source", "fetch")
+        rec.setdefault("permissions_reported", False)
+        rec.setdefault("web_port", 0)
+        rec.setdefault("web_enabled", False)
+        rec.setdefault("manual_port", 0)
+        rec.setdefault("first_seen", now)
+        rec["key"] = key
+        rec["child_id"] = child_id or rec.get("child_id", "")
+        rec["ip"] = client_ip or rec.get("ip", "")
+        rec["last_fetch"] = now
+        if not rec.get("has_heartbeat"):
+            rec["has_heartbeat"] = False
+        DEVICES[key] = rec
+        _save_devices_unlocked()
+
+
+def delete_device(key):
+    with DEVICES_LOCK:
+        if key not in DEVICES:
+            raise ValueError("device not found")
+        DEVICES.pop(key, None)
+        _save_devices_unlocked()
+
+
+def merge_devices(source_key, target_key):
+    """手动合并两条设备记录，保留 target_key，删除 source_key。"""
+    if not source_key or not target_key or source_key == target_key:
+        raise ValueError("invalid merge keys")
+    with DEVICES_LOCK:
+        src = DEVICES.get(source_key)
+        dst = DEVICES.get(target_key)
+        if not src or not dst:
+            raise ValueError("device not found")
+        src = dict(src); dst = dict(dst)
+        def _num(rec, name):
+            try: return int(rec.get(name) or 0)
+            except Exception: return 0
+        def _later(src_rec, dst_rec, field):
+            return src_rec.get(field) if _num(src_rec, field) > _num(dst_rec, field) else dst_rec.get(field)
+        first_src = _num(src, "first_seen"); first_dst = _num(dst, "first_seen")
+        dst["first_seen"] = min([x for x in (first_src, first_dst) if x > 0] or [0])
+        dst["last_fetch"] = max(_num(src, "last_fetch"), _num(dst, "last_fetch"))
+        dst["last_seen"] = max(_num(src, "last_seen"), _num(dst, "last_seen"))
+        probe_src = _num(src, "last_web_probe"); probe_dst = _num(dst, "last_web_probe")
+        if probe_src > probe_dst:
+            dst["last_web_probe"] = src.get("last_web_probe")
+            dst["last_web_ok"] = src.get("last_web_ok")
+        dst["last_ping_ok"] = (src.get("last_ping_ok") if probe_src > probe_dst
+                                else dst.get("last_ping_ok"))
+        dst["manual_port"] = int(dst.get("manual_port") or 0) or int(src.get("manual_port") or 0)
+        for field in ("child_id", "ip", "model", "app_version", "android_id", "web_port", "web_enabled"):
+            if not dst.get(field) and src.get(field):
+                dst[field] = src.get(field)
+        if src.get("has_heartbeat") and not dst.get("has_heartbeat"):
+            for field in ("device_id", "source", "has_heartbeat", "web_port", "web_enabled",
+                          "accessibility_enabled", "notification_access_enabled",
+                          "overlay_allowed", "notifications_allowed",
+                          "permissions_reported", "child_mode"):
+                dst[field] = src.get(field)
+        elif src.get("has_heartbeat"):
+            dst["has_heartbeat"] = True
+            dst["source"] = "heartbeat"
+        if not dst.get("permissions_reported") and src.get("permissions_reported"):
+            for field in ("accessibility_enabled", "notification_access_enabled",
+                          "overlay_allowed", "notifications_allowed", "permissions_reported"):
+                dst[field] = src.get(field)
+        final_key = target_key
+        if dst.get("has_heartbeat") and dst.get("device_id"):
+            final_key = str(dst.get("device_id"))
+            dst["key"] = final_key
+        DEVICES.pop(target_key, None)
+        DEVICES.pop(source_key, None)
+        dst["probe_epoch"] = int(max(int(src.get("probe_epoch") or 0),
+                                     int(dst.get("probe_epoch") or 0))) + 1
+        dst["probe_pending"] = True
+        DEVICES[final_key] = dst
+        _save_devices_unlocked()
+        PROBE_WAKE.set()
+        return dst
+
+
+def _web_url(rec):
+    ip = str(rec.get("ip") or "").strip()
+    if not ip:
+        return ""
+    port = int(rec.get("web_port") or 0) or int(rec.get("manual_port") or 0) or 8080
+    if ":" in ip and not ip.startswith("["):
+        ip = "[" + ip + "]"
+    return "http://%s:%d/" % (ip, port)
+
+
+def _web_status(rec, now):
+    has_hb = bool(rec.get("has_heartbeat"))
+    hb_port = int(rec.get("web_port") or 0)
+    port = hb_port or int(rec.get("manual_port") or 0) or 8080
+    if has_hb:
+        last_seen = int(rec.get("last_seen") or 0)
+        app_online = last_seen > 0 and now - last_seen <= HEARTBEAT_TIMEOUT_MS
+        if not app_online:
+            return devices_msg("status", "WEB_PAUSED"), port
+        if not _as_bool(rec.get("web_enabled")):
+            return devices_msg("status", "WEB_OFF"), port
+        ok = rec.get("last_web_ok")
+        if ok is None:
+            return devices_msg("status", "WEB_PROBING"), port
+        if hb_port:
+            if ok is True:
+                return devices_msg("status", "WEB_ON"), port
+            return devices_msg("status", "WEB_ON_ERROR"), port
+        return devices_msg("status", "WEB_UNKNOWN"), port
+    ok = rec.get("last_web_ok")
+    if ok is None:
+        return devices_msg("status", "WEB_PROBING"), port
+    if ok is True:
+        return devices_msg("status", "WEB_ON"), port
+    return devices_msg("status", "WEB_UNKNOWN"), port
+
+
+def _device_view(rec, now):
+    last_seen = int(rec.get("last_seen") or 0)
+    last_fetch = int(rec.get("last_fetch") or 0)
+    has_hb = bool(rec.get("has_heartbeat"))
+    web_ok = rec.get("last_web_ok") is True
+    ping_ok = rec.get("last_ping_ok") is True
+    device_only_online = False
+    if has_hb:
+        app_online = last_seen > 0 and now - last_seen <= HEARTBEAT_TIMEOUT_MS
+        app_label = devices_msg("status", "ONLINE" if app_online else "OFFLINE")
+        device_only_online = (not app_online) and ping_ok
+        if app_online:
+            device_label = devices_msg("status", "ONLINE")
+        elif device_only_online:
+            device_label = devices_msg("status", "DEVICE_ONLY_ONLINE")
+        else:
+            device_label = devices_msg("status", "OFFLINE")
+        old_client = False
+    else:
+        app_online = ((last_fetch > 0 and now - last_fetch <= FETCH_TIMEOUT_MS)
+                      or web_ok or ping_ok)
+        app_label = devices_msg("status", "NO_HEARTBEAT")
+        device_label = devices_msg("status", "OLD_ONLINE" if app_online else "OFFLINE")
+        old_client = True
+    web_status, port = _web_status(rec, now)
+    perms = {
+        "accessibility": _as_bool(rec.get("accessibility_enabled")),
+        "notification_access": _as_bool(rec.get("notification_access_enabled")),
+        "overlay": _as_bool(rec.get("overlay_allowed")),
+        "notifications": _as_bool(rec.get("notifications_allowed")),
+    }
+    return {
+        "key": rec.get("key") or "",
+        "device_id": rec.get("device_id") or "",
+        "child_id": rec.get("child_id") or "",
+        "model": rec.get("model") or devices_msg("status", "UNKNOWN_DEVICE"),
+        "app_version": rec.get("app_version") or "",
+        "ip": rec.get("ip") or "",
+        "web_port": int(rec.get("web_port") or 0) or int(rec.get("manual_port") or 0) or 8080,
+        "web_url": _web_url(rec),
+        "last_seen": last_seen,
+        "last_fetch": last_fetch,
+        "last_web_probe": int(rec.get("last_web_probe") or 0),
+        "app_online": app_online,
+        "device_only_online": device_only_online,
+        "app_label": app_label,
+        "device_label": device_label,
+        "app_old": old_client,
+        "has_heartbeat": has_hb,
+        "web_status": web_status,
+        "can_edit_port": not (has_hb and int(rec.get("web_port") or 0) > 0),
+        "permissions_reported": bool(rec.get("permissions_reported")),
+        "permissions_stale": has_hb and not app_online,
+        "permissions": perms,
+    }
+
+
+def devices_payload():
+    now = _now_ms()
+    with DEVICES_LOCK:
+        items = list(DEVICES.values())
+    views = [_device_view(rec, now) for rec in items]
+    views.sort(key=lambda x: int(x.get("last_seen") or x.get("last_fetch") or 0), reverse=True)
+    return {"ok": True, "devices": views}
+
+
+def clear_devices():
+    with DEVICES_LOCK:
+        DEVICES.clear()
+        _save_devices_unlocked()
+
+
+def set_manual_port(key, port):
+    try:
+        port = int(port)
+    except (TypeError, ValueError):
+        raise ValueError("invalid port")
+    if port < 1024 or port > 65535:
+        raise ValueError("invalid port")
+    with DEVICES_LOCK:
+        rec = DEVICES.get(key)
+        if not rec:
+            raise ValueError("device not found")
+        if rec.get("has_heartbeat") and int(rec.get("web_port") or 0) > 0:
+            raise ValueError("heartbeat port takes precedence")
+        if int(rec.get("manual_port") or 0) != port:
+            rec["manual_port"] = port
+            rec["probe_epoch"] = int(rec.get("probe_epoch") or 0) + 1
+            rec["last_web_ok"] = None
+            rec["last_web_probe"] = 0
+            rec["probe_pending"] = True
+            _save_devices_unlocked()
+            PROBE_WAKE.set()
+
+
+def _probe_web(ip, port):
+    try:
+        with socket.create_connection((ip, int(port)), timeout=1.5):
+            return True
+    except Exception:
+        return False
+
+
+def _probe_ping(ip):
+    if not PING_AVAILABLE or not ip:
+        return None
+    if PING_BACKEND == "ping3":
+        return _run_ping3(ip)
+    return _run_system_ping(ip)
+
+
+def _probe_loop():
+    PROBE_WAKE.wait(5)
+    while True:
+        try:
+            with DEVICES_LOCK:
+                keys = list(DEVICES.keys())
+            for key in keys:
+                with DEVICES_LOCK:
+                    rec = dict(DEVICES.get(key) or {})
+                ip = str(rec.get("ip") or "")
+                if not ip:
+                    continue
+                epoch = int(rec.get("probe_epoch") or 0)
+                now = _now_ms()
+                has_hb = bool(rec.get("has_heartbeat"))
+                hb_port = int(rec.get("web_port") or 0)
+                last_seen = int(rec.get("last_seen") or 0)
+                heartbeat_online = (has_hb and last_seen > 0
+                                    and now - last_seen <= HEARTBEAT_TIMEOUT_MS)
+                if has_hb and not heartbeat_online:
+                    web_ok = None
+                elif not (has_hb and not _as_bool(rec.get("web_enabled"))):
+                    port = hb_port or int(rec.get("manual_port") or 0) or 8080
+                    web_ok = _probe_web(ip, port)
+                else:
+                    web_ok = None
+                ping_ok = _probe_ping(ip)
+                with DEVICES_LOCK:
+                    cur = DEVICES.get(key)
+                    if cur is not None and int(cur.get("probe_epoch") or 0) == epoch:
+                        cur["last_web_probe"] = now
+                        cur["last_web_ok"] = web_ok
+                        cur["last_ping_ok"] = ping_ok
+                        cur["probe_pending"] = False
+                        _save_devices_unlocked()
+        except Exception:
+            pass
+        PROBE_WAKE.wait(PROBE_INTERVAL_SEC)
+
+
+def start_probe_thread():
+    threading.Thread(target=_probe_loop, name="device-probe", daemon=True).start()
+    for key in PING_LOG_KEYS:
+        print(devices_msg("logs", key), flush=True)
 
 
 def save_mastery():
@@ -248,7 +800,7 @@ def _save_bank_unlocked(data: dict, backup: bool = True) -> None:
     """写题库并更新内存；调用方必须先持有 BANK_LOCK。"""
     global BANK_DATA, QUESTIONS
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
-        raise ValueError(msg("DATA_FORMAT_INVALID"))
+        raise ValueError(admin_msg("errors", "DATA_FORMAT_INVALID"))
     data = _ensure_subjects(data)
     if backup:
         _backup_bank_unlocked()
@@ -408,7 +960,7 @@ HEADER_TO_FIELD = {c[0]: c[1] for c in EXCEL_COLUMNS}
 
 def export_questions_to_xlsx(data: dict) -> bytes:
     """把题库导出为 xlsx 字节流。"""
-    if not HAS_OPENPYXL: raise RuntimeError(msg("OPENPYXL_MISSING"))
+    if not HAS_OPENPYXL: raise RuntimeError(admin_msg("errors", "OPENPYXL_MISSING"))
     wb = Workbook(); ws = wb.active; ws.title = "题库"
     hf = Font(bold=True, color="FFFFFF", size=11)
     hfill = PatternFill("solid", fgColor="1D6F9C")
@@ -452,16 +1004,16 @@ def export_questions_to_xlsx(data: dict) -> bytes:
 
 def parse_xlsx_to_questions(raw: bytes):
     """解析 xlsx，返回题目、meta、跳过空行数。"""
-    if not HAS_OPENPYXL: raise RuntimeError(msg("OPENPYXL_MISSING"))
+    if not HAS_OPENPYXL: raise RuntimeError(admin_msg("errors", "OPENPYXL_MISSING"))
     wb = load_workbook(io.BytesIO(raw), data_only=True)
     ws = wb.worksheets[0]
     rows = list(ws.iter_rows(values_only=True))
-    if not rows: raise ValueError(msg("IMPORT_XLSX_EMPTY_FILE"))
+    if not rows: raise ValueError(admin_msg("errors", "IMPORT_XLSX_EMPTY_FILE"))
     header = [str(x).strip() if x is not None else "" for x in rows[0]]
     col_map = {}
     for i, h in enumerate(header):
         if h in HEADER_TO_FIELD: col_map[i] = HEADER_TO_FIELD[h]
-    if "id" not in col_map.values(): raise ValueError(msg("IMPORT_XLSX_NO_ID"))
+    if "id" not in col_map.values(): raise ValueError(admin_msg("errors", "IMPORT_XLSX_NO_ID"))
     questions = []; skipped_blank = 0
     for row in rows[1:]:
         if row is None or all(c is None or str(c).strip() == "" for c in row):
@@ -709,10 +1261,24 @@ class H(BaseHTTPRequestHandler):
             try:
                 data = read_asset(name, path)
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": msg("READ_ASSET_FAILED", detail=e)})
+                return self._send_json(500, {"ok": False, "error": admin_msg("errors", "READ_ASSET_FAILED", detail=e)})
             return self._send_binary(200, data, content_type)
+        if p in ("/", ""):
+            self.send_response(302)
+            self.send_header("Location", "/devices")
+            self.end_headers()
+            return
         if p in ("/admin", "/admin/", "/admin.html"):
             return self._send_html(200, ADMIN_HTML)
+        if p in ("/devices", "/devices/"):
+            try:
+                return self._send_html(200, read_asset("devices-page.html", DEVICES_PAGE).decode("utf-8"))
+            except Exception as e:
+                return self._send_json(500, {"ok": False, "error": str(e)})
+        if p == "/api/devices":
+            return self._send_json(200, devices_payload())
+        if p == "/api/devices/port":
+            return self._send_json(405, {"ok": False, "error": "method not allowed"})
         if p == "/api/admin/bootstrap":
             with BANK_LOCK:
                 bank = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
@@ -763,7 +1329,7 @@ class H(BaseHTTPRequestHandler):
 
         if p == "/api/export.xlsx":
             if not HAS_OPENPYXL:
-                return self._send_json(500, {"ok": False, "error": msg("OPENPYXL_MISSING")})
+                return self._send_json(500, {"ok": False, "error": admin_msg("errors", "OPENPYXL_MISSING")})
             try:
                 with BANK_LOCK:
                     snapshot = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
@@ -787,7 +1353,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 grade = int(_first("grade", "0"))
             except ValueError:
-                return self._send_tv_json(400, {"error": msg("BAD_PARAMS")})
+                return self._send_tv_json(400, {"error": admin_msg("errors", "BAD_PARAMS")})
             subjects = []
             seen = set()
             for key in ("subjects", "subject"):
@@ -842,7 +1408,11 @@ class H(BaseHTTPRequestHandler):
                 edition_raw = _first("edition", "")
                 edition_match = _first("edition_match", "")
             except ValueError:
-                return self._send_tv_json(400, {"error": msg("BAD_PARAMS")})
+                return self._send_tv_json(400, {"error": admin_msg("errors", "BAD_PARAMS")})
+            try:
+                touch_fetch_device(child, self.client_address[0])
+            except Exception:
+                pass
             subjects = []
             seen_subjects = set()
             for key in ("subjects", "subject"):
@@ -923,7 +1493,7 @@ class H(BaseHTTPRequestHandler):
             # 选择题选项乱序（判断题保持原样）
             result = [_shuffle_options_for_output(x) for x in picked]
             return self._send_tv_json(200, {"questions": result})
-        return self._send_json(404, {"error": msg("NOT_FOUND")})
+        return self._send_json(404, {"error": admin_msg("errors", "NOT_FOUND")})
 
     def _merge_imported(self, imported, meta, subjects_hint, update_existing):
         """把导入题目合并进题库，支持按 ID 更新。"""
@@ -1017,13 +1587,61 @@ class H(BaseHTTPRequestHandler):
         """处理单题保存/删除、导入、学科和掌握度写入。"""
         u = urlparse(self.path); p = u.path
 
+        if p == "/api/device/heartbeat":
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n <= 0 or n > 65536:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": devices_msg("errors", "BAD_JSON", detail="empty")})
+            raw = self.rfile.read(n)
+            try:
+                record_heartbeat(json.loads(raw.decode("utf-8") or "{}"), self.client_address[0])
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "HEARTBEAT_INVALID", "error": devices_msg("errors", "HEARTBEAT_INVALID", detail=e)})
+            return self._send_json(200, {"ok": True})
+
+        if p == "/api/devices/clear":
+            clear_devices()
+            return self._send_json(200, {"ok": True})
+
+        if p == "/api/devices/delete":
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n <= 0 or n > 8192:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": devices_msg("errors", "BAD_JSON", detail="empty")})
+            try:
+                payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                delete_device(str(payload.get("key") or ""))
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "DEVICE_DELETE_INVALID", "error": devices_msg("errors", "DEVICE_DELETE_INVALID", detail=e)})
+            return self._send_json(200, {"ok": True})
+
+        if p == "/api/devices/merge":
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n <= 0 or n > 8192:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": devices_msg("errors", "BAD_JSON", detail="empty")})
+            try:
+                payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                merge_devices(str(payload.get("source_key") or ""), str(payload.get("target_key") or ""))
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "DEVICE_MERGE_INVALID", "error": devices_msg("errors", "DEVICE_MERGE_INVALID", detail=e)})
+            return self._send_json(200, {"ok": True})
+
+        if p == "/api/devices/port":
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n <= 0 or n > 8192:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": devices_msg("errors", "BAD_JSON", detail="empty")})
+            try:
+                payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                set_manual_port(str(payload.get("key") or ""), payload.get("port"))
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "PORT_INVALID", "error": devices_msg("errors", "PORT_INVALID", detail=e)})
+            return self._send_json(200, {"ok": True})
+
         if p == "/api/questions/save":
             n = int(self.headers.get("Content-Length", 0) or 0)
             raw = self.rfile.read(n)
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
-                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": msg("BAD_JSON", detail=e)})
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": admin_msg("errors", "BAD_JSON", detail=e)})
             q = payload.get("question") if isinstance(payload.get("question"), dict) else payload
             q = dict(q)
             old_id = str(payload.get("old_id") or q.pop("_old_id", "") or "")
@@ -1037,7 +1655,7 @@ class H(BaseHTTPRequestHandler):
             if issues:
                 code, field, params = issues[0]
                 return self._send_json(400, {"ok": False, "code": "ANSWER_INVALID", "field": field,
-                                             "error": msg(code, **params)})
+                                             "error": admin_msg("errors", code, **params)})
             qid = str(q.get("id", "") or "").strip()
             with BANK_LOCK:
                 current = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
@@ -1046,14 +1664,14 @@ class H(BaseHTTPRequestHandler):
                 if old_id:
                     idx = next((i for i, x in enumerate(questions) if str(x.get("id", "")) == old_id), -1)
                     if idx < 0:
-                        return self._send_json(404, {"ok": False, "code": "ID_NOT_FOUND", "field": "id", "error": msg("ID_NOT_FOUND")})
+                        return self._send_json(404, {"ok": False, "code": "ID_NOT_FOUND", "field": "id", "error": admin_msg("errors", "ID_NOT_FOUND")})
                 if qid and any(str(x.get("id", "")) == qid for i, x in enumerate(questions) if i != idx):
-                    return self._send_json(409, {"ok": False, "code": "ID_EXISTS", "field": "id", "error": msg("ID_EXISTS")})
+                    return self._send_json(409, {"ok": False, "code": "ID_EXISTS", "field": "id", "error": admin_msg("errors", "ID_EXISTS")})
                 key = _import_dup_key(q)
                 for i, x in enumerate(questions):
                     if i != idx and _import_dup_key(x) == key:
                         return self._send_json(409, {"ok": False, "code": "DUPLICATE_QUESTION", "field": "stem",
-                                                     "error": msg("DUPLICATE_QUESTION", id=x.get("id", ""))})
+                                                     "error": admin_msg("errors", "DUPLICATE_QUESTION", id=x.get("id", ""))})
                 if idx >= 0:
                     questions[idx] = q
                 else:
@@ -1062,7 +1680,7 @@ class H(BaseHTTPRequestHandler):
                 try:
                     _save_bank_unlocked(current)
                 except Exception as e:
-                    return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": msg("SAVE_FAILED", detail=e)})
+                    return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": admin_msg("errors", "SAVE_FAILED", detail=e)})
             return self._send_json(200, {"ok": True, "question": q})
 
         if p == "/api/questions/delete":
@@ -1071,7 +1689,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
-                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": msg("BAD_JSON", detail=e)})
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": admin_msg("errors", "BAD_JSON", detail=e)})
             ids = payload.get("ids") if isinstance(payload.get("ids"), list) else []
             ids = {str(x) for x in ids}
             with BANK_LOCK:
@@ -1083,7 +1701,7 @@ class H(BaseHTTPRequestHandler):
                     try:
                         _save_bank_unlocked(current)
                     except Exception as e:
-                        return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": msg("SAVE_FAILED", detail=e)})
+                        return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": admin_msg("errors", "SAVE_FAILED", detail=e)})
             return self._send_json(200, {"ok": True, "deleted": removed})
 
         if p == "/api/subjects":
@@ -1092,7 +1710,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
-                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "field": "", "error": msg("BAD_JSON", detail=e)})
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "field": "", "error": admin_msg("errors", "BAD_JSON", detail=e)})
             action = payload.get("action")
             try:
                 if action == "add":
@@ -1104,7 +1722,7 @@ class H(BaseHTTPRequestHandler):
                 elif action == "delete":
                     return self._send_json(200, {"ok": True, "result": op_delete_subject(payload.get("name"))})
                 else:
-                    return self._send_json(400, {"ok": False, "error": msg("UNKNOWN_ACTION", action=action)})
+                    return self._send_json(400, {"ok": False, "error": admin_msg("errors", "UNKNOWN_ACTION", action=action)})
             except AdminError as e:
                 return self._send_json(400, {"ok": False, "code": e.code, "field": e.field,
                                              "error": str(e)})
@@ -1120,50 +1738,50 @@ class H(BaseHTTPRequestHandler):
             raw = self.rfile.read(n)
             if typ == "xlsx":
                 if not HAS_OPENPYXL:
-                    return self._send_json(500, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": msg("OPENPYXL_MISSING")})
+                    return self._send_json(500, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": admin_msg("errors", "OPENPYXL_MISSING")})
                 try:
                     imported, meta, skipped_blank = parse_xlsx_to_questions(raw)
                 except Exception as e:
-                    return self._send_json(400, {"ok": False, "code": "IMPORT_XLSX_PARSE_FAILED", "field": "", "error": msg("IMPORT_XLSX_PARSE_FAILED", detail=e)})
+                    return self._send_json(400, {"ok": False, "code": "IMPORT_XLSX_PARSE_FAILED", "field": "", "error": admin_msg("errors", "IMPORT_XLSX_PARSE_FAILED", detail=e)})
                 if not imported:
-                    return self._send_json(400, {"ok": False, "code": "IMPORT_XLSX_EMPTY", "field": "", "error": msg("IMPORT_XLSX_EMPTY")})
+                    return self._send_json(400, {"ok": False, "code": "IMPORT_XLSX_EMPTY", "field": "", "error": admin_msg("errors", "IMPORT_XLSX_EMPTY")})
                 try:
                     result = self._merge_imported(imported, meta, None, update_existing)
                     result["skipped_blank_rows"] = skipped_blank
                     return self._send_json(200, result)
                 except Exception as e:
-                    return self._send_json(500, {"ok": False, "code": "IMPORT_WRITE_FAILED", "field": "", "error": msg("IMPORT_WRITE_FAILED", detail=e)})
+                    return self._send_json(500, {"ok": False, "code": "IMPORT_WRITE_FAILED", "field": "", "error": admin_msg("errors", "IMPORT_WRITE_FAILED", detail=e)})
             try:
                 imported, meta, subjects_hint, skipped_blank = parse_json_to_questions(raw)
             except AdminError as e:
                 return self._send_json(400, {"ok": False, "code": e.code, "field": e.field, "error": str(e)})
             except Exception as e:
-                return self._send_json(400, {"ok": False, "code": "IMPORT_JSON_PARSE_FAILED", "field": "", "error": msg("IMPORT_JSON_PARSE_FAILED", detail=e)})
+                return self._send_json(400, {"ok": False, "code": "IMPORT_JSON_PARSE_FAILED", "field": "", "error": admin_msg("errors", "IMPORT_JSON_PARSE_FAILED", detail=e)})
             if not imported:
-                return self._send_json(400, {"ok": False, "code": "IMPORT_JSON_EMPTY", "field": "", "error": msg("IMPORT_JSON_EMPTY")})
+                return self._send_json(400, {"ok": False, "code": "IMPORT_JSON_EMPTY", "field": "", "error": admin_msg("errors", "IMPORT_JSON_EMPTY")})
             try:
                 result = self._merge_imported(imported, meta, subjects_hint, update_existing)
                 result["skipped_blank_rows"] = skipped_blank
                 return self._send_json(200, result)
             except Exception as e:
-                return self._send_json(500, {"ok": False, "code": "IMPORT_WRITE_FAILED", "field": "", "error": msg("IMPORT_WRITE_FAILED", detail=e)})
+                return self._send_json(500, {"ok": False, "code": "IMPORT_WRITE_FAILED", "field": "", "error": admin_msg("errors", "IMPORT_WRITE_FAILED", detail=e)})
 
         if p == "/api/restore":
             with BANK_LOCK:
                 if not os.path.exists(BANK_BAK):
-                    return self._send_json(404, {"ok": False, "code": "BACKUP_NOT_FOUND", "error": msg("BACKUP_NOT_FOUND")})
+                    return self._send_json(404, {"ok": False, "code": "BACKUP_NOT_FOUND", "error": admin_msg("errors", "BACKUP_NOT_FOUND")})
                 try:
                     with open(BANK_BAK, encoding="utf-8") as f:
                         restored = json.load(f)
                     if not isinstance(restored, dict) or not isinstance(restored.get("questions"), list):
-                        raise ValueError(msg("BACKUP_INVALID"))
+                        raise ValueError(admin_msg("errors", "BACKUP_INVALID"))
                     _save_bank_unlocked(restored, backup=False)
                 except Exception as e:
-                    return self._send_json(500, {"ok": False, "code": "RESTORE_FAILED", "error": msg("RESTORE_FAILED", detail=e)})
+                    return self._send_json(500, {"ok": False, "code": "RESTORE_FAILED", "error": admin_msg("errors", "RESTORE_FAILED", detail=e)})
             return self._send_json(200, {"ok": True})
 
         if p == "/api/reset":
-            return self._send_json(501, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": msg("RESET_UNAVAILABLE")})
+            return self._send_json(501, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": admin_msg("errors", "RESET_UNAVAILABLE")})
 
         if p == "/api/mastery/reset":
             n = int(self.headers.get("Content-Length", 0) or 0)
@@ -1171,12 +1789,12 @@ class H(BaseHTTPRequestHandler):
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
-                return self._send_json(400, {"ok": False, "error": msg("BAD_JSON", detail=e)})
+                return self._send_json(400, {"ok": False, "error": admin_msg("errors", "BAD_JSON", detail=e)})
             if payload.get("all"):
                 mastery.clear(); removed = "all"
             else:
                 cid = payload.get("child_id")
-                if not cid: return self._send_json(400, {"ok": False, "code": "MASTERY_CHILD_REQUIRED", "field": "child_id", "error": msg("MASTERY_CHILD_REQUIRED")})
+                if not cid: return self._send_json(400, {"ok": False, "code": "MASTERY_CHILD_REQUIRED", "field": "child_id", "error": admin_msg("errors", "MASTERY_CHILD_REQUIRED")})
                 removed = cid if cid in mastery else None
                 mastery.pop(cid, None)
                 stats_all = mastery.get("_stats", {})
@@ -1186,13 +1804,17 @@ class H(BaseHTTPRequestHandler):
             try:
                 save_mastery()
             except Exception as e:
-                return self._send_json(500, {"ok": False, "code": "MASTERY_WRITE_FAILED", "field": "", "error": msg("MASTERY_WRITE_FAILED", detail=e)})
+                return self._send_json(500, {"ok": False, "code": "MASTERY_WRITE_FAILED", "field": "", "error": admin_msg("errors", "MASTERY_WRITE_FAILED", detail=e)})
             return self._send_json(200, {"ok": True, "removed": removed, "count": len([k for k in mastery if k != "_stats"])})
 
         if p == "/api/submit":
             n = int(self.headers.get("Content-Length", 0))
             form = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8")).items()}
             child_id = form.get("child_id", "")
+            try:
+                touch_fetch_device(child_id, self.client_address[0])
+            except Exception:
+                pass
             m = mastery.setdefault(child_id, {})
             try: results = json.loads(form.get("results", "[]"))
             except Exception: results = []
@@ -1224,14 +1846,15 @@ class H(BaseHTTPRequestHandler):
             save_mastery()
             return self._send_tv_json(200, {"ok": True})
 
-        return self._send_json(404, {"error": msg("NOT_FOUND")})
+        return self._send_json(404, {"error": admin_msg("errors", "NOT_FOUND")})
 
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
     print("题库：%s（%d 题，%d 学科）" % (BANK, len(QUESTIONS), len(BANK_DATA.get("subjects", []))), flush=True)
     print("掌握度：%s" % MASTERY_FILE, flush=True)
-    print("openpyxl：%s" % ("已安装" if HAS_OPENPYXL else "未安装（Excel 导入导出不可用，请 pip install openpyxl）"), flush=True)
+    print(admin_msg("logs", "OPENPYXL_INSTALLED" if HAS_OPENPYXL else "OPENPYXL_MISSING"), flush=True)
     print("答题接口：http://0.0.0.0:%d/api/next   （电视里填 http://本机IP:%d）" % (port, port), flush=True)
     print("编辑后台：http://0.0.0.0:%d/admin     （浏览器打开此地址）" % port, flush=True)
+    start_probe_thread()
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()

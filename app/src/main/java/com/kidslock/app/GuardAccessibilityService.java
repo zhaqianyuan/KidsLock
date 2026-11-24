@@ -126,6 +126,7 @@ public class GuardAccessibilityService extends AccessibilityService {
             }
             pref = new PrefManager(this);
             pref.registerPreferenceChangeListener(preferenceListener);
+            DeviceHeartbeat.start(this);
             LogStore.get(this);
             updateFallback();
 

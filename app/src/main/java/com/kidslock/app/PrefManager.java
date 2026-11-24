@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * SharedPreferences 封装：管理所有持久化设置和状态。
@@ -135,6 +136,7 @@ public class PrefManager {
     /** 上次执行「开机自动锁屏」的 boot count，避免无障碍服务重绑时重复锁屏。 */
     private static final String KEY_LAST_AUTOSTART_BOOT = "last_autostart_boot_count";
     /** Web 远程管理：默认关闭，默认端口 8080。 */
+    private static final String KEY_DEVICE_ID = "device_id";
     private static final String KEY_LOG_ENABLED = "log_enabled";
     private static final String KEY_LOG_RETENTION_DAYS = "log_retention_days";
     private static final String KEY_LOGGED_APPS = "logged_apps";
@@ -1007,6 +1009,14 @@ public class PrefManager {
     }
 
     // --- Web 远程管理 ---
+
+    public String getDeviceId() {
+        String id = prefs.getString(KEY_DEVICE_ID, "");
+        if (id != null && !id.trim().isEmpty()) return id.trim();
+        id = UUID.randomUUID().toString();
+        prefs.edit().putString(KEY_DEVICE_ID, id).apply();
+        return id;
+    }
 
     public boolean isWebRemoteEnabled() {
         return prefs.getBoolean(KEY_WEB_REMOTE_ENABLED, false);
