@@ -38,7 +38,6 @@
 <form method=post action=/logs/clear style="margin-top:8px"><button type=submit class=btn-refresh>{{clean_old_logs}}</button></form>
 </div>
 <p class=hint>{{retention_current}}</p>
-<script>function filterAppList(id,q){q=(q||'').toLowerCase();var box=document.getElementById(id);if(!box)return;var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){var name=labels[i].getAttribute('data-name')||'';labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>
-{{scroll_script}}
+<script src="/web.js?v=1"></script>
 {{logout}}
 </body></html>
