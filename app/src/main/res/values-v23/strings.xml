@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adb_overlay_on">电视设置里没有找到悬浮窗权限入口，请在电脑上执行：\n\nadb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow\n\n执行后回到本页，状态会显示「已开启」。</string>
+    <string name="adb_overlay_off">电视设置里没有找到悬浮窗权限入口，可在电脑上关闭：\n\nadb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW deny\n\n执行后回到本页查看状态。</string>
+    <string name="adb_battery_message">电视系统里没有找到电池优化设置入口，可以在电脑上执行：\n\n执行：\n%1$s\n\n关闭时如果报 Package must be prefixed with +, -, or =（TCL 等机型），改用：\nadb shell \"dumpsys deviceidle whitelist -com.kidslock.app\"\n\n查看：\nadb shell dumpsys deviceidle whitelist | findstr kidslock</string>
+</resources>
