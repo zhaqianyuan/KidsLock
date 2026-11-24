@@ -113,6 +113,7 @@
     <!-- Lock screen batch -->
     <string name="lock_prompt_app_block">应用受限</string>
     <string name="lock_prompt_title_block">内容受限</string>
+    <string name="lock_prompt_message">家长留言</string>
     <string name="lock_prompt_next">下一条消息</string>
     <string name="lock_prompt_back">返回</string>
     <string name="lock_prompt_back_home">返回桌面</string>
