@@ -643,4 +643,15 @@
     <string name="web_scope_quota">已选 %1$d 科，每轮 %2$d 题：单轮无法覆盖所有学科，在线取题会自动轮换；可调大解锁题数。</string>
     <string name="web_bank_empty">题库该范围无题，需家长 PIN 解锁或补充题库。</string>
     <string name="web_countdown_done">时间到</string>
+    <!-- Web 远程管理：flash / 登录提示（原 dashboard-messages.json） -->
+    <string name="web_flash_message_empty">消息内容不能为空</string>
+    <string name="web_flash_message_queued">消息已排队，答完题/家长解锁后显示</string>
+    <string name="web_flash_message_sent">消息已发送</string>
+    <string name="web_flash_child_mode_on">已切换到孩子模式并立即锁屏</string>
+    <string name="web_flash_remote_unlocked">已远程解锁，进入自由观看</string>
+    <string name="web_flash_not_locked">当前未锁屏，无需解锁</string>
+    <string name="web_flash_saved">已保存，设置立即生效</string>
+    <string name="web_flash_subject_required">请至少选择一个学科</string>
+    <string name="web_flash_pin_retry">尝试次数过多，请 %1$d 秒后重试</string>
+    <string name="web_flash_pin_wrong">PIN 错误</string>
 </resources>
