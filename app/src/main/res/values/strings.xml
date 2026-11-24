@@ -109,4 +109,36 @@
     <string name="log_type_interval">间隔答题</string>
     <string name="log_type_timeout">超时答题</string>
     <string name="log_type_challenge">挑战答题</string>
+
+    <!-- Web log table/pager -->
+    <string name="web_log_start">开始</string>
+    <string name="web_log_end">结束</string>
+    <string name="web_log_type">类型</string>
+    <string name="web_log_total">取题</string>
+    <string name="web_log_subjects">科目</string>
+    <string name="web_log_correct">对</string>
+    <string name="web_log_wrong">错</string>
+    <string name="web_log_duration">时长</string>
+    <string name="web_log_result">结果</string>
+    <string name="web_log_apps_hint">应用日志需要无障碍服务；未选中任何应用时不会产生记录。</string>
+    <string name="web_log_opened">打开</string>
+    <string name="web_log_closed">关闭</string>
+    <string name="web_log_app">应用</string>
+    <string name="web_log_title">标题</string>
+    <string name="web_log_in_progress">进行中</string>
+    <string name="web_log_range_empty">当前 0 条</string>
+    <string name="web_log_range">当前 %1$d-%2$d 条</string>
+    <string name="web_log_page_info">当前第 %1$d 页 · 共 %2$d 页</string>
+    <string name="web_log_entries">%1$d 条</string>
+    <string name="web_log_prev">上一页</string>
+    <string name="web_log_next">下一页</string>
+    <!-- Web settings headings -->
+    <string name="web_section_interval">出题间隔与解锁题数</string>
+    <string name="web_section_daily">每日自由观看总时长</string>
+    <string name="web_section_challenge">答题挑战</string>
+    <string name="web_section_wrong">答错后跳转方式</string>
+    <string name="web_section_online">在线题库（可选）</string>
+    <string name="web_section_app_block">应用使用限制</string>
+
+    <string name="web_log_empty">暂无日志</string>
 </resources>
