@@ -35,7 +35,9 @@
     if (f.restore) {
       html.push('<button id="restoreBtn"><i class="fas fa-clock-rotate-left"></i> 恢复备份</button>');
     }
-    html.push('<button type="button" onclick="location.href=\'/devices\'"><i class="fas fa-server"></i> 返回设备列表</button>');
+    if (f.backToDevices) {
+      html.push('<button type="button" onclick="location.href=\'/devices\'"><i class="fas fa-server"></i> 返回设备列表</button>');
+    }
     if (f.reset) {
       html.push('<button class="danger" id="resetBtn"><i class="fas fa-rotate-left"></i> 恢复默认</button>');
     }
