@@ -648,4 +648,11 @@
     <string name="web_flash_subject_required">请至少选择一个学科</string>
     <string name="web_flash_pin_retry">尝试次数过多，请 %1$d 秒后重试</string>
     <string name="web_flash_pin_wrong">PIN 错误</string>
+    <string name="restricted_settings_title">受限制的设置</string>
+    <string name="restricted_settings_prompt">将打开系统无障碍设置。\n如果开关灰色或提示「受限制」，需要先允许受限制的设置。</string>
+    <string name="restricted_settings_continue">继续打开设置</string>
+    <string name="restricted_settings_help">查看受限设置方法</string>
+    <string name="restricted_settings_entry">无障碍开关灰色？查看受限设置方法</string>
+    <string name="restricted_settings_help_message">Android 13/14 对侧载应用限制无障碍等敏感权限。开关灰色或提示「受限制」时：\n\n1. 电视上：设置 → 应用 → 儿童锁屏 → 右上角菜单 → 允许受限制的设置；\n2. 或在电脑执行：\nadb shell appops set com.kidslock.app ACCESS_RESTRICTED_SETTINGS allow\nadb shell appops get com.kidslock.app ACCESS_RESTRICTED_SETTINGS\n\n允许后回到无障碍设置开启本应用。</string>
+    <string name="web_status_not_listening">Web 远程管理：未监听（端口 %1$d 被占用或服务未启动）</string>
 </resources>

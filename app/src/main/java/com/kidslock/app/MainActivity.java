@@ -104,7 +104,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnUninstallBlock;
     private TextView tvUninstallStatus;
     private Button btnAccessibilitySettings, btnOverlaySettings;
-    private TextView tvAccessibilityStatus, tvOverlayStatus;
+    private TextView tvAccessibilityStatus, tvOverlayStatus, tvRestrictedSettingsHelp;
     private TextView tvBootStatus, tvHeartbeatStatus, tvBatteryStatus, tvNotifyStatus, tvSafetyWarning;
     private TextView tvLockStatus, tvBootHint;
     private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
@@ -141,6 +141,7 @@ public class MainActivity extends AppCompatActivity {
     /** 设置模式：家长模式下再次验证 PIN 才能改配置，30 秒无操作自动退出。 */
     private boolean editMode;
     private long editModeDeadline;
+    private boolean pendingAccessibilityCheck;
     private boolean openingAppPicker;
     private static final int REQ_APP_PICKER = 0x51;
     private static final int REQ_DESKTOP_PICKER = 0x52;
@@ -208,6 +209,12 @@ public class MainActivity extends AppCompatActivity {
         if (pref.isWebRemoteEnabled()) {
             startWebService();
         }
+        if (pendingAccessibilityCheck) {
+            pendingAccessibilityCheck = false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isAccessibilityEnabled()) {
+                showRestrictedSettingsHelp();
+            }
+        }
         handler.post(updateRunnable);
     }
 
@@ -266,6 +273,7 @@ public class MainActivity extends AppCompatActivity {
         btnAccessibilitySettings = findViewById(R.id.btnAccessibilitySettings);
         btnOverlaySettings = findViewById(R.id.btnOverlaySettings);
         tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus);
+        tvRestrictedSettingsHelp = findViewById(R.id.tvRestrictedSettingsHelp);
         tvOverlayStatus = findViewById(R.id.tvOverlayStatus);
 
         // 自启动与后台（诊断）
@@ -611,10 +619,15 @@ public class MainActivity extends AppCompatActivity {
                 confirmDisable(getString(R.string.confirm_disable_accessibility_title),
                         getString(R.string.confirm_disable_accessibility_message),
                         () -> openAccessibilitySettings(true));
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                showRestrictedSettingsPrompt();
             } else {
                 openAccessibilitySettings(false);
             }
         });
+        if (tvRestrictedSettingsHelp != null) {
+            tvRestrictedSettingsHelp.setOnClickListener(v -> showRestrictedSettingsHelp());
+        }
         btnOverlaySettings.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             if (isOverlayGranted()) {
@@ -932,6 +945,10 @@ public class MainActivity extends AppCompatActivity {
         btnAccessibilitySettings.setText(acc ? R.string.accessibility_btn_on : R.string.accessibility_btn_off);
         btnAccessibilitySettings.setEnabled(true);
         btnAccessibilitySettings.setAlpha(editable ? 1f : 0.4f);
+        if (tvRestrictedSettingsHelp != null) {
+            tvRestrictedSettingsHelp.setVisibility(
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? View.VISIBLE : View.GONE);
+        }
 
         tvOverlayStatus.setText(getString(R.string.overlay_state,
                 getString(overlay ? R.string.status_on : R.string.status_off)));
@@ -950,6 +967,25 @@ public class MainActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle(disable ? R.string.adb_accessibility_off_title : R.string.accessibility_enable)
                 .setMessage(message)
+                .setPositiveButton(R.string.action_got_it, null)
+                .show();
+    }
+
+    /** Android 13/14 侧载应用可能受「受限制的设置」限制。 */
+    private void showRestrictedSettingsPrompt() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.restricted_settings_title)
+                .setMessage(R.string.restricted_settings_prompt)
+                .setPositiveButton(R.string.restricted_settings_continue, (d, w) -> openAccessibilitySettings(false))
+                .setNeutralButton(R.string.restricted_settings_help, (d, w) -> showRestrictedSettingsHelp())
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void showRestrictedSettingsHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.restricted_settings_title)
+                .setMessage(R.string.restricted_settings_help_message)
                 .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
@@ -1204,7 +1240,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openAccessibilitySettings(boolean disable) {
-        if (tryStart(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))) return;
+        if (tryStart(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))) {
+            if (!disable) pendingAccessibilityCheck = true;
+            return;
+        }
         showAccessibilityAdbHelp(disable);
     }
 
@@ -1600,9 +1639,12 @@ public class MainActivity extends AppCompatActivity {
         btnWebPort.setEnabled(true);
         btnWebPort.setAlpha(editable ? 1f : 0.4f);
 
-        if (on) {
+        if (on && WebRemoteService.isHttpRunning()) {
             tvWebStatus.setText(getString(R.string.web_status_url, NetUtils.webUrl(pref.getWebPort())));
             tvWebStatus.setTextColor(getResources().getColor(R.color.correct_green));
+        } else if (on) {
+            tvWebStatus.setText(getString(R.string.web_status_not_listening, pref.getWebPort()));
+            tvWebStatus.setTextColor(getResources().getColor(R.color.warning_orange));
         } else {
             tvWebStatus.setText(R.string.web_status_off);
             tvWebStatus.setTextColor(getResources().getColor(R.color.text_secondary));
