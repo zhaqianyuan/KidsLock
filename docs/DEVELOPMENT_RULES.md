@@ -72,6 +72,7 @@ shared/              HTML/CSS/JS 公共资源
 - 设备页资源：`devices-page.html`、`devices.css`、`devices-common.js`；
 - 题库页资源：`admin-page.html`、`admin.css`、`admin-common.js`；
 - 公共资源：`common.css`、`common.js`；
+- App 独有页面（Web 远程管理）：`app/src/main/assets/web-remote/`，不进入 server 包；
 - 页面按需加载，不加载无关资源；
 - 不在 server.py 中拼接页面 HTML。
 
