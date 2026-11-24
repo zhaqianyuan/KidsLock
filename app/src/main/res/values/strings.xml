@@ -286,7 +286,7 @@
     <string name="settings_toast_17">30 秒无操作，已退出设置模式，选择未保存</string>
     <string name="settings_toast_18">已进入设置模式（30 秒无操作自动退出，锁屏计时继续）</string>
     <string name="settings_toast_19">设置模式已超时退出（30 秒无操作）</string>
-    <string name="settings_toast_21">已解除设备所有者，可重新启用桌面模式或用普通方式卸载</string>
+    <string name="settings_toast_21">已解除设备所有者，「禁止卸载」已关闭，可重新启用桌面模式或直接卸载</string>
     <string name="settings_toast_22">桌面模式已开启（默认桌面：本应用）</string>
     <string name="settings_toast_23">已开启桌面模式：请在接下来的界面选择「儿童锁屏」作为桌面</string>
     <string name="settings_toast_24">本机系统不支持第三方桌面，已自动关闭桌面模式</string>
@@ -307,7 +307,7 @@
     <string name="settings_unlock_count">解锁题数设为 %1$d 题</string>
     <string name="settings_wrong_delay">延时 %1$d 秒</string>
     <string name="settings_uninstall_on">已开启防卸载：电视上无法卸载</string>
-    <string name="settings_uninstall_off">已关闭卸载拦截（设备所有者仍在时仍需 adb 移除）</string>
+    <string name="settings_uninstall_off">已关闭卸载拦截（设备所有者仍在，卸载前需先解除设备所有者）</string>
     <string name="settings_autostart">开机自动锁屏：%1$s</string>
     <string name="settings_port_busy">端口 %1$d 已被占用，请先修改端口</string>
     <string name="settings_off">已关闭</string>
@@ -446,7 +446,7 @@
     <string name="pin_set_title">设置家长PIN码（4位数字）</string>
 
     <string name="device_owner_release_title">解除设备所有者？</string>
-    <string name="device_owner_release_message">解除后：\n• 防卸载失效，电视上可正常卸载\n• 桌面模式可重新启用\n• 再次设置设备所有者需要电脑 adb，且可能要求电视无账号或恢复出厂\n\n确定解除？</string>
+    <string name="device_owner_release_message">解除后会：\n• 自动关闭「禁止卸载」\n• 防卸载失效，电视上可正常卸载\n• 桌面模式可重新启用\n• 再次设置设备所有者需要电脑 adb，且可能要求电视无账号或恢复出厂\n\n确定解除？</string>
     <string name="device_owner_release_confirm">解除</string>
     <string name="device_owner_release_failed">解除失败：%1$s</string>
     <string name="device_owner_help_title">启用防卸载需要「设备所有者」</string>
@@ -508,7 +508,7 @@
     <string name="settings_readonly_parent">家长模式：配置只读 · 点击任意灰色按钮验证 PIN 后可修改</string>
 
     <string name="uninstall_toggle">禁止卸载：%1$s</string>
-    <string name="device_owner_set">设备所有者：已设置 · 电视上无法卸载（adb 卸载需先移除设备所有者）</string>
+    <string name="device_owner_set">设备所有者：已设置 · 电视上无法卸载（卸载前先在 App 内解除设备所有者）</string>
     <string name="device_owner_unset">设备所有者：未设置 · 需电脑执行一次 adb 命令后才能启用</string>
 
     <string name="accessibility_state">锁屏守护（无障碍）：%1$s</string>
@@ -655,4 +655,5 @@
     <string name="restricted_settings_entry">无障碍开关灰色？查看受限设置方法</string>
     <string name="restricted_settings_help_message">Android 13/14 对侧载应用限制无障碍等敏感权限。开关灰色或提示「受限制」时：\n\n1. 电视上：设置 → 应用 → 儿童锁屏 → 右上角菜单 → 允许受限制的设置；\n2. 或在电脑执行：\nadb shell appops set com.kidslock.app ACCESS_RESTRICTED_SETTINGS allow\nadb shell appops get com.kidslock.app ACCESS_RESTRICTED_SETTINGS\n\n允许后回到无障碍设置开启本应用。</string>
     <string name="web_status_not_listening">Web 远程管理：未监听（端口 %1$d 被占用或服务未启动）</string>
+    <string name="device_owner_release_block_failed">禁止卸载未能关闭</string>
 </resources>
