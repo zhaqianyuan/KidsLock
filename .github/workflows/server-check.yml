@@ -1,0 +1,57 @@
+name: Server checks
+
+on:
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'shared/**'
+      - 'tests/**'
+      - 'scripts/**'
+  push:
+    branches: [main, master]
+    paths:
+      - 'server/**'
+      - 'shared/**'
+      - 'tests/**'
+      - 'scripts/**'
+
+permissions:
+  contents: read
+
+jobs:
+  server-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate server syntax
+        run: |
+          python3 -m py_compile server/server.py
+          python3 -m py_compile scripts/build_single_server.py
+
+      - name: Validate message JSON
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          for name in ("admin-messages.json", "devices-messages.json"):
+              path = Path("shared") / name
+              data = json.loads(path.read_text(encoding="utf-8"))
+              if not isinstance(data, dict):
+                  raise SystemExit(f"{name}: root must be an object")
+              for section in ("errors", "logs", "status"):
+                  if section not in data or not isinstance(data[section], dict):
+                      raise SystemExit(f"{name}: missing section {section}")
+                  for key in data[section]:
+                      if key != key.upper():
+                          raise SystemExit(f"{name}: message key not uppercase: {section}.{key}")
+          print("message JSON OK")
+          PY
+
+      - name: Run API contract tests
+        run: python3 tests/test_api_contract.py
