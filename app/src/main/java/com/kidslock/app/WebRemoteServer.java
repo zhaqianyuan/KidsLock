@@ -1219,34 +1219,30 @@ public class WebRemoteServer {
         }
         if (pref.isLocked()) {
             if (pref.isRewardActive()) {
-                sb.append("<div>当前状态：已锁屏（剩余奖励时间")
-                        .append(esc(formatRemaining(pref.getRewardRemainingMillis() / 1000L)))
-                        .append("）</div>");
+                sb.append("<div>").append(esc(context.getString(R.string.web_status_locked_reward,
+                        formatRemaining(pref.getRewardRemainingMillis() / 1000L)))).append("</div>");
             } else if (pref.isDailyLimitReached()) {
                 String exceeded = formatExceededMinutes(pref.getDailyLimitMinutes());
                 if (pref.isChallengeEnabled()) {
-                    sb.append("<div>当前状态：已锁屏（今日观看已超")
-                            .append(exceeded).append("，可答题挑战解锁）</div>");
+                    sb.append("<div>").append(esc(context.getString(R.string.web_status_locked_daily_challenge, exceeded))).append("</div>");
                 } else {
-                    sb.append("<div>当前状态：已锁屏（今日观看已超")
-                            .append(exceeded).append("，可家长解锁）</div>");
+                    sb.append("<div>").append(esc(context.getString(R.string.web_status_locked_daily_parent, exceeded))).append("</div>");
                 }
             } else if (pref.isDailyLimitEnabled()) {
-                sb.append("<div>当前状态：已锁屏（剩余观看时间")
-                        .append(esc(formatRemaining(pref.getDailyRemainingSeconds())))
-                        .append("）</div>");
+                sb.append("<div>").append(esc(context.getString(R.string.web_status_locked_daily_remaining,
+                        formatRemaining(pref.getDailyRemainingSeconds())))).append("</div>");
             } else {
-                sb.append("<div>当前状态：已锁屏（等待答题解锁）</div>");
+                sb.append("<div>").append(esc(context.getString(R.string.web_status_locked_wait))).append("</div>");
             }
         } else if (pref.isTimerPaused()) {
-            sb.append("<div>当前状态：主动答题中（计时暂停）</div>");
+            sb.append("<div>").append(esc(context.getString(R.string.web_status_practice))).append("</div>");
         } else if (pref.isTimerActive()) {
             long remain = Math.max(0, pref.getRemainingMillis() / 1000);
             String text = String.format(Locale.CHINA, "%02d:%02d", remain / 60, remain % 60);
-            sb.append("<div>当前状态：自由观看中，距下次答题 <span id=countdown data-remain=")
+            sb.append("<div>").append(esc(context.getString(R.string.web_status_free_prefix))).append("<span id=countdown data-remain=")
                     .append(remain).append(">").append(text).append("</span></div>");
         } else {
-            sb.append("<div>当前状态：待命（未计时）</div>");
+            sb.append("<div>").append(esc(context.getString(R.string.web_status_idle))).append("</div>");
         }
         sb.append("</div>");
         sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0\">");
