@@ -71,7 +71,7 @@
     <string name="web_logs_title">儿童锁屏 · 日志</string>
     <string name="web_answer_logs">答题日志</string>
     <string name="web_app_logs">应用使用日志</string>
-    <string name="web_back_dashboard">返回管理页</string>
+    <string name="web_manage">管理</string>
     <string name="web_start_label">开始：</string>
     <string name="web_end_label">结束：</string>
     <string name="web_all_apps">全部应用</string>
@@ -109,10 +109,8 @@
     <string name="lock_locked_daily_remaining">屏幕已锁定（剩余观看时间%1$s）</string>
     <string name="lock_correct">答对啦！</string>
     <string name="lock_wrong_answer">答错了。正确答案：%1$s。</string>
-    <string name="lock_next_delay">
-（%1$d 秒后自动进入下一题）</string>
-    <string name="lock_next_manual">
-（按任意键或点击屏幕进入下一题）</string>
+    <string name="lock_next_delay">\n（%1$d 秒后自动进入下一题）</string>
+    <string name="lock_next_manual">\n（按任意键或点击屏幕进入下一题）</string>
     <string name="lock_daily_used_toast">今日自由观看时间已用完，继续答题；家长解锁可停止</string>
     <string name="lock_exit_toast">退出答题，计时继续</string>
     <string name="lock_pin_locked">尝试次数过多，请 %1$d 秒后再试</string>
@@ -372,7 +370,7 @@
 
     <!-- 文案去重后的统一键 -->
     <string name="default_pin_warning">⚠ 默认PIN码：1234，请尽快修改</string>
-    <string name="child_mode_now">开启孩子模式（立即锁屏）</string>
+    <string name="child_mode_now">立即锁屏</string>
     <string name="reset_reward">重置剩余奖励时长</string>
     <string name="permission_notifications">允许通知</string>
     <string name="status_on">已开启</string>
