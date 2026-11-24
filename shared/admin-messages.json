@@ -55,11 +55,26 @@
     "MASTERY_CHILD_REQUIRED": "缺少 child_id 或 all=true",
     "MASTERY_WRITE_FAILED": "写入 mastery.json 失败：{detail}",
     "OPERATION_FAILED": "操作失败：{detail}",
-    "BUILTIN_PAGE_LOAD_FAILED": "内置题库读取失败：{detail}"
+    "BUILTIN_PAGE_LOAD_FAILED": "内置题库读取失败：{detail}",
+    "METHOD_NOT_ALLOWED": "请求方法不允许",
+    "ANSWER_INVALID": "答案校验失败",
+    "SUBJECT_ERROR": "学科操作失败：{detail}",
+    "MASTERY_ERROR": "掌握度操作失败：{detail}",
+    "STATIC_ERROR": "静态资源读取失败",
+    "IMPORT_FAILED": "导入失败：{detail}",
+    "EXPORT_FAILED": "导出失败：{detail}"
   },
   "logs": {
     "OPENPYXL_INSTALLED": "openpyxl：已安装",
-    "OPENPYXL_MISSING": "openpyxl：未安装，请先执行：pip install openpyxl"
+    "OPENPYXL_MISSING": "openpyxl：未安装，请先执行：pip install openpyxl",
+    "BANK_CREATED": "题库文件不存在，已生成空题库：{path}",
+    "BANK_LOADED": "题库：{path}（{count} 题，{subjects} 学科）",
+    "MASTERY_PATH": "掌握度：{path}",
+    "API_URL": "答题接口：http://0.0.0.0:{port}/api/next   （电视里填 http://本机IP:{port}）",
+    "ADMIN_URL": "编辑后台：http://0.0.0.0:{port}/admin     （浏览器打开此地址）"
   },
-  "status": {}
+  "status": {
+    "PAGE_TITLE": "题库后台 · 编辑器",
+    "PAGE_SUBTITLE": "正在读取题库文件..."
+  }
 }

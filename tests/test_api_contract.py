@@ -7,6 +7,7 @@ server.
 """
 import importlib.util
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -30,6 +31,7 @@ class AdminApiContractTest(unittest.TestCase):
         shutil.copy(ROOT / "server" / "server.py", cls.dir / "server.py")
         shutil.copy(ROOT / "shared" / "admin-page.html", cls.dir / "admin-page.html")
         shutil.copy(ROOT / "shared" / "admin-messages.json", cls.dir / "admin-messages.json")
+        shutil.copy(ROOT / "shared" / "devices-messages.json", cls.dir / "devices-messages.json")
         (cls.dir / "questions.json").write_text(
             json.dumps({"questions": [], "subjects": [], "meta": {}}, ensure_ascii=False),
             encoding="utf-8",
@@ -200,6 +202,54 @@ class AdminApiContractTest(unittest.TestCase):
         ):
             self.assertIn('"' + path + '"', source, path)
         self.assertIn("skipped_blank_rows", source)
+
+    def test_admin_error_catalog_covers_literal_keys(self):
+        source = (ROOT / "server" / "server.py").read_text(encoding="utf-8")
+        codes = set(re.findall(r'admin_msg\("errors", "([A-Z_]+)"', source))
+        self.assertTrue(codes)
+        messages = json.loads((ROOT / "shared" / "admin-messages.json").read_text(encoding="utf-8"))
+        missing = sorted(code for code in codes if code not in messages["errors"])
+        self.assertEqual(missing, [])
+        for code in codes:
+            self.assertNotEqual(messages["errors"][code], code)
+
+    def test_devices_status_catalog_is_complete(self):
+        source = (ROOT / "server" / "server.py").read_text(encoding="utf-8")
+        codes = set(re.findall(r'devices_msg\("status", "([A-Z_]+)"\)', source))
+        self.assertTrue(codes)
+        messages = json.loads((ROOT / "shared" / "devices-messages.json").read_text(encoding="utf-8"))
+        missing = sorted(code for code in codes if code not in messages["status"])
+        self.assertEqual(missing, [])
+        for code in codes:
+            self.assertNotEqual(messages["status"][code], code)
+
+    def test_unknown_device_status_falls_back_to_chinese(self):
+        self.assertEqual(self.server_module.devices_msg("status", "SOME_NEW_CODE"), "未知状态")
+
+    def test_heartbeat_payload_error_is_localized(self):
+        status, body = self.request("POST", "/api/device/heartbeat", [])
+        self.assertEqual(status, 400)
+        self.assertEqual(body["code"], "PAYLOAD_INVALID")
+        self.assertIn("心跳", body["error"])
+
+    def test_device_status_labels_are_localized(self):
+        status, _ = self.request("POST", "/api/device/heartbeat", {
+            "device_id": "contract_tv", "child_id": "contract_child", "web_enabled": False,
+        })
+        self.assertEqual(status, 200)
+        status, body = self.request("GET", "/api/devices")
+        self.assertEqual(status, 200)
+        device = next(d for d in body["devices"] if d["device_id"] == "contract_tv")
+        for key in ("app_label", "device_label", "web_status"):
+            text = device[key]
+            self.assertTrue(text, key)
+            self.assertIsNone(re.fullmatch(r"[A-Z_]+", text), text)
+
+    def test_admin_page_texts_are_localized(self):
+        status, body = self.request("GET", "/api/admin/bootstrap")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["title"], "题库后台 · 编辑器")
+        self.assertIn("题库", body["subtitle"])
 
 
 if __name__ == "__main__":
