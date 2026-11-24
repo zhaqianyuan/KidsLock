@@ -70,7 +70,7 @@
     "BANK_CREATED": "题库文件不存在，已生成空题库：{path}",
     "BANK_LOADED": "题库：{path}（{count} 题，{subjects} 学科）",
     "MASTERY_PATH": "掌握度：{path}",
-    "API_URL": "答题接口：http://{host}:{port}/api/next   （电视里填这个地址）",
+    "API_URL": "答题接口：http://{host}:{port} （电视端填这个地址即可）",
     "ADMIN_URL": "管理后台：http://{host}:{port}     （浏览器打开此地址，地址替换为自己实际可访问地址）"
   },
   "status": {
