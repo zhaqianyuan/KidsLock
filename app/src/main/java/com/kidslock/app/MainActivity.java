@@ -83,7 +83,12 @@ public class MainActivity extends AppCompatActivity {
             PrefManager.QUIZ_ORIENTATION_LANDSCAPE,
             PrefManager.QUIZ_ORIENTATION_PORTRAIT
     };
-    private static final String[] QUIZ_ORIENTATION_LABELS = {"自动（跟随系统）", "横屏", "竖屏"};
+    private String[] quizOrientationLabels() {
+        return new String[]{
+                getString(R.string.orientation_auto),
+                getString(R.string.orientation_landscape),
+                getString(R.string.orientation_portrait)};
+    }
     private TextView tvSubjectCoverageHint;
     private final Map<String, int[]> onlineAvailability = new HashMap<>();
     private String availabilityKey = "";
@@ -834,14 +839,14 @@ public class MainActivity extends AppCompatActivity {
         }
         if (editMode) {
             long remaining = Math.max(0, (editModeDeadline - System.currentTimeMillis() + 999) / 1000);
-            if (btnEditMode != null) btnEditMode.setText("退出设置模式");
-            tvEditModeStatus.setText("设置模式：剩余 " + remaining + " 秒（修改立即生效，锁屏计时继续）");
+            if (btnEditMode != null) btnEditMode.setText(R.string.settings_edit_exit);
+            tvEditModeStatus.setText(getString(R.string.settings_edit_remaining, remaining));
             tvEditModeStatus.setTextColor(getResources().getColor(R.color.correct_green));
         } else {
-            if (btnEditMode != null) btnEditMode.setText("进入设置模式（需PIN）");
+            if (btnEditMode != null) btnEditMode.setText(R.string.settings_edit_enter);
             tvEditModeStatus.setText(child
-                    ? "孩子模式：配置只读 · 点击任意灰色按钮验证 PIN 后可修改（计时继续）"
-                    : "家长模式：配置只读 · 点击任意灰色按钮验证 PIN 后可修改");
+                    ? R.string.settings_readonly_child
+                    : R.string.settings_readonly_parent);
             tvEditModeStatus.setTextColor(getResources().getColor(R.color.text_secondary));
         }
     }
@@ -896,14 +901,15 @@ public class MainActivity extends AppCompatActivity {
     private void updateUninstallBlockUi(boolean editable) {
         boolean owner = isDeviceOwner();
         boolean on = pref.isUninstallBlocked() && owner;
-        btnUninstallBlock.setText("禁止卸载：" + (on ? "开" : "关"));
+        btnUninstallBlock.setText(getString(R.string.uninstall_toggle,
+                getString(on ? R.string.switch_on : R.string.switch_off)));
         btnUninstallBlock.setEnabled(true);
         btnUninstallBlock.setAlpha(editable ? 1f : 0.4f);
         if (owner) {
-            tvUninstallStatus.setText("设备所有者：已设置 · 电视上无法卸载（adb 卸载需先移除设备所有者）");
+            tvUninstallStatus.setText(R.string.device_owner_set);
             tvUninstallStatus.setTextColor(getResources().getColor(R.color.correct_green));
         } else {
-            tvUninstallStatus.setText("设备所有者：未设置 · 需电脑执行一次 adb 命令后才能启用");
+            tvUninstallStatus.setText(R.string.device_owner_unset);
             tvUninstallStatus.setTextColor(getResources().getColor(R.color.text_secondary));
         }
         if (btnReleaseOwner != null) {
@@ -938,17 +944,19 @@ public class MainActivity extends AppCompatActivity {
         boolean acc = isAccessibilityEnabled();
         boolean overlay = isOverlayGranted();
 
-        tvAccessibilityStatus.setText("锁屏守护（无障碍）：" + (acc ? "已开启" : "未开启"));
+        tvAccessibilityStatus.setText(getString(R.string.accessibility_state,
+                getString(acc ? R.string.status_on : R.string.status_off)));
         tvAccessibilityStatus.setTextColor(getResources().getColor(
                 acc ? R.color.correct_green : R.color.warning_orange));
-        btnAccessibilitySettings.setText(acc ? "锁屏守护：已开启" : "锁屏守护：未开启");
+        btnAccessibilitySettings.setText(acc ? R.string.accessibility_btn_on : R.string.accessibility_btn_off);
         btnAccessibilitySettings.setEnabled(true);
         btnAccessibilitySettings.setAlpha(editable ? 1f : 0.4f);
 
-        tvOverlayStatus.setText("悬浮窗权限：" + (overlay ? "已开启" : "未开启"));
+        tvOverlayStatus.setText(getString(R.string.overlay_state,
+                getString(overlay ? R.string.status_on : R.string.status_off)));
         tvOverlayStatus.setTextColor(getResources().getColor(
                 overlay ? R.color.correct_green : R.color.warning_orange));
-        btnOverlaySettings.setText(overlay ? "悬浮窗权限：已开启" : "悬浮窗权限：未开启");
+        btnOverlaySettings.setText(overlay ? R.string.overlay_btn_on : R.string.overlay_btn_off);
         btnOverlaySettings.setEnabled(true);
         btnOverlaySettings.setAlpha(editable ? 1f : 0.4f);
     }
@@ -991,20 +999,19 @@ public class MainActivity extends AppCompatActivity {
 
         StringBuilder bootText = new StringBuilder();
         if (bootCount > 0) {
-            bootText.append("开机广播：已收到 ").append(bootCount).append(" 次 · 最近 ")
-                    .append(formatTime(bootAt));
+            bootText.append(getString(R.string.boot_received, bootCount, formatTime(bootAt)));
             tvBootStatus.setTextColor(getResources().getColor(R.color.text_primary));
         } else {
-            bootText.append("开机广播：尚未收到");
+            bootText.append(getString(R.string.boot_not_received));
             tvBootStatus.setTextColor(getResources().getColor(R.color.warning_orange));
         }
         if (lockedBootCount > 0) {
-            bootText.append(" · 直接启动 ").append(lockedBootCount).append(" 次");
+            bootText.append(getString(R.string.boot_direct, lockedBootCount));
         }
         if (testPending > 0) {
-            bootText.append("\n开机自启测试：等待重启验证（").append(formatTime(testPending)).append(" 标记）");
+            bootText.append(getString(R.string.boot_test_pending, formatTime(testPending)));
         } else if (testOk > 0) {
-            bootText.append("\n开机自启测试：通过（").append(formatTime(testOk)).append("）");
+            bootText.append(getString(R.string.boot_test_ok, formatTime(testOk)));
         }
         tvBootStatus.setText(bootText.toString());
 
@@ -1014,10 +1021,10 @@ public class MainActivity extends AppCompatActivity {
             boolean shown = pref.isLastLockShown();
             String label = shown
                     ? lockSurfaceLabel(pref.getLastLockSurface())
-                    : "未显示（缺悬浮窗 / 无障碍，或系统拦截了后台启动）";
-            tvLockStatus.setText("上次锁屏：" + formatTime(lockAt) + " · " + label);
+                    : getString(R.string.lock_surface_hidden);
+            tvLockStatus.setText(getString(R.string.web_last_lock, formatTime(lockAt), label));
         } else {
-            tvLockStatus.setText("上次锁屏：无");
+            tvLockStatus.setText(R.string.web_last_lock_none);
         }
         tvLockStatus.setTextColor(getResources().getColor(
                 lockAt > 0 && !pref.isLastLockShown() ? R.color.warning_orange : R.color.text_secondary));
@@ -1030,25 +1037,26 @@ public class MainActivity extends AppCompatActivity {
         boolean need = pref.isChildMode() && (pref.isLocked() || pref.isTimerActive());
         boolean alive = heartbeat > 0 && System.currentTimeMillis() - heartbeat < 3 * 60 * 1000L;
         if (!need) {
-            tvHeartbeatStatus.setText("后台服务：当前无需常驻（未锁屏、未计时）");
+            tvHeartbeatStatus.setText(R.string.heartbeat_idle);
             tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.text_secondary));
         } else if (alive) {
-            tvHeartbeatStatus.setText("后台服务：运行中（" + formatTime(heartbeat) + " 有心跳）");
+            tvHeartbeatStatus.setText(getString(R.string.heartbeat_running, formatTime(heartbeat)));
             tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.correct_green));
         } else {
-            tvHeartbeatStatus.setText("后台服务：可能已被系统清理"
-                    + (heartbeat > 0 ? "（最近心跳 " + formatTime(heartbeat) + "）" : ""));
+            tvHeartbeatStatus.setText(heartbeat > 0
+                    ? getString(R.string.heartbeat_stale_at, formatTime(heartbeat))
+                    : getString(R.string.heartbeat_stale));
             tvHeartbeatStatus.setTextColor(getResources().getColor(R.color.wrong_red));
         }
 
         // 电池优化白名单
         boolean ignoringBattery = isIgnoringBatteryOptimizations();
-        tvBatteryStatus.setText(ignoringBattery
-                ? "电池优化：已忽略（后台更稳）"
-                : "电池优化：未忽略（可能被系统清理）");
+        tvBatteryStatus.setText(getString(R.string.battery_state, getString(ignoringBattery
+                ? R.string.web_battery_ignored : R.string.web_battery_not_ignored)));
         tvBatteryStatus.setTextColor(getResources().getColor(
                 ignoringBattery ? R.color.correct_green : R.color.warning_orange));
-        btnBatteryOptimization.setText(ignoringBattery ? "电池优化：已忽略" : "加入电池优化白名单");
+        btnBatteryOptimization.setText(ignoringBattery
+                ? R.string.battery_btn_ignored : R.string.battery_whitelist_add);
         // 保持可点击：非设置模式点击时由 requireEditMode() 弹出 PIN。
         btnBatteryOptimization.setEnabled(true);
         btnBatteryOptimization.setAlpha(editable ? 1f : 0.4f);
@@ -1057,12 +1065,10 @@ public class MainActivity extends AppCompatActivity {
         boolean notify = areNotificationsAllowed();
         tvNotifyStatus.setVisibility(View.VISIBLE);
         btnNotificationPermission.setVisibility(View.VISIBLE);
-        tvNotifyStatus.setText(notify
-                ? "允许通知：已开启"
-                : "允许通知：未开启（前台服务通知不可见）");
+        tvNotifyStatus.setText(notify ? R.string.notify_enabled : R.string.notify_disabled);
         tvNotifyStatus.setTextColor(getResources().getColor(
                 notify ? R.color.correct_green : R.color.warning_orange));
-        btnNotificationPermission.setText(notify ? "允许通知：已开启" : "允许通知");
+        btnNotificationPermission.setText(notify ? R.string.notify_enabled : R.string.permission_notifications);
         btnNotificationPermission.setEnabled(true);
         btnNotificationPermission.setAlpha(editable ? 1f : 0.4f);
 
@@ -1079,7 +1085,8 @@ public class MainActivity extends AppCompatActivity {
         // 保持可聚焦/可点击：点击后先验证 PIN，不会直接执行操作。
         btnAppDetails.setEnabled(true);
         btnAppDetails.setAlpha(editable ? 1f : 0.4f);
-        btnAutoStartToggle.setText("开机自动锁屏：" + (autoStart ? "开" : "关"));
+        btnAutoStartToggle.setText(getString(R.string.settings_autostart,
+                getString(autoStart ? R.string.switch_on : R.string.switch_off)));
         btnAutoStartToggle.setEnabled(true);
         btnAutoStartToggle.setAlpha(editable ? 1f : 0.4f);
         btnBootTest.setEnabled(true);
@@ -1093,15 +1100,16 @@ public class MainActivity extends AppCompatActivity {
         boolean homeCandidate = isOurHomeCandidate();
         if (homeMode) {
             btnSetHome.setText(homeDefault
-                    ? "桌面模式：开（默认桌面：本应用）"
-                    : "桌面模式：开（未设为默认，请先设置）");
+                    ? R.string.home_mode_on
+                    : R.string.home_mode_on_nodefault);
         } else {
-            btnSetHome.setText("桌面模式：关（设为默认电视桌面）");
+            btnSetHome.setText(R.string.home_mode_off);
         }
         if (tvHomeStatus != null) {
-            String text = "HOME 候选：" + (homeCandidate ? "本应用" : "仅系统桌面");
+            String text = getString(R.string.home_candidate, getString(
+                    homeCandidate ? R.string.home_candidate_this : R.string.home_candidate_system));
             if (homeMode && !homeCandidate) {
-                text += "（本机不支持第三方桌面）";
+                text += getString(R.string.home_unsupported);
             }
             tvHomeStatus.setText(text);
             tvHomeStatus.setTextColor(getResources().getColor(
@@ -1160,10 +1168,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String lockSurfaceLabel(String surface) {
-        if ("overlay".equals(surface)) return "悬浮窗覆盖";
-        if ("activity".equals(surface)) return "直接拉起答题页";
-        if ("notification".equals(surface)) return "仅通知（需手动点开，建议开启悬浮窗）";
-        return "已显示";
+        if ("overlay".equals(surface)) return getString(R.string.web_lock_surface_overlay);
+        if ("activity".equals(surface)) return getString(R.string.web_lock_surface_activity);
+        if ("notification".equals(surface)) return getString(R.string.surface_notification);
+        return getString(R.string.web_lock_surface_shown);
     }
 
     /** 打开系统「默认桌面」设置；电视没有入口时给出 adb 命令。 */
@@ -1307,7 +1315,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void requestNotificationPermission() {
         if (areNotificationsAllowed()) {
-            toast(getString(R.string.settings_toast_25));
+            toast(getString(R.string.notify_enabled));
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -1359,7 +1367,7 @@ public class MainActivity extends AppCompatActivity {
             boolean granted = grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (granted) {
-                toast(getString(R.string.settings_toast_25));
+                toast(getString(R.string.notify_enabled));
             } else if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
                 // 系统没有权限弹窗，或用户选了「不再询问」：给出 adb 授权方式
                 showNotificationAdbHelp();
@@ -1603,19 +1611,19 @@ public class MainActivity extends AppCompatActivity {
     private void updateWebUi(boolean editable) {
         if (tvWebStatus == null) return;
         boolean on = pref.isWebRemoteEnabled();
-        btnWebToggle.setText("Web 远程管理：" + (on ? "开" : "关"));
+        btnWebToggle.setText(getString(R.string.web_toggle,
+                getString(on ? R.string.switch_on : R.string.switch_off)));
         btnWebToggle.setEnabled(true);
         btnWebToggle.setAlpha(editable ? 1f : 0.4f);
-        btnWebPort.setText("端口：" + pref.getWebPort());
+        btnWebPort.setText(getString(R.string.web_port_value, pref.getWebPort()));
         btnWebPort.setEnabled(true);
         btnWebPort.setAlpha(editable ? 1f : 0.4f);
 
         if (on) {
-            tvWebStatus.setText("访问地址：" + NetUtils.webUrl(pref.getWebPort())
-                    + "\n电脑/手机浏览器打开上面的地址，输入家长 PIN 登录（仅限可信局域网）");
+            tvWebStatus.setText(getString(R.string.web_status_url, NetUtils.webUrl(pref.getWebPort())));
             tvWebStatus.setTextColor(getResources().getColor(R.color.correct_green));
         } else {
-            tvWebStatus.setText("Web 远程管理未开启（默认关闭）");
+            tvWebStatus.setText(R.string.web_status_off);
             tvWebStatus.setTextColor(getResources().getColor(R.color.text_secondary));
         }
     }
@@ -1658,14 +1666,15 @@ public class MainActivity extends AppCompatActivity {
     private void updateChallengeUi(boolean editable) {
         if (tvRewardDuration == null) return;
         int reward = pref.getRewardMinutes();
-        tvRewardDuration.setText("奖励时长（挑战成功 / 家长解锁）");
-        tvRewardHours.setText((reward / 60) + " 小时");
-        tvRewardMinutes.setText(String.format(Locale.CHINA, "%02d 分", reward % 60));
-        btnChallengeToggle.setText("答题挑战：" + (pref.isChallengeEnabled() ? "开" : "关"));
+        tvRewardDuration.setText(R.string.settings_section_reward);
+        tvRewardHours.setText(getString(R.string.unit_hours_value, reward / 60));
+        tvRewardMinutes.setText(getString(R.string.unit_minutes_padded, reward % 60));
+        btnChallengeToggle.setText(getString(R.string.challenge_btn,
+                getString(pref.isChallengeEnabled() ? R.string.switch_on : R.string.switch_off)));
         btnChallengeToggle.setEnabled(true);
         btnChallengeToggle.setAlpha(editable ? 1f : 0.4f);
-        tvChallengeQuestions.setText("挑战题数：" + pref.getChallengeQuestions() + " 题");
-        tvChallengeWrong.setText("允许错题数：" + pref.getChallengeMaxWrong() + " 题");
+        tvChallengeQuestions.setText(getString(R.string.challenge_questions, pref.getChallengeQuestions()));
+        tvChallengeWrong.setText(getString(R.string.challenge_wrong, pref.getChallengeMaxWrong()));
         if (btnResetReward != null) {
             btnResetReward.setEnabled(true);
             btnResetReward.setAlpha(editable ? 1f : 0.4f);
@@ -1690,9 +1699,10 @@ public class MainActivity extends AppCompatActivity {
         int minutes = total % 60;
         boolean on = pref.isDailyLimitEnabled();
 
-        tvDailyHours.setText(hours + " 小时");
-        tvDailyMinutes.setText(String.format(Locale.CHINA, "%02d 分", minutes));
-        btnDailyLimitToggle.setText("每日总时长限制：" + (on ? "开" : "关"));
+        tvDailyHours.setText(getString(R.string.unit_hours_value, hours));
+        tvDailyMinutes.setText(getString(R.string.unit_minutes_padded, minutes));
+        btnDailyLimitToggle.setText(getString(R.string.daily_toggle,
+                getString(on ? R.string.switch_on : R.string.switch_off)));
         btnDailyLimitToggle.setEnabled(true);
         btnDailyLimitToggle.setAlpha(editable ? 1f : 0.4f);
         int[] ids = {R.id.btnDailyHourMinus, R.id.btnDailyHourPlus,
@@ -1707,32 +1717,32 @@ public class MainActivity extends AppCompatActivity {
 
         if (on) {
             if (pref.isDailyLimitReached()) {
-                tvDailyLimitStatus.setText("今日已达上限（" + hours + "小时" + minutes + "分），锁屏答题中");
+                tvDailyLimitStatus.setText(getString(R.string.daily_limit_reached, hours, minutes));
                 tvDailyLimitStatus.setTextColor(getResources().getColor(R.color.wrong_red));
             } else {
-                tvDailyLimitStatus.setText("今日可观看剩余 " + formatRemainingDuration(pref.getDailyRemainingSeconds())
-                        + " / 上限 " + hours + "小时" + minutes + "分");
+                tvDailyLimitStatus.setText(getString(R.string.daily_limit_remaining,
+                        formatRemainingDuration(pref.getDailyRemainingSeconds()), hours, minutes));
                 tvDailyLimitStatus.setTextColor(getResources().getColor(R.color.correct_green));
             }
         } else {
-            tvDailyLimitStatus.setText("未启用（0 小时 0 分 = 关闭）");
+            tvDailyLimitStatus.setText(R.string.daily_limit_off);
             tvDailyLimitStatus.setTextColor(getResources().getColor(R.color.text_secondary));
         }
 
         if (tvDailyStats != null) {
             int lockRounds = pref.getDailyLockRounds();
             int practiceRounds = pref.getDailyPracticeRounds();
-            tvDailyStats.setText("今日答题：共 " + pref.getDailyAnswered() + " 题 · 对 "
-                    + pref.getDailyCorrectCount() + " · 错 " + pref.getDailyWrongCount()
-                    + "\n今日答题次数：锁屏 " + lockRounds + " 轮 · 主动 " + practiceRounds
-                    + " 轮 · 限时用完 " + pref.getDailyLimitRounds()
-                    + " 轮 · 答题挑战 " + pref.getDailyChallengeRounds() + " 轮"
-                    + "\n今日奖励时长：" + formatDuration(pref.getDailyRewardSeconds())
-                    + "\n奖励时长剩余：" + (pref.isRewardActive()
-                    ? formatRemainingDuration(pref.getRewardRemainingMillis() / 1000L) : "无"));
+            tvDailyStats.setText(getString(R.string.daily_stats,
+                    pref.getDailyAnswered(), pref.getDailyCorrectCount(), pref.getDailyWrongCount(),
+                    lockRounds, practiceRounds, pref.getDailyLimitRounds(),
+                    pref.getDailyChallengeRounds(),
+                    formatDuration(pref.getDailyRewardSeconds()),
+                    pref.isRewardActive()
+                            ? formatRemainingDuration(pref.getRewardRemainingMillis() / 1000L)
+                            : getString(R.string.value_none)));
         }
         if (tvDailyWatch != null) {
-            tvDailyWatch.setText("今日已观看总时长：" + formatDuration(pref.getDailyTotalSeconds()));
+            tvDailyWatch.setText(getString(R.string.web_today_total, formatDuration(pref.getDailyTotalSeconds())));
         }
     }
 
@@ -1740,7 +1750,9 @@ public class MainActivity extends AppCompatActivity {
         long total = Math.max(0, seconds);
         long hours = total / 3600;
         long minutes = (total % 3600) / 60;
-        return hours > 0 ? (hours + "小时" + minutes + "分钟") : (minutes + "分钟");
+        return hours > 0
+                ? getString(R.string.duration_hours_minutes, hours, minutes)
+                : getString(R.string.duration_minutes, minutes);
     }
 
     /** 剩余时长向上取整到分钟，避免剩余 59 秒显示成 0 分。 */
@@ -1748,7 +1760,9 @@ public class MainActivity extends AppCompatActivity {
         long minutes = (Math.max(0, seconds) + 59) / 60;
         long hours = minutes / 60;
         long mins = minutes % 60;
-        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
+        return hours > 0
+                ? getString(R.string.duration_hours_minutes, hours, mins)
+                : getString(R.string.duration_minutes, mins);
     }
 
     /** 调整出题间隔（1~120 分钟）；孩子模式计时中则按新间隔重新开始计时。 */
@@ -1912,12 +1926,12 @@ public class MainActivity extends AppCompatActivity {
         boolean accessibilityEnabled = isAccessibilityEnabled();
 
         tvNotificationAccessStatus.setText(access
-                ? "通知使用权：已开启，可读取界面标题"
-                : "通知使用权：未开启，标题关键词限制不可用");
+                ? R.string.notif_access_on
+                : R.string.notif_access_off);
         tvNotificationAccessStatus.setTextColor(getResources().getColor(
                 access ? R.color.correct_green : R.color.warning_orange));
         if (btnNotificationAccess != null) {
-            btnNotificationAccess.setText(access ? "通知使用权：已开启" : "开启通知使用权（读取界面标题）");
+            btnNotificationAccess.setText(access ? R.string.notif_access_btn_on : R.string.notification_access_enable);
             btnNotificationAccess.setEnabled(true);
             btnNotificationAccess.setAlpha(editable ? 1f : 0.4f);
         }
@@ -1925,16 +1939,17 @@ public class MainActivity extends AppCompatActivity {
         boolean block = pref.isAppBlockEnabled();
         int count = pref.getBlockedApps().size();
         String appSuffix = block && !accessibilityEnabled
-                ? " · 缺少无障碍，当前不生效"
-                : " · 已选 " + count + " 个应用";
-        tvAppBlockStatus.setText("应用使用限制：" + (block ? "开" : "关") + appSuffix);
+                ? getString(R.string.app_block_suffix_missing)
+                : getString(R.string.app_block_suffix_count, count);
+        tvAppBlockStatus.setText(getString(R.string.app_block_state,
+                getString(block ? R.string.switch_on : R.string.switch_off), appSuffix));
         if (btnAppBlockToggle != null) {
-            btnAppBlockToggle.setText(block ? "应用使用限制：开" : "应用使用限制：关");
+            btnAppBlockToggle.setText(block ? R.string.app_block_btn_on : R.string.app_block_btn_off);
             btnAppBlockToggle.setEnabled(true);
             btnAppBlockToggle.setAlpha(editable ? 1f : 0.4f);
         }
         if (btnAppBlockChoose != null) {
-            btnAppBlockChoose.setText("选择受限应用 (" + count + ")");
+            btnAppBlockChoose.setText(getString(R.string.app_block_choose, count));
             btnAppBlockChoose.setEnabled(true);
             btnAppBlockChoose.setAlpha(editable ? 1f : 0.4f);
         }
@@ -1943,25 +1958,26 @@ public class MainActivity extends AppCompatActivity {
         String keywords = pref.getTitleBlockKeywords();
         String titleSuffix;
         if (titleBlock && (!access || !accessibilityEnabled)) {
-            titleSuffix = " · 缺少通知使用权或无障碍，当前不生效";
+            titleSuffix = getString(R.string.title_block_suffix_missing);
         } else if (keywords == null || keywords.trim().isEmpty()) {
-            titleSuffix = " · 尚未在 Web 设置关键词";
+            titleSuffix = getString(R.string.title_block_suffix_no_keywords);
         } else if (pref.getTitleBlockApps().isEmpty()) {
-            titleSuffix = " · 尚未在 Web 选择应用";
+            titleSuffix = getString(R.string.title_block_suffix_no_apps);
         } else {
-            titleSuffix = " · 已设置关键词";
+            titleSuffix = getString(R.string.title_block_suffix_set);
         }
         if (tvTitleBlockStatus != null) {
-            tvTitleBlockStatus.setText("标题关键词限制：" + (titleBlock ? "开" : "关") + titleSuffix);
+            tvTitleBlockStatus.setText(getString(R.string.title_block_state,
+                getString(titleBlock ? R.string.switch_on : R.string.switch_off), titleSuffix));
         }
         if (btnTitleBlockToggle != null) {
-            btnTitleBlockToggle.setText(titleBlock ? "标题关键词限制：开" : "标题关键词限制：关");
+            btnTitleBlockToggle.setText(titleBlock ? R.string.title_block_btn_on : R.string.title_block_btn_off);
             btnTitleBlockToggle.setEnabled(true);
             btnTitleBlockToggle.setAlpha(editable ? 1f : 0.4f);
         }
     }
     private String appLabel(String pkg) {
-        if (pkg == null || pkg.isEmpty()) return "未知应用";
+        if (pkg == null || pkg.isEmpty()) return getString(R.string.web_app_unknown);
         String cached = appLabelCache.get(pkg);
         if (cached != null) return cached;
         String label = pkg;
@@ -2189,15 +2205,15 @@ public class MainActivity extends AppCompatActivity {
             btnAppFilterNone.setAlpha(editable ? 1f : 0.4f);
         }
         if (btnAppFilterChoose != null) {
-            btnAppFilterChoose.setText("选择桌面显示应用 (" + selected.size() + ")");
+            btnAppFilterChoose.setText(getString(R.string.app_filter_choose, selected.size()));
             btnAppFilterChoose.setEnabled(true);
             btnAppFilterChoose.setAlpha(editable ? 1f : 0.4f);
         }
 
         int total = appFilterPackages.size();
         int count = selected.size();
-        tvAppFilterStatus.setText("应用列表筛选：已选 " + count + "/" + total
-                + (pref.isAppFilterConfigured() ? "" : "（默认全部显示）"));
+        tvAppFilterStatus.setText(getString(R.string.app_filter_state, count, total)
+                + (pref.isAppFilterConfigured() ? "" : getString(R.string.app_filter_default)));
     }
 
     /** 显示应用版本号（versionName + versionCode）。 */
@@ -2207,9 +2223,9 @@ public class MainActivity extends AppCompatActivity {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             String name = info.versionName == null ? "" : info.versionName;
             if (!name.startsWith("v") && !name.startsWith("V")) name = "v" + name;
-            tvVersion.setText("版本：" + name);
+            tvVersion.setText(getString(R.string.version_value, name));
         } catch (Exception e) {
-            tvVersion.setText("版本：未知");
+            tvVersion.setText(getString(R.string.version_value, getString(R.string.value_unknown)));
         }
     }
 
@@ -2307,7 +2323,7 @@ public class MainActivity extends AppCompatActivity {
     private void updateQuizOrientationButton() {
         if (btnQuizOrientation == null) return;
         int index = orientationIndex(pref.getQuizOrientation());
-        btnQuizOrientation.setText("答题方向：" + QUIZ_ORIENTATION_LABELS[index]);
+        btnQuizOrientation.setText(getString(R.string.orientation_value, quizOrientationLabels()[index]));
         if (isTelevision()) btnQuizOrientation.setVisibility(View.GONE);
     }
 
@@ -2315,11 +2331,11 @@ public class MainActivity extends AppCompatActivity {
         int checked = orientationIndex(pref.getQuizOrientation());
         new AlertDialog.Builder(this)
                 .setTitle(R.string.quiz_orientation_title)
-                .setSingleChoiceItems(QUIZ_ORIENTATION_LABELS, checked, (dialog, which) -> {
+                .setSingleChoiceItems(quizOrientationLabels(), checked, (dialog, which) -> {
                     String value = QUIZ_ORIENTATION_VALUES[which];
                     pref.setQuizOrientation(value);
                     updateQuizOrientationButton();
-                    toast(getString(R.string.quiz_orientation_set, QUIZ_ORIENTATION_LABELS[which]));
+                    toast(getString(R.string.quiz_orientation_set, quizOrientationLabels()[which]));
                     updateStatus();
                     dialog.dismiss();
                 })
@@ -2339,10 +2355,10 @@ public class MainActivity extends AppCompatActivity {
         refreshSubjectScopeIfChanged();
         // 模式
         boolean child = pref.isChildMode();
-        tvMode.setText("当前模式：" + (child
-                ? "孩子模式（答题解锁）"
-                : (editMode ? "家长模式（不弹题）· 设置模式" : "家长模式（不弹题）· 配置只读")));
-        btnModeToggle.setText(child ? "切换到家长模式（需PIN）" : "切换到孩子模式");
+        tvMode.setText(getString(R.string.mode_value, child
+                ? getString(R.string.mode_child)
+                : getString(editMode ? R.string.mode_parent_edit : R.string.mode_parent_readonly)));
+        btnModeToggle.setText(child ? R.string.mode_toggle_parent : R.string.mode_toggle_child);
 
         // 配置项只在「设置模式」（验证 PIN 且未超时）可改，孩子/家长模式都可以进
         boolean editable = editMode;
@@ -2367,23 +2383,22 @@ public class MainActivity extends AppCompatActivity {
 
         // 年级 / 出题范围
         int grade = pref.getGrade();
-        tvGrade.setText("当前年级：" + gradeLabel(grade));
+        tvGrade.setText(getString(R.string.grade_value, gradeLabel(grade)));
         List<String> subs = bank.gradeSubjects(grade);
         List<String> selected = pref.getSelectedSubjects(subs);
-        tvSubjects.setText("出题学科：" + describeScope(selected));
+        tvSubjects.setText(getString(R.string.subjects_value, describeScope(selected)));
         if (tvSubjectCoverageHint != null) {
             StringBuilder hint = new StringBuilder();
             int unlock = pref.getUnlockCount();
             if (!selected.isEmpty() && selected.size() > unlock) {
-                hint.append("注意：已选 ").append(selected.size()).append(" 科，但每轮 ")
-                        .append(unlock).append(" 题，单轮无法覆盖所有学科；在线取题会自动轮换，也可调大解锁题数");
+                hint.append(getString(R.string.scope_quota_hint, selected.size(), unlock));
             }
             if (!selected.isEmpty()) {
                 int scopeGrade = pref.getGrade();
                 Map<String, String> editions = pref.getEditionScope(selected);
                 requestAvailabilityIfNeeded(scopeGrade, selected, editions);
                 int total = 0;
-                StringBuilder local = new StringBuilder("题库数：");
+                StringBuilder local = new StringBuilder(getString(R.string.web_bank_count_label));
                 for (int i = 0; i < selected.size(); i++) {
                     String subject = selected.get(i);
                     Map<String, String> one = new HashMap<>();
@@ -2413,31 +2428,33 @@ public class MainActivity extends AppCompatActivity {
                     }
                     total += count;
                     if (i > 0) local.append(" · ");
-                    local.append(subject).append(" ").append(count).append(" 题");
+                    local.append(getString(R.string.subject_question_count, subject, count));
                     if (fallback) {
-                        local.append(anyEdition
-                                ? "(回退内置题库·同科任意版本)"
-                                : "(回退内置题库)");
+                        local.append(getString(anyEdition
+                                ? R.string.web_fallback_builtin_any
+                                : R.string.web_fallback_builtin));
                     } else if (anyEdition) {
-                        local.append(offlineLocal ? "(内置同科任意版本)" : "(同科任意版本)");
+                        local.append(getString(offlineLocal
+                                ? R.string.web_builtin_any
+                                : R.string.web_any_edition_same_subject));
                     }
                 }
                 if (hint.length() > 0) hint.append("\n");
                 hint.append(local);
                 if (pref.isOnline() && !availabilityChecked) {
-                    hint.append("\n在线题量检查中（失败则仅显示内置题量）");
+                    hint.append(getString(R.string.bank_loading_hint));
                 }
                 String last = pref.getLastFetchResult();
                 String lastText = "";
-                if ("online_ok".equals(last)) lastText = "上次在线取题：成功";
-                else if ("online_partial_local".equals(last)) lastText = "上次取题：部分学科回退内置题库";
-                else if ("online_empty_local".equals(last)) lastText = "上次在线取题：该范围无题，已回退内置题库";
-                else if ("online_error_local".equals(last)) lastText = "上次在线取题：连接失败，已回退内置题库";
-                else if ("local_empty".equals(last)) lastText = "上次取题：内置题库该范围无题";
-                else if ("local_ok".equals(last)) lastText = "上次取题：使用内置题库";
+                if ("online_ok".equals(last)) lastText = getString(R.string.web_last_fetch_ok);
+                else if ("online_partial_local".equals(last)) lastText = getString(R.string.web_last_fetch_partial);
+                else if ("online_empty_local".equals(last)) lastText = getString(R.string.web_last_fetch_empty);
+                else if ("online_error_local".equals(last)) lastText = getString(R.string.web_last_fetch_failed);
+                else if ("local_empty".equals(last)) lastText = getString(R.string.web_last_fetch_builtin_empty);
+                else if ("local_ok".equals(last)) lastText = getString(R.string.web_last_fetch_builtin);
                 if (!lastText.isEmpty()) hint.append("\n").append(lastText);
                 if (total == 0 && !"online_ok".equals(pref.getLastFetchResult())) {
-                    hint.append("\n题库该范围无题，需家长 PIN 解锁或补充题库");
+                    hint.append(getString(R.string.bank_empty_hint));
                 }
             }
             if (hint.length() > 0) {
@@ -2450,9 +2467,8 @@ public class MainActivity extends AppCompatActivity {
         setScopeEnabled(editable);
 
         // 间隔 / 题数
-        tvInterval.setText("出题间隔（自由观看）：" + pref.getIntervalMinutes()
-                + " 分钟（范围 1~120）");
-        tvUnlockCount.setText("解锁题数：" + pref.getUnlockCount() + " 道连续答对");
+        tvInterval.setText(getString(R.string.interval_value, pref.getIntervalMinutes()));
+        tvUnlockCount.setText(getString(R.string.unlock_count_value, pref.getUnlockCount()));
         updateWrongAdvanceUi(editable);
         updateEditModeUi(child);
         updateUninstallBlockUi(editable);
@@ -2466,22 +2482,23 @@ public class MainActivity extends AppCompatActivity {
 
         // 状态
         if (pref.isLocked()) {
-            tvStatus.setText("当前状态：已锁屏");
+            tvStatus.setText(R.string.status_locked);
             tvStatus.setTextColor(getResources().getColor(R.color.wrong_red));
-            tvRemaining.setText("请答题解锁");
+            tvRemaining.setText(R.string.status_unlock_hint);
         } else if (pref.isTimerActive()) {
             long remaining = pref.getRemainingMillis();
             if (remaining <= 0) {
-                tvStatus.setText("当前状态：时间到");
+                tvStatus.setText(R.string.status_time_up);
                 tvStatus.setTextColor(getResources().getColor(R.color.wrong_red));
             } else {
                 long totalSec = remaining / 1000;
-                tvStatus.setText("当前状态：自由观看中");
+                tvStatus.setText(R.string.status_free);
                 tvStatus.setTextColor(getResources().getColor(R.color.correct_green));
-                tvRemaining.setText("距下次答题：" + String.format("%02d:%02d", totalSec / 60, totalSec % 60));
+                tvRemaining.setText(getString(R.string.status_countdown,
+                    String.format("%02d:%02d", totalSec / 60, totalSec % 60)));
             }
         } else {
-            tvStatus.setText("当前状态：待命");
+            tvStatus.setText(R.string.status_idle);
             tvStatus.setTextColor(getResources().getColor(R.color.text_secondary));
             tvRemaining.setText("");
         }
@@ -2489,9 +2506,9 @@ public class MainActivity extends AppCompatActivity {
         // 在线题库状态
         if (tvOnline != null) {
             if (pref.isOnline() && !pref.getServerUrl().isEmpty()) {
-                tvOnline.setText("在线题库：开启 · " + pref.getServerUrl() + " · 孩子ID=" + pref.getChildId());
+                tvOnline.setText(getString(R.string.online_on, pref.getServerUrl(), pref.getChildId()));
             } else {
-                tvOnline.setText("在线题库：关闭（使用内置题库）");
+                tvOnline.setText(R.string.online_off);
             }
         }
     }
@@ -2499,13 +2516,13 @@ public class MainActivity extends AppCompatActivity {
     /** 答错后跳转方式 UI：进入设置模式后可改；手动跳转时秒数不可调。 */
     private void updateWrongAdvanceUi(boolean editable) {
         boolean delay = pref.isWrongAdvanceDelay();
-        btnAdvanceDelay.setText((delay ? "✓ " : "○ ") + "延时");
-        btnAdvanceManual.setText((!delay ? "✓ " : "○ ") + "任意键");
+        btnAdvanceDelay.setText(delay ? R.string.advance_delay_on : R.string.advance_delay_off);
+        btnAdvanceManual.setText(delay ? R.string.advance_manual_off : R.string.advance_manual_on);
         btnAdvanceDelay.setAlpha(editable ? (delay ? 1f : 0.45f) : 0.4f);
         btnAdvanceManual.setAlpha(editable ? (delay ? 0.45f : 1f) : 0.4f);
         btnAdvanceDelay.setEnabled(true);
         btnAdvanceManual.setEnabled(true);
-        tvDelaySeconds.setText("延时 " + pref.getWrongDelaySeconds() + " 秒");
+        tvDelaySeconds.setText(getString(R.string.settings_wrong_delay, pref.getWrongDelaySeconds()));
         tvDelaySeconds.setAlpha(editable ? (delay ? 1f : 0.4f) : 0.4f);
         // 保持可聚焦/可点击：非设置模式点击时由 requireEditMode() 触发 PIN 验证。
         btnDelayMinus.setEnabled(true);
@@ -2649,14 +2666,15 @@ public class MainActivity extends AppCompatActivity {
         if (!edition.isEmpty() && !bank.editionsForSubject(pref.getGrade(), subject).contains(edition)) {
             edition = "";
         }
-        b.setText("版本：" + (edition.isEmpty() ? "任意" : edition));
+        b.setText(getString(R.string.version_value, edition.isEmpty()
+                ? getString(R.string.value_any) : edition));
     }
 
     /** 版本选择弹窗：任意版本 + 该学科题库中出现过的版本。 */
     private void showEditionDialog(String subject, Button btnEdition) {
         List<String> editions = bank.editionsForSubject(pref.getGrade(), subject);
         final String[] items = new String[editions.size() + 1];
-        items[0] = "任意版本";
+        items[0] = getString(R.string.web_any_edition);
         for (int i = 0; i < editions.size(); i++) items[i + 1] = editions.get(i);
 
         String current = pref.getEditionForSubject(subject);
@@ -2708,24 +2726,24 @@ public class MainActivity extends AppCompatActivity {
 
     /** 出题范围摘要：语文（任意版本）、英语（人教版PEP） */
     private String describeScope(List<String> selected) {
-        if (selected == null || selected.isEmpty()) return "未选择（请至少勾选一科）";
+        if (selected == null || selected.isEmpty()) return getString(R.string.scope_unselected);
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < selected.size(); i++) {
             if (i > 0) sb.append("、");
             String edition = pref.getEditionForSubject(selected.get(i));
-            sb.append(selected.get(i))
-                    .append("（").append(edition.isEmpty() ? "任意版本" : edition).append("）");
+            sb.append(getString(R.string.edition_paren, edition.isEmpty()
+                    ? getString(R.string.web_any_edition) : edition));
         }
         return sb.toString();
     }
 
-    private static String gradeLabel(int grade) {
-        if (grade <= 6) return "小学" + grade + "年级";
+    private String gradeLabel(int grade) {
+        if (grade <= 6) return getString(R.string.grade_primary, grade);
         switch (grade) {
-            case 7: return "初一";
-            case 8: return "初二";
-            case 9: return "初三";
-            default: return grade + "年级";
+            case 7: return getString(R.string.web_grade_j1);
+            case 8: return getString(R.string.web_grade_j2);
+            case 9: return getString(R.string.web_grade_j3);
+            default: return getString(R.string.grade_number, grade);
         }
     }
 
