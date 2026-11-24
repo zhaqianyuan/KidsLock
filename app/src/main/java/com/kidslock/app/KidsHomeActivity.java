@@ -374,7 +374,7 @@ public class KidsHomeActivity extends AppCompatActivity {
         }
         String text;
         if (pref.isLocked()) {
-            text = getString(R.string.home_status_locked);
+            text = getString(R.string.status_locked);
         } else if (pref.isTimerActive()) {
             long remaining = pref.getRemainingMillis();
             long sec = remaining / 1000;

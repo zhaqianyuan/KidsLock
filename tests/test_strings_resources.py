@@ -26,6 +26,7 @@ SHARED_VALUE_ALLOWLIST = {
     "主动答题",
     "完成",
     "退出",
+    "时间到",
 }
 
 

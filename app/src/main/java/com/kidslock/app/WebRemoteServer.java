@@ -1215,10 +1215,10 @@ public class WebRemoteServer {
         tokens.put("mode_line", esc(context.getString(R.string.web_mode_label)
                 + context.getString(pref.isChildMode() ? R.string.web_mode_child : R.string.web_mode_parent)));
         String foregroundPkg = pref.getForegroundPackage();
-        tokens.put("foreground_line", foregroundPkg != null && !foregroundPkg.isEmpty()
-                ? esc(context.getString(R.string.web_foreground_label) + appLabel(foregroundPkg)
-                + " · " + foregroundPkg)
-                : esc(context.getString(R.string.web_foreground_unknown)));
+        tokens.put("foreground_line", esc(context.getString(R.string.web_foreground_label)
+                + (foregroundPkg != null && !foregroundPkg.isEmpty()
+                ? appLabel(foregroundPkg) + " · " + foregroundPkg
+                : context.getString(R.string.value_unknown))));
         tokens.put("playing_line", playingLine());
         tokens.put("status_html", dashboardStatusHtml());
         token(tokens, "refresh", R.string.web_refresh);
@@ -1279,7 +1279,8 @@ public class WebRemoteServer {
             uiFallback = true;
         }
         if (title == null || title.trim().isEmpty()) {
-            return esc(context.getString(R.string.web_playing_unknown));
+            return esc(context.getString(R.string.web_playing_label)
+                    + esc(context.getString(R.string.web_playing_none)));
         }
         StringBuilder sb = new StringBuilder(context.getString(R.string.web_playing_label)).append(title);
         if (artist != null && !artist.trim().isEmpty()) sb.append(" · ").append(artist);
@@ -1289,35 +1290,36 @@ public class WebRemoteServer {
     }
 
     private String dashboardStatusHtml() {
+        String label = esc(context.getString(R.string.status_label));
         if (pref.isLocked()) {
             if (pref.isRewardActive()) {
-                return "<div>" + esc(context.getString(R.string.web_status_locked_reward,
+                return "<div>" + label + esc(context.getString(R.string.web_status_locked_reward,
                         formatRemaining(pref.getRewardRemainingMillis() / 1000L))) + "</div>";
             }
             if (pref.isDailyLimitReached()) {
                 String exceeded = formatExceededMinutes(pref.getDailyLimitMinutes());
-                return "<div>" + esc(context.getString(pref.isChallengeEnabled()
+                return "<div>" + label + esc(context.getString(pref.isChallengeEnabled()
                         ? R.string.web_status_locked_daily_challenge
                         : R.string.web_status_locked_daily_parent, exceeded)) + "</div>";
             }
             if (pref.isDailyLimitEnabled()) {
-                return "<div>" + esc(context.getString(R.string.web_status_locked_daily_remaining,
+                return "<div>" + label + esc(context.getString(R.string.web_status_locked_daily_remaining,
                         formatRemaining(pref.getDailyRemainingSeconds()))) + "</div>";
             }
-            return "<div>" + esc(context.getString(R.string.web_status_locked_wait)) + "</div>";
+            return "<div>" + label + esc(context.getString(R.string.web_status_locked_wait)) + "</div>";
         }
         if (pref.isTimerPaused()) {
-            return "<div>" + esc(context.getString(R.string.web_status_practice)) + "</div>";
+            return "<div>" + label + esc(context.getString(R.string.web_status_practice)) + "</div>";
         }
         if (pref.isTimerActive()) {
             long remain = Math.max(0, pref.getRemainingMillis() / 1000);
             String text = String.format(Locale.CHINA, "%02d:%02d", remain / 60, remain % 60);
-            return "<div>" + esc(context.getString(R.string.web_status_free_prefix))
+            return "<div>" + label + esc(context.getString(R.string.web_status_free_prefix))
                     + "<span id=countdown data-remain=" + remain
                     + " data-done=\"" + esc(context.getString(R.string.web_countdown_done)) + "\">"
                     + text + "</span></div>";
         }
-        return "<div>" + esc(context.getString(R.string.web_status_idle)) + "</div>";
+        return "<div>" + label + esc(context.getString(R.string.web_status_idle)) + "</div>";
     }
 
     private String settingsPage(int grade, String msg) {
