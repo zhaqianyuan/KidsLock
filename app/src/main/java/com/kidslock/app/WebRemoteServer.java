@@ -127,7 +127,6 @@ public class WebRemoteServer {
         loadSessions();
         this.bank = QuestionBank.loadFromAssets(this.context);
         AdminMessages.init(this.context);
-        DashboardMessages.init(this.context);
     }
 
     public int getPort() {
@@ -262,15 +261,15 @@ public class WebRemoteServer {
                 }
                 String text = value(params, "message").trim();
                 if (text.isEmpty()) {
-                    setFlash(session, DashboardMessages.get("MESSAGE_EMPTY"));
+                    setFlash(session, context.getString(R.string.web_flash_message_empty));
                 } else {
                     if (text.length() > 500) text = text.substring(0, 500);
                     Log.d(TAG, "message received len=" + text.length()
                             + ", locked=" + pref.isLocked());
                     PromptManager.showMessage(context, text);
                     setFlash(session, pref.isLocked()
-                            ? DashboardMessages.get("MESSAGE_QUEUED")
-                            : DashboardMessages.get("MESSAGE_SENT"));
+                            ? context.getString(R.string.web_flash_message_queued)
+                            : context.getString(R.string.web_flash_message_sent));
                 }
                 redirect(out, "/dashboard");
                 return;
@@ -281,7 +280,7 @@ public class WebRemoteServer {
                     return;
                 }
                 remoteChildLock();
-                setFlash(session, DashboardMessages.get("CHILD_MODE_ON"));
+                setFlash(session, context.getString(R.string.web_flash_child_mode_on));
                 redirect(out, "/dashboard");
                 return;
             }
@@ -304,10 +303,10 @@ public class WebRemoteServer {
                 }
                 if (pref.isLocked()) {
                     remoteUnlock();
-                    setFlash(session, DashboardMessages.get("REMOTE_UNLOCKED"));
+                    setFlash(session, context.getString(R.string.web_flash_remote_unlocked));
                     redirect(out, "/dashboard");
                 } else {
-                    setFlash(session, DashboardMessages.get("NOT_LOCKED"));
+                    setFlash(session, context.getString(R.string.web_flash_not_locked));
                     redirect(out, "/dashboard");
                 }
                 return;
@@ -474,12 +473,12 @@ public class WebRemoteServer {
                     if (params.containsKey("sub" + i)) { hasSubject = true; break; }
                 }
                 if (!hasSubject) {
-                    setFlash(session, DashboardMessages.get("SUBJECT_REQUIRED"));
+                    setFlash(session, context.getString(R.string.web_flash_subject_required));
                     redirect(out, "/settings");
                     return;
                 }
                 String warning = applySettings(params);
-                setFlash(session, warning == null ? DashboardMessages.get("SAVED") : warning);
+                setFlash(session, warning == null ? context.getString(R.string.web_flash_saved) : warning);
                 redirect(out, "/settings");
                 return;
             }
@@ -511,7 +510,7 @@ public class WebRemoteServer {
         long lockRemaining = webLockRemaining(ip);
         if (lockRemaining > 0) {
             long sec = Math.max(1, lockRemaining / 1000);
-            writeHtml(out, 200, "OK", loginPage(DashboardMessages.get("PIN_RETRY", "seconds", String.valueOf(sec))));
+            writeHtml(out, 200, "OK", loginPage(context.getString(R.string.web_flash_pin_retry, sec)));
             return;
         }
         String pin = value(params, "pin").trim();
@@ -527,7 +526,7 @@ public class WebRemoteServer {
             writeHtml(out, 302, "Found", "", cookie + "Location: /dashboard\r\n");
         } else {
             recordWebFailure(ip);
-            writeHtml(out, 200, "OK", loginPage(DashboardMessages.get("PIN_WRONG")));
+            writeHtml(out, 200, "OK", loginPage(context.getString(R.string.web_flash_pin_wrong)));
         }
     }
 
