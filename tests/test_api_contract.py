@@ -249,7 +249,7 @@ class AdminApiContractTest(unittest.TestCase):
     def test_admin_page_texts_are_localized(self):
         status, body = self.request("GET", "/api/admin/bootstrap")
         self.assertEqual(status, 200)
-        self.assertEqual(body["title"], "题库后台 · 编辑器")
+        self.assertEqual(body["title"], "在线题库 · 编辑器")
         self.assertIn("题库", body["subtitle"])
 
 

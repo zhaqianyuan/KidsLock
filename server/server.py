@@ -1326,6 +1326,7 @@ class H(BaseHTTPRequestHandler):
                     "reset": False,
                     "appEligible": False,
                     "backToWeb": False,
+                    "backToDevices": True,
                     "autoId": False,
                     "importMenu": True
                 }
@@ -1874,13 +1875,31 @@ class H(BaseHTTPRequestHandler):
         return self._send_json(404, {"error": admin_msg("errors", "NOT_FOUND")})
 
 
+def _access_host():
+    """日志里展示的可访问地址：优先 KIDSLOCK_HOST，其次本机出口 IP。"""
+    host = os.environ.get("KIDSLOCK_HOST", "").strip()
+    if host:
+        return host
+    sock = None
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.connect(("223.5.5.5", 80))
+        return sock.getsockname()[0]
+    except Exception:
+        return "127.0.0.1"
+    finally:
+        if sock is not None:
+            sock.close()
+
+
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+    host = _access_host()
     print(admin_msg("logs", "BANK_LOADED", path=BANK, count=len(QUESTIONS),
                     subjects=len(BANK_DATA.get("subjects", []))), flush=True)
     print(admin_msg("logs", "MASTERY_PATH", path=MASTERY_FILE), flush=True)
     print(admin_msg("logs", "OPENPYXL_INSTALLED" if HAS_OPENPYXL else "OPENPYXL_MISSING"), flush=True)
-    print(admin_msg("logs", "API_URL", port=port), flush=True)
-    print(admin_msg("logs", "ADMIN_URL", port=port), flush=True)
+    print(admin_msg("logs", "API_URL", host=host, port=port), flush=True)
+    print(admin_msg("logs", "ADMIN_URL", host=host, port=port), flush=True)
     start_probe_thread()
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()

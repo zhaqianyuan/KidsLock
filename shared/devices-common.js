@@ -33,6 +33,12 @@
     return 'offline';
   }
 
+  function appBadgeClass(d) {
+    if (d.app_state === 'ONLINE') return 'online';
+    if (d.app_state === 'NO_HEARTBEAT') return 'web-unknown';
+    return 'offline';
+  }
+
   function permissionHtml(d) {
     if (!d.permissions_reported) {
       return '<div class="permissions-hint"><i class="fas fa-circle-info"></i> '
@@ -61,7 +67,8 @@
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
       + Common.esc(d.app_version || '-') + '</div>';
     html += '<div class="device-grid">';
-    html += '<div class="device-field"><label>App 在线</label><span>' + Common.esc(d.app_label) + '</span></div>';
+    html += '<div class="device-field"><label>App 在线</label><span><span class="device-badge '
+      + appBadgeClass(d) + '">' + Common.esc(d.app_label) + '</span></span></div>';
     html += '<div class="device-field"><label>Web 状态</label><span><span class="device-badge '
       + badgeClass(d.web_state || '') + '">' + Common.esc(d.web_status || 'Web 未知') + '</span></span></div>';
     html += '<div class="device-field"><label>最近心跳</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';

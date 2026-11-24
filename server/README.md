@@ -196,7 +196,7 @@ pip install openpyxl
 {
   "ok": true,
   "mode": "online",
-  "title": "题库后台 · 编辑器",
+  "title": "在线题库 · 编辑器",
   "version": "v1.5.4",
   "headerIcon": "fa-pen-to-square",
   "headerIconColor": "#1d6f9c",
