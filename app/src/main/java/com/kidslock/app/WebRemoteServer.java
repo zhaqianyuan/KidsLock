@@ -938,7 +938,7 @@ public class WebRemoteServer {
                 .append("> ").append(esc(context.getString(R.string.web_enable_logs))).append("</label>");
         sb.append("<label>").append(esc(context.getString(R.string.web_retention_days))).append("<input type=number name=retention_days min=1 max=365 value=")
                 .append(pref.getLogRetentionDays()).append("></label>");
-        sb.append("<p class=hint>只记录勾选的应用；不勾选任何应用时不记录应用使用日志。</p>");
+        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_log_apps_filter_hint))).append("</p>");
         Set<String> logged = pref.getLoggedApps();
         sb.append("<input type=text placeholder=\"" + esc(context.getString(R.string.web_app_block_search)) + "\" ")
                 .append("oninput=\"filterAppList('logApps',this.value)\" ")
@@ -981,28 +981,30 @@ public class WebRemoteServer {
     }
 
     private String answerResultLabel(String result) {
-        if ("完成".equals(result)) return context.getString(R.string.log_result_complete);
-        if ("退出".equals(result)) return context.getString(R.string.log_result_exit);
-        if ("成功".equals(result)) return context.getString(R.string.log_result_success);
-        if ("失败".equals(result)) return context.getString(R.string.log_result_fail);
-        if ("中止".equals(result)) return context.getString(R.string.log_result_abort);
-        if ("家长解锁".equals(result)) return context.getString(R.string.log_result_parent);
+        if ("complete".equals(result) || "完成".equals(result)) return context.getString(R.string.log_result_complete);
+        if ("exit".equals(result) || "退出".equals(result)) return context.getString(R.string.log_result_exit);
+        if ("success".equals(result) || "成功".equals(result)) return context.getString(R.string.log_result_success);
+        if ("fail".equals(result) || "失败".equals(result)) return context.getString(R.string.log_result_fail);
+        if ("abort".equals(result) || "中止".equals(result)) return context.getString(R.string.log_result_abort);
+        if ("parent".equals(result) || "家长解锁".equals(result)) return context.getString(R.string.log_result_parent);
+        if ("incomplete".equals(result) || "未完成".equals(result)) return context.getString(R.string.log_result_incomplete);
         return result == null ? "" : result;
     }
 
     private String answerTypeLabel(String type) {
+        if (type == null || type.trim().isEmpty()) return "";
         if ("active".equals(type)) return context.getString(R.string.log_type_active);
         if ("interval".equals(type)) return context.getString(R.string.log_type_interval);
         if ("timeout".equals(type)) return context.getString(R.string.log_type_timeout);
         if ("challenge".equals(type)) return context.getString(R.string.log_type_challenge);
-        return type == null ? "" : type;
+        return context.getString(R.string.log_type_unknown);
     }
 
     private void answerLogsTable(StringBuilder sb, LogStore store, long from, long to,
                                  String type, int page, int limit) {
         List<LogStore.AnswerLog> rows = store.queryAnswers(from, to, type, limit, page * limit);
         int total = store.countAnswers(from, to);
-        sb.append("<div class=card id=logList><b>答题日志</b>");
+        sb.append("<div class=card id=logList><b>").append(esc(context.getString(R.string.web_answer_logs))).append("</b>");
         sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px\">");
         sb.append("<tr><th>").append(esc(context.getString(R.string.web_log_start))).append("</th><th>").append(esc(context.getString(R.string.web_log_end))).append("</th><th>").append(esc(context.getString(R.string.web_log_type))).append("</th><th>").append(esc(context.getString(R.string.web_log_total))).append("</th><th>").append(esc(context.getString(R.string.web_log_subjects))).append("</th><th>").append(esc(context.getString(R.string.web_log_correct))).append("</th><th>").append(esc(context.getString(R.string.web_log_wrong))).append("</th><th>").append(esc(context.getString(R.string.web_log_duration))).append("</th><th>").append(esc(context.getString(R.string.web_log_result))).append("</th></tr>");
         for (LogStore.AnswerLog r : rows) {
@@ -1026,8 +1028,8 @@ public class WebRemoteServer {
                               String pkg, int page, int limit) {
         List<LogStore.AppLog> rows = store.queryApps(from, to, pkg, limit, page * limit);
         int total = store.countApps(from, to);
-        sb.append("<div class=card id=logList><b>应用使用日志</b><div class=hint>")
-                .append("应用日志需要无障碍服务；未选中任何应用时不会产生记录。</div>");
+        sb.append("<div class=card id=logList><b>").append(esc(context.getString(R.string.web_app_logs)))
+                .append("</b><div class=hint>").append(esc(context.getString(R.string.web_log_apps_hint))).append("</div>");
         sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px\">");
         sb.append("<tr><th>").append(esc(context.getString(R.string.web_log_opened))).append("</th><th>").append(esc(context.getString(R.string.web_log_closed))).append("</th><th>").append(esc(context.getString(R.string.web_log_app))).append("</th><th>").append(esc(context.getString(R.string.web_log_title))).append("</th><th>").append(esc(context.getString(R.string.web_log_duration))).append("</th></tr>");
         for (LogStore.AppLog r : rows) {
@@ -1196,7 +1198,7 @@ public class WebRemoteServer {
         if (pref.isUsingDefaultPin()) {
             sb.append("<div style=\"background:#e0a800;color:#1b263b;padding:10px;")
                     .append("border-radius:8px;margin:12px 0;font-weight:bold\">")
-                    .append(esc(context.getString(R.string.web_default_pin_warning))).append("</div>");
+                    .append(esc(context.getString(R.string.default_pin_warning))).append("</div>");
         }
         if (msg != null && !msg.isEmpty()) {
             sb.append("<div class=msg>").append(esc(msg)).append("</div>");
@@ -1284,9 +1286,10 @@ public class WebRemoteServer {
                 .append("<textarea name=message maxlength=500 placeholder=\"" + esc(context.getString(R.string.web_message_placeholder)) + "\" ")
                 .append("style=\"width:100%;min-height:70px;margin:8px 0;padding:8px;box-sizing:border-box\"></textarea>")
                 .append("<button type=submit>").append(esc(context.getString(R.string.web_send_message))).append("</button></form>")
-                .append("<div style=\"font-size:12px;color:#6b8a9e\">锁屏答题中发送的消息会等答完/家长解锁后显示。</div></div>");
+                .append("<div style=\"font-size:12px;color:#6b8a9e\">")
+                .append(esc(context.getString(R.string.web_message_hint))).append("</div></div>");
         sb.append("<form method=post action=/child-lock style=\"margin:10px 0\">"
-                + "<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.web_child_mode))).append("</button></form>");
+                + "<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.child_mode_now))).append("</button></form>");
 
         // 今日统计
         sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_today_title))).append("</b>");
@@ -1308,15 +1311,15 @@ public class WebRemoteServer {
         sb.append("<div>").append(esc(context.getString(R.string.web_reward_remaining,
                 pref.isRewardActive()
                         ? formatRemaining(pref.getRewardRemainingMillis() / 1000L)
-                        : context.getString(R.string.web_reward_none)))).append("</div>");
+                        : context.getString(R.string.web_none)))).append("</div>");
         sb.append("</div>");
 
         sb.append("<form method=post action=/reset-reward style=\"margin:10px 0\">")
-                .append("<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.web_reset_reward))).append("</button></form>");
+                .append("<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.reset_reward))).append("</button></form>");
 
         sb.append("<form method=post action=/save>");
 
-        sb.append("<h2>").append(esc(context.getString(R.string.web_run_mode))).append("</h2><div class=row>");
+        sb.append("<h2>").append(esc(context.getString(R.string.section_mode))).append("</h2><div class=row>");
         sb.append(radio("mode", "child", context.getString(R.string.web_child_mode_option), pref.isChildMode()));
         sb.append(radio("mode", "parent", context.getString(R.string.web_parent_mode_option), pref.isParentMode()));
         sb.append("</div>");
@@ -1430,7 +1433,7 @@ public class WebRemoteServer {
         sb.append("<label>").append(esc(context.getString(R.string.web_unlock_label))).append("<input type=number name=unlock min=1 max=20 value=")
                 .append(pref.getUnlockCount()).append("></label>");
 
-        sb.append("<h2>").append(esc(context.getString(R.string.web_section_daily))).append("</h2>");
+        sb.append("<h2>").append(esc(context.getString(R.string.settings_section_daily))).append("</h2>");
         sb.append("<label><input type=checkbox name=daily_on value=1")
                 .append(pref.isDailyLimitEnabled() ? " checked" : "")
                 .append("> ").append(esc(context.getString(R.string.web_daily_enable))).append("</label>");
@@ -1443,12 +1446,12 @@ public class WebRemoteServer {
             sb.append(esc(context.getString(R.string.web_daily_remaining_prefix))).append(esc(formatRemaining(pref.getDailyRemainingSeconds())))
                     .append(pref.isDailyLimitReached() ? context.getString(R.string.web_limit_reached) : "");
         } else {
-            sb.append(esc(context.getString(R.string.web_daily_remaining_off)));
+            sb.append(esc(context.getString(R.string.web_today_remaining_off)));
         }
         sb.append("<br>").append(esc(context.getString(R.string.web_daily_total_prefix)))
                 .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</p>");
 
-        sb.append("<h2>").append(esc(context.getString(R.string.web_section_challenge))).append("</h2>");
+        sb.append("<h2>").append(esc(context.getString(R.string.settings_section_challenge))).append("</h2>");
         sb.append("<div class=row><label>").append(esc(context.getString(R.string.web_reward_hour))).append("<input type=number name=reward_hour min=0 max=23 value=")
                 .append(pref.getRewardMinutes() / 60).append("></label>");
         sb.append("<label>").append(esc(context.getString(R.string.web_reward_min))).append("<input type=number name=reward_min min=0 max=59 value=")
@@ -1462,7 +1465,7 @@ public class WebRemoteServer {
                 .append(pref.getChallengeMaxWrong()).append("></label>");
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_challenge_hint))).append("</p>");
 
-        sb.append("<h2>").append(esc(context.getString(R.string.web_section_wrong))).append("</h2><div class=row>");
+        sb.append("<h2>").append(esc(context.getString(R.string.settings_section_wrong))).append("</h2><div class=row>");
         sb.append(radio("wrong", "delay", context.getString(R.string.web_wrong_delay), pref.isWrongAdvanceDelay()));
         sb.append(radio("wrong", "manual", context.getString(R.string.web_wrong_manual), !pref.isWrongAdvanceDelay()));
         sb.append("</div>");
@@ -1609,14 +1612,14 @@ public class WebRemoteServer {
         sb.append("</div>");
 
         // 权限状态 / 自启动与后台诊断：放在所有设置项之后、保存按钮之前
-        sb.append("<div class=card><b>权限状态</b>");
-        sb.append(statusLine(context.getString(R.string.web_perm_accessibility), isAccessibilityEnabled(), context.getString(R.string.web_status_on), context.getString(R.string.web_status_off)));
-        sb.append(statusLine(context.getString(R.string.web_perm_overlay), canDrawOverlays(), context.getString(R.string.web_status_on), context.getString(R.string.web_status_off)));
-        sb.append(statusLine(context.getString(R.string.web_perm_notifications), areNotificationsAllowed(), context.getString(R.string.web_status_on), context.getString(R.string.web_status_off)));
-        sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(), context.getString(R.string.web_status_on), context.getString(R.string.web_status_off)));
+        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_permissions_card_title))).append("</b>");
+        sb.append(statusLine(context.getString(R.string.web_perm_accessibility), isAccessibilityEnabled(), context.getString(R.string.status_on), context.getString(R.string.web_status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_overlay), canDrawOverlays(), context.getString(R.string.status_on), context.getString(R.string.web_status_off)));
+        sb.append(statusLine(context.getString(R.string.permission_notifications), areNotificationsAllowed(), context.getString(R.string.status_on), context.getString(R.string.web_status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(), context.getString(R.string.status_on), context.getString(R.string.web_status_off)));
         sb.append("</div>");
 
-        sb.append("<div class=card><b>自启动与后台（诊断）</b>");
+        sb.append("<div class=card><b>").append(esc(context.getString(R.string.settings_section_boot))).append("</b>");
         long heartbeat = pref.getLastHeartbeat();
         boolean serviceAlive = heartbeat > 0
                 && System.currentTimeMillis() - heartbeat < 3 * 60 * 1000L;
@@ -1644,17 +1647,17 @@ public class WebRemoteServer {
         sb.append(statusLine(context.getString(R.string.web_battery_label), batteryIgnored, batteryText, batteryText));
         long lockAt = pref.getLastLockAt();
         if (lockAt <= 0) {
-            sb.append("<div>上次锁屏：无</div>");
+            sb.append("<div>").append(esc(context.getString(R.string.web_last_lock_none))).append("</div>");
         } else {
-            sb.append("<div>上次锁屏：").append(esc(formatTime(lockAt)))
-                    .append(" · ").append(esc(lockSurfaceLabel())).append("</div>");
+            sb.append("<div>").append(esc(context.getString(R.string.web_last_lock,
+                    formatTime(lockAt), lockSurfaceLabel()))).append("</div>");
         }
         sb.append("</div>");
 
         sb.append("<button type=submit>").append(esc(context.getString(R.string.web_save_settings))).append("</button>");
         sb.append("</form>");
         sb.append("<form method=get action=/logout style=\"margin:12px 0\">")
-                .append("<button type=submit class=btn-refresh>退出登录</button></form>");
+                .append("<button type=submit class=btn-refresh>").append(esc(context.getString(R.string.web_logout))).append("</button></form>");
         sb.append("<script>function filterAppList(id,q){q=(q||'').toLowerCase();")
                 .append("var box=document.getElementById(id);if(!box)return;")
                 .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
@@ -1904,7 +1907,7 @@ public class WebRemoteServer {
     private void handleBuiltinPage(OutputStream out) throws IOException {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
-            writeHtml(out, 200, "OK", BuiltinAdminPage.html(readAssetText("admin-page.html"), ""));
+            writeHtml(out, 200, "OK", BuiltinAdminPage.html(readAssetText("admin-page.html"), "", context.getString(R.string.web_builtin_editor_title)));
         } catch (Exception e) {
             writeHtml(out, 500, "Error", "<html><body>" + esc(AdminMessages.get("errors", "BUILTIN_PAGE_LOAD_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage())) + "</body></html>");
         }

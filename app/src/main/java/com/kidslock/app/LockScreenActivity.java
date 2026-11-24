@@ -745,7 +745,7 @@ public class LockScreenActivity extends AppCompatActivity {
             }
         } else {
             pref.recordAnswer(current.knowledge, false);
-            finishAnswerLog("未完成");
+            finishAnswerLog("incomplete");
             optionButtons[index].setBackgroundResource(R.drawable.btn_option_wrong);
             for (int i = 0; i < currentOptions.size() && i < optionButtons.length; i++) {
                 if (currentOptions.get(i).equals(current.answer)) {
@@ -835,7 +835,7 @@ public class LockScreenActivity extends AppCompatActivity {
     /** 记录一次答题结果，用于本轮结束后回传后台。 */
     private void startAnswerLog() {
         if (round == null || round.isEmpty()) return;
-        finishAnswerLog("未完成");
+        finishAnswerLog("incomplete");
         answerLogStartedAt = System.currentTimeMillis();
         answerLogCorrect = 0;
         answerLogWrong = 0;
@@ -908,7 +908,7 @@ public class LockScreenActivity extends AppCompatActivity {
             exitPractice();
             return;
         }
-        finishAnswerLog("完成");
+        finishAnswerLog("complete");
         // 今日自由观看已用完：答完本轮也不解锁，继续下一轮，直到家长解锁或第二天
         if (pref.isDailyLimitReached()) {
             Toast.makeText(this, R.string.lock_daily_used_toast,
@@ -921,7 +921,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 主动答题：退出答题（无需 PIN）；onPause 会恢复计时。 */
     private void exitPractice() {
-        finishAnswerLog("退出");
+        finishAnswerLog("exit");
         submitPendingRoundResults();
         Toast.makeText(this, R.string.lock_exit_toast, Toast.LENGTH_SHORT).show();
         finish();
@@ -965,7 +965,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 家长 PIN 解锁：临时放行（保持孩子模式，进入自由窗口，到点再锁）。 */
     private void unlockParent() {
-        finishAnswerLog("家长解锁");
+        finishAnswerLog("parent");
         if (pref.isDailyLimitReached()) {
             startRewardUnlock();
         } else {
@@ -981,16 +981,16 @@ public class LockScreenActivity extends AppCompatActivity {
 
     private void onChallengeComplete() {
         if (challengeWrong > pref.getChallengeMaxWrong()) {
-            finishAnswerLog("失败");
+            finishAnswerLog("fail");
             startChallengeRound();
             return;
         }
-        finishAnswerLog("成功");
+        finishAnswerLog("success");
         startRewardUnlock();
     }
 
     private void startChallengeRound() {
-        finishAnswerLog("失败");
+        finishAnswerLog("fail");
         challengeMode = true;
         challengeWrong = 0;
         challengeResetPending = false;
@@ -1101,7 +1101,7 @@ public class LockScreenActivity extends AppCompatActivity {
             unlockParent();
         } else {
             pref.recordPinFailure();
-            Toast.makeText(this, R.string.lock_pin_wrong, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.pin_wrong, Toast.LENGTH_SHORT).show();
             pinInput.setLength(0);
             updatePinDisplay();
         }
@@ -1204,7 +1204,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        finishAnswerLog("中止");
+        finishAnswerLog("abort");
         if (promptLayer != null) {
             ViewGroup parent = (ViewGroup) promptLayer.getParent();
             if (parent != null) parent.removeView(promptLayer);
