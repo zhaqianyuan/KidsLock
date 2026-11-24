@@ -31,4 +31,11 @@
     <string name="notif_remaining">剩余观看时间</string>
     <string name="channel_name">儿童锁屏计时</string>
     <string name="channel_desc">观看时间计时通知</string>
+
+    <!-- Web Remote -->
+    <string name="web_title">儿童锁屏 · Web 远程设置</string>
+    <string name="web_login_hint">请输入家长 PIN 登录。</string>
+    <string name="web_pin_label">家长 PIN</string>
+    <string name="web_login">登录</string>
+    <string name="web_default_pin_warning">⚠ 默认PIN码：1234，请尽快修改</string>
 </resources>
