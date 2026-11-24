@@ -18,8 +18,6 @@
     <!-- 锁屏守护（无障碍） -->
     <string name="guard_accessibility_desc">锁屏期间检测前台应用，一旦切到其他应用就自动回到答题界面。</string>
 
-    <!-- Notification -->
-
     <!-- Web Remote -->
     <string name="web_title">儿童锁屏 · Web 远程设置</string>
     <string name="web_login_hint">请输入家长 PIN 登录。</string>
