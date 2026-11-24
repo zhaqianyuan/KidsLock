@@ -916,6 +916,8 @@ public class WebRemoteServer {
         sb.append("<a href=/logs?kind=app class=btn-refresh style=text-decoration:none;margin:0;padding:8px 18px>").append(esc(context.getString(R.string.web_app_logs))).append("</a>");
         sb.append("<a href=/dashboard class=btn-refresh style=\"display:inline-block;")
                 .append("text-decoration:none;margin:0;padding:8px 18px\">").append(esc(context.getString(R.string.web_back_dashboard))).append("</a>");
+        sb.append("<a href=/settings class=btn-refresh style=\"display:inline-block;")
+                .append("text-decoration:none;margin:0;padding:8px 18px\">").append(esc(context.getString(R.string.web_settings))).append("</a>");
         sb.append("</div>");
 
         sb.append("<form method=get action=/logs class=card>");
@@ -1004,6 +1006,7 @@ public class WebRemoteServer {
                     .append("var e=document.getElementById('logList');")
                     .append("if(e)e.scrollIntoView();});</script>");
         }
+        sb.append(logoutForm());
         sb.append("</body></html>");
         return sb.toString();
     }
@@ -1354,6 +1357,7 @@ public class WebRemoteServer {
 
         sb.append("<form method=post action=/reset-reward style=\"margin:10px 0\">")
                 .append("<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.reset_reward))).append("</button></form>");
+        sb.append(logoutForm());
         sb.append("<script>(function(){var el=document.getElementById('countdown');if(!el)return;"
                 + "var remain=parseInt(el.getAttribute('data-remain')||'0',10);if(!remain)return;"
                 + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);return;}"
@@ -1363,37 +1367,36 @@ public class WebRemoteServer {
     }
 
     private String settingsPage(int grade, String msg) {
-        StringBuilder sb = new StringBuilder(pageHead(context.getString(R.string.web_settings_title)));
-        sb.append("<h1>").append(esc(context.getString(R.string.web_settings_title))).append("</h1>");
-        if (pref.isUsingDefaultPin()) {
-            sb.append("<div style=\"background:#e0a800;color:#1b263b;padding:10px;")
-                    .append("border-radius:8px;margin:12px 0;font-weight:bold\">")
-                    .append(esc(context.getString(R.string.default_pin_warning))).append("</div>");
-        }
-        if (msg != null && !msg.isEmpty()) {
-            sb.append("<div class=msg>").append(esc(msg)).append("</div>");
-        }
-        sb.append("<a href=/dashboard class=btn-refresh style=\"display:inline-block;text-decoration:none;padding:8px 18px;margin:10px 0\">").append(esc(context.getString(R.string.web_back_dashboard))).append("</a>");
-        sb.append("<form method=post action=/save>");
+        Map<String, String> tokens = new HashMap<>();
+        token(tokens, "title", R.string.web_settings_title);
+        tokens.put("warning", pref.isUsingDefaultPin()
+                ? "<div style=\"background:#e0a800;color:#1b263b;padding:10px;border-radius:8px;"
+                + "margin:12px 0;font-weight:bold\">" + esc(context.getString(R.string.default_pin_warning)) + "</div>"
+                : "");
+        tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
+        tokens.put("back_link", navLink("/dashboard", context.getString(R.string.web_back_dashboard)));
+        tokens.put("logs_link", navLink("/logs", context.getString(R.string.web_logs)));
 
-        sb.append("<h2>").append(esc(context.getString(R.string.section_mode))).append("</h2><div class=row>");
-        sb.append(radio("mode", "child", context.getString(R.string.mode_child), pref.isChildMode()));
-        sb.append(radio("mode", "parent", context.getString(R.string.mode_parent), pref.isParentMode()));
-        sb.append("</div>");
+        token(tokens, "mode_title", R.string.section_mode);
+        tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child), pref.isChildMode())
+                + radio("mode", "parent", context.getString(R.string.mode_parent), pref.isParentMode()));
 
-        sb.append("<h2>").append(esc(context.getString(R.string.web_grade_title))).append("</h2>");
-        sb.append("<select name=grade onchange=\"location='/settings?grade='+this.value\">");
+        token(tokens, "grade_title", R.string.web_grade_title);
+        StringBuilder gradeOptions = new StringBuilder();
         for (int g = 1; g <= 9; g++) {
-            sb.append("<option value=").append(g).append(g == grade ? " selected" : "").append(">")
+            gradeOptions.append("<option value=").append(g)
+                    .append(g == grade ? " selected" : "").append(">")
                     .append(gradeLabel(g)).append("</option>");
         }
-        sb.append("</select>");
+        tokens.put("grade_select", "<select name=grade onchange=\"location='/settings?grade='+this.value\">"
+                + gradeOptions + "</select>");
 
         List<String> subjects = bank.gradeSubjects(grade);
         List<String> selected = pref.getSelectedSubjects(subjects);
-        sb.append("<h2>").append(esc(context.getString(R.string.web_subject_title))).append("</h2>");
+        token(tokens, "subject_title", R.string.web_subject_title);
+        StringBuilder subjectRows = new StringBuilder();
         if (subjects.isEmpty()) {
-            sb.append("<p class=hint>").append(esc(context.getString(R.string.web_no_subjects))).append("</p>");
+            subjectRows.append("<p class=hint>").append(esc(context.getString(R.string.web_no_subjects))).append("</p>");
         }
         for (int i = 0; i < subjects.size(); i++) {
             String subject = subjects.get(i);
@@ -1403,216 +1406,255 @@ public class WebRemoteServer {
             if (!edition.isEmpty() && !editionList.contains(edition)) {
                 edition = "";
             }
-            sb.append("<div class=subject><label><input type=checkbox name=sub").append(i)
+            subjectRows.append("<div class=subject><label><input type=checkbox name=sub").append(i)
                     .append(" value=1").append(on ? " checked" : "").append("> ")
                     .append(esc(subject)).append("</label>");
-            sb.append("<select name=ed").append(i).append("><option value=\"\">").append(esc(context.getString(R.string.web_any_edition))).append("</option>");
+            subjectRows.append("<select name=ed").append(i).append("><option value=\"\">")
+                    .append(esc(context.getString(R.string.web_any_edition))).append("</option>");
             for (String ed : editionList) {
-                sb.append("<option value=\"").append(esc(ed)).append("\"")
+                subjectRows.append("<option value=\"").append(esc(ed)).append("\"")
                         .append(ed.equals(edition) ? " selected" : "").append(">")
                         .append(esc(ed)).append("</option>");
             }
-            sb.append("</select></div>");
+            subjectRows.append("</select></div>");
         }
+        tokens.put("subject_rows", subjectRows.toString());
+        tokens.put("coverage", coverageBlock(grade, subjects, selected));
 
-        if (!selected.isEmpty() && selected.size() > pref.getUnlockCount()) {
-            sb.append("<p class=hint>已选 ").append(subjects.size())
-                    .append(" 科，每轮 ").append(pref.getUnlockCount())
-                    .append(" 题：单轮无法覆盖所有学科，在线取题会自动轮换；可调大解锁题数。</p>");
-        }
-        if (!subjects.isEmpty()) {
-            Map<String, String> editionScope = pref.getEditionScope(subjects);
-            Map<String, int[]> onlineAv = null;
-            if (pref.isOnline() && !pref.getServerUrl().isEmpty()) {
-                onlineAv = QuestionBank.fetchAvailability(pref.getServerUrl(), grade,
-                        subjects, scopeEditionParameter(subjects, editionScope));
-            }
-            StringBuilder local = new StringBuilder(context.getString(R.string.web_bank_count_label));
-            int localTotal = 0;
-            boolean firstSubject = true;
-            for (String subject : selected) {
-                Map<String, String> one = new HashMap<>();
-                one.put(subject, editionScope.get(subject) == null ? "" : editionScope.get(subject));
-                int localStrict = bank.countForScope(grade,
-                        java.util.Collections.singletonList(subject), one);
-                Map<String, String> any = new HashMap<>();
-                any.put(subject, "");
-                int localAny = bank.countForScope(grade,
-                        java.util.Collections.singletonList(subject), any);
-                int[] av = onlineAv == null ? null : onlineAv.get(subject);
-                int count;
-                boolean fallback = false;
-                boolean anyEdition = false;
-                boolean offlineLocal = false;
-                if (av != null) {
-                    if (av[0] > 0) count = av[0];
-                    else if (av[1] > 0) { count = av[1]; anyEdition = true; }
-                    else if (localStrict > 0) { count = localStrict; fallback = true; }
-                    else if (localAny > 0) {
-                        count = localAny; fallback = true; anyEdition = true;
-                    }
-                    else count = 0;
-                } else {
-                    count = localStrict > 0 ? localStrict : localAny;
-                    if (localStrict == 0 && localAny > 0) anyEdition = true;
-                    offlineLocal = true;
-                }
-                localTotal += count;
-                if (!firstSubject) local.append(" · ");
-                firstSubject = false;
-                local.append(esc(subject)).append(" ").append(count).append(" " + context.getString(R.string.web_unit_questions));
-                if (fallback) {
-                    local.append(anyEdition
-                            ? context.getString(R.string.web_fallback_builtin_any)
-                            : context.getString(R.string.web_fallback_builtin));
-                } else if (anyEdition) {
-                    local.append(offlineLocal ? context.getString(R.string.web_builtin_any) : context.getString(R.string.web_any_edition_same_subject));
-                }
-            }
-            sb.append("<p class=hint>").append(local).append("</p>");
-            String last = pref.getLastFetchResult();
-            String lastText = "";
-            if ("online_ok".equals(last)) lastText = context.getString(R.string.web_last_fetch_ok);
-            else if ("online_partial_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_partial);
-            else if ("online_empty_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_empty);
-            else if ("online_error_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_failed);
-            else if ("local_empty".equals(last)) lastText = context.getString(R.string.web_last_fetch_builtin_empty);
-            else if ("local_ok".equals(last)) lastText = context.getString(R.string.web_last_fetch_builtin);
-            if (!lastText.isEmpty()) sb.append("<p class=hint>").append(esc(lastText)).append("</p>");
-            if (localTotal == 0 && !"online_ok".equals(last)) {
-                sb.append("<p class=hint>题库该范围无题，需家长 PIN 解锁或补充题库。</p>");
-            }
-        }
+        token(tokens, "interval_title", R.string.web_section_interval);
+        token(tokens, "interval_label", R.string.web_interval_label);
+        tokens.put("interval_value", String.valueOf(pref.getIntervalMinutes()));
+        token(tokens, "unlock_label", R.string.web_unlock_label);
+        tokens.put("unlock_value", String.valueOf(pref.getUnlockCount()));
 
-        sb.append("<h2>").append(esc(context.getString(R.string.web_section_interval))).append("</h2>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_interval_label))).append("<input type=number name=interval min=1 max=120 value=")
-                .append(pref.getIntervalMinutes()).append("></label>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_unlock_label))).append("<input type=number name=unlock min=1 max=20 value=")
-                .append(pref.getUnlockCount()).append("></label>");
+        token(tokens, "daily_title", R.string.settings_section_daily);
+        token(tokens, "daily_enable", R.string.web_daily_enable);
+        tokens.put("daily_checked", pref.isDailyLimitEnabled() ? " checked" : "");
+        token(tokens, "daily_hour", R.string.web_daily_hour);
+        token(tokens, "daily_min", R.string.web_daily_min);
+        tokens.put("daily_hour_value", String.valueOf(pref.getDailyLimitMinutes() / 60));
+        tokens.put("daily_min_value", String.valueOf(pref.getDailyLimitMinutes() % 60));
+        String dailyStatus = pref.isDailyLimitEnabled()
+                ? context.getString(R.string.web_daily_remaining_prefix) + formatRemaining(pref.getDailyRemainingSeconds())
+                + (pref.isDailyLimitReached() ? context.getString(R.string.web_limit_reached) : "")
+                : context.getString(R.string.web_today_remaining_off);
+        tokens.put("daily_status", esc(dailyStatus));
+        tokens.put("daily_total", esc(context.getString(R.string.web_daily_total_prefix)
+                + formatDuration(pref.getDailyTotalSeconds())));
 
-        sb.append("<h2>").append(esc(context.getString(R.string.settings_section_daily))).append("</h2>");
-        sb.append("<label><input type=checkbox name=daily_on value=1")
-                .append(pref.isDailyLimitEnabled() ? " checked" : "")
-                .append("> ").append(esc(context.getString(R.string.web_daily_enable))).append("</label>");
-        sb.append("<div class=row><label>").append(esc(context.getString(R.string.web_daily_hour))).append("<input type=number name=daily_hour min=0 max=23 value=")
-                .append(pref.getDailyLimitMinutes() / 60).append("></label>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_daily_min))).append("<input type=number name=daily_min min=0 max=59 value=")
-                .append(pref.getDailyLimitMinutes() % 60).append("></label></div>");
-        sb.append("<p class=hint>");
-        if (pref.isDailyLimitEnabled()) {
-            sb.append(esc(context.getString(R.string.web_daily_remaining_prefix))).append(esc(formatRemaining(pref.getDailyRemainingSeconds())))
-                    .append(pref.isDailyLimitReached() ? context.getString(R.string.web_limit_reached) : "");
-        } else {
-            sb.append(esc(context.getString(R.string.web_today_remaining_off)));
-        }
-        sb.append("<br>").append(esc(context.getString(R.string.web_daily_total_prefix)))
-                .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</p>");
+        token(tokens, "challenge_title", R.string.settings_section_challenge);
+        token(tokens, "reward_hour", R.string.web_reward_hour);
+        token(tokens, "reward_min", R.string.web_reward_min);
+        tokens.put("reward_hour_value", String.valueOf(pref.getRewardMinutes() / 60));
+        tokens.put("reward_min_value", String.valueOf(pref.getRewardMinutes() % 60));
+        token(tokens, "challenge_enable", R.string.web_challenge_enable);
+        tokens.put("challenge_checked", pref.isChallengeEnabled() ? " checked" : "");
+        token(tokens, "challenge_questions", R.string.web_challenge_questions);
+        tokens.put("challenge_questions_value", String.valueOf(pref.getChallengeQuestions()));
+        token(tokens, "challenge_wrong", R.string.web_challenge_max_wrong);
+        tokens.put("challenge_wrong_value", String.valueOf(pref.getChallengeMaxWrong()));
+        token(tokens, "challenge_hint", R.string.web_challenge_hint);
 
-        sb.append("<h2>").append(esc(context.getString(R.string.settings_section_challenge))).append("</h2>");
-        sb.append("<div class=row><label>").append(esc(context.getString(R.string.web_reward_hour))).append("<input type=number name=reward_hour min=0 max=23 value=")
-                .append(pref.getRewardMinutes() / 60).append("></label>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_reward_min))).append("<input type=number name=reward_min min=0 max=59 value=")
-                .append(pref.getRewardMinutes() % 60).append("></label></div>");
-        sb.append("<label><input type=checkbox name=challenge_on value=1")
-                .append(pref.isChallengeEnabled() ? " checked" : "")
-                .append("> ").append(esc(context.getString(R.string.web_challenge_enable))).append("</label>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_challenge_questions))).append("<input type=number name=challenge_questions min=1 max=100 value=")
-                .append(pref.getChallengeQuestions()).append("></label>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_challenge_max_wrong))).append("<input type=number name=challenge_max_wrong min=0 max=50 value=")
-                .append(pref.getChallengeMaxWrong()).append("></label>");
-        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_challenge_hint))).append("</p>");
+        token(tokens, "wrong_title", R.string.settings_section_wrong);
+        tokens.put("wrong_radios", radio("wrong", "delay", context.getString(R.string.web_wrong_delay),
+                pref.isWrongAdvanceDelay())
+                + radio("wrong", "manual", context.getString(R.string.web_wrong_manual),
+                !pref.isWrongAdvanceDelay()));
+        token(tokens, "wrong_seconds", R.string.web_wrong_seconds);
+        tokens.put("wrong_seconds_value", String.valueOf(pref.getWrongDelaySeconds()));
 
-        sb.append("<h2>").append(esc(context.getString(R.string.settings_section_wrong))).append("</h2><div class=row>");
-        sb.append(radio("wrong", "delay", context.getString(R.string.web_wrong_delay), pref.isWrongAdvanceDelay()));
-        sb.append(radio("wrong", "manual", context.getString(R.string.web_wrong_manual), !pref.isWrongAdvanceDelay()));
-        sb.append("</div>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_wrong_seconds))).append("<input type=number name=wrong_sec min=1 max=60 value=")
-                .append(pref.getWrongDelaySeconds()).append("></label>");
-
-        sb.append("<h2>").append(esc(context.getString(R.string.web_section_online))).append("</h2>");
-        sb.append("<label><input type=checkbox name=online value=1")
-                .append(pref.isOnline() ? " checked" : "").append("> ").append(esc(context.getString(R.string.web_online_enable))).append("</label>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_server_url))).append("<input type=text name=server_url value=\"")
-                .append(esc(pref.getServerUrl())).append("\" placeholder=\"http://192.168.1.10:8000\"></label>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_child_id))).append("<input type=text name=child_id value=\"")
-                .append(esc(pref.getChildId())).append("\"></label>");
+        token(tokens, "online_title", R.string.web_section_online);
+        token(tokens, "online_enable", R.string.web_online_enable);
+        tokens.put("online_checked", pref.isOnline() ? " checked" : "");
+        token(tokens, "server_url", R.string.web_server_url);
+        tokens.put("server_url_value", esc(pref.getServerUrl()));
+        token(tokens, "child_id", R.string.web_child_id);
+        tokens.put("child_id_value", esc(pref.getChildId()));
 
         String homePkg = defaultHomePackage();
         String customHome = pref.getCustomHomePackage();
         Set<String> blockedApps = pref.getBlockedApps();
         List<ResolveInfo> blockedList = sortedAppsForSettings(blockedApps, homePkg, customHome, true);
         int blockedCount = countSelected(blockedList, blockedApps);
-        sb.append("<h2>").append(esc(context.getString(R.string.web_section_app_block))).append("</h2>");
-        sb.append("<label><input type=checkbox name=app_block value=1")
-                .append(pref.isAppBlockEnabled() ? " checked" : "")
-                .append("> ").append(esc(context.getString(R.string.web_app_block_enable))).append(" <span class=hint>")
-                .append(esc(context.getString(R.string.web_app_block_count, blockedCount))).append("</span></label>");
-        if (pref.isAppBlockEnabled() && !isAccessibilityEnabled()) {
-            sb.append("<p class=hint style=\"color:#e63946\">").append(esc(context.getString(R.string.web_app_block_no_a11y))).append("</p>");
+        token(tokens, "app_block_title", R.string.web_section_app_block);
+        token(tokens, "app_block_enable", R.string.web_app_block_enable);
+        tokens.put("app_block_checked", pref.isAppBlockEnabled() ? " checked" : "");
+        tokens.put("app_block_count", esc(context.getString(R.string.web_app_block_count, blockedCount)));
+        tokens.put("app_block_warning", pref.isAppBlockEnabled() && !isAccessibilityEnabled()
+                ? "<p class=hint style=\"color:#e63946\">"
+                + esc(context.getString(R.string.web_app_block_no_a11y)) + "</p>"
+                : "");
+        token(tokens, "app_block_search", R.string.web_app_block_search);
+        tokens.put("app_block_apps", appRows(blockedList, blockedApps, "blocked_", 24));
+
+        tokens.put("desktop_section", desktopSection(homePkg, customHome));
+        token(tokens, "custom_home_title", R.string.web_custom_home_title);
+        token(tokens, "custom_home_label", R.string.web_custom_home_label);
+        tokens.put("custom_home_options", customHomeOptions(customHome));
+        token(tokens, "custom_home_hint", R.string.web_custom_home_hint);
+
+        Set<String> titleApps = pref.getTitleBlockApps();
+        List<ResolveInfo> titleList = sortedAppsForSettings(titleApps, homePkg, customHome, true);
+        int titleCount = countSelected(titleList, titleApps);
+        token(tokens, "title_block_title", R.string.web_title_block_title);
+        token(tokens, "title_block_enable", R.string.web_title_block_enable);
+        tokens.put("title_block_checked", pref.isTitleBlockEnabled() ? " checked" : "");
+        tokens.put("title_block_warning",
+                pref.isTitleBlockEnabled() && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())
+                        ? "<p class=hint style=\"color:#e63946\">"
+                        + esc(context.getString(R.string.web_title_block_warning)) + "</p>"
+                        : "");
+        token(tokens, "title_keywords_label", R.string.web_title_keywords_label);
+        token(tokens, "title_keywords_placeholder", R.string.web_title_keywords_placeholder);
+        tokens.put("title_keywords_value", esc(pref.getTitleBlockKeywords()));
+        token(tokens, "title_apps_title", R.string.web_title_apps_title);
+        tokens.put("title_apps_count", esc(context.getString(R.string.web_selected_count, titleCount)));
+        token(tokens, "title_apps_hint", R.string.web_title_apps_hint);
+        token(tokens, "title_apps_search", R.string.web_title_apps_search);
+        tokens.put("title_apps_list", appRows(titleList, titleApps, "titleapp_", 20));
+
+        tokens.put("permissions_card", permissionsCard());
+        tokens.put("diagnostics_card", diagnosticsCard());
+        token(tokens, "save", R.string.web_save_settings);
+        tokens.put("logout_form", logoutForm());
+        tokens.put("scripts", filterAppListScript());
+        return renderTemplate("web-remote/settings.html", tokens);
+    }
+
+    private void token(Map<String, String> tokens, String name, int resId) {
+        tokens.put(name, esc(context.getString(resId)));
+    }
+
+    private String navLink(String href, String label) {
+        return "<a href=" + href + " class=btn-refresh style=\"display:inline-block;text-decoration:none;"
+                + "padding:8px 18px;margin:0\">" + esc(label) + "</a>";
+    }
+
+    private String coverageBlock(int grade, List<String> subjects, List<String> selected) {
+        StringBuilder sb = new StringBuilder();
+        if (!selected.isEmpty() && selected.size() > pref.getUnlockCount()) {
+            sb.append("<p class=hint>").append(esc(context.getString(R.string.web_scope_quota,
+                    subjects.size(), pref.getUnlockCount()))).append("</p>");
         }
-        sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
-                .append("oninput=\"filterAppList('blockedApps',this.value)\" ")
-                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
-                .append("border:1px solid #d6e4ee;border-radius:8px\">");
-        sb.append("<div id=blockedApps style=\"max-height:260px;overflow:auto;border:1px solid #d6e4ee;")
-                .append("border-radius:8px;padding:8px;margin:8px 0\">");
-        for (ResolveInfo info : blockedList) {
+        if (subjects.isEmpty()) return sb.toString();
+        Map<String, String> editionScope = pref.getEditionScope(subjects);
+        Map<String, int[]> onlineAv = null;
+        if (pref.isOnline() && !pref.getServerUrl().isEmpty()) {
+            onlineAv = QuestionBank.fetchAvailability(pref.getServerUrl(), grade,
+                    subjects, scopeEditionParameter(subjects, editionScope));
+        }
+        StringBuilder local = new StringBuilder(context.getString(R.string.web_bank_count_label));
+        int localTotal = 0;
+        boolean firstSubject = true;
+        for (String subject : selected) {
+            Map<String, String> one = new HashMap<>();
+            one.put(subject, editionScope.get(subject) == null ? "" : editionScope.get(subject));
+            int localStrict = bank.countForScope(grade,
+                    java.util.Collections.singletonList(subject), one);
+            Map<String, String> any = new HashMap<>();
+            any.put(subject, "");
+            int localAny = bank.countForScope(grade,
+                    java.util.Collections.singletonList(subject), any);
+            int[] av = onlineAv == null ? null : onlineAv.get(subject);
+            int count;
+            boolean fallback = false;
+            boolean anyEdition = false;
+            boolean offlineLocal = false;
+            if (av != null) {
+                if (av[0] > 0) count = av[0];
+                else if (av[1] > 0) { count = av[1]; anyEdition = true; }
+                else if (localStrict > 0) { count = localStrict; fallback = true; }
+                else if (localAny > 0) { count = localAny; fallback = true; anyEdition = true; }
+                else count = 0;
+            } else {
+                count = localStrict > 0 ? localStrict : localAny;
+                if (localStrict == 0 && localAny > 0) anyEdition = true;
+                offlineLocal = true;
+            }
+            localTotal += count;
+            if (!firstSubject) local.append(" · ");
+            firstSubject = false;
+            local.append(esc(subject)).append(" ").append(count).append(" ")
+                    .append(context.getString(R.string.web_unit_questions));
+            if (fallback) {
+                local.append(anyEdition
+                        ? context.getString(R.string.web_fallback_builtin_any)
+                        : context.getString(R.string.web_fallback_builtin));
+            } else if (anyEdition) {
+                local.append(offlineLocal
+                        ? context.getString(R.string.web_builtin_any)
+                        : context.getString(R.string.web_any_edition_same_subject));
+            }
+        }
+        sb.append("<p class=hint>").append(local).append("</p>");
+        String last = pref.getLastFetchResult();
+        String lastText = "";
+        if ("online_ok".equals(last)) lastText = context.getString(R.string.web_last_fetch_ok);
+        else if ("online_partial_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_partial);
+        else if ("online_empty_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_empty);
+        else if ("online_error_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_failed);
+        else if ("local_empty".equals(last)) lastText = context.getString(R.string.web_last_fetch_builtin_empty);
+        else if ("local_ok".equals(last)) lastText = context.getString(R.string.web_last_fetch_builtin);
+        if (!lastText.isEmpty()) sb.append("<p class=hint>").append(esc(lastText)).append("</p>");
+        if (localTotal == 0 && !"online_ok".equals(last)) {
+            sb.append("<p class=hint>").append(esc(context.getString(R.string.web_bank_empty))).append("</p>");
+        }
+        return sb.toString();
+    }
+
+    private String appRows(List<ResolveInfo> apps, Set<String> selected, String prefix, int iconSize) {
+        StringBuilder sb = new StringBuilder();
+        for (ResolveInfo info : apps) {
             String pkg = info.activityInfo.packageName;
             String label = appLabel(pkg);
             String searchText = (label + " " + pkg).toLowerCase(Locale.ROOT);
             sb.append("<label data-name=\"").append(esc(searchText))
-                    .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=blocked_")
-                    .append(esc(pkg)).append(" value=1")
-                    .append(blockedApps.contains(pkg) ? " checked" : "")
+                    .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=")
+                    .append(prefix).append(esc(pkg)).append(" value=1")
+                    .append(selected.contains(pkg) ? " checked" : "")
                     .append("> <img src=\"/app-icon?pkg=").append(esc(pkg))
                     .append("&v=").append(appIconVersion(pkg))
-                    .append("\" loading=lazy style=\"width:24px;height:24px;vertical-align:middle;")
-                    .append("border-radius:4px;margin-right:6px\"> ")
+                    .append("\" loading=lazy style=\"width:").append(iconSize)
+                    .append("px;height:").append(iconSize)
+                    .append("px;vertical-align:middle;border-radius:4px;margin-right:6px\"> ")
                     .append(esc(label)).append("</label>");
         }
-        sb.append("</div>");
+        return sb.toString();
+    }
 
-        if (pref.isHomeModeEnabled()) {
-            Set<String> desktopSelected = pref.getAppFilter();
-            if (!pref.isAppFilterConfigured()) {
-                desktopSelected = new HashSet<>();
-                for (ResolveInfo info : webLauncherApps()) {
-                    if (info.activityInfo != null) desktopSelected.add(info.activityInfo.packageName);
-                }
+    private String desktopSection(String homePkg, String customHome) {
+        if (!pref.isHomeModeEnabled()) return "";
+        Set<String> desktopSelected = pref.getAppFilter();
+        if (!pref.isAppFilterConfigured()) {
+            desktopSelected = new HashSet<>();
+            for (ResolveInfo info : webLauncherApps()) {
+                if (info.activityInfo != null) desktopSelected.add(info.activityInfo.packageName);
             }
-            List<ResolveInfo> desktopList = sortedAppsForSettings(
-                    desktopSelected, homePkg, customHome, true);
-            int desktopCount = countSelected(desktopList, desktopSelected);
-            sb.append("<h2>桌面应用显示 <span class=hint>已选：")
-                    .append(desktopCount).append(" 个</span></h2>");
-            sb.append("<p class=hint>仅桌面模式开启时生效；未配置时默认显示全部应用。</p>");
-            sb.append("<input type=hidden name=desktop_apps_present value=1>");
-            sb.append("<input type=text placeholder=\"搜索桌面应用名称或包名\" ")
-                    .append("oninput=\"filterAppList('desktopApps',this.value)\" ")
-                    .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
-                    .append("border:1px solid #d6e4ee;border-radius:8px\">");
-            sb.append("<div id=desktopApps style=\"max-height:240px;overflow:auto;border:1px solid #d6e4ee;")
-                    .append("border-radius:8px;padding:8px;margin:8px 0\">");
-            for (ResolveInfo info : desktopList) {
-                String pkg = info.activityInfo.packageName;
-                String label = appLabel(pkg);
-                String searchText = (label + " " + pkg).toLowerCase(Locale.ROOT);
-                sb.append("<label data-name=\"").append(esc(searchText))
-                        .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=deskapp_")
-                        .append(esc(pkg)).append(" value=1")
-                        .append(desktopSelected.contains(pkg) ? " checked" : "")
-                        .append("> <img src=\"/app-icon?pkg=").append(esc(pkg))
-                        .append("&v=").append(appIconVersion(pkg))
-                        .append("\" loading=lazy style=\"width:24px;height:24px;vertical-align:middle;")
-                        .append("border-radius:4px;margin-right:6px\"> ")
-                        .append(esc(label)).append("</label>");
-            }
-            sb.append("</div>");
         }
+        List<ResolveInfo> desktopList = sortedAppsForSettings(desktopSelected, homePkg, customHome, true);
+        int desktopCount = countSelected(desktopList, desktopSelected);
+        StringBuilder sb = new StringBuilder();
+        sb.append("<h2>").append(esc(context.getString(R.string.web_desktop_section_title)))
+                .append(" <span class=hint>")
+                .append(esc(context.getString(R.string.web_selected_count, desktopCount)))
+                .append("</span></h2>");
+        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_desktop_hint))).append("</p>");
+        sb.append("<input type=hidden name=desktop_apps_present value=1>");
+        sb.append("<input type=text placeholder=\"").append(esc(context.getString(R.string.web_desktop_search)))
+                .append("\" oninput=\"filterAppList('desktopApps',this.value)\" ")
+                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
+                .append("border:1px solid #d6e4ee;border-radius:8px\">");
+        sb.append("<div id=desktopApps style=\"max-height:240px;overflow:auto;border:1px solid #d6e4ee;")
+                .append("border-radius:8px;padding:8px;margin:8px 0\">");
+        sb.append(appRows(desktopList, desktopSelected, "deskapp_", 24));
+        sb.append("</div>");
+        return sb.toString();
+    }
 
-        sb.append("<h2>自定义桌面</h2>");
-        sb.append("<label>作为桌面返回的应用<select name=custom_home_pkg>");
-        sb.append("<option value=\"\">使用系统默认桌面</option>");
+    private String customHomeOptions(String customHome) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("<option value=\"\">").append(esc(context.getString(R.string.web_custom_home_default)))
+                .append("</option>");
         boolean customFound = false;
         for (ResolveInfo info : webLauncherApps()) {
             if (info.activityInfo == null) continue;
@@ -1627,56 +1669,29 @@ public class WebRemoteServer {
             sb.append("<option value=\"").append(esc(customHome)).append("\" selected>")
                     .append(esc(appLabel(customHome))).append(" (").append(esc(customHome)).append(")</option>");
         }
-        sb.append("</select></label>");
-        sb.append("<p class=hint>该应用会被视为桌面：不参与应用限制和标题关键词限制；拦截后优先返回它，启动失败时回退系统桌面。</p>");
+        return sb.toString();
+    }
 
-        sb.append("<h2>标题关键词限制</h2>");
-        sb.append("<label><input type=checkbox name=title_block value=1")
-                .append(pref.isTitleBlockEnabled() ? " checked" : "")
-                .append("> 启用标题关键词限制（仅对选中的应用生效）</label>");
-        if (pref.isTitleBlockEnabled() && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())) {
-            sb.append("<p class=hint style=\"color:#e63946\">标题关键词限制已开启，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效。</p>");
-        }
-        sb.append("<label>限制关键词（多个用空格分隔）<input type=text name=title_keywords value=\"")
-                .append(esc(pref.getTitleBlockKeywords()))
-                .append("\" placeholder=\"例如：动画 游戏\"></label>");
-        Set<String> titleApps = pref.getTitleBlockApps();
-        List<ResolveInfo> titleList = sortedAppsForSettings(titleApps, homePkg, customHome, true);
-        int titleCount = countSelected(titleList, titleApps);
-        sb.append("<h3>标题关键词限制应用 <span class=hint>已选：")
-                .append(titleCount).append(" 个</span></h3>");
-        sb.append("<p class=hint>仅选中的应用参与标题关键词限制；未选择时该限制不生效。</p>");
-        sb.append("<input type=text placeholder=\"搜索标题关键词应用名称或包名\" ")
-                .append("oninput=\"filterAppList('titleApps',this.value)\" ")
-                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
-                .append("border:1px solid #d6e4ee;border-radius:8px\">");
-        sb.append("<div id=titleApps style=\"max-height:240px;overflow:auto;border:1px solid #d6e4ee;")
-                .append("border-radius:8px;padding:8px;margin:8px 0\">");
-        for (ResolveInfo info : titleList) {
-            String pkg = info.activityInfo.packageName;
-            String label = appLabel(pkg);
-            String searchText = (label + " " + pkg).toLowerCase(Locale.ROOT);
-            sb.append("<label data-name=\"").append(esc(searchText))
-                    .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=titleapp_")
-                    .append(esc(pkg)).append(" value=1")
-                    .append(titleApps.contains(pkg) ? " checked" : "")
-                    .append("> <img src=\"/app-icon?pkg=").append(esc(pkg))
-                    .append("&v=").append(appIconVersion(pkg))
-                    .append("\" loading=lazy style=\"width:20px;height:20px;vertical-align:middle;")
-                    .append("border-radius:4px;margin-right:6px\"> ")
-                    .append(esc(label)).append("</label>");
-        }
+    private String permissionsCard() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_permissions_card_title)))
+                .append("</b>");
+        sb.append(statusLine(context.getString(R.string.web_perm_accessibility), isAccessibilityEnabled(),
+                context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_overlay), canDrawOverlays(),
+                context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        sb.append(statusLine(context.getString(R.string.permission_notifications), areNotificationsAllowed(),
+                context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(),
+                context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append("</div>");
+        return sb.toString();
+    }
 
-        // 权限状态 / 自启动与后台诊断：放在所有设置项之后、保存按钮之前
-        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_permissions_card_title))).append("</b>");
-        sb.append(statusLine(context.getString(R.string.web_perm_accessibility), isAccessibilityEnabled(), context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append(statusLine(context.getString(R.string.web_perm_overlay), canDrawOverlays(), context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append(statusLine(context.getString(R.string.permission_notifications), areNotificationsAllowed(), context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(), context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append("</div>");
-
-        sb.append("<div class=card><b>").append(esc(context.getString(R.string.settings_section_boot))).append("</b>");
+    private String diagnosticsCard() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("<div class=card><b>").append(esc(context.getString(R.string.settings_section_boot)))
+                .append("</b>");
         long heartbeat = pref.getLastHeartbeat();
         boolean serviceAlive = heartbeat > 0
                 && System.currentTimeMillis() - heartbeat < 3 * 60 * 1000L;
@@ -1695,7 +1710,9 @@ public class WebRemoteServer {
             try {
                 PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
                 batteryIgnored = pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
-                batteryText = batteryIgnored ? context.getString(R.string.web_battery_ignored) : context.getString(R.string.web_battery_not_ignored);
+                batteryText = batteryIgnored
+                        ? context.getString(R.string.web_battery_ignored)
+                        : context.getString(R.string.web_battery_not_ignored);
             } catch (Exception e) {
                 batteryIgnored = false;
                 batteryText = context.getString(R.string.web_battery_unknown);
@@ -1710,18 +1727,21 @@ public class WebRemoteServer {
                     formatTime(lockAt), lockSurfaceLabel()))).append("</div>");
         }
         sb.append("</div>");
-
-        sb.append("<button type=submit>").append(esc(context.getString(R.string.web_save_settings))).append("</button>");
-        sb.append("</form>");
-        sb.append("<form method=get action=/logout style=\"margin:12px 0\">")
-                .append("<button type=submit class=btn-refresh>").append(esc(context.getString(R.string.web_logout))).append("</button></form>");
-        sb.append("<script>function filterAppList(id,q){q=(q||'').toLowerCase();")
-                .append("var box=document.getElementById(id);if(!box)return;")
-                .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
-                .append("var name=labels[i].getAttribute('data-name')||'';")
-                .append("labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>");
-        sb.append("</body></html>");
         return sb.toString();
+    }
+
+    private String logoutForm() {
+        return "<form method=get action=/logout style=\"margin:12px 0\">"
+                + "<button type=submit class=btn-refresh>"
+                + esc(context.getString(R.string.web_logout)) + "</button></form>";
+    }
+
+    private String filterAppListScript() {
+        return "<script>function filterAppList(id,q){q=(q||'').toLowerCase();"
+                + "var box=document.getElementById(id);if(!box)return;"
+                + "var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){"
+                + "var name=labels[i].getAttribute('data-name')||'';"
+                + "labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>";
     }
 
     private String radio(String name, String value, String label, boolean checked) {
