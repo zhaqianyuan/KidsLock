@@ -1,28 +1,27 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-i18n-document-title="devices.PAGE_TITLE">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>设备状态 · 儿童锁屏</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-<link rel="stylesheet" href="/common.css?v=3">
-<link rel="stylesheet" href="/devices.css?v=3">
-<script src="/common.js?v=3"></script>
-<script src="/ui-messages.js?v=1"></script>
-<script src="/devices-common.js?v=3" defer></script>
+<link rel="stylesheet" href="/common.css?v=2">
+<link rel="stylesheet" href="/devices.css?v=2">
+<script src="/common.js?v=2"></script>
+<script src="/devices-common.js?v=2" defer></script>
 </head>
 <body class="devices-page">
 <div class="app">
-  <h1><i class="fas fa-tv"></i> <span data-i18n="devices.TITLE">设备状态</span></h1>
-  <div class="subhead" data-i18n="devices.SUBTITLE">
+  <h1><i class="fas fa-tv"></i> 设备状态</h1>
+  <div class="subhead">
     心跳超过 3 分 30 秒判为离线；旧客户端最近取题 30 分钟内按“在线（旧客户端）”判断。
     权限状态来自客户端心跳。
   </div>
 
   <div class="toolbar">
     <div class="btn-group">
-      <button type="button" onclick="location.href='/admin'"><i class="fas fa-book-open"></i> <span data-i18n="devices.ONLINE_QUIZ">在线题库</span></button>
-      <button type="button" id="devicesRefreshBtn"><i class="fas fa-rotate"></i> <span data-i18n="common.REFRESH">刷新</span></button>
+      <button type="button" onclick="location.href='/admin'"><i class="fas fa-book-open"></i> 在线题库</button>
+      <button type="button" id="devicesRefreshBtn"><i class="fas fa-rotate"></i> 刷新</button>
     </div>
   </div>
 
@@ -32,12 +31,12 @@
 
 <div id="mergeModal" class="device-modal" aria-hidden="true">
   <div class="device-modal-box">
-    <h2 data-i18n="devices.MERGE_TITLE">合并设备</h2>
-    <p class="device-modal-hint" data-i18n="devices.MERGE_HINT">选择要保留的目标设备。来源记录会合并到目标并删除。</p>
+    <h2>合并设备</h2>
+    <p class="device-modal-hint">选择要保留的目标设备。来源记录会合并到目标并删除。</p>
     <select id="mergeTarget"></select>
     <div class="device-modal-actions">
-      <button type="button" id="mergeCancel" data-i18n="common.CANCEL">取消</button>
-      <button type="button" class="primary" id="mergeConfirm" data-i18n="devices.MERGE_CONFIRM">确认合并</button>
+      <button type="button" id="mergeCancel">取消</button>
+      <button type="button" class="primary" id="mergeConfirm">确认合并</button>
     </div>
   </div>
 </div>
