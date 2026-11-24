@@ -886,24 +886,24 @@ public class WebRemoteServer {
         String fromText = logDate(from);
         String toText = logDate(to);
 
-        StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · 日志"));
-        sb.append("<h1>儿童锁屏 · 日志</h1>");
+        StringBuilder sb = new StringBuilder(pageHead(context.getString(R.string.web_logs_title)));
+        sb.append("<h1>").append(esc(context.getString(R.string.web_logs_title))).append("</h1>");
         String flash = takeFlash(session);
         if (!flash.isEmpty()) sb.append("<div class=msg>").append(esc(flash)).append("</div>");
 
         sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0\">");
-        sb.append("<a href=/logs?kind=answer class=btn-refresh style=text-decoration:none;margin:0;padding:8px 18px>答题日志</a>");
-        sb.append("<a href=/logs?kind=app class=btn-refresh style=text-decoration:none;margin:0;padding:8px 18px>应用使用日志</a>");
+        sb.append("<a href=/logs?kind=answer class=btn-refresh style=text-decoration:none;margin:0;padding:8px 18px>").append(esc(context.getString(R.string.web_answer_logs))).append("</a>");
+        sb.append("<a href=/logs?kind=app class=btn-refresh style=text-decoration:none;margin:0;padding:8px 18px>").append(esc(context.getString(R.string.web_app_logs))).append("</a>");
         sb.append("<a href=/dashboard class=btn-refresh style=\"display:inline-block;")
-                .append("text-decoration:none;margin:0;padding:8px 18px\">返回管理页</a>");
+                .append("text-decoration:none;margin:0;padding:8px 18px\">").append(esc(context.getString(R.string.web_back_dashboard))).append("</a>");
         sb.append("</div>");
 
         sb.append("<form method=get action=/logs class=card>");
         sb.append("<input type=hidden name=kind value=\"").append(appKind ? "app" : "answer").append("\">");
-        sb.append("<div class=row><label>开始：<input type=date name=from value=\"").append(fromText).append("\"></label>");
-        sb.append("<label>结束：<input type=date name=to value=\"").append(toText).append("\"></label>");
+        sb.append("<div class=row><label>").append(esc(context.getString(R.string.web_start_label))).append("<input type=date name=from value=\"").append(fromText).append("\"></label>");
+        sb.append("<label>").append(esc(context.getString(R.string.web_end_label))).append("<input type=date name=to value=\"").append(toText).append("\"></label>");
         if (appKind) {
-            sb.append("<select name=pkg style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">全部应用</option>");
+            sb.append("<select name=pkg style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">").append(esc(context.getString(R.string.web_all_apps))).append("</option>");
             for (ResolveInfo info : webLauncherApps()) {
                 if (info.activityInfo == null) continue;
                 String p = info.activityInfo.packageName;
@@ -913,7 +913,7 @@ public class WebRemoteServer {
             }
             sb.append("</select>");
         } else {
-            sb.append("<select name=type style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">全部类型</option>");
+            sb.append("<select name=type style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">").append(esc(context.getString(R.string.web_all_types))).append("</option>");
             for (String t : new String[]{"主动答题", "间隔答题", "超时答题", "挑战答题"}) {
                 sb.append("<option value=\"").append(esc(t)).append("\"")
                         .append(t.equals(type) ? " selected" : "").append(">")
@@ -922,7 +922,7 @@ public class WebRemoteServer {
             sb.append("</select>");
         }
         sb.append("<button type=submit style=\"width:auto;margin:0;height:42px;padding:0 24px;")
-                .append("font-size:16px;box-sizing:border-box;flex:0 0 auto;white-space:nowrap\">查询</button>");
+                .append("font-size:16px;box-sizing:border-box;flex:0 0 auto;white-space:nowrap\">").append(esc(context.getString(R.string.web_query))).append("</button>");
         sb.append("</div></form>");
 
         if (appKind) {
@@ -931,15 +931,15 @@ public class WebRemoteServer {
             answerLogsTable(sb, store, from, to, type, page, limit);
         }
 
-        sb.append("<div class=card><b>日志设置</b>");
+        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_log_settings))).append("</b>");
         if (!pref.isLogEnabled()) {
-            sb.append("<div class=err>日志功能当前已关闭，不记录新的答题或应用日志。</div>");
+            sb.append("<div class=err>").append(esc(context.getString(R.string.web_logs_disabled))).append("</div>");
         }
         sb.append("<form method=post action=/logs/settings>");
         sb.append("<label><input type=checkbox name=log_enabled value=1")
                 .append(pref.isLogEnabled() ? " checked" : "")
-                .append("> 启用日志功能</label>");
-        sb.append("<label>日志保留天数（1~365）<input type=number name=retention_days min=1 max=365 value=")
+                .append("> ").append(esc(context.getString(R.string.web_enable_logs))).append("</label>");
+        sb.append("<label>").append(esc(context.getString(R.string.web_retention_days))).append("<input type=number name=retention_days min=1 max=365 value=")
                 .append(pref.getLogRetentionDays()).append("></label>");
         sb.append("<p class=hint>只记录勾选的应用；不勾选任何应用时不记录应用使用日志。</p>");
         Set<String> logged = pref.getLoggedApps();
@@ -964,11 +964,11 @@ public class WebRemoteServer {
                     .append(esc(p)).append("</span></label>");
         }
         sb.append("</div>");
-        sb.append("<button type=submit>保存日志设置</button></form>");
+        sb.append("<button type=submit>").append(esc(context.getString(R.string.web_save_log_settings))).append("</button></form>");
         sb.append("<form method=post action=/logs/clear style=\"margin-top:8px\">")
-                .append("<button type=submit class=btn-refresh>清理 1 天以前的日志</button></form>");
+                .append("<button type=submit class=btn-refresh>").append(esc(context.getString(R.string.web_clean_old_logs))).append("</button></form>");
         sb.append("</div>");
-        sb.append("<p class=hint>当前保留：").append(pref.getLogRetentionDays()).append(" 天</p>");
+        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_retention_current, pref.getLogRetentionDays()))).append("</p>");
         sb.append("<script>function filterAppList(id,q){q=(q||'').toLowerCase();")
                 .append("var box=document.getElementById(id);if(!box)return;")
                 .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
@@ -1267,42 +1267,39 @@ public class WebRemoteServer {
                 + "<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.web_child_mode))).append("</button></form>");
 
         // 今日统计
-        sb.append("<div class=card><b>今日统计</b>");
-        sb.append("<div>答题：共 ").append(pref.getDailyAnswered())
-                .append(" 题 · 对 ").append(pref.getDailyCorrectCount())
-                .append(" · 错 ").append(pref.getDailyWrongCount()).append("</div>");
-        sb.append("<div>答题次数：锁屏 ").append(pref.getDailyLockRounds())
-                .append(" 轮 · 主动 ").append(pref.getDailyPracticeRounds())
-                .append(" 轮 · 限时用完 ").append(pref.getDailyLimitRounds())
-                .append(" 轮 · 答题挑战 ").append(pref.getDailyChallengeRounds())
-                .append(" 轮</div>");
+        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_today_title))).append("</b>");
+        sb.append("<div>").append(esc(context.getString(R.string.web_today_answered,
+                pref.getDailyAnswered(), pref.getDailyCorrectCount(), pref.getDailyWrongCount()))).append("</div>");
+        sb.append("<div>").append(esc(context.getString(R.string.web_today_rounds,
+                pref.getDailyLockRounds(), pref.getDailyPracticeRounds(),
+                pref.getDailyLimitRounds(), pref.getDailyChallengeRounds()))).append("</div>");
         if (pref.isDailyLimitEnabled()) {
-            sb.append("<div>今日可观看剩余：")
-                    .append(esc(formatRemaining(pref.getDailyRemainingSeconds()))).append("</div>");
+            sb.append("<div>").append(esc(context.getString(R.string.web_today_remaining_on,
+                    formatRemaining(pref.getDailyRemainingSeconds())))).append("</div>");
         } else {
-            sb.append("<div>今日可观看剩余：未启用</div>");
+            sb.append("<div>").append(esc(context.getString(R.string.web_today_remaining_off))).append("</div>");
         }
-        sb.append("<div>今日已观看总时长：")
-                .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</div>");
-        sb.append("<div>今日奖励时长：")
-                .append(esc(formatDuration(pref.getDailyRewardSeconds()))).append("</div>");
-        sb.append("<div>奖励时长剩余：")
-                .append(pref.isRewardActive()
-                        ? esc(formatRemaining(pref.getRewardRemainingMillis() / 1000L)) : "无")
-                .append("</div>");
+        sb.append("<div>").append(esc(context.getString(R.string.web_today_total,
+                formatDuration(pref.getDailyTotalSeconds())))).append("</div>");
+        sb.append("<div>").append(esc(context.getString(R.string.web_today_reward,
+                formatDuration(pref.getDailyRewardSeconds())))).append("</div>");
+        sb.append("<div>").append(esc(context.getString(R.string.web_reward_remaining,
+                pref.isRewardActive()
+                        ? formatRemaining(pref.getRewardRemainingMillis() / 1000L)
+                        : context.getString(R.string.web_reward_none))).append("</div>");
         sb.append("</div>");
 
         sb.append("<form method=post action=/reset-reward style=\"margin:10px 0\">")
-                .append("<button type=submit class=btn-unlock>重置剩余奖励时长</button></form>");
+                .append("<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.web_reset_reward))).append("</button></form>");
 
         sb.append("<form method=post action=/save>");
 
-        sb.append("<h2>运行模式</h2><div class=row>");
-        sb.append(radio("mode", "child", "孩子模式（答题解锁）", pref.isChildMode()));
-        sb.append(radio("mode", "parent", "家长模式（不弹题）", pref.isParentMode()));
+        sb.append("<h2>").append(esc(context.getString(R.string.web_run_mode))).append("</h2><div class=row>");
+        sb.append(radio("mode", "child", context.getString(R.string.web_child_mode_option), pref.isChildMode()));
+        sb.append(radio("mode", "parent", context.getString(R.string.web_parent_mode_option), pref.isParentMode()));
         sb.append("</div>");
 
-        sb.append("<h2>出题年级</h2>");
+        sb.append("<h2>").append(esc(context.getString(R.string.web_grade_title))).append("</h2>");
         sb.append("<select name=grade onchange=\"location='/dashboard?grade='+this.value\">");
         for (int g = 1; g <= 9; g++) {
             sb.append("<option value=").append(g).append(g == grade ? " selected" : "").append(">")
@@ -1312,9 +1309,9 @@ public class WebRemoteServer {
 
         List<String> subjects = bank.gradeSubjects(grade);
         List<String> selected = pref.getSelectedSubjects(subjects);
-        sb.append("<h2>出题学科与教材版本</h2>");
+        sb.append("<h2>").append(esc(context.getString(R.string.web_subject_title))).append("</h2>");
         if (subjects.isEmpty()) {
-            sb.append("<p class=hint>该年级暂无内置学科题库。</p>");
+            sb.append("<p class=hint>").append(esc(context.getString(R.string.web_no_subjects))).append("</p>");
         }
         for (int i = 0; i < subjects.size(); i++) {
             String subject = subjects.get(i);
@@ -1327,7 +1324,7 @@ public class WebRemoteServer {
             sb.append("<div class=subject><label><input type=checkbox name=sub").append(i)
                     .append(" value=1").append(on ? " checked" : "").append("> ")
                     .append(esc(subject)).append("</label>");
-            sb.append("<select name=ed").append(i).append("><option value=\"\">任意版本</option>");
+            sb.append("<select name=ed").append(i).append("><option value=\"\">").append(esc(context.getString(R.string.web_any_edition))).append("</option>");
             for (String ed : editionList) {
                 sb.append("<option value=\"").append(esc(ed)).append("\"")
                         .append(ed.equals(edition) ? " selected" : "").append(">")
