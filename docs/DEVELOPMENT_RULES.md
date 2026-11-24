@@ -1,0 +1,108 @@
+# 开发规则
+
+## 1. 变更影响与构建
+
+| 修改内容 | APK | 后端测试 |
+|---|---|---|
+| `server/server.py` | 否 | 是 |
+| `server/README.md` | 否 | 否 |
+| `docs/**` | 否 | 否 |
+| `tests/**` | 否 | 是 |
+| `scripts/**` | 否 | 是 |
+| `app/**` | 是 | 视情况 |
+| `AndroidManifest.xml` | 是 | 否 |
+| `gradle/**`、`build.gradle` | 是 | 否 |
+| `shared/**` | 先判断 | 是 |
+
+`shared/**` 会被 App 内置题库打包，因此修改 shared 时需要判断是否影响 APK。
+
+只做后端或文档修改时，不生成 APK 测试包。
+
+## 2. 后端消息
+
+后端消息分为三类：
+
+```text
+errors：错误、校验失败、接口异常
+logs：启动、依赖、探测日志
+status：在线、离线、Web 状态
+```
+
+题库后台使用：
+
+```text
+shared/admin-messages.json
+```
+
+设备后台使用：
+
+```text
+shared/devices-messages.json
+```
+
+规则：
+
+- 顶层分类小写；
+- 消息 key 全大写；
+- 不把后端文案硬编码进 Python/Java 业务代码；
+- Python 使用 `admin_msg(section, key)` 或 `devices_msg(section, key)`；
+- Java 内置题库使用 `AdminMessages.get(section, key, ...)`。
+
+## 3. 历史硬编码
+
+当前仍存在前端静态文案和 App UI 文案的硬编码。
+
+迁移策略：
+
+1. 不要求一次性全量迁移；
+2. 新增后端错误、状态、日志必须进入 JSON；
+3. 旧代码逐步迁移；
+4. 检查工具先报告、后阻断；
+5. 只检查新增或修改行，或使用基线白名单。
+
+前端按钮、标题等静态文案可以继续放在 HTML/JS；App UI 文案后续再逐步资源化。
+
+## 4. 前后端分离
+
+```text
+server/server.py     只负责后端
+shared/              HTML/CSS/JS 公共资源
+```
+
+- 设备页资源：`devices-page.html`、`devices.css`、`devices-common.js`；
+- 题库页资源：`admin-page.html`、`admin.css`、`admin-common.js`；
+- 公共资源：`common.css`、`common.js`；
+- 页面按需加载，不加载无关资源；
+- 不在 server.py 中拼接页面 HTML。
+
+## 5. 临时文件
+
+- 临时脚本、调试 JSON、截图、日志不提交；
+- 操作完成后删除；
+- 不在仓库根目录堆积临时目录；
+- 不把临时文件打进发布包。
+
+## 6. 兼容性
+
+- 保持旧 App 的 `/api/next`、`/api/submit` 等接口；
+- 新接口可选，旧后台 404/超时不能影响主流程；
+- 心跳、探测、设备状态失败不能影响取题、锁屏、答题；
+- 修改旧接口前先确认兼容影响。
+
+## 7. 发布检查
+
+- 是否需要 APK；
+- server 单文件和 server zip 是否都更新；
+- Release 说明是否更新；
+- API 合同测试是否通过；
+- 旧 App 是否能继续取题；
+- 临时文件是否已清理。
+
+## 8. 代码修改习惯
+
+- 修改前先确认影响范围；
+- 不直接改 `main`，除非用户明确要求；
+- 大范围重构先给清单并确认；
+- 不删除用户数据；
+- 不覆盖未确认的配置；
+- 修改后说明构建、安装、测试状态。
