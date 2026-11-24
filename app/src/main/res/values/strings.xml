@@ -198,4 +198,17 @@
 <string name="log_result_fail">失败</string>
 <string name="log_result_abort">中止</string>
 <string name="log_result_parent">家长解锁</string>
+
+    <!-- Lock service notifications -->
+    <string name="notif_running">儿童锁屏运行中</string>
+    <string name="notif_locked">电视已锁定，答对题目即可解锁</string>
+    <string name="notif_practice">主动答题中，计时已暂停</string>
+    <string name="notif_free">自由观看中，剩余：%1$s 后答题</string>
+    <string name="notif_idle">儿童锁屏待命</string>
+    <string name="notif_alert_title">儿童锁屏：该答题了</string>
+    <string name="notif_alert_text">点此打开答题界面（未开启悬浮窗时无法自动弹出）</string>
+    <string name="channel_timer_name">儿童锁屏计时</string>
+    <string name="channel_timer_desc">观看时间计时通知</string>
+    <string name="channel_alert_name">儿童锁屏提醒</string>
+    <string name="channel_alert_desc">到点答题提醒（全屏弹出）</string>
 </resources>
