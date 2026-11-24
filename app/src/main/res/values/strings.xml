@@ -255,12 +255,12 @@
     <string name="settings_text_31">开启/关闭联网</string>
     <string name="settings_text_32">禁止卸载：关</string>
     <string name="settings_text_33">解除设备所有者（恢复普通安装）</string>
-    <string name="settings_text_34">开启锁屏守护（无障碍）</string>
-    <string name="settings_text_35">开启悬浮窗权限</string>
+    <string name="accessibility_enable">开启锁屏守护（无障碍）</string>
+    <string name="overlay_permission_enable">开启悬浮窗权限</string>
     <string name="settings_text_37">⚠ 未开启「锁屏守护」和「悬浮窗」：电视 HOME 键可能绕过锁屏，建议先到上方开启</string>
     <string name="settings_text_38">收不到开机广播？① 用遥控器「重启」或拔电源重启，不要只按待机；② 首次安装后先打开一次本应用再重启；③ 在电视「安全中心 / 应用管理」里允许本应用自启动</string>
-    <string name="settings_text_39">加入电池优化白名单</string>
-    <string name="settings_text_40">应用信息 / 自启动管理</string>
+    <string name="battery_whitelist_add">加入电池优化白名单</string>
+    <string name="app_info_entry">应用信息 / 自启动管理</string>
     <string name="settings_text_41">开机自动锁屏：开</string>
     <string name="settings_text_42">开机自启测试（标记后重启）</string>
     <string name="settings_text_43">设为默认电视桌面（开机自启兜底）</string>
@@ -269,7 +269,7 @@
     <string name="settings_text_46">选择桌面显示应用 (0)</string>
     <string name="action_select_all">全选</string>
     <string name="action_select_none">全不选</string>
-    <string name="settings_text_49">开启通知使用权（读取界面标题）</string>
+    <string name="notification_access_enable">开启通知使用权（读取界面标题）</string>
     <string name="settings_text_50">应用使用限制：关</string>
     <string name="settings_text_51">选择受限应用 (0)</string>
     <string name="settings_text_52">标题关键词限制：关</string>
@@ -441,4 +441,65 @@
     <string name="settings_step_minus_1">− 1</string>
     <string name="settings_step_plus_1">+ 1</string>
     <string name="settings_step_plus_10">+ 10</string>
+    <!-- MainActivity：弹窗 / Toast / 输入提示 -->
+    <string name="action_ok">确定</string>
+    <string name="action_got_it">知道了</string>
+    <string name="action_save">保存</string>
+    <string name="action_go_disable">去关闭</string>
+
+    <string name="pin_verify_change_title">修改家长PIN：请先验证原PIN</string>
+    <string name="pin_verify_edit_title">进入设置模式：请验证 PIN</string>
+    <string name="pin_set_title">设置家长PIN码（4位数字）</string>
+
+    <string name="device_owner_release_title">解除设备所有者？</string>
+    <string name="device_owner_release_message">解除后：\n• 防卸载失效，电视上可正常卸载\n• 桌面模式可重新启用\n• 再次设置设备所有者需要电脑 adb，且可能要求电视无账号或恢复出厂\n\n确定解除？</string>
+    <string name="device_owner_release_confirm">解除</string>
+    <string name="device_owner_release_failed">解除失败：%1$s</string>
+    <string name="device_owner_help_title">启用防卸载需要「设备所有者」</string>
+    <string name="device_owner_help_message">普通安装的应用无法阻止系统卸载。请在电脑上执行一次（电视需未登录任何账号，已登录需恢复出厂设置后再执行）：\n\nadb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver\n\n设置成功后回到本页即可开启「禁止卸载」。\n\n以后要卸载，先执行：\nadb shell dpm remove-active-admin com.kidslock.app/.KidsDeviceAdminReceiver\n再执行 adb uninstall com.kidslock.app</string>
+
+    <string name="confirm_disable_accessibility_title">关闭锁屏守护</string>
+    <string name="confirm_disable_accessibility_message">关闭后将无法阻止孩子切换到其他应用，确定进入关闭页面吗？</string>
+    <string name="confirm_disable_overlay_title">关闭悬浮窗权限</string>
+    <string name="confirm_disable_overlay_message">关闭后锁屏覆盖和家长留言可能无法正常显示，确定进入关闭页面吗？</string>
+    <string name="confirm_disable_battery_title">取消电池优化白名单</string>
+    <string name="confirm_disable_battery_message">取消后系统可能清理后台，导致锁屏计时不稳定，确定进入关闭页面吗？</string>
+    <string name="confirm_disable_notifications_title">关闭允许通知</string>
+    <string name="confirm_disable_notifications_message">关闭后前台服务通知和通知兜底可能不可见，确定进入系统通知设置吗？</string>
+
+    <string name="adb_accessibility_off_title">关闭锁屏守护（无障碍）</string>
+    <string name="adb_accessibility_off">电视设置里没有找到无障碍入口，可在电脑上关闭本应用的无障碍服务：\n\nadb shell settings put secure enabled_accessibility_services ""\n\nadb shell settings put secure accessibility_enabled 0\n\n注意：这会同时关闭所有无障碍服务，优先建议在系统设置中关闭本应用。</string>
+    <string name="adb_accessibility_on">电视设置里没有找到无障碍入口，请在电脑上执行：\n\nadb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService\n\nadb shell settings put secure accessibility_enabled 1\n\n执行后回到本页，状态会显示「已开启」。</string>
+    <string name="adb_overlay_off">电视设置里没有找到悬浮窗权限入口，可在电脑上关闭：\n\nadb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW deny\n\n执行后回到本页查看状态。</string>
+    <string name="adb_overlay_on">电视设置里没有找到悬浮窗权限入口，请在电脑上执行：\n\nadb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow\n\n执行后回到本页，状态会显示「已开启」。</string>
+    <string name="adb_battery_message">电视系统里没有找到电池优化设置入口，可以在电脑上执行：\n\n%1$s\n\n执行后回到本页查看状态。\n\n查看：adb shell dumpsys deviceidle whitelist | findstr kidslock</string>
+    <string name="adb_notification_title">开启允许通知</string>
+    <string name="adb_notification_message">电视系统里没有找到允许通知/通知设置入口，可以在电脑上执行：\n\nAndroid 13+ 直接授权：\nadb shell pm grant com.kidslock.app android.permission.POST_NOTIFICATIONS\n\n仍然不行时用 appops 放行：\nadb shell cmd appops set com.kidslock.app POST_NOTIFICATION allow\n\n打开系统通知设置页（部分电视支持）：\nadb shell am start -a android.settings.APP_NOTIFICATION_SETTINGS --es app_package com.kidslock.app</string>
+    <string name="adb_app_info_message">电视系统里没有找到「应用信息 / 自启动管理」入口，可以在电脑上执行：\n\n# 打开应用详情页（部分系统支持）\nadb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.kidslock.app\n\n# 确认应用是否处于 stopped（stopped 状态收不到开机广播）\nadb shell dumpsys package com.kidslock.app | findstr /i stopped\n\n# 观察开机广播是否到达应用（应看到 received: ...）\nadb logcat -s BootReceiver:*\n\n自启动开关通常在电视的「安全中心 / 电视管家 / 应用管理」里，需要手动找到并允许本应用自启动。</string>
+    <string name="adb_notification_access_off">电视设置没有入口时，可在电脑上关闭（Android 11+）：\n\nadb shell cmd notification disallow_listener com.kidslock.app/.NowPlayingService\n\n旧系统可在通知使用权设置里关闭本应用。</string>
+    <string name="adb_notification_access_on">电视设置没有入口时，在电脑执行：\n\nadb shell settings put secure enabled_notification_listeners com.kidslock.app/.NowPlayingService\n\n或：\nadb shell cmd notification allow_listener com.kidslock.app/.NowPlayingService</string>
+
+    <string name="desktop_mode_help_title">桌面模式：设为默认电视桌面</string>
+    <string name="desktop_mode_help_message">桌面模式开启后（按钮显示「桌面模式：开」），可以在电脑上执行：\n\nadb shell cmd package set-home-activity com.kidslock.app/.KidsHomeAlias\n\n关闭桌面模式后，本应用会重新出现在电视的应用列表里。\n\n恢复原桌面：电视「设置 → 应用 → 默认应用 → 桌面」里改回，或\nadb shell cmd package set-home-activity &lt;原桌面包名&gt;/.&lt;桌面Activity&gt;\n\n说明：桌面模式不是必须的；只有收不到开机广播、又不想开悬浮窗时才需要。</string>
+
+    <string name="server_url_hint">服务器地址，如 http://192.168.1.10:8000</string>
+    <string name="child_id_hint">孩子ID（自定义，如 ming）</string>
+    <string name="server_config_title">配置在线题库（NAS 后台）</string>
+    <string name="server_config_save_test">保存并测试</string>
+    <string name="server_test_ok">连接成功，已能拉取题目</string>
+    <string name="server_test_failed">连接失败，请检查地址/后台是否启动</string>
+
+    <string name="web_port_title">Web 远程管理端口（1024–65535）</string>
+    <string name="web_port_busy">端口 %1$d 已被占用</string>
+    <string name="web_port_set">端口已设为 %1$d</string>
+
+    <string name="daily_limit_zero">时长设为 0 小时 0 分，等效关闭每日限制</string>
+    <string name="daily_limit_set">每日总时长限制：%1$d 小时 %2$d 分</string>
+    <string name="interval_already">出题间隔已是 %1$d 分钟（范围 1~120）</string>
+    <string name="interval_set">出题间隔 %1$d 分钟</string>
+    <string name="interval_restarted">出题间隔 %1$d 分钟，计时已重新开始</string>
+
+    <string name="quiz_orientation_title">答题界面方向</string>
+    <string name="quiz_orientation_set">答题界面方向：%1$s</string>
+    <string name="edition_title">「%1$s」出题版本</string>
 </resources>

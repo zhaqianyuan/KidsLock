@@ -576,7 +576,7 @@ public class MainActivity extends AppCompatActivity {
                 toast(getString(R.string.settings_toast_8));
                 return;
             }
-            verifyParentPin("修改家长PIN：请先验证原PIN", this::showPinDialog);
+            verifyParentPin(getString(R.string.pin_verify_change_title), this::showPinDialog);
         });
 
         // 防卸载（需设备所有者；仅在设置模式可操作）
@@ -604,14 +604,10 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             new AlertDialog.Builder(this)
-                    .setTitle("解除设备所有者？")
-                    .setMessage("解除后：\n"
-                            + "• 防卸载失效，电视上可正常卸载\n"
-                            + "• 桌面模式可重新启用\n"
-                            + "• 再次设置设备所有者需要电脑 adb，且可能要求电视无账号或恢复出厂\n\n"
-                            + "确定解除？")
-                    .setPositiveButton("解除", (d, w) -> releaseDeviceOwner())
-                    .setNegativeButton("取消", null)
+                    .setTitle(R.string.device_owner_release_title)
+                    .setMessage(R.string.device_owner_release_message)
+                    .setPositiveButton(R.string.device_owner_release_confirm, (d, w) -> releaseDeviceOwner())
+                    .setNegativeButton(R.string.action_cancel, null)
                     .show();
         });
 
@@ -619,7 +615,8 @@ public class MainActivity extends AppCompatActivity {
         btnAccessibilitySettings.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             if (isAccessibilityEnabled()) {
-                confirmDisable("关闭锁屏守护", "关闭后将无法阻止孩子切换到其他应用，确定进入关闭页面吗？",
+                confirmDisable(getString(R.string.confirm_disable_accessibility_title),
+                        getString(R.string.confirm_disable_accessibility_message),
                         () -> openAccessibilitySettings(true));
             } else {
                 openAccessibilitySettings(false);
@@ -628,7 +625,8 @@ public class MainActivity extends AppCompatActivity {
         btnOverlaySettings.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             if (isOverlayGranted()) {
-                confirmDisable("关闭悬浮窗权限", "关闭后锁屏覆盖和家长留言可能无法正常显示，确定进入关闭页面吗？",
+                confirmDisable(getString(R.string.confirm_disable_overlay_title),
+                        getString(R.string.confirm_disable_overlay_message),
                         () -> openOverlaySettings(true));
             } else {
                 openOverlaySettings(false);
@@ -639,7 +637,8 @@ public class MainActivity extends AppCompatActivity {
         btnBatteryOptimization.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             if (isIgnoringBatteryOptimizations()) {
-                confirmDisable("取消电池优化白名单", "取消后系统可能清理后台，导致锁屏计时不稳定，确定进入关闭页面吗？",
+                confirmDisable(getString(R.string.confirm_disable_battery_title),
+                        getString(R.string.confirm_disable_battery_message),
                         () -> openBatteryOptimizationSettings(true));
             } else {
                 openBatteryOptimizationSettings(false);
@@ -787,7 +786,7 @@ public class MainActivity extends AppCompatActivity {
             resetEditTimeout();
             return true;
         }
-        verifyParentPin("进入设置模式：请验证 PIN", this::enterEditMode);
+        verifyParentPin(getString(R.string.pin_verify_edit_title), this::enterEditMode);
         return false;
     }
 
@@ -875,7 +874,7 @@ public class MainActivity extends AppCompatActivity {
             pref.setUninstallBlocked(false);
             toast(getString(R.string.settings_toast_21));
         } catch (Exception e) {
-            toast("解除失败：" + e.getMessage());
+            toast(getString(R.string.device_owner_release_failed, e.getMessage()));
         }
         updateStatus();
     }
@@ -917,15 +916,9 @@ public class MainActivity extends AppCompatActivity {
     /** 说明如何把本应用设为设备所有者，以及如何卸载。 */
     private void showDeviceOwnerHelp() {
         new AlertDialog.Builder(this)
-                .setTitle("启用防卸载需要「设备所有者」")
-                .setMessage("普通安装的应用无法阻止系统卸载。请在电脑上执行一次"
-                        + "（电视需未登录任何账号，已登录需恢复出厂设置后再执行）：\n\n"
-                        + "adb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver\n\n"
-                        + "设置成功后回到本页即可开启「禁止卸载」。\n\n"
-                        + "以后要卸载，先执行：\n"
-                        + "adb shell dpm remove-active-admin com.kidslock.app/.KidsDeviceAdminReceiver\n"
-                        + "再执行 adb uninstall com.kidslock.app")
-                .setPositiveButton("知道了", null)
+                .setTitle(R.string.device_owner_help_title)
+                .setMessage(R.string.device_owner_help_message)
+                .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
 
@@ -963,34 +956,24 @@ public class MainActivity extends AppCompatActivity {
     /** 电视设置没有无障碍入口时，用 adb 开启。 */
     private void showAccessibilityAdbHelp(boolean disable) {
         String message = disable
-                ? "电视设置里没有找到无障碍入口，可在电脑上关闭本应用的无障碍服务：\n\n"
-                + "adb shell settings put secure enabled_accessibility_services \"\"\n\n"
-                + "adb shell settings put secure accessibility_enabled 0\n\n"
-                + "注意：这会同时关闭所有无障碍服务，优先建议在系统设置中关闭本应用。"
-                : "电视设置里没有找到无障碍入口，请在电脑上执行：\n\n"
-                + "adb shell settings put secure enabled_accessibility_services com.kidslock.app/.GuardAccessibilityService\n\n"
-                + "adb shell settings put secure accessibility_enabled 1\n\n"
-                + "执行后回到本页，状态会显示「已开启」。";
+                ? getString(R.string.adb_accessibility_off)
+                : getString(R.string.adb_accessibility_on);
         new AlertDialog.Builder(this)
-                .setTitle(disable ? "关闭锁屏守护（无障碍）" : "开启锁屏守护（无障碍）")
+                .setTitle(disable ? R.string.adb_accessibility_off_title : R.string.accessibility_enable)
                 .setMessage(message)
-                .setPositiveButton("知道了", null)
+                .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
 
     /** 电视设置没有悬浮窗入口时，用 adb 开启。 */
     private void showOverlayAdbHelp(boolean disable) {
         String message = disable
-                ? "电视设置里没有找到悬浮窗权限入口，可在电脑上关闭：\n\n"
-                + "adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW deny\n\n"
-                + "执行后回到本页查看状态。"
-                : "电视设置里没有找到悬浮窗权限入口，请在电脑上执行：\n\n"
-                + "adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow\n\n"
-                + "执行后回到本页，状态会显示「已开启」。";
+                ? getString(R.string.adb_overlay_off)
+                : getString(R.string.adb_overlay_on);
         new AlertDialog.Builder(this)
-                .setTitle(disable ? "关闭悬浮窗权限" : "开启悬浮窗权限")
+                .setTitle(disable ? R.string.confirm_disable_overlay_title : R.string.overlay_permission_enable)
                 .setMessage(message)
-                .setPositiveButton("知道了", null)
+                .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
 
@@ -1215,14 +1198,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void showHomeAdbHelp() {
         new AlertDialog.Builder(this)
-                .setTitle("桌面模式：设为默认电视桌面")
-                .setMessage("桌面模式开启后（按钮显示「桌面模式：开」），可以在电脑上执行：\n\n"
-                        + "adb shell cmd package set-home-activity com.kidslock.app/.KidsHomeAlias\n\n"
-                        + "关闭桌面模式后，本应用会重新出现在电视的应用列表里。\n\n"
-                        + "恢复原桌面：电视「设置 → 应用 → 默认应用 → 桌面」里改回，或\n"
-                        + "adb shell cmd package set-home-activity <原桌面包名>/.<桌面Activity>\n\n"
-                        + "说明：桌面模式不是必须的；只有收不到开机广播、又不想开悬浮窗时才需要。")
-                .setPositiveButton("知道了", null)
+                .setTitle(R.string.desktop_mode_help_title)
+                .setMessage(R.string.desktop_mode_help_message)
+                .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
 
@@ -1252,8 +1230,8 @@ public class MainActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(message)
-                .setPositiveButton("去关闭", (dialog, which) -> action.run())
-                .setNegativeButton("取消", null)
+                .setPositiveButton(R.string.action_go_disable, (dialog, which) -> action.run())
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
@@ -1289,12 +1267,9 @@ public class MainActivity extends AppCompatActivity {
                 ? "adb shell dumpsys deviceidle whitelist -com.kidslock.app"
                 : "adb shell dumpsys deviceidle whitelist +com.kidslock.app";
         new AlertDialog.Builder(this)
-                .setTitle(disable ? "取消电池优化白名单" : "加入电池优化白名单")
-                .setMessage("电视系统里没有找到电池优化设置入口，可以在电脑上执行：\n\n"
-                        + command + "\n\n"
-                        + "执行后回到本页查看状态。\n\n"
-                        + "查看：adb shell dumpsys deviceidle whitelist | findstr kidslock")
-                .setPositiveButton("知道了", null)
+                .setTitle(disable ? R.string.confirm_disable_battery_title : R.string.battery_whitelist_add)
+                .setMessage(getString(R.string.adb_battery_message, command))
+                .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
 
@@ -1322,8 +1297,8 @@ public class MainActivity extends AppCompatActivity {
     private void onNotificationPermissionClicked() {
         if (!requireEditMode()) return;
         if (areNotificationsAllowed()) {
-            confirmDisable("关闭允许通知",
-                    "关闭后前台服务通知和通知兜底可能不可见，确定进入系统通知设置吗？",
+            confirmDisable(getString(R.string.confirm_disable_notifications_title),
+                    getString(R.string.confirm_disable_notifications_message),
                     this::openNotificationSettings);
             return;
         }
@@ -1371,15 +1346,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void showNotificationAdbHelp() {
         new AlertDialog.Builder(this)
-                .setTitle("开启允许通知")
-                .setMessage("电视系统里没有找到允许通知/通知设置入口，可以在电脑上执行：\n\n"
-                        + "Android 13+ 直接授权：\n"
-                        + "adb shell pm grant com.kidslock.app android.permission.POST_NOTIFICATIONS\n\n"
-                        + "仍然不行时用 appops 放行：\n"
-                        + "adb shell cmd appops set com.kidslock.app POST_NOTIFICATION allow\n\n"
-                        + "打开系统通知设置页（部分电视支持）：\n"
-                        + "adb shell am start -a android.settings.APP_NOTIFICATION_SETTINGS --es app_package com.kidslock.app")
-                .setPositiveButton("知道了", null)
+                .setTitle(R.string.adb_notification_title)
+                .setMessage(R.string.adb_notification_message)
+                .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
 
@@ -1411,25 +1380,18 @@ public class MainActivity extends AppCompatActivity {
 
     private void showAppDetailsAdbHelp() {
         new AlertDialog.Builder(this)
-                .setTitle("应用信息 / 自启动管理")
-                .setMessage("电视系统里没有找到「应用信息 / 自启动管理」入口，可以在电脑上执行：\n\n"
-                        + "# 打开应用详情页（部分系统支持）\n"
-                        + "adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.kidslock.app\n\n"
-                        + "# 确认应用是否处于 stopped（stopped 状态收不到开机广播）\n"
-                        + "adb shell dumpsys package com.kidslock.app | findstr /i stopped\n\n"
-                        + "# 观察开机广播是否到达应用（应看到 received: ...）\n"
-                        + "adb logcat -s BootReceiver:*\n\n"
-                        + "自启动开关通常在电视的「安全中心 / 电视管家 / 应用管理」里，需要手动找到并允许本应用自启动。")
-                .setPositiveButton("知道了", null)
+                .setTitle(R.string.app_info_entry)
+                .setMessage(R.string.adb_app_info_message)
+                .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
 
     private String formatTime(long millis) {
-        if (millis <= 0) return "无";
+        if (millis <= 0) return getString(R.string.value_none);
         try {
             return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(millis));
         } catch (Exception e) {
-            return "未知";
+            return getString(R.string.value_unknown);
         }
     }
 
@@ -1440,14 +1402,14 @@ public class MainActivity extends AppCompatActivity {
     private void verifyParentPin(String title, Runnable onSuccess) {
         if (pref.isPinLocked()) {
             long sec = Math.max(1, pref.getPinLockRemainingMillis() / 1000);
-            toast("尝试次数过多，请 " + sec + " 秒后再试");
+            toast(getString(R.string.lock_pin_locked, sec));
             return;
         }
 
         PinKeypadDialog dialog = new PinKeypadDialog(this, title, pin -> {
             if (pref.isPinLocked()) {
                 long sec = Math.max(1, pref.getPinLockRemainingMillis() / 1000);
-                toast("尝试次数过多，请 " + sec + " 秒后再试");
+                toast(getString(R.string.lock_pin_locked, sec));
                 return true; // 关闭键盘
             }
             if (pin.equals(pref.getParentPin())) {
@@ -1482,7 +1444,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showPinDialog() {
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("设置家长PIN码（4位数字）");
+        builder.setTitle(R.string.pin_set_title);
 
         final EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
@@ -1490,7 +1452,7 @@ public class MainActivity extends AppCompatActivity {
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
         builder.setView(input);
 
-        builder.setPositiveButton("确定", (dialog, which) -> {
+        builder.setPositiveButton(R.string.action_ok, (dialog, which) -> {
             if (!pref.isParentMode()) {
                 toast(getString(R.string.settings_toast_8));
                 return;
@@ -1504,7 +1466,7 @@ public class MainActivity extends AppCompatActivity {
                 toast(getString(R.string.settings_toast_33));
             }
         });
-        builder.setNegativeButton("取消", null);
+        builder.setNegativeButton(R.string.action_cancel, null);
         builder.show();
     }
 
@@ -1514,12 +1476,12 @@ public class MainActivity extends AppCompatActivity {
         box.setPadding(dp(24), dp(8), dp(24), 0);
 
         final EditText etUrl = new EditText(this);
-        etUrl.setHint("服务器地址，如 http://192.168.1.10:8000");
+        etUrl.setHint(R.string.server_url_hint);
         etUrl.setText(pref.getServerUrl());
         etUrl.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
 
         final EditText etChild = new EditText(this);
-        etChild.setHint("孩子ID（自定义，如 ming）");
+        etChild.setHint(R.string.child_id_hint);
         etChild.setText(pref.getChildId());
         etChild.setInputType(InputType.TYPE_CLASS_TEXT);
 
@@ -1527,9 +1489,9 @@ public class MainActivity extends AppCompatActivity {
         box.addView(etChild);
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("配置在线题库（NAS 后台）")
+                .setTitle(R.string.server_config_title)
                 .setView(box)
-                .setPositiveButton("保存并测试", (d, w) -> {
+                .setPositiveButton(R.string.server_config_save_test, (d, w) -> {
                     if (!requireEditMode()) return;
                     String url = etUrl.getText().toString().trim();
                     String child = etChild.getText().toString().trim();
@@ -1543,7 +1505,7 @@ public class MainActivity extends AppCompatActivity {
                     updateStatus();
                     testServer(url, child);
                 })
-                .setNegativeButton("取消", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .create();
 
         // 填写期间暂停设置模式倒计时，避免还没填完就超时退出
@@ -1560,7 +1522,8 @@ public class MainActivity extends AppCompatActivity {
         toast(getString(R.string.settings_toast_35));
         new Thread(() -> {
             List<QuestionBank.Question> r = QuestionBank.fetchRoundFromServer(url, child, grade, edition, 1);
-            runOnUiThread(() -> toast(r != null && !r.isEmpty() ? "连接成功，已能拉取题目" : "连接失败，请检查地址/后台是否启动"));
+            runOnUiThread(() -> toast(getString(r != null && !r.isEmpty()
+                    ? R.string.server_test_ok : R.string.server_test_failed)));
         }).start();
     }
 
@@ -1608,9 +1571,9 @@ public class MainActivity extends AppCompatActivity {
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
         input.setText(String.valueOf(pref.getWebPort()));
         new AlertDialog.Builder(this)
-                .setTitle("Web 远程管理端口（1024–65535）")
+                .setTitle(R.string.web_port_title)
                 .setView(input)
-                .setPositiveButton("保存", (d, w) -> {
+                .setPositiveButton(R.string.action_save, (d, w) -> {
                     int port;
                     try {
                         port = Integer.parseInt(input.getText().toString().trim());
@@ -1623,7 +1586,7 @@ public class MainActivity extends AppCompatActivity {
                         return;
                     }
                     if (port != pref.getWebPort() && !isPortAvailable(port)) {
-                        toast("端口 " + port + " 已被占用");
+                        toast(getString(R.string.web_port_busy, port));
                         return;
                     }
                     pref.setWebPort(port);
@@ -1631,9 +1594,9 @@ public class MainActivity extends AppCompatActivity {
                         startWebService();
                     }
                     updateStatus();
-                    toast("端口已设为 " + port);
+                    toast(getString(R.string.web_port_set, port));
                 })
-                .setNegativeButton("取消", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
@@ -1664,9 +1627,9 @@ public class MainActivity extends AppCompatActivity {
         pref.setDailyLimitMinutes(total);
         if (total == 0) {
             pref.setDailyLimitEnabled(false);
-            queueAdjustToast("时长设为 0 小时 0 分，等效关闭每日限制");
+            queueAdjustToast(getString(R.string.daily_limit_zero));
         } else {
-            queueAdjustToast("每日总时长限制：" + (total / 60) + " 小时 " + (total % 60) + " 分");
+            queueAdjustToast(getString(R.string.daily_limit_set, total / 60, total % 60));
         }
         updateStatus();
     }
@@ -1793,7 +1756,7 @@ public class MainActivity extends AppCompatActivity {
         int oldValue = pref.getIntervalMinutes();
         int newValue = Math.min(120, Math.max(1, oldValue + delta));
         if (newValue == oldValue) {
-            queueAdjustToast("出题间隔已是 " + newValue + " 分钟（范围 1~120）");
+            queueAdjustToast(getString(R.string.interval_already, newValue));
             return;
         }
         pref.setIntervalMinutes(newValue);
@@ -1805,7 +1768,9 @@ public class MainActivity extends AppCompatActivity {
             restarted = true;
         }
         updateStatus();
-        queueAdjustToast("出题间隔 " + newValue + " 分钟" + (restarted ? "，计时已重新开始" : ""));
+        queueAdjustToast(restarted
+                ? getString(R.string.interval_restarted, newValue)
+                : getString(R.string.interval_set, newValue));
     }
 
     // ==================== 桌面模式：应用列表筛选 ====================
@@ -2038,20 +2003,13 @@ public class MainActivity extends AppCompatActivity {
 
     private void showNotificationAccessAdbHelp(boolean disable) {
         String message = disable
-                ? "电视设置没有入口时，可在电脑上关闭（Android 11+）：\n\n"
-                + "adb shell cmd notification disallow_listener "
-                + "com.kidslock.app/.NowPlayingService\n\n"
-                + "旧系统可在通知使用权设置里关闭本应用。"
-                : "电视设置没有入口时，在电脑执行：\n\n"
-                + "adb shell settings put secure enabled_notification_listeners "
-                + "com.kidslock.app/.NowPlayingService\n\n"
-                + "或：\n"
-                + "adb shell cmd notification allow_listener "
-                + "com.kidslock.app/.NowPlayingService";
+                ? getString(R.string.adb_notification_access_off)
+                : getString(R.string.adb_notification_access_on);
         new AlertDialog.Builder(this)
-                .setTitle(disable ? "关闭通知使用权" : "开启通知使用权（读取界面标题）")
+                .setTitle(disable ? R.string.settings_notif_disable_title
+                        : R.string.notification_access_enable)
                 .setMessage(message)
-                .setPositiveButton("知道了", null)
+                .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
 
@@ -2081,10 +2039,10 @@ public class MainActivity extends AppCompatActivity {
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER);
         Button all = new Button(this);
-        all.setText("全选");
+        all.setText(R.string.action_select_all);
         all.setTextSize(14);
         Button none = new Button(this);
-        none.setText("全不选");
+        none.setText(R.string.action_select_none);
         none.setTextSize(14);
         actions.addView(all);
         actions.addView(none);
@@ -2167,9 +2125,9 @@ public class MainActivity extends AppCompatActivity {
         });
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("选择受限应用")
+                .setTitle(R.string.picker_title_blocked)
                 .setView(content)
-                .setNegativeButton("完成", (d, w) -> updateStatus())
+                .setNegativeButton(R.string.action_done, (d, w) -> updateStatus())
                 .create();
         appBlockDialog = dialog;
         dialog.setOnDismissListener(d -> {
@@ -2356,16 +2314,16 @@ public class MainActivity extends AppCompatActivity {
     private void showQuizOrientationDialog() {
         int checked = orientationIndex(pref.getQuizOrientation());
         new AlertDialog.Builder(this)
-                .setTitle("答题界面方向")
+                .setTitle(R.string.quiz_orientation_title)
                 .setSingleChoiceItems(QUIZ_ORIENTATION_LABELS, checked, (dialog, which) -> {
                     String value = QUIZ_ORIENTATION_VALUES[which];
                     pref.setQuizOrientation(value);
                     updateQuizOrientationButton();
-                    toast("答题界面方向：" + QUIZ_ORIENTATION_LABELS[which]);
+                    toast(getString(R.string.quiz_orientation_set, QUIZ_ORIENTATION_LABELS[which]));
                     updateStatus();
                     dialog.dismiss();
                 })
-                .setNegativeButton("取消", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
@@ -2711,7 +2669,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         new AlertDialog.Builder(this)
-                .setTitle("「" + subject + "」出题版本")
+                .setTitle(getString(R.string.edition_title, subject))
                 .setSingleChoiceItems(items, checked, (dialog, which) -> {
                     if (!requireEditMode()) return;
                     pref.setSubjectEdition(subject, which == 0 ? "" : items[which]);
@@ -2719,7 +2677,7 @@ public class MainActivity extends AppCompatActivity {
                     updateStatus();
                     dialog.dismiss();
                 })
-                .setNegativeButton("取消", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
