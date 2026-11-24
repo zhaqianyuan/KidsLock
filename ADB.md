@@ -281,6 +281,34 @@ adb shell settings get secure enabled_notification_listeners
 
 `settings put secure enabled_notification_listeners` 会覆盖原列表，只保留本应用；系统里已有其它通知使用权应用时，优先使用 `cmd notification allow_listener`。
 
+### Android 13/14 补充
+
+允许通知（Android 13+ 有 POST_NOTIFICATIONS）：
+
+```bash
+adb shell pm grant com.kidslock.app android.permission.POST_NOTIFICATIONS
+```
+
+仍然不行时用 appops 放行：
+
+```bash
+adb shell appops set com.kidslock.app POST_NOTIFICATION allow
+```
+
+侧载应用无障碍开关灰色 / 提示「受限制」：
+
+```bash
+adb shell appops set com.kidslock.app ACCESS_RESTRICTED_SETTINGS allow
+adb shell appops get com.kidslock.app ACCESS_RESTRICTED_SETTINGS
+```
+
+全屏通知、精确闹钟（App 用到时可选放行）：
+
+```bash
+adb shell appops set com.kidslock.app USE_FULL_SCREEN_INTENT allow
+adb shell appops set com.kidslock.app SCHEDULE_EXACT_ALARM allow
+```
+
 ### Android 版本选择
 
 | 操作 | Android 5 | Android 7 / 9 | Android 11+ |
@@ -291,7 +319,76 @@ adb shell settings get secure enabled_notification_listeners
 | 通知开启 | `settings put` | `settings put` | `cmd notification allow_listener` 或 settings |
 | 通知关闭 | `settings delete` | `settings delete` | `cmd notification disallow_listener` |
 
-## 3. 设备实测
+## 3. 设备所有者（Device Owner）
+
+设备所有者（或 Profile Owner）才能调用 `setUninstallBlocked`；只有设备所有者才能用 DPM 持久锁定默认桌面。
+
+### 前置检查
+
+```bash
+adb shell dumpsys device_policy | findstr /i "Device Owner"
+adb shell dumpsys account | findstr /i "Accounts:"
+adb shell pm list users
+```
+
+条件：
+
+- 当前没有其它 device owner / profile owner；
+- `Accounts: 0`（电视上有账号时先在系统里删除，或恢复出厂）；
+- 只有 User 0；
+- ADB 已授权。
+
+`device_provisioned=1`、`user_setup_complete=1` 不一定是硬条件：T1 在系统已配置完成的情况下仍能设置成功；部分 ROM 会要求恢复出厂。
+
+### 设置
+
+```bash
+adb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver
+```
+
+成功输出类似：
+
+```text
+Success: Device owner set to package ComponentInfo{com.kidslock.app/com.kidslock.app.KidsDeviceAdminReceiver}
+Active admin set to component {com.kidslock.app/com.kidslock.app.KidsDeviceAdminReceiver}
+```
+
+验证：
+
+```bash
+adb shell dumpsys device_policy | findstr /i "Device Owner"
+```
+
+`adb install -r` 覆盖安装不会丢失设备所有者。
+
+### 禁止卸载
+
+- 设备所有者身份本身就会阻止卸载，和「禁止卸载」开关开/关无关；
+- 开关只额外调用 `DevicePolicyManager.setUninstallBlocked`；
+- adb 没有设置或查询这个标记的子命令；`isUninstallBlocked` 只能由 App 在 API 24+ 查询。
+
+### 解除与卸载
+
+1. 在 App 设置页点「解除设备所有者」；新版会先 `setUninstallBlocked(false)`，再 `clearDeviceOwnerApp`、`removeActiveAdmin`；
+2. 确认 owner 已清空：
+
+```bash
+adb shell dumpsys device_policy | findstr /i "Device Owner"
+```
+
+3. 卸载：
+
+```bash
+adb uninstall com.kidslock.app
+```
+
+注意：
+
+- 不要在解除前直接 `adb uninstall`，会返回 `DELETE_FAILED_OWNER_BLOCKED`；
+- 解除后仍返回 `DELETE_FAILED_OWNER_BLOCKED`，说明 `setUninstallBlocked` 标记残留：重新设 owner → App 内关闭「禁止卸载」→ 再解除；或恢复出厂；
+- 不要用 `dpm remove-active-admin`：Receiver 没有声明 `testOnly`，各版本都会失败。
+
+## 4. 设备实测
 
 ### TCL V8
 
@@ -331,6 +428,8 @@ Android：7.1.2 / SDK 25
 
 Android 7.1.2 没有 `cmd notification`，通知使用权必须用 `settings`；电池移除命令要加引号。
 
+设备所有者：`dpm set-device-owner` 成功；旧版本解除后曾残留卸载拦截，新版本已改为先清 `setUninstallBlocked` 再解除。
+
 ### 创维电视
 
 ```text
@@ -354,7 +453,7 @@ Android 5：
 - 没有 `cmd notification`，通知使用权用 `settings`；
 - 无障碍空值用 `settings delete`。
 
-## 4. App 内提示对照
+## 5. App 内提示对照
 
 | 权限 | App 内提示 | 本文建议 | 结论 |
 |---|---|---|---|
@@ -366,7 +465,7 @@ Android 5：
 | 通知开启 | 10 及以下用 settings；11+ 用 cmd notification | 按 Android 版本选择 | 已按版本分流 |
 | 通知关闭 | 10 及以下用 settings delete；11+ 用 cmd notification | 按 Android 版本选择 | 已按版本分流 |
 
-## 5. 覆盖安装后恢复
+## 6. 覆盖安装后恢复
 
 Android 13/14 对侧载应用启用「受限制的设置」。覆盖安装后可能需要：
 
@@ -384,7 +483,7 @@ adb shell dumpsys package com.kidslock.app | findstr /i "firstInstallTime lastUp
 - `firstInstallTime` 变了：基本是卸载重装；
 - 签名不一致时，Android 会强制卸载旧版。
 
-## 6. 常见问题
+## 7. 常见问题
 
 ### `INSTALL_FAILED_VERIFICATION_FAILURE`
 
