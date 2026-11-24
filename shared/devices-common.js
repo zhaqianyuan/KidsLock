@@ -104,10 +104,10 @@
       + badgeClass(d.web_state || '') + '">' + Common.esc(d.web_status || 'Web 未知') + '</span></span></div>';
     html += '<div class="device-field"><label>后台服务</label><span class="device-badge '
       + serviceClass(d.service_state) + '">' + Common.esc(serviceLabel(d.service_state)) + '</span></div>';
-    html += '<div class="device-field"><label>最近上报</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
-    html += '<div class="device-field"><label>最近取题</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
     html += '<div class="device-field"><label>Web 端口</label><span>' + Common.esc(String(d.web_port || 8080)) + '</span></div>';
+    html += '<div class="device-field"><label>最近上报</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
     html += '<div class="device-field"><label>最后 Web 探测</label><span>' + Common.esc(Common.formatTime(d.last_web_probe)) + '</span></div>';
+    html += '<div class="device-field"><label>最近取题</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
     html += '</div>';
     html += permissionHtml(d);
     html += '<div class="device-actions">';
