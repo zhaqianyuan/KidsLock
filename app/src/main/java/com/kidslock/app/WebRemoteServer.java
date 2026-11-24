@@ -948,7 +948,7 @@ public class WebRemoteServer {
                 .append(pref.getLogRetentionDays()).append("></label>");
         sb.append("<p class=hint>只记录勾选的应用；不勾选任何应用时不记录应用使用日志。</p>");
         Set<String> logged = pref.getLoggedApps();
-        sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
+        sb.append("<input type=text placeholder=\"" + esc(context.getString(R.string.web_app_block_search)) + "\" ")
                 .append("oninput=\"filterAppList('logApps',this.value)\" ")
                 .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
                 .append("border:1px solid #415a77;border-radius:8px\">");
@@ -988,6 +988,16 @@ public class WebRemoteServer {
         return sb.toString();
     }
 
+    private String answerResultLabel(String result) {
+        if ("完成".equals(result)) return context.getString(R.string.log_result_complete);
+        if ("退出".equals(result)) return context.getString(R.string.log_result_exit);
+        if ("成功".equals(result)) return context.getString(R.string.log_result_success);
+        if ("失败".equals(result)) return context.getString(R.string.log_result_fail);
+        if ("中止".equals(result)) return context.getString(R.string.log_result_abort);
+        if ("家长解锁".equals(result)) return context.getString(R.string.log_result_parent);
+        return result == null ? "" : result;
+    }
+
     private String answerTypeLabel(String type) {
         if ("active".equals(type)) return context.getString(R.string.log_type_active);
         if ("interval".equals(type)) return context.getString(R.string.log_type_interval);
@@ -1010,7 +1020,7 @@ public class WebRemoteServer {
                     .append(esc(formatSubjects(r.subjects))).append("</td><td>").append(r.correct)
                     .append("</td><td>").append(r.wrong).append("</td><td>")
                     .append(esc(formatLogDuration(r.durationSeconds))).append("</td><td>")
-                    .append(esc(r.result)).append("</td></tr>");
+                    .append(esc(answerResultLabel(r.result))).append("</td></tr>");
         }
         if (rows.isEmpty()) {
             sb.append("<tr><td colspan=9>").append(esc(context.getString(R.string.web_log_empty))).append("</td></tr>");
@@ -1423,56 +1433,56 @@ public class WebRemoteServer {
         }
 
         sb.append("<h2>").append(esc(context.getString(R.string.web_section_interval))).append("</h2>");
-        sb.append("<label>出题间隔（分钟，1~120）<input type=number name=interval min=1 max=120 value=")
+        sb.append("<label>").append(esc(context.getString(R.string.web_interval_label))).append("<input type=number name=interval min=1 max=120 value=")
                 .append(pref.getIntervalMinutes()).append("></label>");
-        sb.append("<label>解锁题数（1~20）<input type=number name=unlock min=1 max=20 value=")
+        sb.append("<label>").append(esc(context.getString(R.string.web_unlock_label))).append("<input type=number name=unlock min=1 max=20 value=")
                 .append(pref.getUnlockCount()).append("></label>");
 
         sb.append("<h2>").append(esc(context.getString(R.string.web_section_daily))).append("</h2>");
         sb.append("<label><input type=checkbox name=daily_on value=1")
                 .append(pref.isDailyLimitEnabled() ? " checked" : "")
-                .append("> 启用每日总时长限制（0:00 = 关闭）</label>");
-        sb.append("<div class=row><label>小时（0-23）<input type=number name=daily_hour min=0 max=23 value=")
+                .append("> ").append(esc(context.getString(R.string.web_daily_enable))).append("</label>");
+        sb.append("<div class=row><label>").append(esc(context.getString(R.string.web_daily_hour))).append("<input type=number name=daily_hour min=0 max=23 value=")
                 .append(pref.getDailyLimitMinutes() / 60).append("></label>");
-        sb.append("<label>分钟（0-59）<input type=number name=daily_min min=0 max=59 value=")
+        sb.append("<label>").append(esc(context.getString(R.string.web_daily_min))).append("<input type=number name=daily_min min=0 max=59 value=")
                 .append(pref.getDailyLimitMinutes() % 60).append("></label></div>");
         sb.append("<p class=hint>");
         if (pref.isDailyLimitEnabled()) {
-            sb.append("今日可观看剩余：").append(esc(formatRemaining(pref.getDailyRemainingSeconds())))
+            sb.append(esc(context.getString(R.string.web_daily_remaining_prefix))).append(esc(formatRemaining(pref.getDailyRemainingSeconds())))
                     .append(pref.isDailyLimitReached() ? "（已达上限）" : "");
         } else {
-            sb.append("今日可观看剩余：未启用");
+            sb.append(esc(context.getString(R.string.web_daily_remaining_off)));
         }
-        sb.append("<br>今日已观看总时长：")
+        sb.append("<br>").append(esc(context.getString(R.string.web_daily_total_prefix)))
                 .append(esc(formatDuration(pref.getDailyTotalSeconds()))).append("</p>");
 
         sb.append("<h2>").append(esc(context.getString(R.string.web_section_challenge))).append("</h2>");
-        sb.append("<div class=row><label>奖励小时（0-23）<input type=number name=reward_hour min=0 max=23 value=")
+        sb.append("<div class=row><label>").append(esc(context.getString(R.string.web_reward_hour))).append("<input type=number name=reward_hour min=0 max=23 value=")
                 .append(pref.getRewardMinutes() / 60).append("></label>");
-        sb.append("<label>奖励分钟（0-59）<input type=number name=reward_min min=0 max=59 value=")
+        sb.append("<label>").append(esc(context.getString(R.string.web_reward_min))).append("<input type=number name=reward_min min=0 max=59 value=")
                 .append(pref.getRewardMinutes() % 60).append("></label></div>");
         sb.append("<label><input type=checkbox name=challenge_on value=1")
                 .append(pref.isChallengeEnabled() ? " checked" : "")
-                .append("> 启用答题挑战</label>");
-        sb.append("<label>挑战题数（1~100）<input type=number name=challenge_questions min=1 max=100 value=")
+                .append("> ").append(esc(context.getString(R.string.web_challenge_enable))).append("</label>");
+        sb.append("<label>").append(esc(context.getString(R.string.web_challenge_questions))).append("<input type=number name=challenge_questions min=1 max=100 value=")
                 .append(pref.getChallengeQuestions()).append("></label>");
-        sb.append("<label>允许错题数（0~50）<input type=number name=challenge_max_wrong min=0 max=50 value=")
+        sb.append("<label>").append(esc(context.getString(R.string.web_challenge_max_wrong))).append("<input type=number name=challenge_max_wrong min=0 max=50 value=")
                 .append(pref.getChallengeMaxWrong()).append("></label>");
-        sb.append("<p class=hint>挑战期间每轮固定取题；答完固定题数且错误不超过允许值即成功，成功或家长解锁发放奖励时长。</p>");
+        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_challenge_hint))).append("</p>");
 
         sb.append("<h2>").append(esc(context.getString(R.string.web_section_wrong))).append("</h2><div class=row>");
-        sb.append(radio("wrong", "delay", "延时自动跳转", pref.isWrongAdvanceDelay()));
-        sb.append(radio("wrong", "manual", "任意操作跳转", !pref.isWrongAdvanceDelay()));
+        sb.append(radio("wrong", "delay", context.getString(R.string.web_wrong_delay), pref.isWrongAdvanceDelay()));
+        sb.append(radio("wrong", "manual", context.getString(R.string.web_wrong_manual), !pref.isWrongAdvanceDelay()));
         sb.append("</div>");
-        sb.append("<label>延时秒数（1~60）<input type=number name=wrong_sec min=1 max=60 value=")
+        sb.append("<label>").append(esc(context.getString(R.string.web_wrong_seconds))).append("<input type=number name=wrong_sec min=1 max=60 value=")
                 .append(pref.getWrongDelaySeconds()).append("></label>");
 
         sb.append("<h2>").append(esc(context.getString(R.string.web_section_online))).append("</h2>");
         sb.append("<label><input type=checkbox name=online value=1")
-                .append(pref.isOnline() ? " checked" : "").append("> 启用在线题库</label>");
-        sb.append("<label>服务器地址<input type=text name=server_url value=\"")
+                .append(pref.isOnline() ? " checked" : "").append("> ").append(esc(context.getString(R.string.web_online_enable))).append("</label>");
+        sb.append("<label>").append(esc(context.getString(R.string.web_server_url))).append("<input type=text name=server_url value=\"")
                 .append(esc(pref.getServerUrl())).append("\" placeholder=\"http://192.168.1.10:8000\"></label>");
-        sb.append("<label>孩子ID<input type=text name=child_id value=\"")
+        sb.append("<label>").append(esc(context.getString(R.string.web_child_id))).append("<input type=text name=child_id value=\"")
                 .append(esc(pref.getChildId())).append("\"></label>");
 
         String homePkg = defaultHomePackage();
@@ -1483,10 +1493,10 @@ public class WebRemoteServer {
         sb.append("<h2>").append(esc(context.getString(R.string.web_section_app_block))).append("</h2>");
         sb.append("<label><input type=checkbox name=app_block value=1")
                 .append(pref.isAppBlockEnabled() ? " checked" : "")
-                .append("> 启用应用使用限制 <span class=hint>已受限应用：")
-                .append(blockedCount).append(" 个</span></label>");
+                .append("> ").append(esc(context.getString(R.string.web_app_block_enable))).append(" <span class=hint>")
+                .append(esc(context.getString(R.string.web_app_block_count, blockedCount))).append("</span></label>");
         if (pref.isAppBlockEnabled() && !isAccessibilityEnabled()) {
-            sb.append("<p class=hint style=\"color:#e63946\">应用使用限制已开启，但缺少无障碍权限，当前不生效；权限恢复后自动生效。</p>");
+            sb.append("<p class=hint style=\"color:#e63946\">").append(esc(context.getString(R.string.web_app_block_no_a11y))).append("</p>");
         }
         sb.append("<input type=text placeholder=\"搜索应用名称或包名\" ")
                 .append("oninput=\"filterAppList('blockedApps',this.value)\" ")
@@ -1649,7 +1659,7 @@ public class WebRemoteServer {
         }
         sb.append("</div>");
 
-        sb.append("<button type=submit>保存设置</button>");
+        sb.append("<button type=submit>").append(esc(context.getString(R.string.web_save_settings))).append("</button>");
         sb.append("</form>");
         sb.append("<form method=get action=/logout style=\"margin:12px 0\">")
                 .append("<button type=submit class=btn-refresh>退出登录</button></form>");
