@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
+import android.os.PowerManager;
 import android.os.HandlerThread;
 import android.provider.Settings;
 import android.util.Log;
@@ -65,6 +66,9 @@ public final class DeviceHeartbeat {
             body.put("notification_access_enabled", notificationAccessEnabled());
             body.put("overlay_allowed", overlayAllowed());
             body.put("notifications_allowed", notificationsAllowed());
+            body.put("battery_state", batteryState());
+            body.put("service_state", serviceState(pref));
+            body.put("service_heartbeat_at", pref.getServiceHeartbeatAt());
             body.put("child_mode", pref.isChildMode());
             body.put("timestamp", System.currentTimeMillis());
 
@@ -127,6 +131,27 @@ public final class DeviceHeartbeat {
     private boolean overlayAllowed() {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.M
                 || Settings.canDrawOverlays(context);
+    }
+
+    private String batteryState() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return "UNSUPPORTED";
+        try {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            if (pm == null) return "UNKNOWN";
+            return pm.isIgnoringBatteryOptimizations(context.getPackageName())
+                    ? "IGNORED" : "NOT_IGNORED";
+        } catch (Exception e) {
+            return "UNKNOWN";
+        }
+    }
+
+    private String serviceState(PrefManager pref) {
+        switch (KeepAlive.serviceState(pref)) {
+            case KeepAlive.SERVICE_RUNNING: return "RUNNING";
+            case KeepAlive.SERVICE_IDLE: return "IDLE";
+            case KeepAlive.SERVICE_STALE: return "STALE";
+            default: return "STOPPED";
+        }
     }
 
     private boolean notificationsAllowed() {
