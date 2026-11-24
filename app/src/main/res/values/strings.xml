@@ -198,4 +198,24 @@
 <string name="log_result_fail">失败</string>
 <string name="log_result_abort">中止</string>
 <string name="log_result_parent">家长解锁</string>
+
+    <!-- Settings batch -->
+    <string name="settings_switch_parent_pin">切换到家长模式（需验证PIN）</string>
+    <string name="settings_switch_child">已切换到孩子模式，%1$d 分钟后答题锁屏</string>
+    <string name="settings_exit_edit">已退出设置模式</string>
+    <string name="settings_enter_edit_pin">进入设置模式：请验证PIN</string>
+    <string name="settings_daily_off">每日总时长限制已关闭</string>
+    <string name="settings_daily_on">每日总时长限制已开启</string>
+    <string name="settings_reward_reset_locked">剩余奖励时长已重置，已进入锁屏</string>
+    <string name="settings_reward_reset">剩余奖励时长已重置</string>
+    <string name="settings_notif_disable_title">关闭通知使用权</string>
+    <string name="settings_notif_disable_message">关闭后将无法读取界面标题，标题关键词限制会失效，确定进入关闭页面吗？</string>
+    <string name="settings_need_accessibility_app">请先开启锁屏守护（无障碍），否则应用限制无法生效</string>
+    <string name="settings_select_apps">请先选择受限应用</string>
+    <string name="settings_app_block_on">应用使用限制已开启</string>
+    <string name="settings_app_block_off">应用使用限制已关闭</string>
+    <string name="settings_need_accessibility_title">请先开启锁屏守护（无障碍），否则标题限制无法生效</string>
+    <string name="settings_need_notification">请先开启通知使用权，否则标题限制无法生效</string>
+    <string name="settings_title_block_on">标题关键词限制已开启</string>
+    <string name="settings_title_block_off">标题关键词限制已关闭</string>
 </resources>
