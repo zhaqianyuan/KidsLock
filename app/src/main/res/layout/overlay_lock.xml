@@ -26,7 +26,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="32dp"
-            android:text="电视已锁定"
+            android:text="@string/overlay_locked"
             android:textColor="@android:color/white"
             android:textSize="56sp"
             android:textStyle="bold" />
@@ -35,7 +35,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="按下方按钮答题解锁"
+            android:text="@string/overlay_hint"
             android:textColor="#E0E0E0"
             android:textSize="28sp" />
 
@@ -46,7 +46,7 @@
             android:layout_marginTop="48dp"
             android:minWidth="360dp"
             android:minHeight="96dp"
-            android:text="答题解锁"
+            android:text="@string/overlay_unlock"
             android:textColor="@android:color/white"
             android:textSize="32sp"
             android:background="@drawable/btn_option_bg"

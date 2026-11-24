@@ -75,7 +75,7 @@ public class AppPickerActivity extends AppCompatActivity {
         TextView pickerTitle = findViewById(R.id.tvPickerTitle);
         if (pickerTitle != null) {
             pickerTitle.setText(MODE_DESKTOP.equals(mode)
-                    ? "选择桌面显示应用" : "选择受限应用");
+                    ? getString(R.string.picker_title_desktop) : getString(R.string.picker_title_blocked));
         }
         grid = findViewById(R.id.gridApps);
         loadApps();
@@ -251,10 +251,10 @@ public class AppPickerActivity extends AppCompatActivity {
             return;
         }
         new AlertDialog.Builder(this)
-                .setTitle("放弃修改？")
-                .setMessage("返回后本次选择不会保存。")
-                .setPositiveButton("放弃", (dialog, which) -> finish())
-                .setNegativeButton("继续选择", null)
+                .setTitle(R.string.picker_discard_title)
+                .setMessage(R.string.picker_discard_message)
+                .setPositiveButton(R.string.picker_discard_confirm, (dialog, which) -> finish())
+                .setNegativeButton(R.string.picker_discard_keep, null)
                 .show();
     }
 

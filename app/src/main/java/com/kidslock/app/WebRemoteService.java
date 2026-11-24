@@ -95,11 +95,11 @@ public class WebRemoteService extends Service {
         PrefManager pref = new PrefManager(this);
         String text;
         if (!pref.isWebRemoteEnabled()) {
-            text = "未开启";
+            text = getString(R.string.status_off);
         } else if (server != null) {
-            text = "地址：" + NetUtils.webUrl(pref.getWebPort());
+            text = getString(R.string.web_svc_addr, NetUtils.webUrl(pref.getWebPort()));
         } else {
-            text = "端口 " + pref.getWebPort() + " 被占用，服务未启动";
+            text = getString(R.string.web_svc_port_busy, pref.getWebPort());
         }
 
         Intent openIntent = new Intent(this, MainActivity.class);
@@ -109,7 +109,7 @@ public class WebRemoteService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("儿童锁屏 · Web 远程管理")
+                .setContentTitle(getString(R.string.web_svc_title))
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setOngoing(true)
@@ -124,9 +124,9 @@ public class WebRemoteService extends Service {
         if (nm == null) return;
         NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID,
-                "Web 远程管理",
+                getString(R.string.web_svc_channel),
                 NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("局域网 Web 远程设置服务");
+        channel.setDescription(getString(R.string.web_svc_channel_desc));
         nm.createNotificationChannel(channel);
     }
 

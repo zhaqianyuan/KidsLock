@@ -60,8 +60,8 @@
     <string name="web_today_total">今日已观看总时长：%1$s</string>
     <string name="web_today_reward">今日奖励时长：%1$s</string>
     <string name="web_reward_remaining">奖励时长剩余：%1$s</string>
-    <string name="web_child_mode_option">孩子模式（答题解锁）</string>
-    <string name="web_parent_mode_option">家长模式（不弹题）</string>
+    <string name="mode_child">孩子模式（答题解锁）</string>
+    <string name="mode_parent">家长模式（不弹题）</string>
     <string name="web_grade_title">出题年级</string>
     <string name="web_subject_title">出题学科与教材版本</string>
     <string name="web_no_subjects">该年级暂无内置学科题库。</string>
@@ -267,8 +267,8 @@
     <string name="settings_text_44">Web 远程管理：关</string>
     <string name="settings_text_45">端口：8080</string>
     <string name="settings_text_46">选择桌面显示应用 (0)</string>
-    <string name="settings_text_47">全选</string>
-    <string name="settings_text_48">全不选</string>
+    <string name="action_select_all">全选</string>
+    <string name="action_select_none">全不选</string>
     <string name="settings_text_49">开启通知使用权（读取界面标题）</string>
     <string name="settings_text_50">应用使用限制：关</string>
     <string name="settings_text_51">选择受限应用 (0)</string>
@@ -342,7 +342,7 @@
     <string name="web_perm_accessibility">无障碍权限</string>
     <string name="web_perm_overlay">悬浮窗权限</string>
     <string name="web_perm_notification_access">通知使用权</string>
-    <string name="web_status_off">未开启</string>
+    <string name="status_off">未开启</string>
     <string name="web_watchdog_running">运行中（最近心跳 %1$s）</string>
     <string name="web_watchdog_stale">未运行/心跳过期（最近 %1$s）</string>
     <string name="web_watchdog_stopped">未运行（无心跳记录）</string>
@@ -353,10 +353,10 @@
     <string name="web_battery_unknown">无法读取</string>
     <string name="web_battery_label">电池优化</string>
     <string name="web_app_unknown">未知应用</string>
-    <string name="web_unknown">未知</string>
+    <string name="value_unknown">未知</string>
     <string name="web_unit_hours">小时</string>
     <string name="web_unit_minutes">分钟</string>
-    <string name="web_none">无</string>
+    <string name="value_none">无</string>
     <string name="web_lock_not_shown">未显示（缺悬浮窗或无障碍）</string>
     <string name="web_lock_surface_overlay">悬浮窗覆盖</string>
     <string name="web_lock_surface_activity">直接拉起答题页</string>
@@ -384,4 +384,61 @@
     <string name="web_last_lock">上次锁屏：%1$s · %2$s</string>
     <string name="web_last_lock_none">上次锁屏：无</string>
     <string name="web_logout">退出登录</string>
+    <!-- 通用动作 -->
+    <string name="action_cancel">取消</string>
+    <string name="action_done">完成</string>
+    <string name="action_exit">退出</string>
+
+    <!-- 应用选择 -->
+    <string name="picker_title_desktop">选择桌面显示应用</string>
+    <string name="picker_title_blocked">选择受限应用</string>
+    <string name="picker_discard_title">放弃修改？</string>
+    <string name="picker_discard_message">返回后本次选择不会保存。</string>
+    <string name="picker_discard_keep">继续选择</string>
+    <string name="picker_discard_confirm">放弃</string>
+
+    <!-- 电视桌面 -->
+    <string name="home_title">儿童锁屏 · 电视桌面</string>
+    <string name="home_practice">主动答题</string>
+    <string name="home_settings">家长设置</string>
+    <string name="home_no_apps">没有找到可启动的电视应用</string>
+    <string name="home_boot_loading">正在启动…</string>
+    <string name="home_move_hint">调整位置：%1$s · 方向键移动，OK/菜单键确认</string>
+    <string name="home_status_locked">已锁屏</string>
+    <string name="home_status_free">自由观看中：剩余 %1$d 分 %2$d 秒</string>
+    <string name="home_status_child_idle">孩子模式（待命）</string>
+
+    <!-- 锁屏覆盖层 -->
+    <string name="overlay_locked">电视已锁定</string>
+    <string name="overlay_hint">按下方按钮答题解锁</string>
+    <string name="overlay_unlock">答题解锁</string>
+
+    <!-- 答错/挑战反馈（锁屏） -->
+    <string name="lock_loading">正在加载题目…</string>
+    <string name="lock_no_subject">未选择出题学科，请家长在设置里勾选。</string>
+    <string name="lock_no_questions">暂无题目，请联系家长添加题库。</string>
+    <string name="lock_feedback_correct">答对了！</string>
+    <string name="lock_challenge_exceeded">\n错误次数已超过允许值，本轮挑战将重置。</string>
+    <string name="lock_challenge_progress">\n错误 %1$d/%2$d，继续下一题。</string>
+    <string name="lock_continue_delay">\n（%1$d 秒后继续）</string>
+    <string name="lock_continue_manual">\n（按任意键或点击屏幕继续）</string>
+    <string name="duration_hours_minutes">%1$d小时%2$d分钟</string>
+    <string name="duration_minutes">%1$d分钟</string>
+
+    <!-- 应用/内容受限提示 -->
+    <string name="guard_title_blocked">当前播放内容受限\n请返回桌面</string>
+    <string name="guard_app_blocked">「%1$s」已被限制使用\n请返回桌面</string>
+
+    <!-- Web 远程管理服务通知 -->
+    <string name="web_svc_addr">地址：%1$s</string>
+    <string name="web_svc_port_busy">端口 %1$d 被占用，服务未启动</string>
+    <string name="web_svc_title">儿童锁屏 · Web 远程管理</string>
+    <string name="web_svc_channel">Web 远程管理</string>
+    <string name="web_svc_channel_desc">局域网 Web 远程设置服务</string>
+
+    <!-- 设置页数值步进 -->
+    <string name="settings_step_minus_10">− 10</string>
+    <string name="settings_step_minus_1">− 1</string>
+    <string name="settings_step_plus_1">+ 1</string>
+    <string name="settings_step_plus_10">+ 10</string>
 </resources>
