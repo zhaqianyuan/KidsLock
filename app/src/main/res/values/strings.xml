@@ -56,4 +56,14 @@
     <string name="web_message_placeholder">输入要显示给孩子的内容</string>
     <string name="web_send_message">发送消息</string>
     <string name="web_child_mode">开启孩子模式（立即锁屏）</string>
+
+    <!-- Web Status -->
+    <string name="web_status_locked_reward">当前状态：已锁屏（剩余奖励时间 %1$s）</string>
+    <string name="web_status_locked_daily_challenge">当前状态：已锁屏（今日观看已超 %1$s，可答题挑战解锁）</string>
+    <string name="web_status_locked_daily_parent">当前状态：已锁屏（今日观看已超 %1$s，可家长解锁）</string>
+    <string name="web_status_locked_daily_remaining">当前状态：已锁屏（剩余观看时间 %1$s）</string>
+    <string name="web_status_locked_wait">当前状态：已锁屏（等待答题解锁）</string>
+    <string name="web_status_practice">当前状态：主动答题中（计时暂停）</string>
+    <string name="web_status_free_prefix">当前状态：自由观看中，距下次答题 </string>
+    <string name="web_status_idle">当前状态：待命（未计时）</string>
 </resources>
