@@ -36,11 +36,8 @@
   .devices-page .btn-group { display:grid; grid-template-columns:1fr 1fr; }
   .devices-page .btn-group button { width:100%; justify-content:center; }
 }
-.devices-page .status { min-height:20px; color:#54738a; font-size:13px; margin:0 0 12px; }
-.devices-page .empty { text-align:center; padding:50px 20px; color:#7f9eb3; font-size:15px; border:1px dashed #d8e4ed; border-radius:18px; background:#fbfdff; }
-.devices-page .toast { position:fixed; bottom:28px; left:50%; transform:translateX(-50%); background:#1d4c63; color:#fff; padding:11px 26px; border-radius:60px; font-size:14px; font-weight:500; box-shadow:0 10px 25px -5px rgba(0,0,0,.3); z-index:2000; opacity:0; transition:.2s; pointer-events:none; max-width:90vw; }
-.devices-page .toast.show { opacity:1; }
-.devices-page .toast.error { background:#b13e3e; color:#fff; }
+.devices-page .status { min-height:20px; margin:0 0 12px; }
+.devices-page .empty { border:1px dashed #d8e4ed; border-radius:18px; background:#fbfdff; }
 .device-modal { position:fixed; top:0; right:0; bottom:0; left:0; width:100%; height:100%; background:rgba(0,20,30,.5); display:flex; align-items:center; justify-content:center; z-index:1000; opacity:0; visibility:hidden; transition:.15s; }
 .device-modal.open { opacity:1; visibility:visible; }
 .device-modal-box { background:#fff; border-radius:20px; max-width:460px; width:92%; padding:22px 24px; box-shadow:0 30px 50px -10px rgba(0,0,0,.3); }

@@ -87,6 +87,8 @@ COMMON_JS = _asset_path("common.js")
 DEVICES_PAGE = _asset_path("devices-page.html")
 DEVICES_CSS = _asset_path("devices.css")
 DEVICES_JS = _asset_path("devices-common.js")
+UI_MESSAGES = _asset_path("ui-messages.json")
+UI_MESSAGES_JS = _asset_path("ui-messages.js")
 
 # 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
 EMBEDDED_ASSETS = {}
@@ -152,6 +154,8 @@ ASSET_FILES = {
     "/devices-page.html": ("devices-page.html", DEVICES_PAGE, "text/html; charset=utf-8"),
     "/devices.css": ("devices.css", DEVICES_CSS, "text/css; charset=utf-8"),
     "/devices-common.js": ("devices-common.js", DEVICES_JS, "application/javascript; charset=utf-8"),
+    "/ui-messages.json": ("ui-messages.json", UI_MESSAGES, "application/json; charset=utf-8"),
+    "/ui-messages.js": ("ui-messages.js", UI_MESSAGES_JS, "application/javascript; charset=utf-8"),
 }
 
 # 题库文件和内存数据共用一把锁，所有写操作必须先拿锁。
@@ -569,6 +573,7 @@ def _web_url(rec):
 
 
 def _web_status(rec, now):
+    """返回 (状态码, 展示文案, 使用端口)，前端按状态码着色。"""
     has_hb = bool(rec.get("has_heartbeat"))
     hb_port = int(rec.get("web_port") or 0)
     port = hb_port or int(rec.get("manual_port") or 0) or 8080
@@ -576,23 +581,23 @@ def _web_status(rec, now):
         last_seen = int(rec.get("last_seen") or 0)
         app_online = last_seen > 0 and now - last_seen <= HEARTBEAT_TIMEOUT_MS
         if not app_online:
-            return devices_msg("status", "WEB_PAUSED"), port
+            return "WEB_PAUSED", devices_msg("status", "WEB_PAUSED"), port
         if not _as_bool(rec.get("web_enabled")):
-            return devices_msg("status", "WEB_OFF"), port
+            return "WEB_OFF", devices_msg("status", "WEB_OFF"), port
         ok = rec.get("last_web_ok")
         if ok is None:
-            return devices_msg("status", "WEB_PROBING"), port
+            return "WEB_PROBING", devices_msg("status", "WEB_PROBING"), port
         if hb_port:
             if ok is True:
-                return devices_msg("status", "WEB_ON"), port
-            return devices_msg("status", "WEB_ON_ERROR"), port
-        return devices_msg("status", "WEB_UNKNOWN"), port
+                return "WEB_ON", devices_msg("status", "WEB_ON"), port
+            return "WEB_ON_ERROR", devices_msg("status", "WEB_ON_ERROR"), port
+        return "WEB_UNKNOWN", devices_msg("status", "WEB_UNKNOWN"), port
     ok = rec.get("last_web_ok")
     if ok is None:
-        return devices_msg("status", "WEB_PROBING"), port
+        return "WEB_PROBING", devices_msg("status", "WEB_PROBING"), port
     if ok is True:
-        return devices_msg("status", "WEB_ON"), port
-    return devices_msg("status", "WEB_UNKNOWN"), port
+        return "WEB_ON", devices_msg("status", "WEB_ON"), port
+    return "WEB_UNKNOWN", devices_msg("status", "WEB_UNKNOWN"), port
 
 
 def _device_view(rec, now):
@@ -604,22 +609,26 @@ def _device_view(rec, now):
     device_only_online = False
     if has_hb:
         app_online = last_seen > 0 and now - last_seen <= HEARTBEAT_TIMEOUT_MS
-        app_label = devices_msg("status", "ONLINE" if app_online else "OFFLINE")
+        app_state = "ONLINE" if app_online else "OFFLINE"
+        app_label = devices_msg("status", app_state)
         device_only_online = (not app_online) and ping_ok
         if app_online:
-            device_label = devices_msg("status", "ONLINE")
+            device_state = "ONLINE"
         elif device_only_online:
-            device_label = devices_msg("status", "DEVICE_ONLY_ONLINE")
+            device_state = "DEVICE_ONLY_ONLINE"
         else:
-            device_label = devices_msg("status", "OFFLINE")
+            device_state = "OFFLINE"
+        device_label = devices_msg("status", device_state)
         old_client = False
     else:
         app_online = ((last_fetch > 0 and now - last_fetch <= FETCH_TIMEOUT_MS)
                       or web_ok or ping_ok)
+        app_state = "NO_HEARTBEAT"
         app_label = devices_msg("status", "NO_HEARTBEAT")
-        device_label = devices_msg("status", "OLD_ONLINE" if app_online else "OFFLINE")
+        device_state = "OLD_ONLINE" if app_online else "OFFLINE"
+        device_label = devices_msg("status", device_state)
         old_client = True
-    web_status, port = _web_status(rec, now)
+    web_state, web_status, port = _web_status(rec, now)
     perms = {
         "accessibility": _as_bool(rec.get("accessibility_enabled")),
         "notification_access": _as_bool(rec.get("notification_access_enabled")),
@@ -642,6 +651,9 @@ def _device_view(rec, now):
         "device_only_online": device_only_online,
         "app_label": app_label,
         "device_label": device_label,
+        "app_state": app_state,
+        "device_state": device_state,
+        "web_state": web_state,
         "app_old": old_client,
         "has_heartbeat": has_hb,
         "web_status": web_status,
