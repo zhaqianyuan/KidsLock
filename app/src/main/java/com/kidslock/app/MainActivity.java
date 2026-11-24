@@ -338,7 +338,7 @@ public class MainActivity extends AppCompatActivity {
         }
         btnModeToggle.setOnClickListener(v -> {
             if (pref.isChildMode()) {
-                verifyParentPin("切换到家长模式（需验证PIN）", this::enterParentMode);
+                verifyParentPin(getString(R.string.settings_switch_parent_pin), this::enterParentMode);
             } else {
                 // 家长模式 → 孩子模式：不需要 PIN，立即开始自由观看计时
                 pref.setMode(PrefManager.MODE_CHILD);
@@ -346,7 +346,7 @@ public class MainActivity extends AppCompatActivity {
                 pref.startTimer(pref.getIntervalMinutes());
                 startLockService();
                 updateStatus();
-                toast("已切换到孩子模式，" + pref.getIntervalMinutes() + " 分钟后答题锁屏");
+                toast(getString(R.string.settings_switch_child, pref.getIntervalMinutes()));
             }
         });
 
@@ -354,10 +354,10 @@ public class MainActivity extends AppCompatActivity {
         btnEditMode.setOnClickListener(v -> {
             if (editMode) {
                 exitEditMode();
-                toast("已退出设置模式");
+                toast(getString(R.string.settings_exit_edit));
                 return;
             }
-            verifyParentPin("进入设置模式：请验证PIN", this::enterEditMode);
+            verifyParentPin(getString(R.string.settings_enter_edit_pin), this::enterEditMode);
         });
 
         // 年级调整（1~9）：仅家长模式可改
@@ -389,13 +389,13 @@ public class MainActivity extends AppCompatActivity {
             if (!requireEditMode()) return;
             if (pref.isDailyLimitEnabled()) {
                 pref.setDailyLimitEnabled(false);
-                toast("每日总时长限制已关闭");
+                toast(getString(R.string.settings_daily_off));
             } else {
                 if (pref.getDailyLimitMinutes() <= 0) {
                     pref.setDailyLimitMinutes(60);
                 }
                 pref.setDailyLimitEnabled(true);
-                toast("每日总时长限制已开启");
+                toast(getString(R.string.settings_daily_on));
             }
             updateStatus();
         });
@@ -413,9 +413,9 @@ public class MainActivity extends AppCompatActivity {
             pref.resetRewardRemaining();
             if (pref.isDailyLimitReached()) {
                 LockService.requestLockNow(this);
-                toast("剩余奖励时长已重置，已进入锁屏");
+                toast(getString(R.string.settings_reward_reset_locked));
             } else {
-                toast("剩余奖励时长已重置");
+                toast(getString(R.string.settings_reward_reset));
             }
             updateStatus();
         });
@@ -434,7 +434,7 @@ public class MainActivity extends AppCompatActivity {
             btnNotificationAccess.setOnClickListener(v -> {
                 if (!requireEditMode()) return;
                 if (isNotificationAccessEnabled()) {
-                    confirmDisable("关闭通知使用权", "关闭后将无法读取界面标题，标题关键词限制会失效，确定进入关闭页面吗？",
+                    confirmDisable(getString(R.string.settings_notif_disable_title), getString(R.string.settings_notif_disable_message),
                             () -> openNotificationAccessSettings(true));
                 } else {
                     openNotificationAccessSettings(false);
@@ -445,34 +445,34 @@ public class MainActivity extends AppCompatActivity {
             btnAppBlockToggle.setOnClickListener(v -> {
                 if (!requireEditMode()) return;
                 if (!pref.isAppBlockEnabled() && !isAccessibilityEnabled()) {
-                    toast("请先开启锁屏守护（无障碍），否则应用限制无法生效");
+                    toast(getString(R.string.settings_need_accessibility_app));
                     return;
                 }
                 if (!pref.isAppBlockEnabled() && pref.getBlockedApps().isEmpty()) {
-                    toast("请先选择受限应用");
+                    toast(getString(R.string.settings_select_apps));
                     return;
                 }
                 boolean enabled = !pref.isAppBlockEnabled();
                 pref.setAppBlockEnabled(enabled);
                 updateStatus();
-                toast(enabled ? "应用使用限制已开启" : "应用使用限制已关闭");
+                toast(getString(enabled ? R.string.settings_app_block_on : R.string.settings_app_block_off));
             });
         }
         if (btnTitleBlockToggle != null) {
             btnTitleBlockToggle.setOnClickListener(v -> {
                 if (!requireEditMode()) return;
                 if (!pref.isTitleBlockEnabled() && !isAccessibilityEnabled()) {
-                    toast("请先开启锁屏守护（无障碍），否则标题限制无法生效");
+                    toast(getString(R.string.settings_need_accessibility_title));
                     return;
                 }
                 if (!pref.isTitleBlockEnabled() && !isNotificationAccessEnabled()) {
-                    toast("请先开启通知使用权，否则标题限制无法生效");
+                    toast(getString(R.string.settings_need_notification));
                     return;
                 }
                 boolean enabled = !pref.isTitleBlockEnabled();
                 pref.setTitleBlockEnabled(enabled);
                 updateStatus();
-                toast(enabled ? "标题关键词限制已开启" : "标题关键词限制已关闭");
+                toast(getString(enabled ? R.string.settings_title_block_on : R.string.settings_title_block_off));
             });
         }
         if (btnAppBlockChoose != null) {
