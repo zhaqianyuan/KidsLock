@@ -913,7 +913,9 @@ public class WebRemoteServer {
         tokens.put("flash", flash.isEmpty() ? "" : "<div class=msg>" + esc(flash) + "</div>");
         token(tokens, "answer_logs", R.string.web_answer_logs);
         token(tokens, "app_logs", R.string.web_app_logs);
-        token(tokens, "back_dashboard", R.string.web_back_dashboard);
+        token(tokens, "refresh", R.string.web_refresh);
+        token(tokens, "builtin_admin", R.string.web_builtin_admin);
+        tokens.put("manage", navLink("/dashboard", context.getString(R.string.web_manage)));
         token(tokens, "settings", R.string.web_settings);
         token(tokens, "start_label", R.string.web_start_label);
         token(tokens, "end_label", R.string.web_end_label);
@@ -1329,8 +1331,10 @@ public class WebRemoteServer {
                 + "margin:12px 0;font-weight:bold\">" + esc(context.getString(R.string.default_pin_warning)) + "</div>"
                 : "");
         tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
-        tokens.put("back_link", navLink("/dashboard", context.getString(R.string.web_back_dashboard)));
-        tokens.put("logs_link", navLink("/logs", context.getString(R.string.web_logs)));
+        token(tokens, "refresh", R.string.web_refresh);
+        token(tokens, "builtin_admin", R.string.web_builtin_admin);
+        tokens.put("manage", navLink("/dashboard", context.getString(R.string.web_manage)));
+        token(tokens, "logs", R.string.web_logs);
 
         token(tokens, "mode_title", R.string.section_mode);
         tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child), pref.isChildMode())

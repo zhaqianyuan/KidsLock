@@ -10,19 +10,19 @@
 <h1>{{title}}</h1>
 {{warning}}
 {{flash}}
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+<button type=button class=btn-refresh onclick="location.reload()">{{refresh}}</button>
+<form method=get action=/builtin-admin style="margin:0"><button type=submit class=btn-refresh>{{builtin_admin}}</button></form>
+<a href=/settings class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">{{settings}}</a>
+<a href=/logs class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">{{logs}}</a>
+</div>
+
 <div class=card>
 <div>{{version_line}}</div>
 <div>{{mode_line}}</div>
 <div>{{foreground_line}}</div>
 <div>{{playing_line}}</div>
 {{status_html}}
-</div>
-
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
-<button type=button class=btn-refresh onclick="location.reload()">{{refresh}}</button>
-<form method=get action=/builtin-admin style="margin:0"><button type=submit class=btn-refresh>{{builtin_admin}}</button></form>
-<a href=/settings class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">{{settings}}</a>
-<a href=/logs class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">{{logs}}</a>
 </div>
 
 {{unlock_form}}
