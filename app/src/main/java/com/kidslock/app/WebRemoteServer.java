@@ -1286,7 +1286,7 @@ public class WebRemoteServer {
         sb.append("<div>").append(esc(context.getString(R.string.web_reward_remaining,
                 pref.isRewardActive()
                         ? formatRemaining(pref.getRewardRemainingMillis() / 1000L)
-                        : context.getString(R.string.web_reward_none))).append("</div>");
+                        : context.getString(R.string.web_reward_none)))).append("</div>");
         sb.append("</div>");
 
         sb.append("<form method=post action=/reset-reward style=\"margin:10px 0\">")
