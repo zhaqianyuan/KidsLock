@@ -338,4 +338,13 @@
     <string name="settings_toast_38">端口范围 1024–65535</string>
     <string name="settings_toast_39">没有可选择的应用</string>
     <string name="settings_toast_40">至少保留一个学科</string>
+
+    <string name="settings_unlock_count">解锁题数设为 %1$d 题</string>
+    <string name="settings_wrong_delay">延时 %1$d 秒</string>
+    <string name="settings_uninstall_on">已开启防卸载：电视上无法卸载</string>
+    <string name="settings_uninstall_off">已关闭卸载拦截（设备所有者仍在时仍需 adb 移除）</string>
+    <string name="settings_autostart">开机自动锁屏：%1$s</string>
+    <string name="settings_port_busy">端口 %1$d 已被占用，请先修改端口</string>
+    <string name="settings_on">已开启</string>
+    <string name="settings_off">已关闭</string>
 </resources>
