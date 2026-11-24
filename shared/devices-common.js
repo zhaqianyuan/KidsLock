@@ -71,7 +71,7 @@
       + appBadgeClass(d) + '">' + Common.esc(d.app_label) + '</span></span></div>';
     html += '<div class="device-field"><label>Web 状态</label><span><span class="device-badge '
       + badgeClass(d.web_state || '') + '">' + Common.esc(d.web_status || 'Web 未知') + '</span></span></div>';
-    html += '<div class="device-field"><label>最近心跳</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
+    html += '<div class="device-field"><label>最近上报</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
     html += '<div class="device-field"><label>最近取题</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
     html += '<div class="device-field"><label>Web 端口</label><span>' + Common.esc(String(d.web_port || 8080)) + '</span></div>';
     html += '<div class="device-field"><label>最后 Web 探测</label><span>' + Common.esc(Common.formatTime(d.last_web_probe)) + '</span></div>';

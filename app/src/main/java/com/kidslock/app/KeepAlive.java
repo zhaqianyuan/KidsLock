@@ -28,8 +28,13 @@ public final class KeepAlive {
 
     /** 看门狗检查间隔：5 分钟。 */
     public static final long WATCHDOG_INTERVAL_MS = 5 * 60 * 1000L;
-    /** 心跳超过 90 秒未更新，视为服务已被清理。 */
-    public static final long HEARTBEAT_STALE_MS = 90 * 1000L;
+    /** 服务心跳超过 90 秒未更新，视为 LockService 已被清理。 */
+    public static final long SERVICE_HEARTBEAT_STALE_MS = 90 * 1000L;
+
+    public static final int SERVICE_IDLE = 0;
+    public static final int SERVICE_RUNNING = 1;
+    public static final int SERVICE_STALE = 2;
+    public static final int SERVICE_STOPPED = 3;
 
     private static final int REQ_WATCHDOG = 1201;
     private static final int REQ_TIMER = 1202;
@@ -59,10 +64,19 @@ public final class KeepAlive {
         return pref.isChildMode() && (pref.isLocked() || pref.isTimerActive());
     }
 
-    /** 心跳是否新鲜（用来判断服务进程是否还活着）。 */
-    public static boolean isHeartbeatFresh(PrefManager pref) {
-        long last = pref.getLastHeartbeat();
-        return last > 0 && System.currentTimeMillis() - last < HEARTBEAT_STALE_MS;
+    /** 服务心跳是否新鲜（用来判断 LockService 是否还活着）。 */
+    public static boolean isServiceHeartbeatFresh(PrefManager pref) {
+        long last = pref.getServiceHeartbeatAt();
+        return last > 0 && System.currentTimeMillis() - last < SERVICE_HEARTBEAT_STALE_MS;
+    }
+
+    /** 后台服务状态：无需常驻 / 运行中 / 心跳过期 / 无心跳。 */
+    public static int serviceState(PrefManager pref) {
+        if (!needKeepAlive(pref)) return SERVICE_IDLE;
+        long last = pref.getServiceHeartbeatAt();
+        if (last <= 0) return SERVICE_STOPPED;
+        return System.currentTimeMillis() - last < SERVICE_HEARTBEAT_STALE_MS
+                ? SERVICE_RUNNING : SERVICE_STALE;
     }
 
     // ==================== 看门狗 ====================

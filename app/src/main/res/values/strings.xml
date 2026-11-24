@@ -338,10 +338,6 @@
     <string name="web_perm_overlay">悬浮窗权限</string>
     <string name="web_perm_notification_access">通知使用权</string>
     <string name="status_off">未开启</string>
-    <string name="web_watchdog_running">运行中（最近心跳 %1$s）</string>
-    <string name="web_watchdog_stale">未运行/心跳过期（最近 %1$s）</string>
-    <string name="web_watchdog_stopped">未运行（无心跳记录）</string>
-    <string name="web_watchdog_label">后台服务</string>
     <string name="web_battery_unsupported">系统不支持（Android 6 以下）</string>
     <string name="web_battery_ignored">已忽略（后台更稳）</string>
     <string name="web_battery_not_ignored">未忽略（可能被系统清理）</string>
@@ -525,10 +521,6 @@
     <string name="boot_test_ok">\n开机自启测试：通过（%1$s）</string>
 
     <string name="lock_surface_hidden">未显示（缺悬浮窗 / 无障碍，或系统拦截了后台启动）</string>
-    <string name="heartbeat_idle">后台服务：当前无需常驻（未锁屏、未计时）</string>
-    <string name="heartbeat_running">后台服务：运行中（%1$s 有心跳）</string>
-    <string name="heartbeat_stale">后台服务：可能已被系统清理</string>
-    <string name="heartbeat_stale_at">后台服务：可能已被系统清理（最近心跳 %1$s）</string>
 
     <string name="battery_state">电池优化：%1$s</string>
     <string name="battery_btn_ignored">电池优化：已忽略</string>
@@ -656,4 +648,10 @@
     <string name="restricted_settings_help_message">Android 13/14 对侧载应用限制无障碍等敏感权限。开关灰色或提示「受限制」时：\n\n1. 电视上：设置 → 应用 → 儿童锁屏 → 右上角菜单 → 允许受限制的设置；\n2. 或在电脑执行：\nadb shell appops set com.kidslock.app ACCESS_RESTRICTED_SETTINGS allow\nadb shell appops get com.kidslock.app ACCESS_RESTRICTED_SETTINGS\n\n允许后回到无障碍设置开启本应用。</string>
     <string name="web_status_not_listening">Web 远程管理：未监听（端口 %1$d 被占用或服务未启动）</string>
     <string name="device_owner_release_block_failed">禁止卸载未能关闭</string>
+    <string name="service_label">后台服务</string>
+    <string name="service_status">后台服务：%1$s</string>
+    <string name="service_status_idle">当前无需常驻（未锁屏、未计时）</string>
+    <string name="service_status_running">运行中（最近心跳 %1$s）</string>
+    <string name="service_status_stale">未运行/心跳过期（最近 %1$s）</string>
+    <string name="service_status_stopped">未运行（无心跳记录）</string>
 </resources>

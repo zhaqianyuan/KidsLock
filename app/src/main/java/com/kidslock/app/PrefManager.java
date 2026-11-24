@@ -1175,11 +1175,11 @@ public class PrefManager {
     // --- 保活心跳 / 开机记录 ---
 
     /** 服务每次 tick 写入心跳，看门狗据此判断服务是否还活着。 */
-    public void setLastHeartbeat(long at) {
+    public void setServiceHeartbeatAt(long at) {
         prefs.edit().putLong(KEY_LAST_HEARTBEAT, at).apply();
     }
 
-    public long getLastHeartbeat() {
+    public long getServiceHeartbeatAt() {
         return prefs.getLong(KEY_LAST_HEARTBEAT, 0);
     }
 

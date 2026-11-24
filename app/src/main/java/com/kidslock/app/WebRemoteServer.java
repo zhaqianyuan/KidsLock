@@ -1643,15 +1643,31 @@ public class WebRemoteServer {
         StringBuilder sb = new StringBuilder();
         sb.append("<div class=card><b>").append(esc(context.getString(R.string.settings_section_boot)))
                 .append("</b>");
-        long heartbeat = pref.getLastHeartbeat();
-        boolean serviceAlive = heartbeat > 0
-                && System.currentTimeMillis() - heartbeat < 3 * 60 * 1000L;
-        String serviceText = serviceAlive
-                ? context.getString(R.string.web_watchdog_running, formatTime(heartbeat))
-                : (heartbeat > 0
-                ? context.getString(R.string.web_watchdog_stale, formatTime(heartbeat))
-                : context.getString(R.string.web_watchdog_stopped));
-        sb.append(statusLine(context.getString(R.string.web_watchdog_label), serviceAlive, serviceText, serviceText));
+        long heartbeat = pref.getServiceHeartbeatAt();
+        int serviceState = KeepAlive.serviceState(pref);
+        String serviceText;
+        String serviceColor;
+        switch (serviceState) {
+            case KeepAlive.SERVICE_RUNNING:
+                serviceText = context.getString(R.string.service_status_running, formatTime(heartbeat));
+                serviceColor = "#2a9d5c";
+                break;
+            case KeepAlive.SERVICE_STALE:
+                serviceText = context.getString(R.string.service_status_stale, formatTime(heartbeat));
+                serviceColor = "#e63946";
+                break;
+            case KeepAlive.SERVICE_STOPPED:
+                serviceText = context.getString(R.string.service_status_stopped);
+                serviceColor = "#e63946";
+                break;
+            default:
+                serviceText = context.getString(R.string.service_status_idle);
+                serviceColor = "#607d8b";
+                break;
+        }
+        sb.append("<div>").append(esc(context.getString(R.string.service_label)))
+                .append("：<span style=\"color:").append(serviceColor).append("\">")
+                .append(esc(serviceText)).append("</span></div>");
         String batteryText;
         boolean batteryIgnored;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
