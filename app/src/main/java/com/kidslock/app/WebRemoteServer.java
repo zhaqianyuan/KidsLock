@@ -312,6 +312,14 @@ public class WebRemoteServer {
                 writeAsset(out, "common.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/ui-messages.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "ui-messages.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/ui-messages.json".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "ui-messages.json", "application/json; charset=utf-8");
+                return;
+            }
             if ("/admin-common.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-common.js", "application/javascript; charset=utf-8");
                 return;
