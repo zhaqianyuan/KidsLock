@@ -629,19 +629,19 @@ public class LockService extends Service {
 
         NotificationChannel timer = new NotificationChannel(
                 CHANNEL_ID,
-                "儿童锁屏计时",
+                getString(R.string.channel_timer_name),
                 NotificationManager.IMPORTANCE_LOW
         );
-        timer.setDescription("观看时间计时通知");
+        timer.setDescription(getString(R.string.channel_timer_desc));
         nm.createNotificationChannel(timer);
 
         // 无法使用悬浮窗/无障碍时，用高优先级 + 全屏 Intent 兜底弹出答题界面
         NotificationChannel alert = new NotificationChannel(
                 CHANNEL_ALERT_ID,
-                "儿童锁屏提醒",
+                getString(R.string.channel_alert_name),
                 NotificationManager.IMPORTANCE_HIGH
         );
-        alert.setDescription("到点答题提醒（全屏弹出）");
+        alert.setDescription(getString(R.string.channel_alert_desc));
         alert.setShowBadge(false);
         nm.createNotificationChannel(alert);
     }
@@ -649,14 +649,14 @@ public class LockService extends Service {
     private Notification buildNotification() {
         String contentText;
         if (pref.isLocked()) {
-            contentText = "电视已锁定，答对题目即可解锁";
+            contentText = getString(R.string.notif_locked);
         } else if (pref.isTimerPaused()) {
-            contentText = "主动答题中，计时已暂停";
+            contentText = getString(R.string.notif_practice);
         } else if (pref.isTimerActive()) {
             long remaining = pref.getRemainingMillis();
-            contentText = "自由观看中，剩余：" + formatTime(remaining) + " 后答题";
+            contentText = getString(R.string.notif_free, formatTime(remaining));
         } else {
-            contentText = "儿童锁屏待命";
+            contentText = getString(R.string.notif_idle);
         }
 
         Intent openIntent = new Intent(this, MainActivity.class);
@@ -667,7 +667,7 @@ public class LockService extends Service {
         );
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("儿童锁屏运行中")
+                .setContentTitle(getString(R.string.notif_running))
                 .setContentText(contentText)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
                 .setOngoing(true)
@@ -709,8 +709,8 @@ public class LockService extends Service {
             );
             Notification n = new NotificationCompat.Builder(this, CHANNEL_ALERT_ID)
                     .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
-                    .setContentTitle("儿童锁屏：该答题了")
-                    .setContentText("点此打开答题界面（未开启悬浮窗时无法自动弹出）")
+                    .setContentTitle(getString(R.string.notif_alert_title))
+                    .setContentText(getString(R.string.notif_alert_text))
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
