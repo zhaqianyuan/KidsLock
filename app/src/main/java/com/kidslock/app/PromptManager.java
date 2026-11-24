@@ -46,7 +46,7 @@ public final class PromptManager {
     }
 
     public static void showMessage(Context context, String text) {
-        enqueue(context, new Prompt(TYPE_MESSAGE, "家长留言", text));
+        enqueue(context, new Prompt(TYPE_MESSAGE, context.getString(R.string.lock_prompt_message), text));
     }
 
     public static void showBlocked(Context context, String title, String text, int type) {
