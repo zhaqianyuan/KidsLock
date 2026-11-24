@@ -354,17 +354,17 @@ Android 5：
 - 没有 `cmd notification`，通知使用权用 `settings`；
 - 无障碍空值用 `settings delete`。
 
-## 4. 与 App 内提示的差异
+## 4. App 内提示对照
 
 | 权限 | App 内提示 | 本文建议 | 结论 |
 |---|---|---|---|
-| 无障碍开启 | 直接覆盖 enabled_accessibility_services | 先读取原列表，再追加本应用 | 不一致；直接覆盖会清掉系统服务 |
-| 无障碍关闭 | 清空列表 + accessibility_enabled 0 | 只移除本应用；清空仅作兜底 | 不一致；会关闭全部无障碍 |
-| 悬浮窗 | `appops set ... allow/deny` | 相同 | 一致（Android 6+） |
-| 电池开启 | `dumpsys deviceidle whitelist +pkg` | 相同 | 一致 |
-| 电池关闭 | `dumpsys deviceidle whitelist -pkg` | 加引号 | TCL 上必须注意引号 |
-| 通知开启 | settings 或 `cmd notification allow_listener` | 按 Android 版本选择 | 基本一致 |
-| 通知关闭 | `cmd notification disallow_listener` | Android 7/9 用 settings delete | Android 版本差异 |
+| 无障碍开启 | 先读原列表再追加；TCL 可用完整类名 | 先读取原列表，再追加本应用 | 已一致（Android 5 / 6+ 文案） |
+| 无障碍关闭 | 只移除本应用；清空仅作兜底 | 只移除本应用；清空仅作兜底 | 已一致 |
+| 悬浮窗 | Android 5 提示不支持；6+ 用 appops | 相同 | 已按版本分流 |
+| 电池开启 | Android 5 提示不适用；6+ 用 deviceidle | 相同 | 已按版本分流 |
+| 电池关闭 | 6+ 提示 TCL 需要引号 | 加引号 | 已一致 |
+| 通知开启 | 10 及以下用 settings；11+ 用 cmd notification | 按 Android 版本选择 | 已按版本分流 |
+| 通知关闭 | 10 及以下用 settings delete；11+ 用 cmd notification | 按 Android 版本选择 | 已按版本分流 |
 
 ## 5. 覆盖安装后恢复
 

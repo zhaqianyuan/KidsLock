@@ -1253,7 +1253,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showBatteryAdbHelp(boolean disable) {
         String command = disable
-                ? "adb shell dumpsys deviceidle whitelist -com.kidslock.app"
+                ? "adb shell \"dumpsys deviceidle whitelist -com.kidslock.app\""
                 : "adb shell dumpsys deviceidle whitelist +com.kidslock.app";
         new AlertDialog.Builder(this)
                 .setTitle(disable ? R.string.confirm_disable_battery_title : R.string.battery_whitelist_add)
