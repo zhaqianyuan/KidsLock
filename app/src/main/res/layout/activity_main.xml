@@ -265,7 +265,7 @@
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="100dp"
                 android:layout_row="0" android:layout_column="0"
-                android:text="− 10"
+                android:text="@string/settings_step_minus_10"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
@@ -273,7 +273,7 @@
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
                 android:layout_row="0" android:layout_column="1"
-                android:text="− 1"
+                android:text="@string/settings_step_minus_1"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
@@ -281,7 +281,7 @@
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="90dp"
                 android:layout_row="0" android:layout_column="2"
-                android:text="+ 1"
+                android:text="@string/settings_step_plus_1"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
@@ -289,7 +289,7 @@
                 android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
                 android:layout_margin="@dimen/btn_margin" android:minWidth="100dp"
                 android:layout_row="0" android:layout_column="3"
-                android:text="+ 10"
+                android:text="@string/settings_step_plus_10"
                 android:textSize="@dimen/text_body"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" />
@@ -1123,7 +1123,7 @@
                     android:layout_height="@dimen/btn_height"
                     android:layout_margin="@dimen/btn_margin"
                     android:minWidth="140dp"
-                    android:text="@string/settings_text_47"
+                    android:text="@string/action_select_all"
                     android:textSize="@dimen/text_body"
                     android:background="@drawable/btn_settings_bg"
                     android:textColor="@color/btn_text"
@@ -1137,7 +1137,7 @@
                     android:layout_height="@dimen/btn_height"
                     android:layout_margin="@dimen/btn_margin"
                     android:minWidth="140dp"
-                    android:text="@string/settings_text_48"
+                    android:text="@string/action_select_none"
                     android:textSize="@dimen/text_body"
                     android:background="@drawable/btn_settings_bg"
                     android:textColor="@color/btn_text"

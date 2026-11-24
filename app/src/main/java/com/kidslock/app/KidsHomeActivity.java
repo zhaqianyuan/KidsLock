@@ -100,7 +100,7 @@ public class KidsHomeActivity extends AppCompatActivity {
             // 设备刚开机、用户还没解锁（FBE）：此时读不到 credential 加密的 SharedPreferences。
             // 先显示「正在启动」，解锁后再初始化；否则 Activity 崩溃会被系统当成桌面不可用，
             // 从而弹「选择主界面应用」。
-            tvStatus.setText("正在启动…");
+            tvStatus.setText(R.string.home_boot_loading);
             handler.postDelayed(unlockPollRunnable, 500);
             return;
         }
@@ -369,20 +369,20 @@ public class KidsHomeActivity extends AppCompatActivity {
                     break;
                 }
             }
-            tvStatus.setText("调整位置：" + label + " · 方向键移动，OK/菜单键确认");
+            tvStatus.setText(getString(R.string.home_move_hint, label));
             return;
         }
         String text;
         if (pref.isLocked()) {
-            text = "已锁屏";
+            text = getString(R.string.home_status_locked);
         } else if (pref.isTimerActive()) {
             long remaining = pref.getRemainingMillis();
             long sec = remaining / 1000;
-            text = "自由观看中：剩余 " + (sec / 60) + " 分 " + (sec % 60) + " 秒";
+            text = getString(R.string.home_status_free, sec / 60, sec % 60);
         } else if (pref.isParentMode()) {
-            text = "家长模式（不弹题）";
+            text = getString(R.string.mode_parent);
         } else {
-            text = "孩子模式（待命）";
+            text = getString(R.string.home_status_child_idle);
         }
         tvStatus.setText(text);
     }

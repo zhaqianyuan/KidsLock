@@ -1311,7 +1311,7 @@ public class WebRemoteServer {
         sb.append("<div>").append(esc(context.getString(R.string.web_reward_remaining,
                 pref.isRewardActive()
                         ? formatRemaining(pref.getRewardRemainingMillis() / 1000L)
-                        : context.getString(R.string.web_none)))).append("</div>");
+                        : context.getString(R.string.value_none)))).append("</div>");
         sb.append("</div>");
 
         sb.append("<form method=post action=/reset-reward style=\"margin:10px 0\">")
@@ -1320,8 +1320,8 @@ public class WebRemoteServer {
         sb.append("<form method=post action=/save>");
 
         sb.append("<h2>").append(esc(context.getString(R.string.section_mode))).append("</h2><div class=row>");
-        sb.append(radio("mode", "child", context.getString(R.string.web_child_mode_option), pref.isChildMode()));
-        sb.append(radio("mode", "parent", context.getString(R.string.web_parent_mode_option), pref.isParentMode()));
+        sb.append(radio("mode", "child", context.getString(R.string.mode_child), pref.isChildMode()));
+        sb.append(radio("mode", "parent", context.getString(R.string.mode_parent), pref.isParentMode()));
         sb.append("</div>");
 
         sb.append("<h2>").append(esc(context.getString(R.string.web_grade_title))).append("</h2>");
@@ -1613,10 +1613,10 @@ public class WebRemoteServer {
 
         // 权限状态 / 自启动与后台诊断：放在所有设置项之后、保存按钮之前
         sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_permissions_card_title))).append("</b>");
-        sb.append(statusLine(context.getString(R.string.web_perm_accessibility), isAccessibilityEnabled(), context.getString(R.string.status_on), context.getString(R.string.web_status_off)));
-        sb.append(statusLine(context.getString(R.string.web_perm_overlay), canDrawOverlays(), context.getString(R.string.status_on), context.getString(R.string.web_status_off)));
-        sb.append(statusLine(context.getString(R.string.permission_notifications), areNotificationsAllowed(), context.getString(R.string.status_on), context.getString(R.string.web_status_off)));
-        sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(), context.getString(R.string.status_on), context.getString(R.string.web_status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_accessibility), isAccessibilityEnabled(), context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_overlay), canDrawOverlays(), context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        sb.append(statusLine(context.getString(R.string.permission_notifications), areNotificationsAllowed(), context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(), context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append("</div>");
 
         sb.append("<div class=card><b>").append(esc(context.getString(R.string.settings_section_boot))).append("</b>");
@@ -1847,7 +1847,7 @@ public class WebRemoteServer {
             if (!name.startsWith("v")) name = "v" + name;
             return name;
         } catch (Exception e) {
-            return context.getString(R.string.web_unknown);
+            return context.getString(R.string.value_unknown);
         }
     }
 
@@ -1873,11 +1873,11 @@ public class WebRemoteServer {
         return hours > 0 ? (hours + context.getString(R.string.web_unit_hours) + mins + context.getString(R.string.web_unit_minutes)) : (mins + context.getString(R.string.web_unit_minutes));
     }
 
-    private String formatTime(long time) {        if (time <= 0) return context.getString(R.string.web_none);
+    private String formatTime(long time) {        if (time <= 0) return context.getString(R.string.value_none);
         try {
             return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(time));
         } catch (Exception e) {
-            return context.getString(R.string.web_unknown);
+            return context.getString(R.string.value_unknown);
         }
     }
 

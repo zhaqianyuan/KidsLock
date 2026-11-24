@@ -15,7 +15,7 @@
             android:id="@+id/tvMessageTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="家长留言"
+            android:text="@string/lock_prompt_message"
             android:textColor="@color/accent"
             android:textSize="@dimen/text_title"
             android:textStyle="bold"
@@ -40,7 +40,7 @@
             android:minHeight="@dimen/btn_height"
             android:paddingHorizontal="@dimen/spacing_large"
             android:background="@drawable/btn_option_bg"
-            android:text="退出"
+            android:text="@string/action_exit"
             android:textAllCaps="false"
             android:textColor="@color/btn_text"
             android:textSize="@dimen/text_button" />

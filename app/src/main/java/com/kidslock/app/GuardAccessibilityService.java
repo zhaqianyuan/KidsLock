@@ -503,8 +503,8 @@ public class GuardAccessibilityService extends AccessibilityService {
             label = pkg;
         }
         String message = titleBlock
-                ? "当前播放内容受限\n请返回桌面"
-                : "「" + label + "」已被限制使用\n请返回桌面";
+                ? getString(R.string.guard_title_blocked)
+                : getString(R.string.guard_app_blocked, label);
 
         if (titleBlock) {
             // 关键词命中时，先让原 App 返回上一页，再显示提示。
@@ -521,7 +521,7 @@ public class GuardAccessibilityService extends AccessibilityService {
             guardHandler.postDelayed(() -> {
                 titleBackPending = false;
                 PromptManager.showBlocked(this,
-                        "内容受限",
+                        getString(R.string.lock_prompt_title_block),
                         finalMessage,
                         PromptManager.TYPE_TITLE_BLOCK,
                         pkg);
@@ -530,7 +530,7 @@ public class GuardAccessibilityService extends AccessibilityService {
         }
 
         PromptManager.showBlocked(this,
-                "应用受限",
+                getString(R.string.lock_prompt_app_block),
                 message,
                 PromptManager.TYPE_APP_BLOCK,
                 pkg);

@@ -440,7 +440,7 @@ public class LockScreenActivity extends AppCompatActivity {
             // 服务端只支持单一 edition：各学科版本一致时下发，否则拉"任意版本"再由客户端筛
             final String editionParam = editionParameter(subjects, editions);
             final int fetchCount = Math.max(requiredCount, requiredCount * 4);
-            tvStem.setText("正在加载题目…");
+            tvStem.setText(R.string.lock_loading);
             tvProgress.setText("");
             for (Button b : optionButtons) b.setVisibility(View.GONE);
             new Thread(() -> {
@@ -630,8 +630,8 @@ public class LockScreenActivity extends AppCompatActivity {
         if (round.isEmpty()) {
             // 题库为空（不该发生）：避免把孩子锁死，提示家长
             tvStem.setText(subjects.isEmpty()
-                    ? "未选择出题学科，请家长在设置里勾选。"
-                    : "暂无题目，请联系家长添加题库。");
+                    ? R.string.lock_no_subject
+                    : R.string.lock_no_questions);
             tvProgress.setText("");
             for (Button b : optionButtons) b.setVisibility(View.GONE);
             return;
@@ -811,14 +811,18 @@ public class LockScreenActivity extends AppCompatActivity {
         int safe = Math.max(0, minutes);
         int hours = safe / 60;
         int mins = safe % 60;
-        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
+        return hours > 0
+                ? getString(R.string.duration_hours_minutes, hours, mins)
+                : getString(R.string.duration_minutes, mins);
     }
 
     private String formatRemaining(long millis) {
         long minutes = (Math.max(0L, millis) + 59_999L) / 60_000L;
         long hours = minutes / 60;
         long mins = minutes % 60;
-        return hours > 0 ? (hours + "小时" + mins + "分钟") : (mins + "分钟");
+        return hours > 0
+                ? getString(R.string.duration_hours_minutes, hours, mins)
+                : getString(R.string.duration_minutes, mins);
     }
 
     private void updateProgress() {
@@ -843,7 +847,7 @@ public class LockScreenActivity extends AppCompatActivity {
         answerLogSubjects.clear();
         for (QuestionBank.Question q : round) {
             String subject = q == null || q.subject == null || q.subject.trim().isEmpty()
-                    ? "未知" : q.subject.trim();
+                    ? getString(R.string.value_unknown) : q.subject.trim();
             Integer count = answerLogSubjects.get(subject);
             answerLogSubjects.put(subject, count == null ? 1 : count + 1);
         }
@@ -1011,7 +1015,7 @@ public class LockScreenActivity extends AppCompatActivity {
     private void handleChallengeAnswer(boolean correct, int index) {
         if (correct) {
             optionButtons[index].setBackgroundResource(R.drawable.btn_option_correct);
-            tvFeedback.setText("答对了！");
+            tvFeedback.setText(R.string.lock_feedback_correct);
             tvFeedback.setTextColor(getResources().getColor(R.color.correct_green));
             tvFeedback.setVisibility(View.VISIBLE);
             roundIndex++;
@@ -1032,24 +1036,24 @@ public class LockScreenActivity extends AppCompatActivity {
                 break;
             }
         }
-        String fb = "答错了。正确答案：" + current.answer + "。";
+        String fb = getString(R.string.lock_wrong_answer, current.answer);
         if (current.explanation != null && !current.explanation.isEmpty()) {
             fb += " " + current.explanation;
         }
         boolean reset = challengeWrong > pref.getChallengeMaxWrong();
         if (reset) {
-            fb += "\n错误次数已超过允许值，本轮挑战将重置。";
+            fb += getString(R.string.lock_challenge_exceeded);
         } else {
-            fb += "\n错误 " + challengeWrong + "/" + pref.getChallengeMaxWrong() + "，继续下一题。";
+            fb += getString(R.string.lock_challenge_progress, challengeWrong, pref.getChallengeMaxWrong());
         }
         if (pref.isWrongAdvanceDelay()) {
             int sec = pref.getWrongDelaySeconds();
-            fb += "\n（" + sec + " 秒后继续）";
+            fb += getString(R.string.lock_continue_delay, sec);
             handler.postDelayed(reset ? this::startChallengeRound : this::advanceChallengeQuestion,
                     sec * 1000L);
         } else {
             challengeResetPending = reset;
-            fb += "\n（按任意键或点击屏幕继续）";
+            fb += getString(R.string.lock_continue_manual);
             waitingAdvance = true;
         }
         tvFeedback.setText(fb);

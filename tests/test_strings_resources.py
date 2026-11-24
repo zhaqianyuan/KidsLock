@@ -18,10 +18,14 @@ ROOT = Path(__file__).resolve().parents[1]
 STRINGS = ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml"
 
 # Different screens legitimately share the same text; keep the list short.
-DUPLICATE_VALUE_ALLOWLIST = {
-    frozenset(("parent_unlock", "log_result_parent")),
-    frozenset(("pin_back", "lock_prompt_back")),
-    frozenset(("log_type_active", "lock_practice_title")),
+# Keyed by value: generic actions/status labels are allowed to be referenced
+# from several semantic keys (e.g. action "完成" vs answer-log result "完成").
+SHARED_VALUE_ALLOWLIST = {
+    "家长解锁",
+    "返回",
+    "主动答题",
+    "完成",
+    "退出",
 }
 
 
@@ -79,7 +83,7 @@ class StringsResourcesTest(unittest.TestCase):
         for value, names in by_value.items():
             if len(names) < 2:
                 continue
-            if frozenset(names) in DUPLICATE_VALUE_ALLOWLIST:
+            if value in SHARED_VALUE_ALLOWLIST:
                 continue
             found.append("%s => %r" % ("/".join(names), value))
         self.assertEqual(found, [])
