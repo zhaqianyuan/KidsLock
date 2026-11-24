@@ -903,84 +903,81 @@ public class WebRemoteServer {
                 : "100".equals(sizeParam) ? 100 : 20;
         String type = value(params, "type").trim();
         String pkg = value(params, "pkg").trim();
-        String fromText = logDate(from);
-        String toText = logDate(to);
 
-        StringBuilder sb = new StringBuilder(pageHead(context.getString(R.string.web_logs_title)));
-        sb.append("<h1>").append(esc(context.getString(R.string.web_logs_title))).append("</h1>");
+        Map<String, String> tokens = new HashMap<>();
+        token(tokens, "title", R.string.web_logs_title);
         String flash = takeFlash(session);
-        if (!flash.isEmpty()) sb.append("<div class=msg>").append(esc(flash)).append("</div>");
+        tokens.put("flash", flash.isEmpty() ? "" : "<div class=msg>" + esc(flash) + "</div>");
+        token(tokens, "answer_logs", R.string.web_answer_logs);
+        token(tokens, "app_logs", R.string.web_app_logs);
+        token(tokens, "back_dashboard", R.string.web_back_dashboard);
+        token(tokens, "settings", R.string.web_settings);
+        token(tokens, "start_label", R.string.web_start_label);
+        token(tokens, "end_label", R.string.web_end_label);
+        token(tokens, "query", R.string.web_query);
+        token(tokens, "log_settings", R.string.web_log_settings);
+        token(tokens, "enable_logs", R.string.web_enable_logs);
+        token(tokens, "retention_days", R.string.web_retention_days);
+        token(tokens, "filter_hint", R.string.web_log_apps_filter_hint);
+        token(tokens, "app_search", R.string.web_app_block_search);
+        token(tokens, "save_log_settings", R.string.web_save_log_settings);
+        token(tokens, "clean_old_logs", R.string.web_clean_old_logs);
+        tokens.put("retention_current",
+                esc(context.getString(R.string.web_retention_current, pref.getLogRetentionDays())));
+        tokens.put("kind", appKind ? "app" : "answer");
+        tokens.put("from", logDate(from));
+        tokens.put("to", logDate(to));
+        tokens.put("retention_value", String.valueOf(pref.getLogRetentionDays()));
+        tokens.put("log_checked", pref.isLogEnabled() ? " checked" : "");
+        tokens.put("disabled_warning", pref.isLogEnabled() ? ""
+                : "<div class=err>" + esc(context.getString(R.string.web_logs_disabled)) + "</div>");
 
-        sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0\">");
-        sb.append("<a href=/logs?kind=answer class=btn-refresh style=text-decoration:none;margin:0;padding:8px 18px>").append(esc(context.getString(R.string.web_answer_logs))).append("</a>");
-        sb.append("<a href=/logs?kind=app class=btn-refresh style=text-decoration:none;margin:0;padding:8px 18px>").append(esc(context.getString(R.string.web_app_logs))).append("</a>");
-        sb.append("<a href=/dashboard class=btn-refresh style=\"display:inline-block;")
-                .append("text-decoration:none;margin:0;padding:8px 18px\">").append(esc(context.getString(R.string.web_back_dashboard))).append("</a>");
-        sb.append("<a href=/settings class=btn-refresh style=\"display:inline-block;")
-                .append("text-decoration:none;margin:0;padding:8px 18px\">").append(esc(context.getString(R.string.web_settings))).append("</a>");
-        sb.append("</div>");
-
-        sb.append("<form method=get action=/logs class=card>");
-        sb.append("<input type=hidden name=kind value=\"").append(appKind ? "app" : "answer").append("\">");
-        sb.append("<div class=row><label>").append(esc(context.getString(R.string.web_start_label))).append("<input type=date name=from value=\"").append(fromText).append("\"></label>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_end_label))).append("<input type=date name=to value=\"").append(toText).append("\"></label>");
+        StringBuilder filterSelect = new StringBuilder();
         if (appKind) {
-            sb.append("<select name=pkg style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">").append(esc(context.getString(R.string.web_all_apps))).append("</option>");
+            filterSelect.append("<select name=pkg style=\"width:auto;flex:1 1 220px;min-width:0\">")
+                    .append("<option value=\"\">")
+                    .append(esc(context.getString(R.string.web_all_apps))).append("</option>");
             for (ResolveInfo info : webLauncherApps()) {
                 if (info.activityInfo == null) continue;
                 String p = info.activityInfo.packageName;
-                sb.append("<option value=\"").append(esc(p)).append("\"")
+                filterSelect.append("<option value=\"").append(esc(p)).append("\"")
                         .append(p.equals(pkg) ? " selected" : "").append(">")
                         .append(esc(appLabel(p))).append("</option>");
             }
-            sb.append("</select>");
+            filterSelect.append("</select>");
         } else {
-            sb.append("<select name=type style=\"width:auto;flex:1 1 220px;min-width:0\"><option value=\"\">").append(esc(context.getString(R.string.web_all_types))).append("</option>");
+            filterSelect.append("<select name=type style=\"width:auto;flex:1 1 220px;min-width:0\">")
+                    .append("<option value=\"\">")
+                    .append(esc(context.getString(R.string.web_all_types))).append("</option>");
             String[] typeCodes = {"active", "interval", "timeout", "challenge"};
             int[] typeLabels = {R.string.log_type_active, R.string.log_type_interval,
                     R.string.log_type_timeout, R.string.log_type_challenge};
             for (int ti = 0; ti < typeCodes.length; ti++) {
                 String code = typeCodes[ti];
-                String label = context.getString(typeLabels[ti]);
-                sb.append("<option value=\"").append(esc(code)).append("\"")
+                filterSelect.append("<option value=\"").append(esc(code)).append("\"")
                         .append(code.equals(type) ? " selected" : "").append(">")
-                        .append(esc(label)).append("</option>");
+                        .append(esc(context.getString(typeLabels[ti]))).append("</option>");
             }
-            sb.append("</select>");
+            filterSelect.append("</select>");
         }
-        sb.append("<button type=submit style=\"width:auto;margin:0;height:42px;padding:0 24px;")
-                .append("font-size:16px;box-sizing:border-box;flex:0 0 auto;white-space:nowrap\">").append(esc(context.getString(R.string.web_query))).append("</button>");
-        sb.append("</div></form>");
+        tokens.put("filter_select", filterSelect.toString());
 
+        StringBuilder table = new StringBuilder();
         if (appKind) {
-            appLogsTable(sb, store, from, to, pkg, page, limit);
+            appLogsTable(table, store, from, to, pkg, page, limit);
         } else {
-            answerLogsTable(sb, store, from, to, type, page, limit);
+            answerLogsTable(table, store, from, to, type, page, limit);
         }
+        tokens.put("table", table.toString());
 
-        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_log_settings))).append("</b>");
-        if (!pref.isLogEnabled()) {
-            sb.append("<div class=err>").append(esc(context.getString(R.string.web_logs_disabled))).append("</div>");
-        }
-        sb.append("<form method=post action=/logs/settings>");
-        sb.append("<label><input type=checkbox name=log_enabled value=1")
-                .append(pref.isLogEnabled() ? " checked" : "")
-                .append("> ").append(esc(context.getString(R.string.web_enable_logs))).append("</label>");
-        sb.append("<label>").append(esc(context.getString(R.string.web_retention_days))).append("<input type=number name=retention_days min=1 max=365 value=")
-                .append(pref.getLogRetentionDays()).append("></label>");
-        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_log_apps_filter_hint))).append("</p>");
         Set<String> logged = pref.getLoggedApps();
-        sb.append("<input type=text placeholder=\"" + esc(context.getString(R.string.web_app_block_search)) + "\" ")
-                .append("oninput=\"filterAppList('logApps',this.value)\" ")
-                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
-                .append("border:1px solid #415a77;border-radius:8px\">");
-        sb.append("<div id=logApps style=\"max-height:300px;overflow:auto;border:1px solid #415a77;border-radius:8px;padding:8px\">");
+        StringBuilder logApps = new StringBuilder();
         for (ResolveInfo info : webLauncherApps()) {
             if (info.activityInfo == null) continue;
             String p = info.activityInfo.packageName;
             String label = appLabel(p);
             String searchText = (label + " " + p).toLowerCase(Locale.ROOT);
-            sb.append("<label data-name=\"").append(esc(searchText))
+            logApps.append("<label data-name=\"").append(esc(searchText))
                     .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=logapp_")
                     .append(esc(p)).append(" value=1").append(logged.contains(p) ? " checked" : "")
                     .append("> <img src=\"/app-icon?pkg=").append(esc(p))
@@ -990,25 +987,14 @@ public class WebRemoteServer {
                     .append(esc(label)).append(" <span class=hint>")
                     .append(esc(p)).append("</span></label>");
         }
-        sb.append("</div>");
-        sb.append("<button type=submit>").append(esc(context.getString(R.string.web_save_log_settings))).append("</button></form>");
-        sb.append("<form method=post action=/logs/clear style=\"margin-top:8px\">")
-                .append("<button type=submit class=btn-refresh>").append(esc(context.getString(R.string.web_clean_old_logs))).append("</button></form>");
-        sb.append("</div>");
-        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_retention_current, pref.getLogRetentionDays()))).append("</p>");
-        sb.append("<script>function filterAppList(id,q){q=(q||'').toLowerCase();")
-                .append("var box=document.getElementById(id);if(!box)return;")
-                .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
-                .append("var name=labels[i].getAttribute('data-name')||'';")
-                .append("labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>");
-        if ("1".equals(value(params, "scroll"))) {
-            sb.append("<script>window.addEventListener('load',function(){")
-                    .append("var e=document.getElementById('logList');")
-                    .append("if(e)e.scrollIntoView();});</script>");
-        }
-        sb.append(logoutForm());
-        sb.append("</body></html>");
-        return sb.toString();
+        tokens.put("log_apps", logApps.toString());
+
+        tokens.put("scroll_script", "1".equals(value(params, "scroll"))
+                ? "<script>window.addEventListener('load',function(){"
+                + "var e=document.getElementById('logList');if(e)e.scrollIntoView();});</script>"
+                : "");
+        tokens.put("logout", logoutForm());
+        return renderTemplate("web-remote/logs.html", tokens);
     }
 
     private String answerResultLabel(String result) {
