@@ -1155,40 +1155,40 @@ public class WebRemoteServer {
     }
 
     private String loginPage(String error) {
-        StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · Web 远程设置"));
-        sb.append("<h1>儿童锁屏 · Web 远程设置</h1>");
-        sb.append("<p class=hint>请输入家长 PIN 登录。</p>");
+        StringBuilder sb = new StringBuilder(pageHead(context.getString(R.string.web_title)));
+        sb.append("<h1>").append(esc(context.getString(R.string.web_title))).append("</h1>");
+        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_login_hint))).append("</p>");
         if (error != null && !error.isEmpty()) {
             sb.append("<div class=err>").append(esc(error)).append("</div>");
         }
         sb.append("<form method=post action=/login>");
-        sb.append("<label>家长 PIN<input type=password name=pin inputmode=numeric maxlength=4 autofocus></label>");
-        sb.append("<button type=submit>登录</button></form>");
+        sb.append("<label>").append(esc(context.getString(R.string.web_pin_label))).append("<input type=password name=pin inputmode=numeric maxlength=4 autofocus></label>");
+        sb.append("<button type=submit>").append(esc(context.getString(R.string.web_login))).append("</button></form>");
         sb.append("</body></html>");
         return sb.toString();
     }
 
     private String dashboardPage(int grade, String msg) {
-        StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · Web 远程设置"));
-        sb.append("<h1>儿童锁屏 · Web 远程设置</h1>");
+        StringBuilder sb = new StringBuilder(pageHead(context.getString(R.string.web_title)));
+        sb.append("<h1>").append(esc(context.getString(R.string.web_title))).append("</h1>");
         if (pref.isUsingDefaultPin()) {
             sb.append("<div style=\"background:#e0a800;color:#1b263b;padding:10px;")
                     .append("border-radius:8px;margin:12px 0;font-weight:bold\">")
-                    .append("⚠ 默认PIN码：1234，请尽快修改</div>");
+                    .append(esc(context.getString(R.string.web_default_pin_warning))).append("</div>");
         }
         if (msg != null && !msg.isEmpty()) {
             sb.append("<div class=msg>").append(esc(msg)).append("</div>");
         }
         // 状态卡片：版本 / 当前模式 / 当前状态与倒计时
         sb.append("<div class=card>");
-        sb.append("<div>版本：").append(esc(versionText())).append("</div>");
-        sb.append("<div>当前模式：").append(pref.isChildMode() ? "孩子模式" : "家长模式").append("</div>");
+        sb.append("<div>").append(esc(context.getString(R.string.web_version_label))).append(esc(versionText())).append("</div>");
+        sb.append("<div>").append(esc(context.getString(R.string.web_mode_label))).append(esc(context.getString(pref.isChildMode() ? R.string.web_mode_child : R.string.web_mode_parent))).append("</div>");
         String foregroundPkg = pref.getForegroundPackage();
         if (foregroundPkg != null && !foregroundPkg.isEmpty()) {
-            sb.append("<div>当前前台：").append(esc(appLabel(foregroundPkg)))
+            sb.append("<div>").append(esc(context.getString(R.string.web_foreground_label))).append(esc(appLabel(foregroundPkg)))
                     .append(" · ").append(esc(foregroundPkg)).append("</div>");
         } else {
-            sb.append("<div>当前前台：未知</div>");
+            sb.append("<div>").append(esc(context.getString(R.string.web_foreground_unknown))).append("</div>");
         }
         String playingTitle = pref.getNowPlayingTitle();
         String artist = pref.getNowPlayingArtist();
@@ -1205,7 +1205,7 @@ public class WebRemoteServer {
             uiFallback = true;
         }
         if (playingTitle != null && !playingTitle.trim().isEmpty()) {
-            sb.append("<div>正在播放：").append(esc(playingTitle));
+            sb.append("<div>").append(esc(context.getString(R.string.web_playing_label))).append(esc(playingTitle));
             if (artist != null && !artist.trim().isEmpty()) {
                 sb.append(" · ").append(esc(artist));
             }
@@ -1215,7 +1215,7 @@ public class WebRemoteServer {
             if (uiFallback) sb.append(" · 界面识别");
             sb.append("</div>");
         } else {
-            sb.append("<div>正在播放：未检测到可读标题</div>");
+            sb.append("<div>").append(esc(context.getString(R.string.web_playing_unknown))).append("</div>");
         }
         if (pref.isLocked()) {
             if (pref.isRewardActive()) {
@@ -1250,25 +1250,25 @@ public class WebRemoteServer {
         }
         sb.append("</div>");
         sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0\">");
-        sb.append("<button type=button class=btn-refresh onclick=\"location.reload()\">刷新页面</button>");
+        sb.append("<button type=button class=btn-refresh onclick=\"location.reload()\">").append(esc(context.getString(R.string.web_refresh))).append("</button>");
         sb.append("<form method=get action=/builtin-admin style=\"margin:0\">"
-                + "<button type=submit class=btn-refresh>内置题库管理</button></form>");
-        sb.append("<a href=/logs class=btn-refresh style=\"display:inline-block;text-decoration:none;padding:8px 18px\">日志</a>");
+                + "<button type=submit class=btn-refresh>").append(esc(context.getString(R.string.web_builtin_admin))).append("</button></form>");
+        sb.append("<a href=/logs class=btn-refresh style=\"display:inline-block;text-decoration:none;padding:8px 18px\">").append(esc(context.getString(R.string.web_logs))).append("</a>");
         sb.append("</div>");
         if (pref.isLocked()) {
             sb.append("<form method=post action=/unlock style=\"margin:10px 0\">"
-                    + "<button type=submit class=btn-unlock>远程家长解锁</button></form>");
+                    + "<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.web_remote_unlock))).append("</button></form>");
         }
 
         // 给孩子发消息与立即锁屏
-        sb.append("<div class=card><b>给孩子发消息</b>")
+        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_message_title))).append("</b>")
                 .append("<form method=post action=/message>")
-                .append("<textarea name=message maxlength=500 placeholder=\"输入要显示给孩子的内容\" ")
+                .append("<textarea name=message maxlength=500 placeholder=\"" + esc(context.getString(R.string.web_message_placeholder)) + "\" ")
                 .append("style=\"width:100%;min-height:70px;margin:8px 0;padding:8px;box-sizing:border-box\"></textarea>")
-                .append("<button type=submit>发送消息</button></form>")
+                .append("<button type=submit>").append(esc(context.getString(R.string.web_send_message))).append("</button></form>")
                 .append("<div style=\"font-size:12px;color:#6b8a9e\">锁屏答题中发送的消息会等答完/家长解锁后显示。</div></div>");
         sb.append("<form method=post action=/child-lock style=\"margin:10px 0\">"
-                + "<button type=submit class=btn-unlock>开启孩子模式（立即锁屏）</button></form>");
+                + "<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.web_child_mode))).append("</button></form>");
 
         // 今日统计
         sb.append("<div class=card><b>今日统计</b>");
