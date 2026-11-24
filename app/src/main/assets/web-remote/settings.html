@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<link rel="stylesheet" href="/web.css?v=1">
+</head>
+<body>
+<h1>{{title}}</h1>
+{{warning}}
+{{flash}}
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">{{back_link}}{{logs_link}}</div>
+<form method=post action=/save>
+<h2>{{mode_title}}</h2><div class=row>{{mode_radios}}</div>
+
+<h2>{{grade_title}}</h2>{{grade_select}}
+
+<h2>{{subject_title}}</h2>{{subject_rows}}
+{{coverage}}
+
+<h2>{{interval_title}}</h2>
+<label>{{interval_label}}<input type=number name=interval min=1 max=120 value={{interval_value}}></label>
+<label>{{unlock_label}}<input type=number name=unlock min=1 max=20 value={{unlock_value}}></label>
+
+<h2>{{daily_title}}</h2>
+<label><input type=checkbox name=daily_on value=1{{daily_checked}}> {{daily_enable}}</label>
+<div class=row><label>{{daily_hour}}<input type=number name=daily_hour min=0 max=23 value={{daily_hour_value}}></label>
+<label>{{daily_min}}<input type=number name=daily_min min=0 max=59 value={{daily_min_value}}></label></div>
+<p class=hint>{{daily_status}}<br>{{daily_total}}</p>
+
+<h2>{{challenge_title}}</h2>
+<div class=row><label>{{reward_hour}}<input type=number name=reward_hour min=0 max=23 value={{reward_hour_value}}></label>
+<label>{{reward_min}}<input type=number name=reward_min min=0 max=59 value={{reward_min_value}}></label></div>
+<label><input type=checkbox name=challenge_on value=1{{challenge_checked}}> {{challenge_enable}}</label>
+<label>{{challenge_questions}}<input type=number name=challenge_questions min=1 max=100 value={{challenge_questions_value}}></label>
+<label>{{challenge_wrong}}<input type=number name=challenge_max_wrong min=0 max=50 value={{challenge_wrong_value}}></label>
+<p class=hint>{{challenge_hint}}</p>
+
+<h2>{{wrong_title}}</h2><div class=row>{{wrong_radios}}</div>
+<label>{{wrong_seconds}}<input type=number name=wrong_sec min=1 max=60 value={{wrong_seconds_value}}></label>
+
+<h2>{{online_title}}</h2>
+<label><input type=checkbox name=online value=1{{online_checked}}> {{online_enable}}</label>
+<label>{{server_url}}<input type=text name=server_url value="{{server_url_value}}" placeholder="http://192.168.1.10:8000"></label>
+<label>{{child_id}}<input type=text name=child_id value="{{child_id_value}}"></label>
+
+<h2>{{app_block_title}}</h2>
+<label><input type=checkbox name=app_block value=1{{app_block_checked}}> {{app_block_enable}} <span class=hint>{{app_block_count}}</span></label>
+{{app_block_warning}}
+<input type=text placeholder="{{app_block_search}}" oninput="filterAppList('blockedApps',this.value)" style="width:100%;box-sizing:border-box;padding:8px;margin:8px 0;border:1px solid #d6e4ee;border-radius:8px">
+<div id=blockedApps style="max-height:260px;overflow:auto;border:1px solid #d6e4ee;border-radius:8px;padding:8px;margin:8px 0">{{app_block_apps}}</div>
+{{desktop_section}}
+
+<h2>{{custom_home_title}}</h2>
+<label>{{custom_home_label}}<select name=custom_home_pkg>{{custom_home_options}}</select></label>
+<p class=hint>{{custom_home_hint}}</p>
+
+<h2>{{title_block_title}}</h2>
+<label><input type=checkbox name=title_block value=1{{title_block_checked}}> {{title_block_enable}}</label>
+{{title_block_warning}}
+<label>{{title_keywords_label}}<input type=text name=title_keywords value="{{title_keywords_value}}" placeholder="{{title_keywords_placeholder}}"></label>
+<h3>{{title_apps_title}} <span class=hint>{{title_apps_count}}</span></h3>
+<p class=hint>{{title_apps_hint}}</p>
+<input type=text placeholder="{{title_apps_search}}" oninput="filterAppList('titleApps',this.value)" style="width:100%;box-sizing:border-box;padding:8px;margin:8px 0;border:1px solid #d6e4ee;border-radius:8px">
+<div id=titleApps style="max-height:240px;overflow:auto;border:1px solid #d6e4ee;border-radius:8px;padding:8px;margin:8px 0">{{title_apps_list}}</div>
+
+{{permissions_card}}
+{{diagnostics_card}}
+<button type=submit>{{save}}</button>
+</form>
+{{logout_form}}
+{{scripts}}
+</body></html>

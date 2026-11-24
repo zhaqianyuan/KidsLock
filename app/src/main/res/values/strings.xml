@@ -624,4 +624,23 @@
     <string name="web_mode_toggle_parent">切换到家长模式</string>
     <string name="web_flash_mode_parent">已切换到家长模式</string>
     <string name="web_flash_mode_child">已切换到孩子模式</string>
+    <!-- Web 设置页：桌面/标题关键词区块 -->
+    <string name="web_desktop_section_title">桌面应用显示</string>
+    <string name="web_selected_count">已选：%1$d 个</string>
+    <string name="web_desktop_hint">仅桌面模式开启时生效；未配置时默认显示全部应用。</string>
+    <string name="web_desktop_search">搜索桌面应用名称或包名</string>
+    <string name="web_custom_home_title">自定义桌面</string>
+    <string name="web_custom_home_label">作为桌面返回的应用</string>
+    <string name="web_custom_home_default">使用系统默认桌面</string>
+    <string name="web_custom_home_hint">该应用会被视为桌面：不参与应用限制和标题关键词限制；拦截后优先返回它，启动失败时回退系统桌面。</string>
+    <string name="web_title_block_title">标题关键词限制</string>
+    <string name="web_title_block_enable">启用标题关键词限制（仅对选中的应用生效）</string>
+    <string name="web_title_block_warning">标题关键词限制已开启，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效。</string>
+    <string name="web_title_keywords_label">限制关键词（多个用空格分隔）</string>
+    <string name="web_title_keywords_placeholder">例如：动画 游戏</string>
+    <string name="web_title_apps_title">标题关键词限制应用</string>
+    <string name="web_title_apps_hint">仅选中的应用参与标题关键词限制；未选择时该限制不生效。</string>
+    <string name="web_title_apps_search">搜索标题关键词应用名称或包名</string>
+    <string name="web_scope_quota">已选 %1$d 科，每轮 %2$d 题：单轮无法覆盖所有学科，在线取题会自动轮换；可调大解锁题数。</string>
+    <string name="web_bank_empty">题库该范围无题，需家长 PIN 解锁或补充题库。</string>
 </resources>
