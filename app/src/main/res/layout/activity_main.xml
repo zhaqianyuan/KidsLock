@@ -785,6 +785,18 @@
             android:clickable="true" />
 
         <TextView
+            android:id="@+id/tvRestrictedSettingsHelp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/restricted_settings_entry"
+            android:textColor="@color/highlight"
+            android:textSize="@dimen/text_body"
+            android:padding="@dimen/spacing_small"
+            android:focusable="true"
+            android:clickable="true"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/tvOverlayStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

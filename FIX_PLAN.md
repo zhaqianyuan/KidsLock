@@ -2,7 +2,7 @@
 
 ## App 内 ADB 提示文案优化
 
-状态：待确认，不随当前修复直接实现
+状态：P0 受限设置/无障碍、P1 悬浮窗/电池/通知使用权、P2 Web 实际监听状态已完成；P2 AdbHelp 统一生成暂缓，版本文案改用资源限定符；Web 端口操作入口待做。
 
 ### 背景
 
@@ -66,6 +66,8 @@
 
 ### P2：AdbHelp 统一生成
 
+当前实现：版本文案用 `values-v23` / `values-v30` / `values-v33` 资源限定符，Java 只负责弹窗；`AdbHelp` 工具类暂不新建，后续如需动态命令再评估。
+
 - 固定标题、说明、注意事项放入 `strings.xml`。
 - 动态命令和版本判断放入 `AdbHelp` 工具类：
   - `accessibility(context, disable)`
@@ -78,6 +80,8 @@
 - 保持 `ADB.md`、`AdbHelp` 和 App 提示三者一致。
 
 ### P2：Web 服务提示
+
+已完成「设置页显示实际监听状态」：`WebRemoteService.isHttpRunning()` 为真才显示访问地址，否则显示端口被占用/服务未启动。以下为待做项：
 
 - Web 端口占用通知增加可操作入口：
   - 修改端口；
