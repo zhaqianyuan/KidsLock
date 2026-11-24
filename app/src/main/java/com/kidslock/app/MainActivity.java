@@ -119,7 +119,6 @@ public class MainActivity extends AppCompatActivity {
     private Button btnReleaseOwner;
     private TextView tvWebStatus;
     private Button btnWebToggle, btnWebPort;
-    private Button btnEditMode;
     private TextView tvEditModeStatus;
     private TextView tvDefaultPinWarning;
 
@@ -259,7 +258,6 @@ public class MainActivity extends AppCompatActivity {
         btnDelayMinus = findViewById(R.id.btnDelayMinus);
         btnDelayPlus = findViewById(R.id.btnDelayPlus);
         tvDelaySeconds = findViewById(R.id.tvDelaySeconds);
-        btnEditMode = findViewById(R.id.btnEditMode);
         tvEditModeStatus = findViewById(R.id.tvEditModeStatus);
         tvDefaultPinWarning = findViewById(R.id.tvDefaultPinWarning);
         btnUninstallBlock = findViewById(R.id.btnUninstallBlock);
@@ -353,16 +351,6 @@ public class MainActivity extends AppCompatActivity {
                 updateStatus();
                 toast(getString(R.string.settings_switch_child, pref.getIntervalMinutes()));
             }
-        });
-
-        // 设置模式：孩子/家长模式都可以验证 PIN 后进入，计时不中断
-        btnEditMode.setOnClickListener(v -> {
-            if (editMode) {
-                exitEditMode();
-                toast(getString(R.string.settings_exit_edit));
-                return;
-            }
-            verifyParentPin(getString(R.string.settings_enter_edit_pin), this::enterEditMode);
         });
 
         // 年级调整（1~9）：仅家长模式可改
@@ -832,18 +820,11 @@ public class MainActivity extends AppCompatActivity {
 
     /** 设置模式状态与按钮文案。 */
     private void updateEditModeUi(boolean child) {
-        if (btnEditMode != null) {
-            btnEditMode.setVisibility(View.GONE);
-            btnEditMode.setEnabled(true);
-            btnEditMode.setAlpha(1f);
-        }
         if (editMode) {
             long remaining = Math.max(0, (editModeDeadline - System.currentTimeMillis() + 999) / 1000);
-            if (btnEditMode != null) btnEditMode.setText(R.string.settings_edit_exit);
             tvEditModeStatus.setText(getString(R.string.settings_edit_remaining, remaining));
             tvEditModeStatus.setTextColor(getResources().getColor(R.color.correct_green));
         } else {
-            if (btnEditMode != null) btnEditMode.setText(R.string.settings_edit_enter);
             tvEditModeStatus.setText(child
                     ? R.string.settings_readonly_child
                     : R.string.settings_readonly_parent);
