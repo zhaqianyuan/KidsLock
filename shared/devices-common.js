@@ -2,14 +2,27 @@
   'use strict';
 
   var Common = global.Common;
+  var UI = global.UiMessages || {
+    get: function (section, key, fallback) { return fallback == null ? key : fallback; },
+    load: function () { return Promise.resolve({}); },
+    apply: function () {}
+  };
   var PERM_LABELS = {
-    accessibility: '无障碍',
-    notification_access: '通知使用权',
-    overlay: '悬浮窗',
-    notifications: '通知权限'
+    accessibility: ['LABEL_PERM_ACCESSIBILITY', '无障碍'],
+    notification_access: ['LABEL_PERM_NOTIFICATION_ACCESS', '通知使用权'],
+    overlay: ['LABEL_PERM_OVERLAY', '悬浮窗'],
+    notifications: ['LABEL_PERM_NOTIFICATIONS', '通知权限']
   };
   var currentDevices = [];
   var mergeSource = '';
+
+  function ui(key, vars, fallback) {
+    var text = UI.get('devices', key, fallback == null ? key : fallback);
+    Object.keys(vars || {}).forEach(function (name) {
+      text = text.replace('{' + name + '}', String(vars[name]));
+    });
+    return text;
+  }
 
   function toast(msg, error) {
     var el = document.getElementById('adminToast');
@@ -36,17 +49,17 @@
   function permissionHtml(d) {
     if (!d.permissions_reported) {
       return '<div class="permissions-hint"><i class="fas fa-circle-info"></i> '
-        + '权限无法获取，请更新客户端版本</div>';
+        + Common.esc(ui('PERMISSION_UNAVAILABLE')) + '</div>';
     }
     var html = '<div class="permissions' + (d.permissions_stale ? ' stale' : '') + '">';
     Object.keys(PERM_LABELS).forEach(function (key) {
       var ok = !!(d.permissions && d.permissions[key]);
       html += '<span class="perm ' + (ok ? 'ok' : 'bad') + '">'
-        + (ok ? '✔ ' : '✘ ') + Common.esc(PERM_LABELS[key]) + '</span>';
+        + (ok ? '✔ ' : '✘ ') + Common.esc(ui(PERM_LABELS[key][0], null, PERM_LABELS[key][1])) + '</span>';
     });
     html += '</div>';
     if (d.permissions_stale) {
-      html += '<div class="permissions-hint">客户端离线，显示最后一次上报的权限状态</div>';
+      html += '<div class="permissions-hint">' + Common.esc(ui('PERMISSION_STALE')) + '</div>';
     }
     return html;
   }
@@ -55,34 +68,34 @@
     var key = Common.esc(d.key);
     var html = '<div class="device-card" data-key="' + key + '">';
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
-      + Common.esc(d.model || '未知设备') + '</div><div class="device-id">'
+      + Common.esc(d.model || ui('UNKNOWN_DEVICE')) + '</div><div class="device-id">'
       + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
       + '<span class="device-badge ' + appClass(d) + '">' + Common.esc(d.device_label || d.app_label) + '</span></div>';
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
       + Common.esc(d.app_version || '-') + '</div>';
     html += '<div class="device-grid">';
-    html += '<div class="device-field"><label>App 在线</label><span>' + Common.esc(d.app_label) + '</span></div>';
-    html += '<div class="device-field"><label>Web 状态</label><span><span class="device-badge '
-      + badgeClass(d.web_state || '') + '">' + Common.esc(d.web_status || 'Web 未知') + '</span></span></div>';
-    html += '<div class="device-field"><label>最近心跳</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
-    html += '<div class="device-field"><label>最近取题</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
-    html += '<div class="device-field"><label>Web 端口</label><span>' + Common.esc(String(d.web_port || 8080)) + '</span></div>';
-    html += '<div class="device-field"><label>最后 Web 探测</label><span>' + Common.esc(Common.formatTime(d.last_web_probe)) + '</span></div>';
+    html += '<div class="device-field"><label>' + Common.esc(ui('LABEL_APP_ONLINE')) + '</label><span>' + Common.esc(d.app_label) + '</span></div>';
+    html += '<div class="device-field"><label>' + Common.esc(ui('LABEL_WEB_STATUS')) + '</label><span><span class="device-badge '
+      + badgeClass(d.web_state || '') + '">' + Common.esc(d.web_status || ui('WEB_UNKNOWN')) + '</span></span></div>';
+    html += '<div class="device-field"><label>' + Common.esc(ui('LABEL_LAST_HEARTBEAT')) + '</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
+    html += '<div class="device-field"><label>' + Common.esc(ui('LABEL_LAST_FETCH')) + '</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
+    html += '<div class="device-field"><label>' + Common.esc(ui('LABEL_WEB_PORT')) + '</label><span>' + Common.esc(String(d.web_port || 8080)) + '</span></div>';
+    html += '<div class="device-field"><label>' + Common.esc(ui('LABEL_LAST_WEB_PROBE')) + '</label><span>' + Common.esc(Common.formatTime(d.last_web_probe)) + '</span></div>';
     html += '</div>';
     html += permissionHtml(d);
     html += '<div class="device-actions">';
     if (d.web_url) {
       html += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener">'
-        + '<i class="fas fa-arrow-up-right-from-square"></i> 打开管理页</a>';
+        + '<i class="fas fa-arrow-up-right-from-square"></i> ' + Common.esc(ui('OPEN_ADMIN')) + '</a>';
     }
     if (d.can_edit_port) {
       html += '<button type="button" data-action="port" data-key="' + key + '" data-port="'
-        + Number(d.web_port || 8080) + '"><i class="fas fa-pen"></i> 修改端口</button>';
+        + Number(d.web_port || 8080) + '"><i class="fas fa-pen"></i> ' + Common.esc(ui('EDIT_PORT')) + '</button>';
     }
     html += '<button type="button" data-action="merge" data-key="' + key + '">'
-      + '<i class="fas fa-code-merge"></i> 合并到…</button>';
+      + '<i class="fas fa-code-merge"></i> ' + Common.esc(ui('MERGE_ACTION')) + '</button>';
     html += '<button type="button" class="danger" data-action="delete" data-key="' + key + '">'
-      + '<i class="fas fa-trash-alt"></i> 清理</button>';
+      + '<i class="fas fa-trash-alt"></i> ' + Common.esc(ui('DELETE_DEVICE')) + '</button>';
     html += '</div></div>';
     return html;
   }
@@ -91,47 +104,47 @@
     var list = document.getElementById('devicesList');
     var status = document.getElementById('devicesStatus');
     if (!list) return;
-    status.textContent = '正在读取设备状态...';
+    status.textContent = ui('LOADING');
     try {
       var data = await Common.fetchJson('/api/devices');
       currentDevices = data.devices || [];
-      status.textContent = '共 ' + currentDevices.length + ' 台设备';
+      status.textContent = ui('DEVICE_COUNT', {count: currentDevices.length});
       list.innerHTML = currentDevices.length
         ? '<div class="devices-list">' + currentDevices.map(card).join('') + '</div>'
-        : '<div class="empty">还没有设备记录。新版 App 心跳或旧客户端取题后会自动出现。</div>';
+        : '<div class="empty">' + Common.esc(ui('NO_DEVICES')) + '</div>';
     } catch (e) {
       currentDevices = [];
-      status.textContent = '读取失败：' + (e.message || e);
+      status.textContent = ui('LOAD_FAILED', {detail: e.message || e});
       list.innerHTML = '';
     }
   }
 
   async function editPort(key, current) {
-    var value = global.prompt('请输入 Web 管理端口（1024~65535）', String(current || 8080));
+    var value = global.prompt(ui('PORT_PROMPT'), String(current || 8080));
     if (value == null || value === '') return;
     try {
       await Common.fetchJson('/api/devices/port', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({key: key, port: Number(value)})
       });
-      toast('端口已保存');
+      toast(ui('TOAST_PORT_SAVED'));
       load();
     } catch (e) {
-      toast('保存失败：' + (e.message || e), true);
+      toast(ui('TOAST_PORT_FAILED', {detail: e.message || e}), true);
     }
   }
 
   async function removeDevice(key) {
-    if (!global.confirm('清理这台设备？清理后心跳或取题时会重新加入。')) return;
+    if (!global.confirm(ui('DELETE_CONFIRM'))) return;
     try {
       await Common.fetchJson('/api/devices/delete', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({key: key})
       });
-      toast('设备已清理');
+      toast(ui('TOAST_DEVICE_DELETED'));
       load();
     } catch (e) {
-      toast('清理失败：' + (e.message || e), true);
+      toast(ui('TOAST_DELETE_FAILED', {detail: e.message || e}), true);
     }
   }
 
@@ -145,7 +158,7 @@
     var source = currentDevices.filter(function (d) { return d.key === key; })[0];
     var targets = currentDevices.filter(function (d) { return d.key !== key; });
     if (!source || !targets.length) {
-      toast('没有可合并的目标设备', true);
+      toast(ui('NO_MERGE_TARGET'), true);
       return;
     }
     var select = document.getElementById('mergeTarget');
@@ -162,17 +175,17 @@
   async function confirmMerge() {
     var target = document.getElementById('mergeTarget').value;
     if (!mergeSource || !target) return;
-    if (!global.confirm('确认把来源设备合并到目标设备？来源记录会被删除。')) return;
+    if (!global.confirm(ui('MERGE_CONFIRM_PROMPT'))) return;
     try {
       await Common.fetchJson('/api/devices/merge', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({source_key: mergeSource, target_key: target})
       });
       closeMerge();
-      toast('设备已合并');
+      toast(ui('TOAST_DEVICE_MERGED'));
       load();
     } catch (e) {
-      toast('合并失败：' + (e.message || e), true);
+      toast(ui('TOAST_MERGE_FAILED', {detail: e.message || e}), true);
     }
   }
 
@@ -198,6 +211,9 @@
         openMerge(key);
       }
     });
-    load();
+    UI.load().then(function () {
+      UI.apply(document);
+      load();
+    });
   });
 })(window);

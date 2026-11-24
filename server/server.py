@@ -87,6 +87,8 @@ COMMON_JS = _asset_path("common.js")
 DEVICES_PAGE = _asset_path("devices-page.html")
 DEVICES_CSS = _asset_path("devices.css")
 DEVICES_JS = _asset_path("devices-common.js")
+UI_MESSAGES = _asset_path("ui-messages.json")
+UI_MESSAGES_JS = _asset_path("ui-messages.js")
 
 # 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
 EMBEDDED_ASSETS = {}
@@ -152,6 +154,8 @@ ASSET_FILES = {
     "/devices-page.html": ("devices-page.html", DEVICES_PAGE, "text/html; charset=utf-8"),
     "/devices.css": ("devices.css", DEVICES_CSS, "text/css; charset=utf-8"),
     "/devices-common.js": ("devices-common.js", DEVICES_JS, "application/javascript; charset=utf-8"),
+    "/ui-messages.json": ("ui-messages.json", UI_MESSAGES, "application/json; charset=utf-8"),
+    "/ui-messages.js": ("ui-messages.js", UI_MESSAGES_JS, "application/javascript; charset=utf-8"),
 }
 
 # 题库文件和内存数据共用一把锁，所有写操作必须先拿锁。
