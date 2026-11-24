@@ -643,4 +643,5 @@
     <string name="web_title_apps_search">搜索标题关键词应用名称或包名</string>
     <string name="web_scope_quota">已选 %1$d 科，每轮 %2$d 题：单轮无法覆盖所有学科，在线取题会自动轮换；可调大解锁题数。</string>
     <string name="web_bank_empty">题库该范围无题，需家长 PIN 解锁或补充题库。</string>
+    <string name="web_countdown_done">时间到</string>
 </resources>

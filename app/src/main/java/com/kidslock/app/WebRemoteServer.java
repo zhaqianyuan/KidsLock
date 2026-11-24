@@ -328,6 +328,10 @@ public class WebRemoteServer {
                 writeAsset(out, "web-remote/web.css", "text/css; charset=utf-8");
                 return;
             }
+            if ("/web.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "web-remote/web.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/admin-common.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-common.js", "application/javascript; charset=utf-8");
                 return;
@@ -989,10 +993,6 @@ public class WebRemoteServer {
         }
         tokens.put("log_apps", logApps.toString());
 
-        tokens.put("scroll_script", "1".equals(value(params, "scroll"))
-                ? "<script>window.addEventListener('load',function(){"
-                + "var e=document.getElementById('logList');if(e)e.scrollIntoView();});</script>"
-                : "");
         tokens.put("logout", logoutForm());
         return renderTemplate("web-remote/logs.html", tokens);
     }
@@ -1175,13 +1175,6 @@ public class WebRemoteServer {
 
     // ==================== 页面 ====================
 
-    private String pageHead(String title) {
-        return "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
-                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                + "<title>" + esc(title) + "</title>"
-                + "<link rel=\"stylesheet\" href=\"/web.css?v=1\"></head><body>";
-    }
-
     private String loginPage(String error) {
         Map<String, String> tokens = new HashMap<>();
         tokens.put("title", esc(context.getString(R.string.web_title)));
@@ -1211,145 +1204,120 @@ public class WebRemoteServer {
     }
 
     private String dashboardPage(String msg) {
-        StringBuilder sb = new StringBuilder(pageHead(context.getString(R.string.web_title)));
-        sb.append("<h1>").append(esc(context.getString(R.string.web_title))).append("</h1>");
-        if (pref.isUsingDefaultPin()) {
-            sb.append("<div style=\"background:#e0a800;color:#1b263b;padding:10px;")
-                    .append("border-radius:8px;margin:12px 0;font-weight:bold\">")
-                    .append(esc(context.getString(R.string.default_pin_warning))).append("</div>");
-        }
-        if (msg != null && !msg.isEmpty()) {
-            sb.append("<div class=msg>").append(esc(msg)).append("</div>");
-        }
-        // 状态卡片：版本 / 当前模式 / 当前状态与倒计时
-        sb.append("<div class=card>");
-        sb.append("<div>").append(esc(context.getString(R.string.web_version_label))).append(esc(versionText())).append("</div>");
-        sb.append("<div>").append(esc(context.getString(R.string.web_mode_label))).append(esc(context.getString(pref.isChildMode() ? R.string.web_mode_child : R.string.web_mode_parent))).append("</div>");
+        Map<String, String> tokens = new HashMap<>();
+        token(tokens, "title", R.string.web_title);
+        tokens.put("warning", pref.isUsingDefaultPin()
+                ? "<div style=\"background:#e0a800;color:#1b263b;padding:10px;border-radius:8px;"
+                + "margin:12px 0;font-weight:bold\">" + esc(context.getString(R.string.default_pin_warning)) + "</div>"
+                : "");
+        tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
+        tokens.put("version_line", esc(context.getString(R.string.web_version_label) + versionText()));
+        tokens.put("mode_line", esc(context.getString(R.string.web_mode_label)
+                + context.getString(pref.isChildMode() ? R.string.web_mode_child : R.string.web_mode_parent)));
         String foregroundPkg = pref.getForegroundPackage();
-        if (foregroundPkg != null && !foregroundPkg.isEmpty()) {
-            sb.append("<div>").append(esc(context.getString(R.string.web_foreground_label))).append(esc(appLabel(foregroundPkg)))
-                    .append(" · ").append(esc(foregroundPkg)).append("</div>");
-        } else {
-            sb.append("<div>").append(esc(context.getString(R.string.web_foreground_unknown))).append("</div>");
-        }
-        String playingTitle = pref.getNowPlayingTitle();
+        tokens.put("foreground_line", foregroundPkg != null && !foregroundPkg.isEmpty()
+                ? esc(context.getString(R.string.web_foreground_label) + appLabel(foregroundPkg)
+                + " · " + foregroundPkg)
+                : esc(context.getString(R.string.web_foreground_unknown)));
+        tokens.put("playing_line", playingLine());
+        tokens.put("status_html", dashboardStatusHtml());
+        token(tokens, "refresh", R.string.web_refresh);
+        token(tokens, "builtin_admin", R.string.web_builtin_admin);
+        token(tokens, "settings", R.string.web_settings);
+        token(tokens, "logs", R.string.web_logs);
+        tokens.put("unlock_form", pref.isLocked()
+                ? "<form method=post action=/unlock style=\"margin:10px 0\">"
+                + "<button type=submit class=btn-unlock>"
+                + esc(context.getString(R.string.web_remote_unlock)) + "</button></form>"
+                : "");
+        token(tokens, "message_title", R.string.web_message_title);
+        token(tokens, "message_placeholder", R.string.web_message_placeholder);
+        token(tokens, "send_message", R.string.web_send_message);
+        token(tokens, "message_hint", R.string.web_message_hint);
+        tokens.put("mode_toggle_form",
+                "<form method=post action=/toggle-mode style=\"margin:0;flex:1 1 160px\">"
+                        + "<button type=submit class=btn-unlock style=\"width:100%\">"
+                        + esc(context.getString(pref.isChildMode()
+                        ? R.string.web_mode_toggle_parent : R.string.mode_toggle_child))
+                        + "</button></form>");
+        token(tokens, "child_mode_now", R.string.child_mode_now);
+        token(tokens, "today_title", R.string.web_today_title);
+        tokens.put("today_answered", esc(context.getString(R.string.web_today_answered,
+                pref.getDailyAnswered(), pref.getDailyCorrectCount(), pref.getDailyWrongCount())));
+        tokens.put("today_rounds", esc(context.getString(R.string.web_today_rounds,
+                pref.getDailyLockRounds(), pref.getDailyPracticeRounds(),
+                pref.getDailyLimitRounds(), pref.getDailyChallengeRounds())));
+        tokens.put("today_remaining", esc(pref.isDailyLimitEnabled()
+                ? context.getString(R.string.web_today_remaining_on, formatRemaining(pref.getDailyRemainingSeconds()))
+                : context.getString(R.string.web_today_remaining_off)));
+        tokens.put("today_total", esc(context.getString(R.string.web_today_total,
+                formatDuration(pref.getDailyTotalSeconds()))));
+        tokens.put("today_reward", esc(context.getString(R.string.web_today_reward,
+                formatDuration(pref.getDailyRewardSeconds()))));
+        tokens.put("reward_remaining", esc(context.getString(R.string.web_reward_remaining,
+                pref.isRewardActive()
+                        ? formatRemaining(pref.getRewardRemainingMillis() / 1000L)
+                        : context.getString(R.string.value_none))));
+        token(tokens, "reset_reward", R.string.reset_reward);
+        tokens.put("logout", logoutForm());
+        return renderTemplate("web-remote/dashboard.html", tokens);
+    }
+
+    private String playingLine() {
+        String title = pref.getNowPlayingTitle();
         String artist = pref.getNowPlayingArtist();
-        String playingPkg = pref.getNowPlayingPackage();
+        String pkg = pref.getNowPlayingPackage();
         boolean uiFallback = false;
-        if ((playingTitle == null || playingTitle.trim().isEmpty())
+        if ((title == null || title.trim().isEmpty())
                 && pref.getUiTitle() != null && !pref.getUiTitle().trim().isEmpty()
                 && pref.getUiTitlePackage().equals(pref.getForegroundPackage())
                 && !pref.getUiTitlePackage().equals(defaultHomePackage())
                 && System.currentTimeMillis() - pref.getUiTitleAt() <= 60_000L) {
-            playingTitle = pref.getUiTitle();
-            playingPkg = pref.getUiTitlePackage();
+            title = pref.getUiTitle();
+            pkg = pref.getUiTitlePackage();
             artist = "";
             uiFallback = true;
         }
-        if (playingTitle != null && !playingTitle.trim().isEmpty()) {
-            sb.append("<div>").append(esc(context.getString(R.string.web_playing_label))).append(esc(playingTitle));
-            if (artist != null && !artist.trim().isEmpty()) {
-                sb.append(" · ").append(esc(artist));
-            }
-            if (playingPkg != null && !playingPkg.isEmpty()) {
-                sb.append(" · ").append(esc(appLabel(playingPkg)));
-            }
-            if (uiFallback) sb.append(" · " + context.getString(R.string.web_ui_fallback_tag));
-            sb.append("</div>");
-        } else {
-            sb.append("<div>").append(esc(context.getString(R.string.web_playing_unknown))).append("</div>");
+        if (title == null || title.trim().isEmpty()) {
+            return esc(context.getString(R.string.web_playing_unknown));
         }
+        StringBuilder sb = new StringBuilder(context.getString(R.string.web_playing_label)).append(title);
+        if (artist != null && !artist.trim().isEmpty()) sb.append(" · ").append(artist);
+        if (pkg != null && !pkg.isEmpty()) sb.append(" · ").append(appLabel(pkg));
+        if (uiFallback) sb.append(" · ").append(context.getString(R.string.web_ui_fallback_tag));
+        return esc(sb.toString());
+    }
+
+    private String dashboardStatusHtml() {
         if (pref.isLocked()) {
             if (pref.isRewardActive()) {
-                sb.append("<div>").append(esc(context.getString(R.string.web_status_locked_reward,
-                        formatRemaining(pref.getRewardRemainingMillis() / 1000L)))).append("</div>");
-            } else if (pref.isDailyLimitReached()) {
-                String exceeded = formatExceededMinutes(pref.getDailyLimitMinutes());
-                if (pref.isChallengeEnabled()) {
-                    sb.append("<div>").append(esc(context.getString(R.string.web_status_locked_daily_challenge, exceeded))).append("</div>");
-                } else {
-                    sb.append("<div>").append(esc(context.getString(R.string.web_status_locked_daily_parent, exceeded))).append("</div>");
-                }
-            } else if (pref.isDailyLimitEnabled()) {
-                sb.append("<div>").append(esc(context.getString(R.string.web_status_locked_daily_remaining,
-                        formatRemaining(pref.getDailyRemainingSeconds())))).append("</div>");
-            } else {
-                sb.append("<div>").append(esc(context.getString(R.string.web_status_locked_wait))).append("</div>");
+                return "<div>" + esc(context.getString(R.string.web_status_locked_reward,
+                        formatRemaining(pref.getRewardRemainingMillis() / 1000L))) + "</div>";
             }
-        } else if (pref.isTimerPaused()) {
-            sb.append("<div>").append(esc(context.getString(R.string.web_status_practice))).append("</div>");
-        } else if (pref.isTimerActive()) {
+            if (pref.isDailyLimitReached()) {
+                String exceeded = formatExceededMinutes(pref.getDailyLimitMinutes());
+                return "<div>" + esc(context.getString(pref.isChallengeEnabled()
+                        ? R.string.web_status_locked_daily_challenge
+                        : R.string.web_status_locked_daily_parent, exceeded)) + "</div>";
+            }
+            if (pref.isDailyLimitEnabled()) {
+                return "<div>" + esc(context.getString(R.string.web_status_locked_daily_remaining,
+                        formatRemaining(pref.getDailyRemainingSeconds()))) + "</div>";
+            }
+            return "<div>" + esc(context.getString(R.string.web_status_locked_wait)) + "</div>";
+        }
+        if (pref.isTimerPaused()) {
+            return "<div>" + esc(context.getString(R.string.web_status_practice)) + "</div>";
+        }
+        if (pref.isTimerActive()) {
             long remain = Math.max(0, pref.getRemainingMillis() / 1000);
             String text = String.format(Locale.CHINA, "%02d:%02d", remain / 60, remain % 60);
-            sb.append("<div>").append(esc(context.getString(R.string.web_status_free_prefix))).append("<span id=countdown data-remain=")
-                    .append(remain).append(">").append(text).append("</span></div>");
-        } else {
-            sb.append("<div>").append(esc(context.getString(R.string.web_status_idle))).append("</div>");
+            return "<div>" + esc(context.getString(R.string.web_status_free_prefix))
+                    + "<span id=countdown data-remain=" + remain
+                    + " data-done=\"" + esc(context.getString(R.string.web_countdown_done)) + "\">"
+                    + text + "</span></div>";
         }
-        sb.append("</div>");
-        sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0\">");
-        sb.append("<button type=button class=btn-refresh onclick=\"location.reload()\">").append(esc(context.getString(R.string.web_refresh))).append("</button>");
-        sb.append("<form method=get action=/builtin-admin style=\"margin:0\">"
-                + "<button type=submit class=btn-refresh>").append(esc(context.getString(R.string.web_builtin_admin))).append("</button></form>");
-        sb.append("<a href=/settings class=btn-refresh style=\"display:inline-block;text-decoration:none;padding:8px 18px\">").append(esc(context.getString(R.string.web_settings))).append("</a>");
-        sb.append("<a href=/logs class=btn-refresh style=\"display:inline-block;text-decoration:none;padding:8px 18px\">").append(esc(context.getString(R.string.web_logs))).append("</a>");
-        sb.append("</div>");
-        if (pref.isLocked()) {
-            sb.append("<form method=post action=/unlock style=\"margin:10px 0\">"
-                    + "<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.web_remote_unlock))).append("</button></form>");
-        }
-
-        // 给孩子发消息与立即锁屏
-        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_message_title))).append("</b>")
-                .append("<form method=post action=/message>")
-                .append("<textarea name=message maxlength=500 placeholder=\"" + esc(context.getString(R.string.web_message_placeholder)) + "\" ")
-                .append("style=\"width:100%;min-height:70px;margin:8px 0;padding:8px;box-sizing:border-box\"></textarea>")
-                .append("<button type=submit>").append(esc(context.getString(R.string.web_send_message))).append("</button></form>")
-                .append("<div style=\"font-size:12px;color:#6b8a9e\">")
-                .append(esc(context.getString(R.string.web_message_hint))).append("</div></div>");
-        sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0\">");
-        sb.append("<form method=post action=/toggle-mode style=\"margin:0;flex:1 1 160px\">"
-                + "<button type=submit class=btn-unlock style=\"width:100%\">")
-                .append(esc(context.getString(pref.isChildMode()
-                        ? R.string.web_mode_toggle_parent : R.string.mode_toggle_child)))
-                .append("</button></form>");
-        sb.append("<form method=post action=/child-lock style=\"margin:0;flex:1 1 160px\">"
-                + "<button type=submit class=btn-unlock style=\"width:100%\">")
-                .append(esc(context.getString(R.string.child_mode_now))).append("</button></form>");
-        sb.append("</div>");
-
-        // 今日统计
-        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_today_title))).append("</b>");
-        sb.append("<div>").append(esc(context.getString(R.string.web_today_answered,
-                pref.getDailyAnswered(), pref.getDailyCorrectCount(), pref.getDailyWrongCount()))).append("</div>");
-        sb.append("<div>").append(esc(context.getString(R.string.web_today_rounds,
-                pref.getDailyLockRounds(), pref.getDailyPracticeRounds(),
-                pref.getDailyLimitRounds(), pref.getDailyChallengeRounds()))).append("</div>");
-        if (pref.isDailyLimitEnabled()) {
-            sb.append("<div>").append(esc(context.getString(R.string.web_today_remaining_on,
-                    formatRemaining(pref.getDailyRemainingSeconds())))).append("</div>");
-        } else {
-            sb.append("<div>").append(esc(context.getString(R.string.web_today_remaining_off))).append("</div>");
-        }
-        sb.append("<div>").append(esc(context.getString(R.string.web_today_total,
-                formatDuration(pref.getDailyTotalSeconds())))).append("</div>");
-        sb.append("<div>").append(esc(context.getString(R.string.web_today_reward,
-                formatDuration(pref.getDailyRewardSeconds())))).append("</div>");
-        sb.append("<div>").append(esc(context.getString(R.string.web_reward_remaining,
-                pref.isRewardActive()
-                        ? formatRemaining(pref.getRewardRemainingMillis() / 1000L)
-                        : context.getString(R.string.value_none)))).append("</div>");
-        sb.append("</div>");
-
-        sb.append("<form method=post action=/reset-reward style=\"margin:10px 0\">")
-                .append("<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.reset_reward))).append("</button></form>");
-        sb.append(logoutForm());
-        sb.append("<script>(function(){var el=document.getElementById('countdown');if(!el)return;"
-                + "var remain=parseInt(el.getAttribute('data-remain')||'0',10);if(!remain)return;"
-                + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);return;}"
-                + "var m=Math.floor(remain/60),s=remain%60;el.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;},1000);})();</script>");
-        sb.append("</body></html>");
-        return sb.toString();
+        return "<div>" + esc(context.getString(R.string.web_status_idle)) + "</div>";
     }
 
     private String settingsPage(int grade, String msg) {
@@ -1503,7 +1471,6 @@ public class WebRemoteServer {
         tokens.put("diagnostics_card", diagnosticsCard());
         token(tokens, "save", R.string.web_save_settings);
         tokens.put("logout_form", logoutForm());
-        tokens.put("scripts", filterAppListScript());
         return renderTemplate("web-remote/settings.html", tokens);
     }
 
@@ -1720,14 +1687,6 @@ public class WebRemoteServer {
         return "<form method=get action=/logout style=\"margin:12px 0\">"
                 + "<button type=submit class=btn-refresh>"
                 + esc(context.getString(R.string.web_logout)) + "</button></form>";
-    }
-
-    private String filterAppListScript() {
-        return "<script>function filterAppList(id,q){q=(q||'').toLowerCase();"
-                + "var box=document.getElementById(id);if(!box)return;"
-                + "var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){"
-                + "var name=labels[i].getAttribute('data-name')||'';"
-                + "labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>";
     }
 
     private String radio(String name, String value, String label, boolean checked) {
