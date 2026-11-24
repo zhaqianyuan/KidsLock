@@ -1746,6 +1746,10 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private String statusText(int valueRes) {
+        return getString(R.string.status_label) + getString(valueRes);
+    }
+
     private String formatDuration(long seconds) {
         long total = Math.max(0, seconds);
         long hours = total / 3600;
@@ -2482,23 +2486,23 @@ public class MainActivity extends AppCompatActivity {
 
         // 状态
         if (pref.isLocked()) {
-            tvStatus.setText(R.string.status_locked);
+            tvStatus.setText(statusText(R.string.status_locked));
             tvStatus.setTextColor(getResources().getColor(R.color.wrong_red));
             tvRemaining.setText(R.string.status_unlock_hint);
         } else if (pref.isTimerActive()) {
             long remaining = pref.getRemainingMillis();
             if (remaining <= 0) {
-                tvStatus.setText(R.string.status_time_up);
+                tvStatus.setText(statusText(R.string.status_time_up));
                 tvStatus.setTextColor(getResources().getColor(R.color.wrong_red));
             } else {
                 long totalSec = remaining / 1000;
-                tvStatus.setText(R.string.status_free);
+                tvStatus.setText(statusText(R.string.status_free));
                 tvStatus.setTextColor(getResources().getColor(R.color.correct_green));
                 tvRemaining.setText(getString(R.string.status_countdown,
                     String.format("%02d:%02d", totalSec / 60, totalSec % 60)));
             }
         } else {
-            tvStatus.setText(R.string.status_idle);
+            tvStatus.setText(statusText(R.string.status_idle));
             tvStatus.setTextColor(getResources().getColor(R.color.text_secondary));
             tvRemaining.setText("");
         }
