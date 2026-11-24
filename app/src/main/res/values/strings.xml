@@ -19,7 +19,7 @@
     <string name="guard_accessibility_desc">锁屏期间检测前台应用，一旦切到其他应用就自动回到答题界面。</string>
 
     <!-- Web Remote -->
-    <string name="web_title">儿童锁屏 · Web 远程设置</string>
+    <string name="web_title">儿童锁屏 · WEB 远程管理</string>
     <string name="web_login_hint">请输入家长 PIN 登录。</string>
     <string name="web_pin_label">家长 PIN</string>
     <string name="web_login">登录</string>
@@ -618,4 +618,10 @@
     <string name="advance_delay_off">○ 延时</string>
     <string name="advance_manual_on">✓ 任意键</string>
     <string name="advance_manual_off">○ 任意键</string>
+    <!-- Web 管理页：设置页与模式切换 -->
+    <string name="web_settings_title">儿童锁屏 · 设置</string>
+    <string name="web_settings">设置</string>
+    <string name="web_mode_toggle_parent">切换到家长模式</string>
+    <string name="web_flash_mode_parent">已切换到家长模式</string>
+    <string name="web_flash_mode_child">已切换到孩子模式</string>
 </resources>

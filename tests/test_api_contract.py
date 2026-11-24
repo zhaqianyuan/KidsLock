@@ -199,6 +199,7 @@ class AdminApiContractTest(unittest.TestCase):
             "/api/admin/bootstrap", "/api/questions", "/api/questions/save",
             "/api/questions/delete", "/api/subjects", "/api/import",
             "/api/export.json", "/api/restore", "/api/reset", "/api/mastery/reset",
+            "/settings", "/toggle-mode",
         ):
             self.assertIn('"' + path + '"', source, path)
         self.assertIn("skipped_blank_rows", source)

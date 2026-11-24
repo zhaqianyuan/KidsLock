@@ -285,6 +285,18 @@ public class WebRemoteServer {
                 redirect(out, "/dashboard");
                 return;
             }
+            if ("/toggle-mode".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                boolean toParent = pref.isChildMode();
+                applyMode(toParent, pref.isLocked() && pref.isDailyLimitReached());
+                setFlash(session, context.getString(toParent
+                        ? R.string.web_flash_mode_parent : R.string.web_flash_mode_child));
+                redirect(out, "/dashboard");
+                return;
+            }
             if ("/unlock".equals(path) && "POST".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
@@ -373,8 +385,16 @@ public class WebRemoteServer {
                     redirect(out, "/");
                     return;
                 }
+                writeHtml(out, 200, "OK", dashboardPage(takeFlash(session)));
+                return;
+            }
+            if ("/settings".equals(path) && "GET".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
                 int grade = clamp(parseInt(value(params, "grade"), pref.getGrade()), 1, 9);
-                writeHtml(out, 200, "OK", dashboardPage(grade, takeFlash(session)));
+                writeHtml(out, 200, "OK", settingsPage(grade, takeFlash(session)));
                 return;
             }
             if ("/reset-reward".equals(path) && "POST".equals(method)) {
@@ -447,12 +467,12 @@ public class WebRemoteServer {
                 }
                 if (!hasSubject) {
                     setFlash(session, DashboardMessages.get("SUBJECT_REQUIRED"));
-                    redirect(out, "/dashboard");
+                    redirect(out, "/settings");
                     return;
                 }
                 String warning = applySettings(params);
                 setFlash(session, warning == null ? DashboardMessages.get("SAVED") : warning);
-                redirect(out, "/dashboard");
+                redirect(out, "/settings");
                 return;
             }
             if ("/app-icon".equals(path) && "GET".equals(method)) {
@@ -742,7 +762,6 @@ public class WebRemoteServer {
             pref.setSubjectEdition(subjects.get(i), value(p, "ed" + i));
         }
 
-        pref.setMode(parent ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD);
         String customHome = value(p, "custom_home_pkg").trim();
         pref.setCustomHomePackage(customHome);
         String warning = "";
@@ -786,15 +805,21 @@ public class WebRemoteServer {
             }
             pref.setAppFilter(desktopApps);
         }
-        if (pref.isChildMode()) {
+        applyMode(parent, wasDailyLocked);
+        return warning.isEmpty() ? null : warning;
+    }
+
+
+    /** 应用运行模式切换：设置页保存与「切换模式」按钮共用。 */
+    private void applyMode(boolean parent, boolean wasDailyLocked) {
+        pref.setMode(parent ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD);
+        if (!parent) {
             if (wasDailyLocked) {
-                if (!pref.isDailyLimitReached()) {
-                    remoteUnlock();
-                }
+                if (!pref.isDailyLimitReached()) remoteUnlock();
             } else {
                 pref.setLocked(false);
                 pref.setHomeAliasEnabled(context, false);
-                pref.startTimer(interval);
+                pref.startTimer(pref.getIntervalMinutes());
                 KeepAlive.startService(context, null);
             }
         } else {
@@ -813,7 +838,6 @@ public class WebRemoteServer {
             } catch (Exception ignore) {
             }
         }
-        return warning.isEmpty() ? null : warning;
     }
 
     private boolean isAccessibilityEnabled() {
@@ -1192,7 +1216,7 @@ public class WebRemoteServer {
         return sb.toString();
     }
 
-    private String dashboardPage(int grade, String msg) {
+    private String dashboardPage(String msg) {
         StringBuilder sb = new StringBuilder(pageHead(context.getString(R.string.web_title)));
         sb.append("<h1>").append(esc(context.getString(R.string.web_title))).append("</h1>");
         if (pref.isUsingDefaultPin()) {
@@ -1273,6 +1297,7 @@ public class WebRemoteServer {
         sb.append("<button type=button class=btn-refresh onclick=\"location.reload()\">").append(esc(context.getString(R.string.web_refresh))).append("</button>");
         sb.append("<form method=get action=/builtin-admin style=\"margin:0\">"
                 + "<button type=submit class=btn-refresh>").append(esc(context.getString(R.string.web_builtin_admin))).append("</button></form>");
+        sb.append("<a href=/settings class=btn-refresh style=\"display:inline-block;text-decoration:none;padding:8px 18px\">").append(esc(context.getString(R.string.web_settings))).append("</a>");
         sb.append("<a href=/logs class=btn-refresh style=\"display:inline-block;text-decoration:none;padding:8px 18px\">").append(esc(context.getString(R.string.web_logs))).append("</a>");
         sb.append("</div>");
         if (pref.isLocked()) {
@@ -1288,8 +1313,16 @@ public class WebRemoteServer {
                 .append("<button type=submit>").append(esc(context.getString(R.string.web_send_message))).append("</button></form>")
                 .append("<div style=\"font-size:12px;color:#6b8a9e\">")
                 .append(esc(context.getString(R.string.web_message_hint))).append("</div></div>");
-        sb.append("<form method=post action=/child-lock style=\"margin:10px 0\">"
-                + "<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.child_mode_now))).append("</button></form>");
+        sb.append("<div style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0\">");
+        sb.append("<form method=post action=/toggle-mode style=\"margin:0;flex:1 1 160px\">"
+                + "<button type=submit class=btn-unlock style=\"width:100%\">")
+                .append(esc(context.getString(pref.isChildMode()
+                        ? R.string.web_mode_toggle_parent : R.string.mode_toggle_child)))
+                .append("</button></form>");
+        sb.append("<form method=post action=/child-lock style=\"margin:0;flex:1 1 160px\">"
+                + "<button type=submit class=btn-unlock style=\"width:100%\">")
+                .append(esc(context.getString(R.string.child_mode_now))).append("</button></form>");
+        sb.append("</div>");
 
         // 今日统计
         sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_today_title))).append("</b>");
@@ -1316,7 +1349,26 @@ public class WebRemoteServer {
 
         sb.append("<form method=post action=/reset-reward style=\"margin:10px 0\">")
                 .append("<button type=submit class=btn-unlock>").append(esc(context.getString(R.string.reset_reward))).append("</button></form>");
+        sb.append("<script>(function(){var el=document.getElementById('countdown');if(!el)return;"
+                + "var remain=parseInt(el.getAttribute('data-remain')||'0',10);if(!remain)return;"
+                + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);return;}"
+                + "var m=Math.floor(remain/60),s=remain%60;el.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;},1000);})();</script>");
+        sb.append("</body></html>");
+        return sb.toString();
+    }
 
+    private String settingsPage(int grade, String msg) {
+        StringBuilder sb = new StringBuilder(pageHead(context.getString(R.string.web_settings_title)));
+        sb.append("<h1>").append(esc(context.getString(R.string.web_settings_title))).append("</h1>");
+        if (pref.isUsingDefaultPin()) {
+            sb.append("<div style=\"background:#e0a800;color:#1b263b;padding:10px;")
+                    .append("border-radius:8px;margin:12px 0;font-weight:bold\">")
+                    .append(esc(context.getString(R.string.default_pin_warning))).append("</div>");
+        }
+        if (msg != null && !msg.isEmpty()) {
+            sb.append("<div class=msg>").append(esc(msg)).append("</div>");
+        }
+        sb.append("<a href=/dashboard class=btn-refresh style=\"display:inline-block;text-decoration:none;padding:8px 18px;margin:10px 0\">").append(esc(context.getString(R.string.web_back_dashboard))).append("</a>");
         sb.append("<form method=post action=/save>");
 
         sb.append("<h2>").append(esc(context.getString(R.string.section_mode))).append("</h2><div class=row>");
@@ -1325,7 +1377,7 @@ public class WebRemoteServer {
         sb.append("</div>");
 
         sb.append("<h2>").append(esc(context.getString(R.string.web_grade_title))).append("</h2>");
-        sb.append("<select name=grade onchange=\"location='/dashboard?grade='+this.value\">");
+        sb.append("<select name=grade onchange=\"location='/settings?grade='+this.value\">");
         for (int g = 1; g <= 9; g++) {
             sb.append("<option value=").append(g).append(g == grade ? " selected" : "").append(">")
                     .append(gradeLabel(g)).append("</option>");
@@ -1663,10 +1715,6 @@ public class WebRemoteServer {
                 .append("var labels=box.getElementsByTagName('label');for(var i=0;i<labels.length;i++){")
                 .append("var name=labels[i].getAttribute('data-name')||'';")
                 .append("labels[i].style.display=name.indexOf(q)>=0?'block':'none';}}</script>");
-        sb.append("<script>(function(){var el=document.getElementById('countdown');if(!el)return;"
-                + "var remain=parseInt(el.getAttribute('data-remain')||'0',10);if(!remain)return;"
-                + "var t=setInterval(function(){remain--;if(remain<=0){el.textContent='时间到';clearInterval(t);return;}"
-                + "var m=Math.floor(remain/60),s=remain%60;el.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;},1000);})();</script>");
         sb.append("</body></html>");
         return sb.toString();
     }
