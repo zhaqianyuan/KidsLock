@@ -66,4 +66,47 @@
     <string name="web_status_practice">当前状态：主动答题中（计时暂停）</string>
     <string name="web_status_free_prefix">当前状态：自由观看中，距下次答题 </string>
     <string name="web_status_idle">当前状态：待命（未计时）</string>
+
+    <!-- Web Statistics / Modes -->
+    <string name="web_today_title">今日统计</string>
+    <string name="web_today_answered">答题：共 %1$d 题 · 对 %2$d · 错 %3$d</string>
+    <string name="web_today_rounds">答题次数：锁屏 %1$d 轮 · 主动 %2$d 轮 · 限时用完 %3$d 轮 · 答题挑战 %4$d 轮</string>
+    <string name="web_today_remaining_on">今日可观看剩余：%1$s</string>
+    <string name="web_today_remaining_off">今日可观看剩余：未启用</string>
+    <string name="web_today_total">今日已观看总时长：%1$s</string>
+    <string name="web_today_reward">今日奖励时长：%1$s</string>
+    <string name="web_reward_remaining">奖励时长剩余：%1$s</string>
+    <string name="web_reward_none">无</string>
+    <string name="web_reset_reward">重置剩余奖励时长</string>
+    <string name="web_run_mode">运行模式</string>
+    <string name="web_child_mode_option">孩子模式（答题解锁）</string>
+    <string name="web_parent_mode_option">家长模式（不弹题）</string>
+    <string name="web_grade_title">出题年级</string>
+    <string name="web_subject_title">出题学科与教材版本</string>
+    <string name="web_no_subjects">该年级暂无内置学科题库。</string>
+    <string name="web_any_edition">任意版本</string>
+
+    <!-- Web Logs -->
+    <string name="web_logs_title">儿童锁屏 · 日志</string>
+    <string name="web_answer_logs">答题日志</string>
+    <string name="web_app_logs">应用使用日志</string>
+    <string name="web_back_dashboard">返回管理页</string>
+    <string name="web_start_label">开始：</string>
+    <string name="web_end_label">结束：</string>
+    <string name="web_all_apps">全部应用</string>
+    <string name="web_all_types">全部类型</string>
+    <string name="web_query">查询</string>
+    <string name="web_log_settings">日志设置</string>
+    <string name="web_logs_disabled">日志功能当前已关闭，不记录新的答题或应用日志。</string>
+    <string name="web_enable_logs">启用日志功能</string>
+    <string name="web_retention_days">日志保留天数（1~365）</string>
+    <string name="web_save_log_settings">保存日志设置</string>
+    <string name="web_clean_old_logs">清理 1 天以前的日志</string>
+    <string name="web_retention_current">当前保留：%1$d 天</string>
+
+    <!-- Answer log types -->
+    <string name="log_type_active">主动答题</string>
+    <string name="log_type_interval">间隔答题</string>
+    <string name="log_type_timeout">超时答题</string>
+    <string name="log_type_challenge">挑战答题</string>
 </resources>

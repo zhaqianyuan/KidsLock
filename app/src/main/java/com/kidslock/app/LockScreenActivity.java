@@ -861,9 +861,9 @@ public class LockScreenActivity extends AppCompatActivity {
     private void finishAnswerLog(String result) {
         if (answerLogStartedAt <= 0) return;
         long endedAt = System.currentTimeMillis();
-        String type = practiceMode ? "主动答题"
-                : challengeMode ? "挑战答题"
-                : pref.isDailyLimitReached() ? "超时答题" : "间隔答题";
+        String type = practiceMode ? "active"
+                : challengeMode ? "challenge"
+                : pref.isDailyLimitReached() ? "timeout" : "interval";
         LogStore.get(this).recordAnswer(
                 answerLogStartedAt,
                 endedAt,
