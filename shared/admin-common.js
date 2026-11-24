@@ -1,6 +1,11 @@
 (function (global) {
   'use strict';
 
+  var UI = global.UiMessages || null;
+  function ui(key, fallback) {
+    return UI ? UI.get('admin', key, fallback) : fallback;
+  }
+
   var RULES = {
     idPattern: /^[a-z][a-z0-9_]*$/,
     subjectPrefixPattern: /^[a-z][a-z0-9_]*$/,
@@ -8,19 +13,19 @@
   };
 
   var TEXT = {
-    idEmpty: 'ID 不能为空',
-    idExists: 'ID 已存在',
-    idConflict: '新 ID 与已有题目冲突',
-    idInvalid: 'ID 只能包含小写字母、数字、下划线，且以字母开头',
-    subjectRequired: '请选择学科',
-    subjectNameEmpty: '学科名称不能为空',
-    subjectPrefixInvalid: '缩写词只能包含小写字母、数字、下划线，且以字母开头',
-    answerRequired: '答案不能为空',
-    choiceOptionsMin: '选择题至少需要两个选项',
-    answerMustOption: '答案必须是选项之一',
-    deletedOne: '已删除题目',
-    subjectUpdated: '学科已更新',
-    subjectAdded: '学科已新增'
+    get idEmpty() { return ui('VALIDATION_ID_EMPTY', 'ID 不能为空'); },
+    get idExists() { return ui('VALIDATION_ID_EXISTS', 'ID 已存在'); },
+    get idConflict() { return ui('VALIDATION_ID_CONFLICT', '新 ID 与已有题目冲突'); },
+    get idInvalid() { return ui('VALIDATION_ID_INVALID', 'ID 只能包含小写字母、数字、下划线，且以字母开头'); },
+    get subjectRequired() { return ui('VALIDATION_SUBJECT_REQUIRED', '请选择学科'); },
+    get subjectNameEmpty() { return ui('VALIDATION_SUBJECT_NAME_EMPTY', '学科名称不能为空'); },
+    get subjectPrefixInvalid() { return ui('VALIDATION_SUBJECT_PREFIX_INVALID', '缩写词只能包含小写字母、数字、下划线，且以字母开头'); },
+    get answerRequired() { return ui('VALIDATION_ANSWER_REQUIRED', '答案不能为空'); },
+    get choiceOptionsMin() { return ui('VALIDATION_CHOICE_OPTIONS_MIN', '选择题至少需要两个选项'); },
+    get answerMustOption() { return ui('VALIDATION_ANSWER_MUST_OPTION', '答案必须是选项之一'); },
+    get deletedOne() { return ui('VALIDATION_DELETED_ONE', '已删除题目'); },
+    get subjectUpdated() { return ui('VALIDATION_SUBJECT_UPDATED', '学科已更新'); },
+    get subjectAdded() { return ui('VALIDATION_SUBJECT_ADDED', '学科已新增'); }
   };
 
   function normText(s) {
@@ -41,52 +46,34 @@
   }
 
   function deletedBatch(n) {
-    return '已删除 ' + n + ' 道题目';
+    return ui('VALIDATION_DELETED_BATCH', '已删除 {n} 道题目').replace('{n}', String(n));
   }
 
   function confirmDeleteOne(id) {
-    return '确定删除题目 ' + id + ' 吗？';
+    return ui('VALIDATION_CONFIRM_DELETE_ONE', '确定删除题目 {id} 吗？').replace('{id}', String(id));
   }
 
   function subjectInUse(name, count) {
-    return '学科「' + name + '」下仍有 ' + count + ' 道题目，不能删除。请先删除或迁移这些题目。';
+    return ui('VALIDATION_SUBJECT_IN_USE', '学科「{name}」下仍有 {count} 道题目，不能删除。请先删除或迁移这些题目。')
+      .replace('{name}', String(name)).replace('{count}', String(count));
   }
 
   function subjectDeleteConfirm(name) {
-    return '确定删除学科 ' + name + ' 吗？';
+    return ui('VALIDATION_SUBJECT_DELETE_CONFIRM', '确定删除学科 {name} 吗？').replace('{name}', String(name));
   }
-
-
-  var ERROR_TEXT = {
-    BAD_JSON: '数据格式错误',
-    BAD_PARAMS: '参数错误',
-    ANSWER_INVALID: '答案校验失败',
-    DUPLICATE_QUESTION: '题目重复',
-    SAVE_FAILED: '保存失败',
-    SUBJECT_ERROR: '学科操作失败',
-    UNKNOWN_ACTION: '未知操作',
-    IMPORT_PARSE_FAILED: '文件解析失败',
-    IMPORT_EMPTY: '文件中没有有效题目',
-    IMPORT_FAILED: '导入失败',
-    OPENPYXL_MISSING: '缺少 Excel 解析组件',
-    NOT_FOUND: '接口不存在',
-    UNAUTHORIZED: '未登录',
-    API_ERROR: '操作失败',
-    NETWORK_ERROR: '网络请求失败'
-  };
 
   function errorText(e) {
-    if (!e) return '操作失败';
-    if (e.code && ERROR_TEXT[e.code] && !e.message) return ERROR_TEXT[e.code];
-    return e.message || (e.code && ERROR_TEXT[e.code]) || '操作失败';
+    if (!e) return ui('ERROR_API_ERROR', '操作失败');
+    var code = e.code || '';
+    var mapped = code ? ui('ERROR_' + code, '') : '';
+    return e.message || mapped || ui('ERROR_API_ERROR', '操作失败');
   }
-
 
   function readFile(file, mode) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onload = function () { resolve(reader.result); };
-      reader.onerror = function () { reject(reader.error || new Error('读取文件失败')); };
+      reader.onerror = function () { reject(reader.error || new Error(ui('VALIDATION_READ_FILE_FAILED', '读取文件失败'))); };
       if (mode === 'text') reader.readAsText(file, 'utf-8');
       else reader.readAsArrayBuffer(file);
     });
@@ -94,7 +81,7 @@
 
 
   function confirmDeleteBatch(n) {
-    return '确定删除选中的 ' + n + ' 道题目吗？';
+    return ui('VALIDATION_CONFIRM_DELETE_BATCH', '确定删除选中的 {n} 道题目吗？').replace('{n}', String(n));
   }
 
 
