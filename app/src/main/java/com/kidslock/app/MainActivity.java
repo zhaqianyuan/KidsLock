@@ -512,7 +512,7 @@ public class MainActivity extends AppCompatActivity {
                 if (!requireEditMode()) return;
                 pref.setUnlockCount(count);
                 updateStatus();
-                toast("解锁题数设为 " + count + " 题");
+                toast(getString(R.string.settings_unlock_count, count));
             });
         }
 
@@ -535,7 +535,7 @@ public class MainActivity extends AppCompatActivity {
             }
             pref.setWrongDelaySeconds(pref.getWrongDelaySeconds() - 1);
             updateStatus();
-            queueAdjustToast("延时 " + pref.getWrongDelaySeconds() + " 秒");
+            queueAdjustToast(getString(R.string.settings_wrong_delay, pref.getWrongDelaySeconds()));
         });
         btnDelayPlus.setOnClickListener(v -> {
             if (!requireEditMode()) return;
@@ -545,7 +545,7 @@ public class MainActivity extends AppCompatActivity {
             }
             pref.setWrongDelaySeconds(pref.getWrongDelaySeconds() + 1);
             updateStatus();
-            queueAdjustToast("延时 " + pref.getWrongDelaySeconds() + " 秒");
+            queueAdjustToast(getString(R.string.settings_wrong_delay, pref.getWrongDelaySeconds()));
         });
 
         // 在线题库（NAS 后台）：仅家长模式可改
@@ -592,7 +592,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             pref.setUninstallBlocked(next);
-            toast(next ? "已开启防卸载：电视上无法卸载" : "已关闭卸载拦截（设备所有者仍在时仍需 adb 移除）");
+            toast(getString(next ? R.string.settings_uninstall_on : R.string.settings_uninstall_off));
             updateStatus();
         });
 
@@ -653,7 +653,7 @@ public class MainActivity extends AppCompatActivity {
         btnAutoStartToggle.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             pref.setAutoStart(!pref.isAutoStart());
-            toast("开机自动锁屏：" + (pref.isAutoStart() ? "已开启" : "已关闭"));
+            toast(getString(R.string.settings_autostart, getString(pref.isAutoStart() ? R.string.settings_on : R.string.settings_off)));
             updateStatus();
         });
 
@@ -673,7 +673,7 @@ public class MainActivity extends AppCompatActivity {
             if (enable) {
                 int port = pref.getWebPort();
                 if (!isPortAvailable(port)) {
-                    toast("端口 " + port + " 已被占用，请先修改端口");
+                    toast(getString(R.string.settings_port_busy, port));
                     return;
                 }
                 pref.setWebRemoteEnabled(true);
