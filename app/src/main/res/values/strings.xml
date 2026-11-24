@@ -109,4 +109,34 @@
     <string name="log_type_interval">间隔答题</string>
     <string name="log_type_timeout">超时答题</string>
     <string name="log_type_challenge">挑战答题</string>
+
+    <!-- Lock screen batch -->
+    <string name="lock_prompt_app_block">应用受限</string>
+    <string name="lock_prompt_title_block">内容受限</string>
+    <string name="lock_prompt_next">下一条消息</string>
+    <string name="lock_prompt_back">返回</string>
+    <string name="lock_prompt_back_home">返回桌面</string>
+    <string name="lock_prompt_back_quiz">返回答题</string>
+    <string name="lock_practice_title">主动答题</string>
+    <string name="lock_practice_title_timing">主动答题（计时暂停）</string>
+    <string name="lock_exit_practice">退出答题</string>
+    <string name="lock_locked_reward">屏幕已锁定（剩余奖励时间%1$s）</string>
+    <string name="lock_locked_daily_challenge">屏幕已锁定（今日观看已超%1$s，可答题挑战解锁）</string>
+    <string name="lock_locked_daily_parent">屏幕已锁定（今日观看已超%1$s，可家长解锁）</string>
+    <string name="lock_locked_daily_remaining">屏幕已锁定（剩余观看时间%1$s）</string>
+    <string name="lock_correct">答对啦！</string>
+    <string name="lock_wrong_answer">答错了。正确答案：%1$s。</string>
+    <string name="lock_next_delay">
+（%1$d 秒后自动进入下一题）</string>
+    <string name="lock_next_manual">
+（按任意键或点击屏幕进入下一题）</string>
+    <string name="lock_daily_used_toast">今日自由观看时间已用完，继续答题；家长解锁可停止</string>
+    <string name="lock_exit_toast">退出答题，计时继续</string>
+    <string name="lock_pin_locked">尝试次数过多，请 %1$d 秒后再试</string>
+    <string name="lock_pin_wrong">PIN码错误</string>
+    <string name="lock_progress_challenge">第 %1$d/%2$d 题 · 错误 %3$d/%4$d</string>
+    <string name="lock_progress_round">第 %1$d/%2$d 题 · 当前第 %3$d 轮</string>
+    <string name="lock_progress_normal">第 %1$d/%2$d 题 · %3$s</string>
+    <string name="lock_all_correct_practice">全部答对即可结束</string>
+    <string name="lock_all_correct_unlock">本轮全部答对即可解锁</string>
 </resources>
