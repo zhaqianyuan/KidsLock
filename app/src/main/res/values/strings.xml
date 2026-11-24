@@ -229,4 +229,20 @@
 <string name="channel_timer_desc">观看时间计时通知</string>
 <string name="channel_alert_name">儿童锁屏提醒</string>
 <string name="channel_alert_desc">到点答题提醒（全屏弹出）</string>
+
+    <string name="settings_section_mode">运行模式</string>
+    <string name="settings_section_actions">操作</string>
+    <string name="settings_section_child">孩子信息（按此出题）</string>
+    <string name="settings_section_quiz">出题设置</string>
+    <string name="settings_section_daily">每日自由观看总时长</string>
+    <string name="settings_section_challenge">答题挑战</string>
+    <string name="settings_section_reward">奖励时长（挑战成功 / 家长解锁）</string>
+    <string name="settings_section_wrong">答错后跳转方式</string>
+    <string name="settings_section_online">在线题库（可选，需 NAS 后台）</string>
+    <string name="settings_section_uninstall">防卸载（需设备所有者）</string>
+    <string name="settings_section_permissions">防绕过权限</string>
+    <string name="settings_section_boot">自启动与后台（诊断）</string>
+    <string name="settings_section_web">Web 远程管理（可选）</string>
+    <string name="settings_section_app_list">应用列表筛选（桌面模式）</string>
+    <string name="settings_section_monitor">应用监控与使用限制</string>
 </resources>

@@ -93,7 +93,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="运行模式"
+            android:text="@string/settings_section_mode"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_subtitle"
             android:layout_marginBottom="@dimen/spacing_small" />
@@ -123,7 +123,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="操作"
+            android:text="@string/settings_section_actions"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_subtitle"
             android:layout_marginTop="@dimen/spacing_large"
@@ -170,7 +170,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="孩子信息（按此出题）"
+            android:text="@string/settings_section_child"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_subtitle"
             android:layout_marginTop="@dimen/spacing_large"
@@ -239,7 +239,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="出题设置"
+            android:text="@string/settings_section_quiz"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_subtitle"
             android:layout_marginTop="@dimen/spacing_large"
@@ -348,7 +348,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="每日自由观看总时长"
+            android:text="@string/settings_section_daily"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_subtitle"
             android:layout_marginTop="@dimen/spacing_large"
@@ -444,7 +444,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="答题挑战"
+            android:text="@string/settings_section_challenge"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_subtitle"
             android:layout_marginTop="@dimen/spacing_large"
@@ -454,7 +454,7 @@
             android:id="@+id/tvRewardDuration"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="奖励时长（挑战成功 / 家长解锁）"
+            android:text="@string/settings_section_reward"
             android:textColor="@color/text_primary"
             android:textSize="@dimen/text_body"
             android:layout_marginBottom="@dimen/spacing_small" />
@@ -604,7 +604,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="答错后跳转方式"
+            android:text="@string/settings_section_wrong"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_body"
             android:layout_marginTop="@dimen/spacing_medium" />
@@ -667,7 +667,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="在线题库（可选，需 NAS 后台）"
+            android:text="@string/settings_section_online"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_subtitle"
             android:layout_marginTop="@dimen/spacing_large"
@@ -723,7 +723,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="防卸载（需设备所有者）"
+            android:text="@string/settings_section_uninstall"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_subtitle"
             android:layout_marginTop="@dimen/spacing_large"
@@ -769,7 +769,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="防绕过权限"
+            android:text="@string/settings_section_permissions"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_subtitle"
             android:layout_marginTop="@dimen/spacing_large"
@@ -847,7 +847,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="自启动与后台（诊断）"
+            android:text="@string/settings_section_boot"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_subtitle"
             android:layout_marginTop="@dimen/spacing_large"
@@ -1021,7 +1021,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Web 远程管理（可选）"
+            android:text="@string/settings_section_web"
             android:textColor="@color/highlight"
             android:textSize="@dimen/text_subtitle"
             android:layout_marginTop="@dimen/spacing_large"
@@ -1082,7 +1082,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="应用列表筛选（桌面模式）"
+                android:text="@string/settings_section_app_list"
                 android:textColor="@color/highlight"
                 android:textSize="@dimen/text_subtitle"
                 android:layout_marginTop="@dimen/spacing_large"
@@ -1165,7 +1165,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="应用监控与使用限制"
+                android:text="@string/settings_section_monitor"
                 android:textColor="@color/highlight"
                 android:textSize="@dimen/text_subtitle"
                 android:layout_marginTop="@dimen/spacing_large"
