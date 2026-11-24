@@ -1155,26 +1155,26 @@ public class WebRemoteServer {
     }
 
     private String loginPage(String error) {
-        StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · Web 远程设置"));
-        sb.append("<h1>儿童锁屏 · Web 远程设置</h1>");
-        sb.append("<p class=hint>请输入家长 PIN 登录。</p>");
+        StringBuilder sb = new StringBuilder(pageHead(context.getString(R.string.web_title)));
+        sb.append("<h1>").append(esc(context.getString(R.string.web_title))).append("</h1>");
+        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_login_hint))).append("</p>");
         if (error != null && !error.isEmpty()) {
             sb.append("<div class=err>").append(esc(error)).append("</div>");
         }
         sb.append("<form method=post action=/login>");
-        sb.append("<label>家长 PIN<input type=password name=pin inputmode=numeric maxlength=4 autofocus></label>");
-        sb.append("<button type=submit>登录</button></form>");
+        sb.append("<label>").append(esc(context.getString(R.string.web_pin_label))).append("<input type=password name=pin inputmode=numeric maxlength=4 autofocus></label>");
+        sb.append("<button type=submit>").append(esc(context.getString(R.string.web_login))).append("</button></form>");
         sb.append("</body></html>");
         return sb.toString();
     }
 
     private String dashboardPage(int grade, String msg) {
-        StringBuilder sb = new StringBuilder(pageHead("儿童锁屏 · Web 远程设置"));
-        sb.append("<h1>儿童锁屏 · Web 远程设置</h1>");
+        StringBuilder sb = new StringBuilder(pageHead(context.getString(R.string.web_title)));
+        sb.append("<h1>").append(esc(context.getString(R.string.web_title))).append("</h1>");
         if (pref.isUsingDefaultPin()) {
             sb.append("<div style=\"background:#e0a800;color:#1b263b;padding:10px;")
                     .append("border-radius:8px;margin:12px 0;font-weight:bold\">")
-                    .append("⚠ 默认PIN码：1234，请尽快修改</div>");
+                    .append(esc(context.getString(R.string.web_default_pin_warning))).append("</div>");
         }
         if (msg != null && !msg.isEmpty()) {
             sb.append("<div class=msg>").append(esc(msg)).append("</div>");
