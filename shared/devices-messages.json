@@ -5,7 +5,13 @@
     "DEVICE_DELETE_INVALID": "设备清理失败：{detail}",
     "DEVICE_MERGE_INVALID": "设备合并失败：{detail}",
     "PORT_INVALID": "端口无效：{detail}",
-    "HEARTBEAT_INVALID": "心跳数据无效：{detail}"
+    "HEARTBEAT_INVALID": "心跳数据无效：{detail}",
+    "PAYLOAD_INVALID": "心跳数据格式错误",
+    "DEVICE_ID_REQUIRED": "设备 ID 不能为空",
+    "MERGE_KEYS_INVALID": "合并参数无效：来源或目标设备为空",
+    "HEARTBEAT_PORT_LOCKED": "客户端心跳已上报 Web 端口，不能手动修改",
+    "METHOD_NOT_ALLOWED": "请求方法不允许",
+    "PAGE_LOAD_FAILED": "设备页加载失败：{detail}"
   },
   "logs": {
     "IPUTILS_INSTALLED": "iputils-ping：已安装",
@@ -31,6 +37,7 @@
     "WEB_PROBING": "Web 探测中",
     "DEVICE_ONLY_ONLINE": "仅设备在线",
     "NO_HEARTBEAT": "无心跳",
-    "WEB_PAUSED": "Web 状态暂停"
+    "WEB_PAUSED": "Web 状态暂停",
+    "UNKNOWN": "未知状态"
   }
 }

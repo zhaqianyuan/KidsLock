@@ -123,7 +123,24 @@ def admin_msg(section: str, key: str, **kwargs) -> str:
 
 def devices_msg(section: str, key: str, **kwargs) -> str:
     """按分类取设备后台文案。"""
-    return _section_message(DEVICES_MESSAGES, section, key, **kwargs)
+    group = DEVICES_MESSAGES.get(section) or {}
+    text = group.get(key)
+    if text is None and section == "status":
+        # 状态码只用于后端判断，展示层永远拿中文；缺映射时回退「未知状态」。
+        text = group.get("UNKNOWN", key)
+    if text is None:
+        text = key
+    for name, value in kwargs.items():
+        text = text.replace("{" + name + "}", str(value))
+    return text
+
+
+class DeviceError(ValueError):
+    """设备后台业务异常；文本来自 devices-messages.json。"""
+
+    def __init__(self, code: str, **params):
+        super().__init__(devices_msg("errors", code, **params))
+        self.code = code
 
 
 class AdminError(ValueError):
@@ -218,7 +235,7 @@ def load_bank():
                     os.remove(tmp_path)
                 except Exception:
                     pass
-        print("题库文件不存在，已生成空题库：%s" % BANK, flush=True)
+        print(admin_msg("logs", "BANK_CREATED", path=BANK), flush=True)
     with open(BANK, encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
@@ -391,10 +408,10 @@ def _device_key_for_fetch(child_id, ip):
 def record_heartbeat(payload, client_ip):
     """保存心跳；自动合并需要旧记录无心跳且 child_id 和 IP 同时相同。"""
     if not isinstance(payload, dict):
-        raise ValueError("invalid payload")
+        raise DeviceError("PAYLOAD_INVALID")
     device_id = _text(payload.get("device_id"), 128)
     if not device_id or not re.fullmatch(r"[A-Za-z0-9_.:-]+", device_id):
-        raise ValueError("device_id required")
+        raise DeviceError("DEVICE_ID_REQUIRED")
     child_id = _text(payload.get("child_id"), 128)
     client_ip = _norm_ip(client_ip)
     try:
@@ -496,7 +513,7 @@ def touch_fetch_device(child_id, client_ip):
 def delete_device(key):
     with DEVICES_LOCK:
         if key not in DEVICES:
-            raise ValueError("device not found")
+            raise DeviceError("DEVICE_NOT_FOUND")
         DEVICES.pop(key, None)
         _save_devices_unlocked()
 
@@ -504,12 +521,12 @@ def delete_device(key):
 def merge_devices(source_key, target_key):
     """手动合并两条设备记录，保留 target_key，删除 source_key。"""
     if not source_key or not target_key or source_key == target_key:
-        raise ValueError("invalid merge keys")
+        raise DeviceError("MERGE_KEYS_INVALID")
     with DEVICES_LOCK:
         src = DEVICES.get(source_key)
         dst = DEVICES.get(target_key)
         if not src or not dst:
-            raise ValueError("device not found")
+            raise DeviceError("DEVICE_NOT_FOUND")
         src = dict(src); dst = dict(dst)
         def _num(rec, name):
             try: return int(rec.get(name) or 0)
@@ -679,15 +696,15 @@ def set_manual_port(key, port):
     try:
         port = int(port)
     except (TypeError, ValueError):
-        raise ValueError("invalid port")
+        raise DeviceError("PORT_INVALID", detail="1024~65535")
     if port < 1024 or port > 65535:
-        raise ValueError("invalid port")
+        raise DeviceError("PORT_INVALID", detail="1024~65535")
     with DEVICES_LOCK:
         rec = DEVICES.get(key)
         if not rec:
-            raise ValueError("device not found")
+            raise DeviceError("DEVICE_NOT_FOUND")
         if rec.get("has_heartbeat") and int(rec.get("web_port") or 0) > 0:
-            raise ValueError("heartbeat port takes precedence")
+            raise DeviceError("HEARTBEAT_PORT_LOCKED")
         if int(rec.get("manual_port") or 0) != port:
             rec["manual_port"] = port
             rec["probe_epoch"] = int(rec.get("probe_epoch") or 0) + 1
@@ -1132,7 +1149,7 @@ def render_admin_page(mode, title):
             .replace("{{BODY_CLASS}}", "admin-" + mode))
 
 
-ADMIN_HTML = render_admin_page("online", "题库后台 · 编辑器")
+ADMIN_HTML = render_admin_page("online", admin_msg("status", "PAGE_TITLE"))
 
 
 # ---------------- HTTP 处理器 ----------------
@@ -1199,23 +1216,14 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args): pass
 
     def _error_code(self, status, msg):
-        """把 HTTP 状态和错误文本映射成前端错误码。"""
+        """按 HTTP 状态补齐前端错误码；业务错误应自带 code。"""
         path = urlparse(self.path).path
-        m = msg or ""
         if status == 401: return "UNAUTHORIZED"
         if status == 404: return "NOT_FOUND"
-        if "JSON" in m: return "BAD_JSON"
-        if "答案校验" in m: return "ANSWER_INVALID"
-        if "题目重复" in m or "重复" in m: return "DUPLICATE_QUESTION"
+        if status == 501: return "FEATURE_UNAVAILABLE"
         if path == "/api/subjects": return "SUBJECT_ERROR"
         if path == "/api/mastery/reset": return "MASTERY_ERROR"
-        if status == 501: return "FEATURE_UNAVAILABLE"
-        if path.startswith("/api/import"):
-            if "openpyxl" in m: return "OPENPYXL_MISSING"
-            if "解析" in m: return "IMPORT_PARSE_FAILED"
-            if "没有有效题目" in m: return "IMPORT_EMPTY"
-            if "写入" in m or "导入" in m: return "IMPORT_FAILED"
-            return "IMPORT_FAILED"
+        if path.startswith("/api/import"): return "IMPORT_FAILED"
         if path.endswith((".js", ".css")): return "STATIC_ERROR"
         return "API_ERROR"
 
@@ -1234,6 +1242,12 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers(); self.wfile.write(body)
+
+    def _send_devices_error(self, exc, default_code):
+        """设备接口错误：业务异常保留自己的 code，其余归入默认 code。"""
+        code = getattr(exc, "code", "") or default_code
+        text = str(exc) if getattr(exc, "code", "") else devices_msg("errors", default_code, detail=exc)
+        return self._send_json(400, {"ok": False, "code": code, "error": text})
 
     def _send_tv_json(self, code, obj):
         """TV API 兼容发送：保持旧响应结构，不做 admin 错误字段补全。"""
@@ -1282,22 +1296,24 @@ class H(BaseHTTPRequestHandler):
             try:
                 return self._send_html(200, read_asset("devices-page.html", DEVICES_PAGE).decode("utf-8"))
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": str(e)})
+                return self._send_json(500, {"ok": False, "code": "PAGE_LOAD_FAILED",
+                                            "error": devices_msg("errors", "PAGE_LOAD_FAILED", detail=e)})
         if p == "/api/devices":
             return self._send_json(200, devices_payload())
         if p == "/api/devices/port":
-            return self._send_json(405, {"ok": False, "error": "method not allowed"})
+            return self._send_json(405, {"ok": False, "code": "METHOD_NOT_ALLOWED",
+                                        "error": devices_msg("errors", "METHOD_NOT_ALLOWED")})
         if p == "/api/admin/bootstrap":
             with BANK_LOCK:
                 bank = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
             return self._send_json(200, {
                 "ok": True,
                 "mode": "online",
-                "title": "题库后台 · 编辑器",
+                "title": admin_msg("status", "PAGE_TITLE"),
                 "version": VERSION,
                 "headerIcon": "fa-pen-to-square",
                 "headerIconColor": "#1d6f9c",
-                "subtitle": "正在读取题库文件...",
+                "subtitle": admin_msg("status", "PAGE_SUBTITLE"),
                 "subtitleIcon": "fa-database",
                 "footerNote": "",
                 "path": BANK,
@@ -1343,7 +1359,8 @@ class H(BaseHTTPRequestHandler):
                     snapshot = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
                 blob = export_questions_to_xlsx(snapshot)
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": str(e)})
+                return self._send_json(500, {"ok": False, "code": "EXPORT_FAILED",
+                                            "error": admin_msg("errors", "EXPORT_FAILED", detail=e)})
             return self._send_binary(200, blob,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "questions.xlsx")
 
@@ -1603,7 +1620,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 record_heartbeat(json.loads(raw.decode("utf-8") or "{}"), self.client_address[0])
             except Exception as e:
-                return self._send_json(400, {"ok": False, "code": "HEARTBEAT_INVALID", "error": devices_msg("errors", "HEARTBEAT_INVALID", detail=e)})
+                return self._send_devices_error(e, "HEARTBEAT_INVALID")
             return self._send_json(200, {"ok": True})
 
         if p == "/api/devices/clear":
@@ -1618,7 +1635,7 @@ class H(BaseHTTPRequestHandler):
                 payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
                 delete_device(str(payload.get("key") or ""))
             except Exception as e:
-                return self._send_json(400, {"ok": False, "code": "DEVICE_DELETE_INVALID", "error": devices_msg("errors", "DEVICE_DELETE_INVALID", detail=e)})
+                return self._send_devices_error(e, "DEVICE_DELETE_INVALID")
             return self._send_json(200, {"ok": True})
 
         if p == "/api/devices/merge":
@@ -1629,7 +1646,7 @@ class H(BaseHTTPRequestHandler):
                 payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
                 merge_devices(str(payload.get("source_key") or ""), str(payload.get("target_key") or ""))
             except Exception as e:
-                return self._send_json(400, {"ok": False, "code": "DEVICE_MERGE_INVALID", "error": devices_msg("errors", "DEVICE_MERGE_INVALID", detail=e)})
+                return self._send_devices_error(e, "DEVICE_MERGE_INVALID")
             return self._send_json(200, {"ok": True})
 
         if p == "/api/devices/port":
@@ -1640,7 +1657,7 @@ class H(BaseHTTPRequestHandler):
                 payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
                 set_manual_port(str(payload.get("key") or ""), payload.get("port"))
             except Exception as e:
-                return self._send_json(400, {"ok": False, "code": "PORT_INVALID", "error": devices_msg("errors", "PORT_INVALID", detail=e)})
+                return self._send_devices_error(e, "PORT_INVALID")
             return self._send_json(200, {"ok": True})
 
         if p == "/api/questions/save":
@@ -1736,7 +1753,7 @@ class H(BaseHTTPRequestHandler):
                                              "error": str(e)})
             except Exception as e:
                 return self._send_json(400, {"ok": False, "code": "SUBJECT_ERROR", "field": "",
-                                             "error": str(e)})
+                                             "error": admin_msg("errors", "SUBJECT_ERROR", detail=e)})
 
         if p == "/api/import":
             query = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -1859,10 +1876,11 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    print("题库：%s（%d 题，%d 学科）" % (BANK, len(QUESTIONS), len(BANK_DATA.get("subjects", []))), flush=True)
-    print("掌握度：%s" % MASTERY_FILE, flush=True)
+    print(admin_msg("logs", "BANK_LOADED", path=BANK, count=len(QUESTIONS),
+                    subjects=len(BANK_DATA.get("subjects", []))), flush=True)
+    print(admin_msg("logs", "MASTERY_PATH", path=MASTERY_FILE), flush=True)
     print(admin_msg("logs", "OPENPYXL_INSTALLED" if HAS_OPENPYXL else "OPENPYXL_MISSING"), flush=True)
-    print("答题接口：http://0.0.0.0:%d/api/next   （电视里填 http://本机IP:%d）" % (port, port), flush=True)
-    print("编辑后台：http://0.0.0.0:%d/admin     （浏览器打开此地址）" % port, flush=True)
+    print(admin_msg("logs", "API_URL", port=port), flush=True)
+    print(admin_msg("logs", "ADMIN_URL", port=port), flush=True)
     start_probe_thread()
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
