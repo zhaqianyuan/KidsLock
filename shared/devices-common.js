@@ -39,6 +39,36 @@
     return 'offline';
   }
 
+  function batteryChip(d) {
+    var state = d.battery_state;
+    if (state === 'IGNORED') {
+      return '<span class="perm ok">✔ 电池优化 已忽略</span>';
+    }
+    if (state === 'NOT_IGNORED') {
+      return '<span class="perm warn">⚠ 电池优化 未忽略</span>';
+    }
+    if (state === 'UNSUPPORTED') {
+      return '<span class="perm unknown">电池优化 系统不支持</span>';
+    }
+    return '<span class="perm unknown">电池优化 未知</span>';
+  }
+
+  function serviceClass(state) {
+    if (state === 'RUNNING') return 'online';
+    if (state === 'IDLE') return 'web-unknown';
+    if (state === 'STALE') return 'service-stale';
+    if (state === 'STOPPED') return 'service-stopped';
+    return 'web-unknown';
+  }
+
+  function serviceLabel(state) {
+    if (state === 'RUNNING') return '运行中';
+    if (state === 'IDLE') return '无需常驻';
+    if (state === 'STALE') return '心跳过期';
+    if (state === 'STOPPED') return '无心跳';
+    return '未知';
+  }
+
   function permissionHtml(d) {
     if (!d.permissions_reported) {
       return '<div class="permissions-hint"><i class="fas fa-circle-info"></i> '
@@ -50,6 +80,7 @@
       html += '<span class="perm ' + (ok ? 'ok' : 'bad') + '">'
         + (ok ? '✔ ' : '✘ ') + Common.esc(PERM_LABELS[key]) + '</span>';
     });
+    html += batteryChip(d);
     html += '</div>';
     if (d.permissions_stale) {
       html += '<div class="permissions-hint">客户端离线，显示最后一次上报的权限状态</div>';
@@ -71,6 +102,8 @@
       + appBadgeClass(d) + '">' + Common.esc(d.app_label) + '</span></span></div>';
     html += '<div class="device-field"><label>Web 状态</label><span><span class="device-badge '
       + badgeClass(d.web_state || '') + '">' + Common.esc(d.web_status || 'Web 未知') + '</span></span></div>';
+    html += '<div class="device-field"><label>后台服务</label><span class="device-badge '
+      + serviceClass(d.service_state) + '">' + Common.esc(serviceLabel(d.service_state)) + '</span></div>';
     html += '<div class="device-field"><label>最近上报</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
     html += '<div class="device-field"><label>最近取题</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
     html += '<div class="device-field"><label>Web 端口</label><span>' + Common.esc(String(d.web_port || 8080)) + '</span></div>';

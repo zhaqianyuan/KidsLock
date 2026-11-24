@@ -467,6 +467,9 @@ def record_heartbeat(payload, client_ip):
             "notification_access_enabled": _as_bool(payload.get("notification_access_enabled")),
             "overlay_allowed": _as_bool(payload.get("overlay_allowed")),
             "notifications_allowed": _as_bool(payload.get("notifications_allowed")),
+            "battery_state": _battery_state(payload),
+            "service_state": _service_state(payload),
+            "service_heartbeat_at": _safe_int(payload.get("service_heartbeat_at")),
             "permissions_reported": permissions_reported,
             "child_mode": _as_bool(payload.get("child_mode")),
             "first_seen": int(old.get("first_seen") or now),
@@ -481,6 +484,28 @@ def record_heartbeat(payload, client_ip):
         if probe_changed:
             PROBE_WAKE.set()
         return record
+
+
+def _safe_int(value):
+    try:
+        return int(value or 0)
+    except Exception:
+        return 0
+
+
+def _battery_state(payload):
+    """旧客户端没有该字段时返回空串，页面显示未知。"""
+    if "battery_state" not in payload:
+        return ""
+    value = _text(payload.get("battery_state"), 20).upper()
+    return value if value in ("IGNORED", "NOT_IGNORED", "UNSUPPORTED", "UNKNOWN") else "UNKNOWN"
+
+
+def _service_state(payload):
+    if "service_state" not in payload:
+        return ""
+    value = _text(payload.get("service_state"), 20).upper()
+    return value if value in ("RUNNING", "IDLE", "STALE", "STOPPED") else "UNKNOWN"
 
 
 def touch_fetch_device(child_id, client_ip):
@@ -551,11 +576,15 @@ def merge_devices(source_key, target_key):
             for field in ("device_id", "source", "has_heartbeat", "web_port", "web_enabled",
                           "accessibility_enabled", "notification_access_enabled",
                           "overlay_allowed", "notifications_allowed",
+                          "battery_state", "service_state", "service_heartbeat_at",
                           "permissions_reported", "child_mode"):
                 dst[field] = src.get(field)
         elif src.get("has_heartbeat"):
             dst["has_heartbeat"] = True
             dst["source"] = "heartbeat"
+            if _num(src, "last_seen") >= _num(dst, "last_seen"):
+                for field in ("battery_state", "service_state", "service_heartbeat_at"):
+                    dst[field] = src.get(field)
         if not dst.get("permissions_reported") and src.get("permissions_reported"):
             for field in ("accessibility_enabled", "notification_access_enabled",
                           "overlay_allowed", "notifications_allowed", "permissions_reported"):
@@ -674,6 +703,9 @@ def _device_view(rec, now):
         "permissions_reported": bool(rec.get("permissions_reported")),
         "permissions_stale": has_hb and not app_online,
         "permissions": perms,
+        "battery_state": rec.get("battery_state") or "",
+        "service_state": rec.get("service_state") or "",
+        "service_heartbeat_at": _safe_int(rec.get("service_heartbeat_at")),
     }
 
 
