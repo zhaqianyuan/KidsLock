@@ -372,6 +372,13 @@
     <string name="web_lock_surface_overlay">悬浮窗覆盖</string>
     <string name="web_lock_surface_activity">直接拉起答题页</string>
     <string name="web_lock_surface_shown">已显示</string>
+    <string name="web_lock_surface_denied">覆盖被系统拒绝</string>
+    <string name="web_lock_surface_activity_unavailable">锁屏界面未启动</string>
+    <string name="web_last_lock_error">上次锁屏失败：%1$s</string>
+    <string name="web_lock_error_overlay_denied">创维系统拒绝悬浮窗</string>
+    <string name="web_lock_error_accessibility_unavailable">无障碍服务不可用</string>
+    <string name="web_lock_error_activity_unavailable">后台启动锁屏界面被拒绝</string>
+    <string name="web_lock_error_overlay_exception">悬浮窗创建异常</string>
     <string name="web_grade_primary">小学</string>
     <string name="web_grade_suffix">年级</string>
     <string name="web_grade_j1">初一</string>

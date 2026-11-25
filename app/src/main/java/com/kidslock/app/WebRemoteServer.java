@@ -1987,6 +1987,12 @@ public class WebRemoteServer {
             sb.append("<div>").append(esc(context.getString(R.string.web_last_lock,
                     formatTime(lockAt), lockSurfaceLabel()))).append("</div>");
         }
+        String lockError = pref.getLastLockError();
+        if (!lockError.isEmpty()) {
+            sb.append("<div style=\"color:#e63946\">")
+                    .append(esc(context.getString(R.string.web_last_lock_error, lockErrorLabel(lockError))))
+                    .append("</div>");
+        }
         sb.append("</div>");
         return sb.toString();
     }
@@ -2209,11 +2215,25 @@ public class WebRemoteServer {
 
     /** 与 App 设置页「上次锁屏」一致的结果描述。 */
     private String lockSurfaceLabel() {
+        String error = pref.getLastLockError();
+        if ("overlay_denied".equals(error)) return context.getString(R.string.web_lock_surface_denied);
+        if ("accessibility_unavailable".equals(error)
+                || "activity_unavailable".equals(error)) {
+            return context.getString(R.string.web_lock_surface_activity_unavailable);
+        }
         if (!pref.isLastLockShown()) return context.getString(R.string.web_lock_not_shown);
         String surface = pref.getLastLockSurface();
         if ("overlay".equals(surface)) return context.getString(R.string.web_lock_surface_overlay);
         if ("activity".equals(surface)) return context.getString(R.string.web_lock_surface_activity);
         return context.getString(R.string.web_lock_surface_shown);
+    }
+
+    private String lockErrorLabel(String error) {
+        if ("overlay_denied".equals(error)) return context.getString(R.string.web_lock_error_overlay_denied);
+        if ("accessibility_unavailable".equals(error)) return context.getString(R.string.web_lock_error_accessibility_unavailable);
+        if ("activity_unavailable".equals(error)) return context.getString(R.string.web_lock_error_activity_unavailable);
+        if ("overlay_exception".equals(error)) return context.getString(R.string.web_lock_error_overlay_exception);
+        return error;
     }
 
     private String gradeLabel(int grade) {

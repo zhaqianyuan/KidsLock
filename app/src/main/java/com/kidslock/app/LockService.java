@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
@@ -75,6 +76,15 @@ public class LockService extends Service {
 
     private WindowManager windowManager;
     private View overlayView;
+    /** 覆盖层是否真的被 WindowManager 接受；系统拒绝时 addView 可能不抛异常。 */
+    private boolean overlayAttached;
+    /** 覆盖层被系统拒绝后的冷却时间，避免每 2 秒重复 addView。 */
+    private long overlayRetryAt;
+    private long accessibilityFallbackAt;
+    private int accessibilityFallbackAttempts;
+    private static final long OVERLAY_RETRY_MS = 15_000L;
+    private static final long ACCESSIBILITY_FALLBACK_COOLDOWN_MS = 1_500L;
+    private static final int MAX_ACCESSIBILITY_FALLBACKS = 4;
 
     /** 当前服务实例（同进程），用于锁屏界面主动收起覆盖层。 */
     private static LockService sInstance;
@@ -98,14 +108,14 @@ public class LockService extends Service {
                 service.lockStartAttemptPending = false;
                 service.overlayOnlyMode = false;
                 service.hideOverlay();
+                service.overlayRetryAt = 0;
+                service.accessibilityFallbackAt = 0;
+                service.accessibilityFallbackAttempts = 0;
                 if (service.pref != null && service.pref.isLocked()) {
-                    if (!"overlay".equals(service.pref.getLastLockSurface())) {
-                        service.pref.setLastLockSurface("activity");
-                    }
-                    // 只有在重试窗口内真的显示出来，才算「锁屏成功」
-                    if (service.lockUiAttempts < MAX_LOCK_UI_ATTEMPTS) {
-                        service.pref.setLastLockShown(true);
-                    }
+                    // Activity 确实到了前台，诊断状态必须从 overlay 切到 activity。
+                    service.pref.setLastLockSurface("activity");
+                    service.pref.setLastLockShown(true);
+                    service.pref.setLastLockError("");
                 }
             }
         }
@@ -382,11 +392,25 @@ public class LockService extends Service {
                 touchHeartbeat(false);
 
                 // 用自身记录的前台状态判断，替代已废弃且不可靠的 getRunningTasks()
-                if (!lockScreenVisible && !overlayOnlyMode && !lockStartAttemptPending) {
-                    // 有覆盖层权限时等待覆盖层自动拉起；失败后进入 overlay-only，不再反复拉起。
-                    if (!canDrawOverlays()) {
-                        Log.i(TAG, "Lock screen not on top, trying direct pull");
-                        startLockScreenActivity();
+                if (overlayAttached
+                        && (overlayView == null || overlayView.getWindowToken() == null)) {
+                    // 覆盖层被系统移除：不要继续标记为已锁屏。
+                    overlayAttached = false;
+                    pref.setLastLockShown(false);
+                    pref.setLastLockSurface("");
+                }
+                if (!lockScreenVisible && !lockStartAttemptPending) {
+                    if (overlayAttached) {
+                        // 覆盖层已经真实挂载，锁屏已经生效；不重复叠加 Activity。
+                        pref.setLastLockSurface("overlay");
+                        pref.setLastLockShown(true);
+                    } else if (overlayView == null) {
+                        // 覆盖层没挂上（创维会拒绝 TYPE_PHONE），先重新尝试，
+                        // 失败后由 verifyOverlay 走无障碍拉起 Activity。
+                        showOverlayIfPermitted();
+                        if (!canDrawOverlays()) {
+                            fallbackToAccessibility();
+                        }
                     }
                     showLockAlertIfNeeded();
                 }
@@ -410,9 +434,14 @@ public class LockService extends Service {
         cancelLockUiRetries();
         overlayOnlyMode = false;
         lockStartAttemptPending = false;
+        overlayAttached = false;
+        overlayRetryAt = 0;
+        accessibilityFallbackAt = 0;
+        accessibilityFallbackAttempts = 0;
         pref.setLastLockAt(System.currentTimeMillis());
         pref.setLastLockSurface("");
         pref.setLastLockShown(false);
+        pref.setLastLockError("");
         attemptLockUi();
     }
 
@@ -487,13 +516,17 @@ public class LockService extends Service {
             Log.d(TAG, "Overlay permission not granted, skip overlay");
             return;
         }
+        if (SystemClock.uptimeMillis() < overlayRetryAt) {
+            return;
+        }
         if (overlayView != null) {
-            // 已显示则不再重复添加
+            // 已添加或等待 verifyOverlay，避免重复 addView
             return;
         }
 
         try {
-            overlayView = new LockOverlayView(this);
+            final View view = new LockOverlayView(this);
+            overlayView = view;
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -508,25 +541,87 @@ public class LockService extends Service {
             );
             params.gravity = Gravity.TOP | Gravity.START;
             params.dimAmount = 0.7f;
-            windowManager.addView(overlayView, params);
-            pref.setLastLockSurface("overlay");
-            pref.setLastLockShown(true);
-            Log.i(TAG, "Overlay shown");
-            // 覆盖层只作兜底：短暂显示后自动打开答题界面，避免停在"电视已锁定"无法操作
-            if (!overlayOnlyMode) {
-                final View shown = overlayView;
-                shown.postDelayed(() -> {
-                    if (overlayView == shown && !lockScreenVisible && !lockStartAttemptPending) {
-                        startLockScreenActivity();
-                    }
-                }, 400);
-            }
+            windowManager.addView(view, params);
+            // addView 成功返回不代表系统真的接受：创维 sky_dialog 会拒绝
+            // 后台进程的 TYPE_PHONE，且不抛异常。延迟校验 WindowToken。
+            handler.postDelayed(() -> verifyOverlay(view), 250L);
         } catch (Exception e) {
+            overlayView = null;
+            overlayAttached = false;
+            pref.setLastLockError("overlay_exception");
+            pref.setLastLockSurface("");
+            pref.setLastLockShown(false);
+            overlayRetryAt = SystemClock.uptimeMillis() + OVERLAY_RETRY_MS;
             Log.e(TAG, "Failed to show overlay", e);
+            fallbackToAccessibility();
         }
     }
 
+    /** 校验覆盖层是否真的被 WindowManager 接受。 */
+    private void verifyOverlay(View view) {
+        if (overlayView != view || !pref.isLocked()) return;
+
+        boolean attached = view.getWindowToken() != null && view.isAttachedToWindow();
+        if (!attached) {
+            Log.w(TAG, "Overlay addView was rejected by system");
+            pref.setLastLockError("overlay_denied");
+            pref.setLastLockSurface("");
+            pref.setLastLockShown(false);
+            overlayRetryAt = SystemClock.uptimeMillis() + OVERLAY_RETRY_MS;
+            hideOverlay();
+            fallbackToAccessibility();
+            return;
+        }
+
+        overlayAttached = true;
+        pref.setLastLockError("");
+        pref.setLastLockSurface("overlay");
+        pref.setLastLockShown(true);
+        Log.i(TAG, "Overlay shown and attached");
+
+        // 覆盖层只作兜底：短暂显示后自动打开答题界面，避免停在"电视已锁定"无法操作
+        if (!overlayOnlyMode && !lockScreenVisible && !lockStartAttemptPending) {
+            view.postDelayed(() -> {
+                if (overlayView == view && !lockScreenVisible && !lockStartAttemptPending) {
+                    startLockScreenActivity();
+                }
+            }, 400);
+        }
+    }
+
+    /**
+     * 覆盖层被系统拒绝后，用无障碍服务拉起 LockScreenActivity。
+     * 同进程静态调用，不依赖普通后台 startActivity 是否被 ROM 放行。
+     */
+    private boolean fallbackToAccessibility() {
+        if (lockScreenVisible || !pref.isLocked()) return false;
+        long now = SystemClock.uptimeMillis();
+        if (now - accessibilityFallbackAt < ACCESSIBILITY_FALLBACK_COOLDOWN_MS) return false;
+        accessibilityFallbackAt = now;
+
+        if (accessibilityFallbackAttempts >= MAX_ACCESSIBILITY_FALLBACKS) {
+            pref.setLastLockError("activity_unavailable");
+            showLockAlertIfNeeded();
+            return false;
+        }
+        accessibilityFallbackAttempts++;
+
+        boolean requested = GuardAccessibilityService.requestLockScreen();
+        Log.i(TAG, "Accessibility lock request: " + requested);
+        if (!requested) {
+            pref.setLastLockError("accessibility_unavailable");
+            showLockAlertIfNeeded();
+            return false;
+        }
+
+        lockStartAttemptPending = true;
+        handler.removeCallbacks(lockStartVerifyRunnable);
+        handler.postDelayed(lockStartVerifyRunnable, LOCK_START_VERIFY_MS);
+        return true;
+    }
+
     public void hideOverlay() {
+        overlayAttached = false;
         if (overlayView != null && windowManager != null) {
             try {
                 windowManager.removeView(overlayView);
@@ -561,15 +656,17 @@ public class LockService extends Service {
             if (!lockStartAttemptPending) return;
             lockStartAttemptPending = false;
             if (lockScreenVisible || !pref.isLocked()) return;
-            if (canDrawOverlays()) {
-                // 103 这类设备后台启动 Activity 会被拒绝：只保留一次覆盖层，
-                // 等用户点击“答题解锁”后再尝试。
-                overlayOnlyMode = true;
-                showOverlayIfPermitted();
-                Log.i(TAG, "Lock activity did not appear, overlay-only mode");
-            } else {
-                showLockAlertIfNeeded();
+
+            if (overlayAttached) {
+                // 覆盖层已真实挂载，锁屏已经生效，不强制叠加 Activity。
+                pref.setLastLockSurface("overlay");
+                pref.setLastLockShown(true);
+                return;
             }
+
+            // 103 / 创维这类设备后台启动 Activity 会被拒绝：
+            // 用无障碍服务再拉一次，仍失败则保留通知兜底。
+            fallbackToAccessibility();
         }
     };
 
