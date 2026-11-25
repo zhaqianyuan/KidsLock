@@ -11,7 +11,7 @@
 - 单文件部署：构建脚本把 shared/ 资源写入 EMBEDDED_ASSETS。
 """
 
-import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil, ipaddress, zipfile, http.client
+import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil, ipaddress, zipfile, http.client, hashlib, hmac, secrets
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -35,6 +35,12 @@ except ImportError:
 DIR = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
 BANK_BAK = os.path.abspath(os.path.join(DIR, "questions.json.bak"))
+ADMIN_AUTH_FILE = os.path.abspath(os.path.join(DIR, "admin_auth.json"))
+ADMIN_STATE_FILE = os.path.abspath(os.path.join(DIR, "admin_state.json"))
+RESET_PASSWORD_MARKER = os.path.abspath(os.path.join(DIR, "RESET_ADMIN_PASSWORD"))
+DEFAULT_ADMIN_PASSWORD = "admin"
+ADMIN_PASSWORD_MIN = 8
+SESSION_TTL_MS = 12 * 60 * 60 * 1000
 
 # HTTP 防护上限：按请求路由限制 body，避免未认证大请求耗尽内存/线程。
 MAX_CONNECTIONS = int(os.environ.get("KIDSLOCK_MAX_CONNECTIONS", "64"))
@@ -222,6 +228,8 @@ ADMIN_SHELL = _asset_path("admin-shell.js")
 COMMON_CSS = _asset_path("common.css")
 COMMON_JS = _asset_path("common.js")
 DEVICES_PAGE = _asset_path("devices-page.html")
+LOGIN_HTML = _asset_path("login.html")
+PASSWORD_HTML = _asset_path("password.html")
 DEVICES_CSS = _asset_path("devices.css")
 DEVICES_JS = _asset_path("devices-common.js")
 
@@ -270,6 +278,188 @@ def devices_msg(section: str, key: str, **kwargs) -> str:
     for name, value in kwargs.items():
         text = text.replace("{" + name + "}", str(value))
     return text
+
+
+
+AUTH = {}
+AUTH_LOCK = threading.RLock()
+SESSIONS = {}
+SESSIONS_LOCK = threading.RLock()
+LOGIN_FAILS = {}
+LOGIN_LOCK = threading.RLock()
+
+
+def _now_ms():
+    return int(time.time() * 1000)
+
+
+def _atomic_write_json(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    try:
+        os.chmod(tmp, 0o600)
+    except Exception:
+        pass
+    os.replace(tmp, path)
+
+
+def _hash_admin_password(password, salt_hex):
+    salt = bytes.fromhex(salt_hex)
+    return hashlib.pbkdf2_hmac(
+        "sha256", str(password).encode("utf-8"), salt, 200_000).hex()
+
+
+def _write_admin_auth(password, must_change, auth_version=1):
+    global AUTH
+    salt_hex = secrets.token_hex(16)
+    data = {
+        "version": 1,
+        "salt": salt_hex,
+        "password_hash": _hash_admin_password(password, salt_hex),
+        "must_change": bool(must_change),
+        "auth_version": max(1, int(auth_version or 1)),
+    }
+    _atomic_write_json(ADMIN_AUTH_FILE, data)
+    _atomic_write_json(ADMIN_STATE_FILE, {"initialized": True})
+    with AUTH_LOCK:
+        AUTH = dict(data)
+    return data
+
+
+def _read_auth_version():
+    try:
+        with open(ADMIN_AUTH_FILE, encoding="utf-8") as f:
+            return int(json.load(f).get("auth_version") or 1)
+    except Exception:
+        return 1
+
+
+def _load_admin_auth():
+    with open(ADMIN_AUTH_FILE, encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError("admin auth file invalid")
+    if not data.get("salt") or not data.get("password_hash"):
+        raise ValueError("admin auth file incomplete")
+    data["must_change"] = bool(data.get("must_change"))
+    data["auth_version"] = max(1, int(data.get("auth_version") or 1))
+    return data
+
+
+def _init_admin_auth():
+    global AUTH
+    reset = os.path.exists(RESET_PASSWORD_MARKER)
+    if reset:
+        _write_admin_auth(DEFAULT_ADMIN_PASSWORD, True, _read_auth_version() + 1)
+        try:
+            os.remove(RESET_PASSWORD_MARKER)
+        except Exception as e:
+            raise RuntimeError("reset admin password failed: %s" % e)
+        print("管理员密码已重置为默认密码，请登录后立即修改。", flush=True)
+        return
+
+    if not os.path.exists(ADMIN_AUTH_FILE):
+        if os.path.exists(ADMIN_STATE_FILE):
+            raise RuntimeError(
+                "admin_auth.json 缺失，但系统已初始化；"
+                "请放置 RESET_ADMIN_PASSWORD 后重启。")
+        _write_admin_auth(DEFAULT_ADMIN_PASSWORD, True, 1)
+        print("首次启动：管理员密码为 admin（只读），请登录后修改。", flush=True)
+        return
+
+    try:
+        data = _load_admin_auth()
+    except Exception as e:
+        raise RuntimeError("管理员凭据文件损坏：%s；请放置 RESET_ADMIN_PASSWORD 后重启。" % e)
+    with AUTH_LOCK:
+        AUTH = data
+    if not os.path.exists(ADMIN_STATE_FILE):
+        _atomic_write_json(ADMIN_STATE_FILE, {"initialized": True})
+
+
+def _verify_admin_password(password):
+    with AUTH_LOCK:
+        data = dict(AUTH)
+    if not data:
+        return False
+    expected = str(data.get("password_hash") or "")
+    actual = _hash_admin_password(password, str(data.get("salt") or ""))
+    return hmac.compare_digest(expected, actual)
+
+
+def _must_change_password():
+    with AUTH_LOCK:
+        return bool(AUTH.get("must_change"))
+
+
+def _clear_all_sessions():
+    with SESSIONS_LOCK:
+        SESSIONS.clear()
+
+
+def _create_session():
+    token = secrets.token_urlsafe(32)
+    with AUTH_LOCK:
+        version = int(AUTH.get("auth_version") or 1)
+    with SESSIONS_LOCK:
+        SESSIONS[token] = {"expires": _now_ms() + SESSION_TTL_MS, "version": version}
+    return token
+
+
+def _session_valid(token):
+    if not token:
+        return False
+    with AUTH_LOCK:
+        version = int(AUTH.get("auth_version") or 1)
+    with SESSIONS_LOCK:
+        item = SESSIONS.get(token)
+        if not item:
+            return False
+        if item.get("expires", 0) <= _now_ms() or item.get("version") != version:
+            SESSIONS.pop(token, None)
+            return False
+    return True
+
+
+def _drop_session(token):
+    if not token:
+        return
+    with SESSIONS_LOCK:
+        SESSIONS.pop(token, None)
+
+
+def _login_locked(ip):
+    now = _now_ms()
+    with LOGIN_LOCK:
+        item = LOGIN_FAILS.get(ip)
+        if not item:
+            return 0
+        if item.get("locked_until", 0) > now:
+            return item["locked_until"] - now
+        if now - item.get("first", 0) > 5 * 60 * 1000:
+            LOGIN_FAILS.pop(ip, None)
+            return 0
+        return 0
+
+
+def _record_login_failure(ip):
+    now = _now_ms()
+    with LOGIN_LOCK:
+        item = LOGIN_FAILS.get(ip)
+        if not item or now - item.get("first", 0) > 5 * 60 * 1000:
+            item = {"count": 0, "first": now, "locked_until": 0}
+        item["count"] += 1
+        if item["count"] >= 5:
+            item["locked_until"] = now + 60 * 1000
+        LOGIN_FAILS[ip] = item
+
+
+def _reset_login_failures(ip):
+    with LOGIN_LOCK:
+        LOGIN_FAILS.pop(ip, None)
 
 
 class DeviceError(ValueError):
@@ -1549,9 +1739,170 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.end_headers(); self.wfile.write(body)
 
+
+    # ==================== 管理认证 ====================
+
+    def _cookie_token(self):
+        cookie = self.headers.get("Cookie", "") or ""
+        for part in cookie.split(";"):
+            item = part.strip()
+            if item.startswith("KIDLOCK_ADMIN="):
+                return item[len("KIDLOCK_ADMIN="):].strip()
+        return ""
+
+    def _session(self):
+        token = self._cookie_token()
+        return token if _session_valid(token) else None
+
+    def _same_origin(self):
+        origin = self.headers.get("Origin", "") or self.headers.get("Referer", "")
+        if not origin:
+            return True
+        parsed = urlparse(origin)
+        host = (parsed.hostname or "").lower()
+        header_host = (self.headers.get("Host", "") or "").split(":")[0].lower()
+        return not host or not header_host or host == header_host
+
+    def _send_login_page(self, error=""):
+        html = read_asset("login.html", LOGIN_HTML).decode("utf-8")
+        notice = ('<div class="err">' + error + '</div>') if error else ""
+        self._send_html(200, html.replace("{{ERROR}}", notice))
+
+    def _send_password_page(self):
+        html = read_asset("password.html", PASSWORD_HTML).decode("utf-8")
+        self._send_html(200, html)
+
+    def _redirect(self, location, extra_headers=None):
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        for name, value in (extra_headers or []):
+            self.send_header(name, value)
+        self.end_headers()
+
+    def _handle_login(self):
+        raw = self._read_body(4096)
+        form = {k: v[0] for k, v in parse_qs(
+            raw.decode("utf-8", "replace")).items()}
+        password = str(form.get("password") or "")
+        ip = self.client_address[0] if self.client_address else "unknown"
+        locked = _login_locked(ip)
+        if locked > 0:
+            return self._send_login_page(
+                admin_msg("errors", "PASSWORD_WRONG") + "（请稍后再试）")
+        if not _verify_admin_password(password):
+            _record_login_failure(ip)
+            return self._send_login_page(admin_msg("errors", "PASSWORD_WRONG"))
+        _reset_login_failures(ip)
+        token = _create_session()
+        cookie = ("KIDLOCK_ADMIN=%s; Path=/; HttpOnly; "
+                  "SameSite=Strict; Max-Age=43200") % token
+        self._redirect("/devices", [("Set-Cookie", cookie)])
+
+    def _handle_password_change(self):
+        raw = self._read_body(4096)
+        try:
+            payload = json.loads(raw.decode("utf-8") or "{}")
+        except Exception:
+            return self._send_json(400, {"ok": False, "code": "BAD_JSON",
+                                        "error": admin_msg("errors", "BAD_JSON", detail="invalid")})
+        current = str(payload.get("current") or "")
+        new_password = str(payload.get("new_password") or "")
+        confirm = str(payload.get("confirm") or "")
+        if not _verify_admin_password(current):
+            return self._send_json(400, {"ok": False, "code": "PASSWORD_WRONG",
+                                        "error": admin_msg("errors", "PASSWORD_WRONG")})
+        if len(new_password) < ADMIN_PASSWORD_MIN:
+            return self._send_json(400, {"ok": False, "code": "PASSWORD_TOO_SHORT",
+                                        "error": admin_msg("errors", "PASSWORD_TOO_SHORT",
+                                                           min=ADMIN_PASSWORD_MIN)})
+        if new_password != confirm:
+            return self._send_json(400, {"ok": False, "code": "PASSWORD_MISMATCH",
+                                        "error": admin_msg("errors", "PASSWORD_MISMATCH")})
+        with AUTH_LOCK:
+            version = int(AUTH.get("auth_version") or 1)
+        _write_admin_auth(new_password, False, version + 1)
+        _clear_all_sessions()
+        return self._send_json(200, {"ok": True})
+
+    def _auth_gate_get(self, p):
+        if p == "/login":
+            self._send_login_page()
+            return True
+        if p == "/logout":
+            token = self._cookie_token()
+            _drop_session(token)
+            cookie = ("KIDLOCK_ADMIN=; Path=/; HttpOnly; "
+                      "SameSite=Strict; Max-Age=0")
+            self._redirect("/login", [("Set-Cookie", cookie)])
+            return True
+        if p == "/password":
+            if not self._session():
+                self._redirect("/login")
+            else:
+                self._send_password_page()
+            return True
+        if p in ("/api/next", "/api/availability"):
+            return False
+        if p in ASSET_FILES:
+            return False
+        if p == "/":
+            location = "/devices" if self._session() else "/login"
+            self._redirect(location)
+            return True
+        is_api = p.startswith("/api/")
+        is_page = p in ("/admin", "/admin/", "/admin.html", "/devices", "/devices/")
+        if is_api or is_page:
+            if not self._session():
+                if is_api:
+                    self._send_json(401, {"ok": False, "code": "UNAUTHORIZED",
+                                         "error": admin_msg("errors", "UNAUTHORIZED")})
+                else:
+                    self._redirect("/login")
+                return True
+        return False
+
+    def _auth_gate_post(self, p):
+        if p == "/login":
+            self._handle_login()
+            return True
+        if p == "/logout":
+            _drop_session(self._cookie_token())
+            self._redirect("/login")
+            return True
+        if p in ("/api/device/heartbeat", "/api/submit"):
+            return False
+        if not self._session():
+            self._send_json(401, {"ok": False, "code": "UNAUTHORIZED",
+                                 "error": admin_msg("errors", "UNAUTHORIZED")})
+            return True
+        if not self._same_origin():
+            self._send_json(403, {"ok": False, "code": "CSRF",
+                                 "error": admin_msg("errors", "UNAUTHORIZED")})
+            return True
+        if _must_change_password() and p != "/api/admin/password":
+            self._send_json(403, {"ok": False, "code": "PASSWORD_CHANGE_REQUIRED",
+                                 "error": admin_msg("errors", "PASSWORD_CHANGE_REQUIRED")})
+            return True
+        if p == "/api/admin/password":
+            self._handle_password_change()
+            return True
+        return False
+
+    def _with_auth_warning(self, html):
+        if not _must_change_password():
+            return html
+        banner = ('<div style="margin:12px 0;padding:10px 14px;border:1px solid #e6b800;'
+                  'background:#fff8d6;color:#6b4e00;border-radius:8px;font-size:14px">'
+                  + admin_msg("status", "DEFAULT_PASSWORD_WARNING")
+                  + ' <a href="/password" style="color:#1d6f9c">修改密码</a></div>')
+        return html.replace('<div class="app">', '<div class="app">' + banner, 1)
+
     def do_GET(self):
         """处理管理页面、静态资源、题库查询和导出。"""
         u = urlparse(self.path); p = u.path
+        if self._auth_gate_get(p):
+            return
         asset = ASSET_FILES.get(p)
         if asset:
             name, path, content_type = asset
@@ -1566,10 +1917,11 @@ class H(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if p in ("/admin", "/admin/", "/admin.html"):
-            return self._send_html(200, ADMIN_HTML)
+            return self._send_html(200, self._with_auth_warning(ADMIN_HTML))
         if p in ("/devices", "/devices/"):
             try:
-                return self._send_html(200, read_asset("devices-page.html", DEVICES_PAGE).decode("utf-8"))
+                return self._send_html(200, self._with_auth_warning(
+                    read_asset("devices-page.html", DEVICES_PAGE).decode("utf-8")))
             except Exception as e:
                 return self._send_json(500, {"ok": False, "code": "PAGE_LOAD_FAILED",
                                             "error": devices_msg("errors", "PAGE_LOAD_FAILED", detail=e)})
@@ -1886,6 +2238,9 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
+            p = urlparse(self.path).path
+            if self._auth_gate_post(p):
+                return
             self._do_post()
         except BodyError as e:
             self.close_connection = True
@@ -2243,6 +2598,11 @@ def _access_host():
 
 
 if __name__ == "__main__":
+    try:
+        _init_admin_auth()
+    except Exception as e:
+        print("管理员认证初始化失败：%s" % e, flush=True)
+        sys.exit(1)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
     host = _access_host()
     print(admin_msg("logs", "BANK_LOADED", path=BANK, count=len(QUESTIONS),

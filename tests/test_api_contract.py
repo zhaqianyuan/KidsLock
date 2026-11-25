@@ -13,7 +13,9 @@ import sys
 import tempfile
 import threading
 import unittest
+import http.cookiejar
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -30,6 +32,7 @@ class AdminApiContractTest(unittest.TestCase):
         cls.dir.mkdir(parents=True)
         shutil.copy(ROOT / "server" / "server.py", cls.dir / "server.py")
         shutil.copy(ROOT / "shared" / "admin-page.html", cls.dir / "admin-page.html")
+        shutil.copy(ROOT / "shared" / "devices-page.html", cls.dir / "devices-page.html")
         shutil.copy(ROOT / "shared" / "admin-messages.json", cls.dir / "admin-messages.json")
         shutil.copy(ROOT / "shared" / "devices-messages.json", cls.dir / "devices-messages.json")
         (cls.dir / "questions.json").write_text(
@@ -41,11 +44,31 @@ class AdminApiContractTest(unittest.TestCase):
         cls.server_module = importlib.util.module_from_spec(spec)
         sys.modules["contract_server"] = cls.server_module
         spec.loader.exec_module(cls.server_module)
+        cls.server_module._init_admin_auth()
 
         cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), cls.server_module.H)
         cls.port = cls.httpd.server_address[1]
         cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
         cls.thread.start()
+
+        # 默认密码是只读模式；测试先用 admin 登录并改密，再执行管理写操作。
+        cls.opener = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+        def login(password):
+            data = urllib.parse.urlencode({"password": password}).encode()
+            cls.opener.open(urllib.request.Request(
+                f"http://127.0.0.1:{cls.port}/login",
+                data=data, method="POST"), timeout=5).read()
+
+        login("admin")
+        cls.opener.open(urllib.request.Request(
+            f"http://127.0.0.1:{cls.port}/api/admin/password",
+            data=json.dumps({"current": "admin", "new_password": "test-password",
+                             "confirm": "test-password"}).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST"), timeout=5).read()
+        login("test-password")
 
     @classmethod
     def tearDownClass(cls):
@@ -62,7 +85,7 @@ class AdminApiContractTest(unittest.TestCase):
             method=method,
         )
         try:
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with self.opener.open(req, timeout=5) as resp:
                 return resp.status, json.loads(resp.read() or b"{}")
         except urllib.error.HTTPError as exc:
             return exc.code, json.loads(exc.read() or b"{}")
