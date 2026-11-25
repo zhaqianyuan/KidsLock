@@ -94,8 +94,8 @@
       html += '<span class="perm ' + (ok ? 'ok' : 'bad') + '">'
         + (ok ? '✔ ' : '✘ ') + Common.esc(PERM_LABELS[key]) + '</span>';
     });
-    html += adbChip(d);
     html += batteryChip(d);
+    html += adbChip(d);
     html += '</div>';
     if (d.permissions_stale) {
       html += '<div class="permissions-hint">客户端离线，显示最后一次上报的权限状态</div>';

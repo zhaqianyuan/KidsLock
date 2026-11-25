@@ -33,7 +33,7 @@
         <string name="web_playing_label">正在播放：</string>
     <string name="web_playing_none">未检测到可读标题</string>
     <string name="web_refresh">刷新页面</string>
-    <string name="web_builtin_admin">内置题库管理</string>
+    <string name="web_builtin_admin">内置题库</string>
     <string name="web_logs">日志</string>
     <string name="web_remote_unlock">远程家长解锁</string>
     <string name="web_message_title">给孩子发消息</string>
