@@ -375,8 +375,16 @@ adb shell dumpsys device_policy | findstr /i "Device Owner"
 
 ### 3.2 设置配置文件所有者（Profile Owner）
 
+Android 6+：
+
 ```bash
 adb shell dpm set-profile-owner --user 0 com.kidslock.app/.KidsDeviceAdminReceiver
+```
+
+Android 5.1（参数顺序不同，用户 ID 在最后）：
+
+```bash
+adb shell dpm set-profile-owner com.kidslock.app/.KidsDeviceAdminReceiver 0
 ```
 
 成功输出类似：
@@ -525,7 +533,53 @@ Android 5：
 - 悬浮窗是安装时权限，`appops set ... SYSTEM_ALERT_WINDOW` 返回 `Unknown operation string`，无法单独开关；
 - 没有 `deviceidle`，电池优化不适用；
 - 没有 `cmd notification`，通知使用权用 `settings`；
-- 无障碍空值用 `settings delete`。
+- 无障碍空值用 `settings delete`；
+- `dpm` 没有 `list-owners`、`remove-active-admin`，用 `dumpsys device_policy` 查看管理员状态。
+
+#### 创维 owner 实测
+
+前置：
+
+```text
+pm list features → 有 android.software.device_admin
+dumpsys account → 无账号
+pm list users → 仅 User 0
+dumpsys device_policy → 无 com.kidslock.app admin
+```
+
+配置文件所有者：
+
+```bash
+adb shell dpm set-profile-owner com.kidslock.app/.KidsDeviceAdminReceiver 0
+```
+
+结果：
+
+```text
+Success: Active admin and profile owner set to
+{com.kidslock.app/com.kidslock.app.KidsDeviceAdminReceiver} for user 0
+```
+
+- App 设置页显示「配置文件所有者：已设置」；
+- 开启「禁止卸载」后执行 `adb uninstall com.kidslock.app`，未完成卸载，App 仍在；
+- App 内「释放管理员」后，`dumpsys device_policy` 中 admin 清空。
+
+设备所有者：
+
+```bash
+adb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver
+```
+
+结果：
+
+```text
+Success: Device owner set to package com.kidslock.app
+Active admin set to component {com.kidslock.app/com.kidslock.app.KidsDeviceAdminReceiver}
+```
+
+- App 设置页显示「设备所有者：已设置」；
+- 再次通过 App「释放管理员」解除；
+- 最终 `dumpsys device_policy` 无 `com.kidslock.app` admin，App 保留安装。
 
 ## 5. App 内提示对照
 
