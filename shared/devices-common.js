@@ -107,8 +107,8 @@
     var key = Common.esc(d.key);
     var html = '<div class="device-card" data-key="' + key + '">';
     var osText = d.android_version
-      ? ' · Android ' + Common.esc(d.android_version)
-      : ' · Android 未知';
+      ? '<span class="device-os"> · Android ' + Common.esc(d.android_version) + '</span>'
+      : '<span class="device-os"> · Android 未知</span>';
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
       + Common.esc(d.model || '未知设备') + osText + '</div><div class="device-id">'
       + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
