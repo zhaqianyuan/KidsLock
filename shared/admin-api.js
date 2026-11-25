@@ -5,8 +5,13 @@
     var r = await fetch(url, options || {});
     var j = await r.json().catch(function () { return {}; });
     if (!r.ok || !j.ok) {
-      var e = new Error(j.error || ('HTTP ' + r.status));
-      e.code = j.code || (r.ok ? 'API_ERROR' : 'HTTP_' + r.status);
+      var message = j.error || ('HTTP ' + r.status);
+      if (r.status === 413) {
+        message = j.error && String(j.error).indexOf('<') < 0
+          ? j.error : '请求内容过大，请减小文件或拆分后重试';
+      }
+      var e = new Error(message);
+      e.code = r.status === 413 ? 'PAYLOAD_TOO_LARGE' : (j.code || (r.ok ? 'API_ERROR' : 'HTTP_' + r.status));
       e.field = j.field || '';
       throw e;
     }

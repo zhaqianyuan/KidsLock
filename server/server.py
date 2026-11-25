@@ -11,7 +11,8 @@
 - 单文件部署：构建脚本把 shared/ 资源写入 EMBEDDED_ASSETS。
 """
 
-import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil, ipaddress
+import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil, ipaddress, zipfile
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -34,6 +35,72 @@ except ImportError:
 DIR = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.abspath(os.path.join(DIR, "questions.json"))
 BANK_BAK = os.path.abspath(os.path.join(DIR, "questions.json.bak"))
+
+# HTTP 防护上限：按请求路由限制 body，避免未认证大请求耗尽内存/线程。
+MAX_CONNECTIONS = int(os.environ.get("KIDSLOCK_MAX_CONNECTIONS", "64"))
+MAX_WORKERS = int(os.environ.get("KIDSLOCK_MAX_WORKERS", "8"))
+MAX_REQUEST_LINE_BYTES = 2 * 1024
+MAX_HEADER_LINE_BYTES = 8 * 1024
+MAX_HEADER_BYTES = 16 * 1024
+MAX_HEADER_COUNT = 100
+MAX_BODY_DEFAULT = 256 * 1024
+MAX_BODY_IMPORT = 32 * 1024 * 1024
+MAX_BODY_DEVICE = 16 * 1024
+MAX_BODY_SUBJECT = 64 * 1024
+MAX_BODY_QUESTION = 256 * 1024
+MAX_XLSX_UNCOMPRESSED = 128 * 1024 * 1024
+
+
+def _human_bytes(n):
+    if n >= 1024 * 1024:
+        return "%dMB" % (n // (1024 * 1024))
+    if n >= 1024:
+        return "%dKB" % (n // 1024)
+    return "%dB" % n
+
+
+class HeaderTooLarge(Exception):
+    pass
+
+
+class BodyError(Exception):
+    def __init__(self, status, code, message):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+class LimitedHeaderReader:
+    """限制请求头单行、总字节和数量的 rfile 包装。"""
+
+    def __init__(self, fp, max_line, max_total, max_count):
+        self.fp = fp
+        self.max_line = max_line
+        self.max_total = max_total
+        self.max_count = max_count
+        self.total = 0
+        self.count = 0
+
+    def readline(self, size=-1):
+        limit = self.max_line + 1
+        if size is not None and size >= 0:
+            limit = min(limit, size)
+        line = self.fp.readline(limit)
+        if len(line) > self.max_line:
+            raise HeaderTooLarge()
+        self.total += len(line)
+        if self.total > self.max_total:
+            raise HeaderTooLarge()
+        if line not in (b"\r\n", b"\n", b""):
+            self.count += 1
+            if self.count > self.max_count:
+                raise HeaderTooLarge()
+        return line
+
+    def read(self, size=-1):
+        data = self.fp.read(size)
+        return data
 
 
 def _detect_version():
@@ -1287,7 +1354,55 @@ def _question_issues(q: dict) -> list:
 
 class H(BaseHTTPRequestHandler):
     """题库后台 HTTP 处理器。"""
+    timeout = 20
+
     def log_message(self, fmt, *args): pass
+
+    def parse_request(self):
+        if len(getattr(self, "raw_requestline", b"")) > MAX_REQUEST_LINE_BYTES:
+            self._reject_header()
+            return False
+        original = self.rfile
+        self.rfile = LimitedHeaderReader(
+            original, MAX_HEADER_LINE_BYTES, MAX_HEADER_BYTES, MAX_HEADER_COUNT)
+        try:
+            return super().parse_request()
+        except HeaderTooLarge:
+            self._reject_header()
+            return False
+        finally:
+            self.rfile = original
+
+    def _reject_header(self):
+        self.close_connection = True
+        try:
+            if getattr(self, "path", "").startswith("/api/"):
+                self._send_json(431, {"ok": False, "code": "HEADERS_TOO_LARGE",
+                                      "error": admin_msg("errors", "HEADERS_TOO_LARGE")})
+            else:
+                self.send_error(431, "Request Header Fields Too Large")
+        except Exception:
+            pass
+
+    def _read_body(self, max_bytes):
+        raw_len = self.headers.get("Content-Length")
+        if raw_len is None:
+            raise BodyError(411, "LENGTH_REQUIRED", admin_msg("errors", "LENGTH_REQUIRED"))
+        try:
+            n = int(raw_len)
+        except Exception:
+            raise BodyError(400, "BAD_CONTENT_LENGTH", admin_msg("errors", "BAD_CONTENT_LENGTH"))
+        if n < 0:
+            raise BodyError(400, "BAD_CONTENT_LENGTH", admin_msg("errors", "BAD_CONTENT_LENGTH"))
+        if n > max_bytes:
+            raise BodyError(413, "PAYLOAD_TOO_LARGE",
+                            admin_msg("errors", "PAYLOAD_TOO_LARGE", limit=_human_bytes(max_bytes)))
+        if n == 0:
+            return b""
+        data = self.rfile.read(n)
+        if len(data) != n:
+            raise BodyError(400, "BAD_CONTENT_LENGTH", admin_msg("errors", "BAD_CONTENT_LENGTH"))
+        return data
 
     def _error_code(self, status, msg):
         """按 HTTP 状态补齐前端错误码；业务错误应自带 code。"""
@@ -1684,14 +1799,25 @@ class H(BaseHTTPRequestHandler):
         return result
 
     def do_POST(self):
+        try:
+            self._do_post()
+        except BodyError as e:
+            self.close_connection = True
+            try:
+                self._send_json(e.status, {"ok": False, "code": e.code, "error": e.message})
+            except Exception:
+                pass
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _do_post(self):
         """处理单题保存/删除、导入、学科和掌握度写入。"""
         u = urlparse(self.path); p = u.path
 
         if p == "/api/device/heartbeat":
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            if n <= 0 or n > 65536:
+            raw = self._read_body(MAX_BODY_DEVICE)
+            if not raw:
                 return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": devices_msg("errors", "BAD_JSON", detail="empty")})
-            raw = self.rfile.read(n)
             try:
                 record_heartbeat(json.loads(raw.decode("utf-8") or "{}"), self.client_address[0])
             except Exception as e:
@@ -1703,41 +1829,40 @@ class H(BaseHTTPRequestHandler):
             return self._send_json(200, {"ok": True})
 
         if p == "/api/devices/delete":
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            if n <= 0 or n > 8192:
+            raw = self._read_body(MAX_BODY_DEVICE)
+            if not raw:
                 return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": devices_msg("errors", "BAD_JSON", detail="empty")})
             try:
-                payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                payload = json.loads(raw.decode("utf-8") or "{}")
                 delete_device(str(payload.get("key") or ""))
             except Exception as e:
                 return self._send_devices_error(e, "DEVICE_DELETE_INVALID")
             return self._send_json(200, {"ok": True})
 
         if p == "/api/devices/merge":
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            if n <= 0 or n > 8192:
+            raw = self._read_body(MAX_BODY_DEVICE)
+            if not raw:
                 return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": devices_msg("errors", "BAD_JSON", detail="empty")})
             try:
-                payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                payload = json.loads(raw.decode("utf-8") or "{}")
                 merge_devices(str(payload.get("source_key") or ""), str(payload.get("target_key") or ""))
             except Exception as e:
                 return self._send_devices_error(e, "DEVICE_MERGE_INVALID")
             return self._send_json(200, {"ok": True})
 
         if p == "/api/devices/port":
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            if n <= 0 or n > 8192:
+            raw = self._read_body(MAX_BODY_DEVICE)
+            if not raw:
                 return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": devices_msg("errors", "BAD_JSON", detail="empty")})
             try:
-                payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                payload = json.loads(raw.decode("utf-8") or "{}")
                 set_manual_port(str(payload.get("key") or ""), payload.get("port"))
             except Exception as e:
                 return self._send_devices_error(e, "PORT_INVALID")
             return self._send_json(200, {"ok": True})
 
         if p == "/api/questions/save":
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(n)
+            raw = self._read_body(MAX_BODY_QUESTION)
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
@@ -1784,8 +1909,7 @@ class H(BaseHTTPRequestHandler):
             return self._send_json(200, {"ok": True, "question": q})
 
         if p == "/api/questions/delete":
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(n)
+            raw = self._read_body(MAX_BODY_QUESTION)
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
@@ -1805,8 +1929,7 @@ class H(BaseHTTPRequestHandler):
             return self._send_json(200, {"ok": True, "deleted": removed})
 
         if p == "/api/subjects":
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(n)
+            raw = self._read_body(MAX_BODY_SUBJECT)
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
@@ -1834,9 +1957,18 @@ class H(BaseHTTPRequestHandler):
             query = {k: v[0] for k, v in parse_qs(u.query).items()}
             typ = (query.get("type") or "json").lower()
             update_existing = query.get("update", "0") in ("1", "true", "yes")
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(n)
+            raw = self._read_body(MAX_BODY_IMPORT)
             if typ == "xlsx":
+                try:
+                    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                        total_uncompressed = sum(info.file_size for info in zf.infolist())
+                    if total_uncompressed > MAX_XLSX_UNCOMPRESSED:
+                        return self._send_json(413, {
+                            "ok": False, "code": "PAYLOAD_TOO_LARGE",
+                            "error": admin_msg("errors", "IMPORT_XLSX_TOO_LARGE",
+                                               limit=_human_bytes(MAX_XLSX_UNCOMPRESSED))})
+                except zipfile.BadZipFile:
+                    pass
                 if not HAS_OPENPYXL:
                     return self._send_json(500, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": admin_msg("errors", "OPENPYXL_MISSING")})
                 try:
@@ -1884,8 +2016,7 @@ class H(BaseHTTPRequestHandler):
             return self._send_json(501, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": admin_msg("errors", "RESET_UNAVAILABLE")})
 
         if p == "/api/mastery/reset":
-            n = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(n)
+            raw = self._read_body(MAX_BODY_SUBJECT)
             try:
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
@@ -1908,8 +2039,7 @@ class H(BaseHTTPRequestHandler):
             return self._send_json(200, {"ok": True, "removed": removed, "count": len([k for k in mastery if k != "_stats"])})
 
         if p == "/api/submit":
-            n = int(self.headers.get("Content-Length", 0))
-            form = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8")).items()}
+            form = {k: v[0] for k, v in parse_qs(self._read_body(MAX_BODY_SUBJECT).decode("utf-8")).items()}
             child_id = form.get("child_id", "")
             try:
                 touch_fetch_device(child_id, self.client_address[0])
@@ -1949,6 +2079,45 @@ class H(BaseHTTPRequestHandler):
         return self._send_json(404, {"error": admin_msg("errors", "NOT_FOUND")})
 
 
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """固定线程池 + 最大连接数，避免每连接无限建线程。"""
+
+    daemon_threads = True
+    request_queue_size = 32
+
+    def __init__(self, server_address, handler_class):
+        super().__init__(server_address, handler_class)
+        self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        self._pool = ThreadPoolExecutor(max_workers=MAX_WORKERS,
+                                        thread_name_prefix="kidslock-http")
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            try:
+                self.shutdown_request(request)
+            except Exception:
+                pass
+            return
+        try:
+            self._pool.submit(self.process_request_thread, request, client_address)
+        except Exception:
+            self._slots.release()
+            try:
+                self.shutdown_request(request)
+            except Exception:
+                pass
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
+
+    def server_close(self):
+        super().server_close()
+        self._pool.shutdown(wait=False)
+
+
 def _access_host():
     """日志里展示的可访问地址：优先 KIDSLOCK_HOST，其次本机出口 IP。"""
     host = os.environ.get("KIDSLOCK_HOST", "").strip()
@@ -1976,4 +2145,4 @@ if __name__ == "__main__":
     print(admin_msg("logs", "API_URL", host=host, port=port), flush=True)
     print(admin_msg("logs", "ADMIN_URL", host=host, port=port), flush=True)
     start_probe_thread()
-    ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
+    BoundedThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
