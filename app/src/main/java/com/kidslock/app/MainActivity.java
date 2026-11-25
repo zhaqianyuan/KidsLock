@@ -162,7 +162,7 @@ public class MainActivity extends AppCompatActivity {
         bank = QuestionBank.loadFromAssets(this);
 
         // 恢复防卸载策略（只有设备所有者 + 设置开启时才生效）
-        if (pref.isUninstallBlocked() && isDeviceOwner()) {
+        if (pref.isUninstallBlocked() && isAnyOwner()) {
             applyUninstallBlock(true);
         }
 
@@ -583,7 +583,7 @@ public class MainActivity extends AppCompatActivity {
         // 防卸载（需设备所有者；仅在设置模式可操作）
         btnUninstallBlock.setOnClickListener(v -> {
             if (!requireEditMode()) return;
-            if (!isDeviceOwner()) {
+            if (!isAnyOwner()) {
                 showDeviceOwnerHelp();
                 return;
             }
@@ -600,14 +600,14 @@ public class MainActivity extends AppCompatActivity {
         // 解除设备所有者：恢复普通安装（便于启用桌面模式/卸载）
         btnReleaseOwner.setOnClickListener(v -> {
             if (!requireEditMode()) return;
-            if (!isDeviceOwner()) {
+            if (!isAnyOwner()) {
                 toast(getString(R.string.settings_toast_10));
                 return;
             }
             new AlertDialog.Builder(this)
                     .setTitle(R.string.device_owner_release_title)
                     .setMessage(R.string.device_owner_release_message)
-                    .setPositiveButton(R.string.device_owner_release_confirm, (d, w) -> releaseDeviceOwner())
+                    .setPositiveButton(R.string.device_owner_release_confirm, (d, w) -> releaseOwner())
                     .setNegativeButton(R.string.action_cancel, null)
                     .show();
         });
@@ -847,7 +847,7 @@ public class MainActivity extends AppCompatActivity {
 
     // ==================== 防卸载（设备所有者） ====================
 
-    /** 是否为 Device Owner（只有 Device Owner 才能调用 setUninstallBlocked）。 */
+    /** 是否为 Device Owner。 */
     private boolean isDeviceOwner() {
         try {
             DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
@@ -857,10 +857,24 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** 解除设备所有者：先清卸载拦截，再清除 owner，避免残留标记阻止卸载。 */
-    private void releaseDeviceOwner() {
+    /** 是否为 Profile Owner；Profile Owner 也可以 setUninstallBlocked。 */
+    private boolean isProfileOwner() {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            return dpm != null && dpm.isProfileOwnerApp(getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean isAnyOwner() {
+        return isDeviceOwner() || isProfileOwner();
+    }
+
+    /** 释放设备所有者或 Profile Owner：先清卸载拦截，再清除 owner。 */
+    private void releaseOwner() {
         DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
-        if (dpm == null || !dpm.isDeviceOwnerApp(getPackageName())) {
+        if (dpm == null || !isAnyOwner()) {
             toast(getString(R.string.settings_toast_10));
             return;
         }
@@ -879,7 +893,11 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         try {
-            dpm.clearDeviceOwnerApp(getPackageName());
+            if (isDeviceOwner()) {
+                dpm.clearDeviceOwnerApp(getPackageName());
+            } else if (isProfileOwner()) {
+                dpm.clearProfileOwner(admin);
+            }
             try {
                 dpm.removeActiveAdmin(admin);
             } catch (Exception ignore) {
@@ -892,11 +910,11 @@ public class MainActivity extends AppCompatActivity {
         updateStatus();
     }
 
-    /** 调用 DPM 设置/取消卸载拦截；非设备所有者返回 false。 */
+    /** 调用 DPM 设置/取消卸载拦截；非 owner 返回 false。 */
     private boolean applyUninstallBlock(boolean blocked) {
         try {
             DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
-            if (dpm == null || !dpm.isDeviceOwnerApp(getPackageName())) return false;
+            if (dpm == null || !isAnyOwner()) return false;
             ComponentName admin = new ComponentName(this, KidsDeviceAdminReceiver.class);
             dpm.setUninstallBlocked(admin, getPackageName(), blocked);
             return true;
@@ -905,16 +923,20 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** 防卸载 UI：设置模式可操作；未授权设备所有者时点击给出操作指引。 */
+    /** 防卸载 UI：设置模式可操作；未授权 owner 时点击给出操作指引。 */
     private void updateUninstallBlockUi(boolean editable) {
-        boolean owner = isDeviceOwner();
+        boolean owner = isAnyOwner();
+        boolean deviceOwner = isDeviceOwner();
         boolean on = pref.isUninstallBlocked() && owner;
         btnUninstallBlock.setText(getString(R.string.uninstall_toggle,
                 getString(on ? R.string.switch_on : R.string.switch_off)));
         btnUninstallBlock.setEnabled(true);
         btnUninstallBlock.setAlpha(editable ? 1f : 0.4f);
-        if (owner) {
+        if (deviceOwner) {
             tvUninstallStatus.setText(R.string.device_owner_set);
+            tvUninstallStatus.setTextColor(getResources().getColor(R.color.correct_green));
+        } else if (owner) {
+            tvUninstallStatus.setText(R.string.profile_owner_set);
             tvUninstallStatus.setTextColor(getResources().getColor(R.color.correct_green));
         } else {
             tvUninstallStatus.setText(R.string.device_owner_unset);

@@ -544,6 +544,7 @@ def record_heartbeat(payload, client_ip):
             "permissions_reported": permissions_reported,
             "child_mode": _optional_bool(payload, "child_mode"),
             "device_owner": _optional_bool(payload, "device_owner"),
+            "profile_owner": _optional_bool(payload, "profile_owner"),
             "uninstall_blocked": _optional_bool(payload, "uninstall_blocked"),
             "home_mode": _optional_bool(payload, "home_mode"),
             "mode_reported": ("home_mode" in payload and "child_mode" in payload),
@@ -675,7 +676,8 @@ def merge_devices(source_key, target_key):
                           "overlay_allowed", "notifications_allowed",
                           "battery_state", "service_state", "service_heartbeat_at",
                           "android_version", "android_sdk", "adb_state", "adb_port_5555",
-                          "device_owner", "uninstall_blocked", "home_mode", "mode_reported",
+                          "device_owner", "profile_owner", "uninstall_blocked",
+                          "home_mode", "mode_reported",
                           "permissions_reported", "child_mode"):
                 dst[field] = src.get(field)
         elif src.get("has_heartbeat"):
@@ -684,7 +686,8 @@ def merge_devices(source_key, target_key):
             if _num(src, "last_seen") >= _num(dst, "last_seen"):
                 for field in ("battery_state", "service_state", "service_heartbeat_at",
                               "android_version", "android_sdk", "adb_state", "adb_port_5555",
-                              "device_owner", "uninstall_blocked", "home_mode", "mode_reported"):
+                              "device_owner", "profile_owner", "uninstall_blocked",
+                              "home_mode", "mode_reported"):
                     dst[field] = src.get(field)
         if not dst.get("permissions_reported") and src.get("permissions_reported"):
             for field in ("accessibility_enabled", "notification_access_enabled",
@@ -778,6 +781,7 @@ def _device_view(rec, now):
         "overlay": _as_bool(rec.get("overlay_allowed")),
         "notifications": _as_bool(rec.get("notifications_allowed")),
         "device_owner": rec.get("device_owner"),
+        "profile_owner": rec.get("profile_owner"),
         "uninstall_blocked": rec.get("uninstall_blocked"),
     }
     return {

@@ -8,6 +8,7 @@
     overlay: '悬浮窗',
     notifications: '通知权限',
     device_owner: '设备所有者',
+    profile_owner: 'Profile Owner',
     uninstall_blocked: '禁止卸载'
   };
   var currentDevices = [];
