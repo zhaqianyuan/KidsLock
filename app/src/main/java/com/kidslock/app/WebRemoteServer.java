@@ -48,6 +48,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 内嵌的极简 HTTP 服务：局域网内用电脑/手机浏览器远程设置儿童锁屏。
@@ -120,6 +125,9 @@ public class WebRemoteServer {
     private ServerSocket serverSocket;
     private Thread acceptThread;
     private volatile boolean running;
+    private volatile ExecutorService clientPool;
+    private final Set<Socket> clients =
+            Collections.newSetFromMap(new ConcurrentHashMap<Socket, Boolean>());
 
     public WebRemoteServer(Context context, int port) {
         this.context = context.getApplicationContext();
@@ -135,50 +143,115 @@ public class WebRemoteServer {
         return port;
     }
 
-    public void start() throws IOException {
+    public synchronized void start() throws IOException {
+        if (running) return;
         ServerSocket socket = new ServerSocket();
         socket.setReuseAddress(true);
-        socket.bind(new InetSocketAddress(port));
-        serverSocket = socket;
-        running = true;
-        acceptThread = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                acceptLoop();
+        try {
+            socket.bind(new InetSocketAddress(port));
+        } catch (IOException e) {
+            try {
+                socket.close();
+            } catch (Exception ignore) {
             }
-        }, "kidslock-web");
+            throw e;
+        }
+        serverSocket = socket;
+        clientPool = Executors.newFixedThreadPool(8, r -> {
+            Thread thread = new Thread(r, "kidslock-web-conn");
+            thread.setDaemon(true);
+            return thread;
+        });
+        running = true;
+        acceptThread = new Thread(this::acceptLoop, "kidslock-web");
         acceptThread.start();
     }
 
-    public void stop() {
+    public synchronized void stop() {
         running = false;
         try {
             if (serverSocket != null) serverSocket.close();
         } catch (Exception ignore) {
         }
         serverSocket = null;
+
+        for (Socket client : clients) {
+            try {
+                client.close();
+            } catch (Exception ignore) {
+            }
+        }
+        clients.clear();
+
+        ExecutorService pool = clientPool;
+        clientPool = null;
+        if (pool != null) {
+            pool.shutdownNow();
+            try {
+                pool.awaitTermination(2, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        Thread accept = acceptThread;
+        acceptThread = null;
+        if (accept != null && accept != Thread.currentThread()) {
+            try {
+                accept.join(2000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     private void acceptLoop() {
         while (running) {
             try {
-                Socket socket = serverSocket.accept();
-                socket.setSoTimeout(10000);
-                final Socket client = socket;
-                new Thread(new Runnable() {
-                    @Override
-                    public void run() {
-                        handle(client);
-                    }
-                }, "kidslock-web-conn").start();
+                ServerSocket socket = serverSocket;
+                if (socket == null) break;
+                Socket client = socket.accept();
+                client.setSoTimeout(10000);
+                if (!running) {
+                    closeQuietly(client);
+                    break;
+                }
+                clients.add(client);
+                ExecutorService pool = clientPool;
+                if (pool == null) {
+                    clients.remove(client);
+                    closeQuietly(client);
+                    break;
+                }
+                try {
+                    pool.execute(() -> {
+                        try {
+                            handle(client);
+                        } finally {
+                            clients.remove(client);
+                        }
+                    });
+                } catch (RejectedExecutionException e) {
+                    clients.remove(client);
+                    closeQuietly(client);
+                }
             } catch (Exception e) {
                 if (running) {
                     try {
                         Thread.sleep(200);
                     } catch (InterruptedException ignore) {
+                        Thread.currentThread().interrupt();
+                        break;
                     }
                 }
             }
+        }
+    }
+
+    private static void closeQuietly(Socket socket) {
+        try {
+            socket.close();
+        } catch (Exception ignore) {
         }
     }
 

@@ -158,21 +158,14 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         pref = new PrefManager(this);
+        if (!ensureUnlocked()) return;
+
         DeviceHeartbeat.start(this);
         bank = QuestionBank.loadFromAssets(this);
 
         // 恢复防卸载策略（只有设备所有者 + 设置开启时才生效）
         if (pref.isUninstallBlocked() && isAnyOwner()) {
             applyUninstallBlock(true);
-        }
-
-        // 锁屏状态下禁止进入设置（防绕过）
-        if (pref.isLocked()) {
-            Intent lockIntent = new Intent(this, LockScreenActivity.class);
-            lockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(lockIntent);
-            finish();
-            return;
         }
 
         setContentView(R.layout.activity_main);
@@ -185,8 +178,42 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (pref == null || !ensureUnlocked()) return;
+    }
+
+    /** 锁屏时统一跳回锁屏页，避免设置页被通知/最近任务/外部 Intent 拉回前台。 */
+    private boolean ensureUnlocked() {
+        if (pref == null || !pref.isLocked()) return true;
+        Intent lockIntent = new Intent(this, LockScreenActivity.class);
+        lockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(lockIntent);
+        finishAndRemoveTask();
+        return false;
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (pref != null) pref.setSettingsVisible(false);
+        handler.removeCallbacksAndMessages(null);
+        if (appBlockDialog != null) {
+            try {
+                appBlockDialog.dismiss();
+            } catch (Exception ignore) {
+            }
+            appBlockDialog = null;
+        }
+        super.onDestroy();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        if (pref == null || !ensureUnlocked()) return;
         if (openingAppPicker && editMode) {
             openingAppPicker = false;
             resetEditTimeout();

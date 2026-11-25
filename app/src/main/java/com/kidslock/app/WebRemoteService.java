@@ -102,7 +102,7 @@ public class WebRemoteService extends Service {
             text = getString(R.string.web_svc_port_busy, pref.getWebPort());
         }
 
-        Intent openIntent = new Intent(this, MainActivity.class);
+        Intent openIntent = new Intent(this, LaunchGateActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pendingIntent = PendingIntent.getActivity(
                 this, 0, openIntent,
