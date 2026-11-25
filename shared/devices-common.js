@@ -140,7 +140,14 @@
       + badgeClass(d.web_state || '') + '">' + Common.esc(d.web_status || 'Web 未知') + '</span></span></div>';
     html += '<div class="device-field"><label>后台服务</label><span class="device-badge '
       + serviceClass(d.service_state) + '">' + Common.esc(serviceLabel(d.service_state)) + '</span></div>';
-    html += '<div class="device-field"><label>Web 端口</label><span>' + Common.esc(String(d.web_port || 8080)) + '</span></div>';
+    html += '<div class="device-field"><label>Web 端口</label><span>'
+      + Common.esc(String(d.web_port || 8080))
+      + (d.can_edit_port
+        ? '<button type="button" class="device-port-edit" data-action="port" data-key="' + key
+          + '" data-port="' + Number(d.web_port || 8080) + '" title="修改端口">'
+          + '<i class="fas fa-pen"></i> 修改端口</button>'
+        : '')
+      + '</span></div>';
     var canRefresh = d.web_enabled === true && d.web_listening === true
       && d.refresh_supported === true;
     html += '<div class="device-field"><label>最近上报'
@@ -153,12 +160,8 @@
     html += permissionHtml(d);
     html += '<div class="device-actions">';
     if (d.web_url) {
-      html += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener">'
-        + '<i class="fas fa-arrow-up-right-from-square"></i> 打开管理页</a>';
-    }
-    if (d.can_edit_port) {
-      html += '<button type="button" data-action="port" data-key="' + key + '" data-port="'
-        + Number(d.web_port || 8080) + '"><i class="fas fa-pen"></i> 修改端口</button>';
+      html += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener" title="打开管理页">'
+        + '<i class="fas fa-arrow-up-right-from-square"></i> 管理页</a>';
     }
     html += '<button type="button" data-action="merge" data-key="' + key + '">'
       + '<i class="fas fa-code-merge"></i> 合并到…</button>';

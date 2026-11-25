@@ -80,3 +80,51 @@
   opacity: .6;
   cursor: default;
 }
+
+.device-port-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 1;
+  border: 1px solid #cbdae6;
+  border-radius: 10px;
+  background: #fbfdff;
+  color: #1d6f9c;
+  cursor: pointer;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.device-port-edit:hover {
+  background: #e5f0f8;
+}
+
+.device-actions {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.device-actions a,
+.device-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  padding: 7px 8px;
+  font-size: 12px;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .device-actions {
+    flex-wrap: wrap;
+  }
+  .device-actions a,
+  .device-actions button {
+    flex: 1 1 30%;
+  }
+}
