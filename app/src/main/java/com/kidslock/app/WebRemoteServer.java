@@ -1053,13 +1053,14 @@ public class WebRemoteServer {
             sb.append("<tr><td>").append(esc(formatLogTime(r.openedAt))).append("</td><td>")
                     .append(r.closedAt == null ? context.getString(R.string.web_log_in_progress) : esc(formatLogTime(r.closedAt)))
                     .append("</td><td>").append(esc(r.label == null || r.label.isEmpty() ? r.pkg : r.label))
-                    .append("</td><td>").append(esc(r.title == null ? "" : r.title))
+                    .append("</td><td>").append(appTitleCell(r))
                     .append("</td><td>").append(esc(formatLogDuration(r.durationSeconds))).append("</td></tr>");
         }
         if (rows.isEmpty()) {
             sb.append("<tr><td colspan=5>").append(esc(context.getString(R.string.web_log_empty))).append("</td></tr>");
         }
         sb.append("</table></div>");
+        sb.append("<div class=hint>").append(esc(context.getString(R.string.web_log_title_hint))).append("</div>");
         appendLogPager(sb, "app", from, to, "", pkg, page, total, limit);
         sb.append("</div>");
     }
@@ -1155,6 +1156,41 @@ public class WebRemoteServer {
     private String formatLogDuration(int seconds) {
         int safe = Math.max(0, seconds);
         return safe < 60 ? (safe + context.getString(R.string.web_unit_seconds)) : formatDuration(safe);
+    }
+
+    /** 标题单元格：单标题直接显示，多标题折叠展示分段。 */
+    private String appTitleCell(LogStore.AppLog r) {
+        if (r.titles == null || r.titles.isEmpty()) {
+            return esc(r.title == null ? "" : r.title);
+        }
+        if (r.titles.size() == 1) {
+            return esc(r.titles.get(0).title == null ? "" : r.titles.get(0).title);
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("<details><summary>")
+                .append(esc(context.getString(R.string.web_log_title_count, r.titles.size())))
+                .append("</summary><div style=\"font-size:12px;line-height:1.7;white-space:nowrap\">");
+        for (LogStore.AppTitle t : r.titles) {
+            String start = formatLogClock(t.startedAt);
+            String end = t.endedAt == null
+                    ? context.getString(R.string.web_log_in_progress)
+                    : formatLogClock(t.endedAt);
+            sb.append("<div>")
+                    .append(esc(context.getString(R.string.web_log_title_segment,
+                            start, end, t.title == null ? "" : t.title,
+                            formatLogDuration(t.durationSeconds))))
+                    .append("</div>");
+        }
+        sb.append("</div></details>");
+        return sb.toString();
+    }
+
+    private String formatLogClock(long time) {
+        try {
+            return new SimpleDateFormat("HH:mm:ss", Locale.CHINA).format(new Date(time));
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private String formatLogTime(long time) {

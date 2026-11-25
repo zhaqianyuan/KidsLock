@@ -18,7 +18,7 @@ import java.util.Map;
 public final class LogStore {
     private static final String TAG = "LogStore";
     private static final String DB_NAME = "kidslock_logs.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
     private static final Object LOCK = new Object();
     private static volatile LogStore instance;
 
@@ -35,6 +35,15 @@ public final class LogStore {
         public String result;
     }
 
+    public static final class AppTitle {
+        public long id;
+        public long logId;
+        public String title;
+        public long startedAt;
+        public Long endedAt;
+        public int durationSeconds;
+    }
+
     public static final class AppLog {
         public long id;
         public String pkg;
@@ -43,6 +52,7 @@ public final class LogStore {
         public long openedAt;
         public Long closedAt;
         public int durationSeconds;
+        public List<AppTitle> titles = new ArrayList<>();
     }
 
     private final Helper helper;
@@ -133,6 +143,38 @@ public final class LogStore {
         }
     }
 
+    public long startTitleSegment(long logId, String title, long startedAt) {
+        if (logId <= 0 || title == null || title.trim().isEmpty()) return 0;
+        synchronized (LOCK) {
+            try {
+                ContentValues values = new ContentValues();
+                values.put("log_id", logId);
+                values.put("title", title.trim());
+                values.put("started_at", startedAt);
+                values.put("duration_seconds", 0);
+                return helper.getWritableDatabase().insert("app_usage_title", null, values);
+            } catch (Exception e) {
+                Log.w(TAG, "startTitleSegment failed", e);
+                return 0;
+            }
+        }
+    }
+
+    public void closeTitleSegment(long segmentId, long at) {
+        if (segmentId <= 0) return;
+        synchronized (LOCK) {
+            try {
+                helper.getWritableDatabase().execSQL(
+                        "UPDATE app_usage_title SET ended_at=?, " +
+                                "duration_seconds=MAX(0, (? - started_at) / 1000) " +
+                                "WHERE id=? AND ended_at IS NULL",
+                        new Object[]{at, at, segmentId});
+            } catch (Exception e) {
+                Log.w(TAG, "closeTitleSegment failed", e);
+            }
+        }
+    }
+
     public void closeAppSession(long id, String title, long closedAt) {
         synchronized (LOCK) {
             try {
@@ -160,6 +202,10 @@ public final class LogStore {
 
     private void closeOpenLocked(SQLiteDatabase db, long at) {
         try {
+            db.execSQL("UPDATE app_usage_title SET ended_at=?, " +
+                            "duration_seconds=MAX(0, (? - started_at) / 1000) " +
+                            "WHERE ended_at IS NULL",
+                    new Object[]{at, at});
             ContentValues values = new ContentValues();
             values.put("closed_at", at);
             db.update("app_usage_log", values, "closed_at IS NULL", null);
@@ -172,6 +218,13 @@ public final class LogStore {
     }
 
     private void closeOneLocked(SQLiteDatabase db, long id, String title, long at) {
+        try {
+            db.execSQL("UPDATE app_usage_title SET ended_at=?, " +
+                            "duration_seconds=MAX(0, (? - started_at) / 1000) " +
+                            "WHERE log_id=? AND ended_at IS NULL",
+                    new Object[]{at, at, id});
+        } catch (Exception ignore) {
+        }
         Cursor c = null;
         try {
             c = db.query("app_usage_log", new String[]{"opened_at", "title"},
@@ -212,6 +265,11 @@ public final class LogStore {
                 new String[]{String.valueOf(cutoff)});
         removed += db.delete("app_usage_log", "opened_at < ?",
                 new String[]{String.valueOf(cutoff)});
+        try {
+            db.delete("app_usage_title",
+                    "log_id NOT IN (SELECT id FROM app_usage_log)", null);
+        } catch (Exception ignore) {
+        }
         return removed;
     }
 
@@ -294,7 +352,48 @@ public final class LogStore {
                 if (c != null) c.close();
             }
         }
+        attachTitles(out);
         return out;
+    }
+
+    private void attachTitles(List<AppLog> rows) {
+        if (rows == null || rows.isEmpty()) return;
+        StringBuilder ids = new StringBuilder();
+        List<String> args = new ArrayList<>();
+        for (AppLog row : rows) {
+            if (ids.length() > 0) ids.append(",");
+            ids.append("?");
+            args.add(String.valueOf(row.id));
+        }
+        Cursor c = null;
+        try {
+            c = helper.getReadableDatabase().rawQuery(
+                    "SELECT id, log_id, title, started_at, ended_at, duration_seconds " +
+                            "FROM app_usage_title WHERE log_id IN (" + ids + ") " +
+                            "ORDER BY started_at ASC",
+                    args.toArray(new String[0]));
+            while (c.moveToNext()) {
+                long logId = c.getLong(c.getColumnIndexOrThrow("log_id"));
+                AppTitle title = new AppTitle();
+                title.id = c.getLong(c.getColumnIndexOrThrow("id"));
+                title.logId = logId;
+                title.title = c.getString(c.getColumnIndexOrThrow("title"));
+                title.startedAt = c.getLong(c.getColumnIndexOrThrow("started_at"));
+                int endedIndex = c.getColumnIndexOrThrow("ended_at");
+                title.endedAt = c.isNull(endedIndex) ? null : c.getLong(endedIndex);
+                title.durationSeconds = c.getInt(c.getColumnIndexOrThrow("duration_seconds"));
+                for (AppLog row : rows) {
+                    if (row.id == logId) {
+                        row.titles.add(title);
+                        break;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "attachTitles failed", e);
+        } finally {
+            if (c != null) c.close();
+        }
     }
 
     public int countAnswers(long from, long to) {
@@ -357,11 +456,27 @@ public final class LogStore {
                     "closed_at INTEGER," +
                     "duration_seconds INTEGER)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_opened ON app_usage_log(opened_at)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS app_usage_title (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                    "log_id INTEGER NOT NULL," +
+                    "title TEXT NOT NULL," +
+                    "started_at INTEGER NOT NULL," +
+                    "ended_at INTEGER," +
+                    "duration_seconds INTEGER NOT NULL DEFAULT 0)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_title_log ON app_usage_title(log_id)");
         }
 
         @Override
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-            // 日志表只做增量升级，当前版本无需迁移。
+            // 旧日志不迁移标题分段；新表单独创建，旧会话仍显示原 title。
+            db.execSQL("CREATE TABLE IF NOT EXISTS app_usage_title (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                    "log_id INTEGER NOT NULL," +
+                    "title TEXT NOT NULL," +
+                    "started_at INTEGER NOT NULL," +
+                    "ended_at INTEGER," +
+                    "duration_seconds INTEGER NOT NULL DEFAULT 0)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_title_log ON app_usage_title(log_id)");
         }
     }
 }
