@@ -135,6 +135,9 @@
     <string name="web_log_app">应用</string>
     <string name="web_log_title">标题</string>
     <string name="web_log_in_progress">进行中</string>
+    <string name="web_log_title_count">%1$d 个标题</string>
+    <string name="web_log_title_segment">%1$s–%2$s　%3$s　%4$s</string>
+    <string name="web_log_title_hint">标题分段时长可能小于会话时长；加载中/无标题的时间不计入分段。</string>
     <string name="web_log_range_empty">当前 0 条</string>
     <string name="web_log_range">当前 %1$d-%2$d 条</string>
     <string name="web_log_page_info">当前第 %1$d 页 · 共 %2$d 页</string>

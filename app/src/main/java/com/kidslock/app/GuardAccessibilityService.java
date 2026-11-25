@@ -49,6 +49,7 @@ public class GuardAccessibilityService extends AccessibilityService {
     private static final long TITLE_BLOCK_COOLDOWN_MS = 10_000L;
     private long lastUiTitleScanAt;
     private long activeAppLogId;
+    private long activeTitleSegmentId;
     private String activeAppLogPkg;
     private String activeAppLogTitle = "";
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
@@ -335,9 +336,12 @@ public class GuardAccessibilityService extends AccessibilityService {
                     label = pkg;
                 }
                 String title = currentAppTitle(pkg);
-                activeAppLogId = LogStore.get(this).startAppSession(pkg, label, title, now);
+                LogStore store = LogStore.get(this);
+                activeAppLogId = store.startAppSession(pkg, label, title, now);
                 activeAppLogPkg = pkg;
                 activeAppLogTitle = title == null ? "" : title;
+                activeTitleSegmentId = activeAppLogId > 0 && !activeAppLogTitle.isEmpty()
+                        ? store.startTitleSegment(activeAppLogId, activeAppLogTitle, now) : 0;
             }
             return;
         }
@@ -348,7 +352,15 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (activeAppLogId > 0) {
             String title = currentAppTitle(pkg);
             if (!title.equals(activeAppLogTitle)) {
-                LogStore.get(this).updateAppTitle(activeAppLogId, title, now);
+                LogStore store = LogStore.get(this);
+                if (activeTitleSegmentId > 0) {
+                    store.closeTitleSegment(activeTitleSegmentId, now);
+                    activeTitleSegmentId = 0;
+                }
+                store.updateAppTitle(activeAppLogId, title, now);
+                if (!title.isEmpty()) {
+                    activeTitleSegmentId = store.startTitleSegment(activeAppLogId, title, now);
+                }
                 activeAppLogTitle = title;
             }
         }
@@ -379,9 +391,14 @@ public class GuardAccessibilityService extends AccessibilityService {
 
     private void closeActiveAppLog(long at) {
         if (activeAppLogId > 0) {
-            LogStore.get(this).closeAppSession(activeAppLogId, activeAppLogTitle, at);
+            LogStore store = LogStore.get(this);
+            if (activeTitleSegmentId > 0) {
+                store.closeTitleSegment(activeTitleSegmentId, at);
+            }
+            store.closeAppSession(activeAppLogId, activeAppLogTitle, at);
         }
         activeAppLogId = 0;
+        activeTitleSegmentId = 0;
         activeAppLogPkg = null;
         activeAppLogTitle = "";
     }
