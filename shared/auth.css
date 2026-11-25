@@ -142,3 +142,43 @@
     flex: 1;
   }
 }
+
+.app {
+  position: relative;
+}
+
+.account-corner {
+  position: absolute;
+  top: 18px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #54738a;
+  z-index: 10;
+}
+
+.account-corner a {
+  color: #1d6f9c;
+  text-decoration: none;
+}
+
+.account-corner a:hover {
+  text-decoration: underline;
+}
+
+body.admin-online #adminHeader {
+  padding-right: 180px;
+}
+
+@media (max-width: 720px) {
+  .account-corner {
+    position: static;
+    justify-content: flex-end;
+    margin-bottom: 8px;
+  }
+  body.admin-online #adminHeader {
+    padding-right: 0;
+  }
+}
