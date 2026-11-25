@@ -228,7 +228,7 @@
     <string name="settings_section_reward">奖励时长（挑战成功 / 家长解锁）</string>
     <string name="settings_section_wrong">答错后跳转方式</string>
     <string name="settings_section_online">在线题库（可选，需 NAS 后台）</string>
-    <string name="settings_section_uninstall">防卸载（需设备所有者）</string>
+    <string name="settings_section_uninstall">防卸载（需设备所有者或配置文件所有者）</string>
     <string name="settings_section_permissions">防绕过权限</string>
     <string name="settings_section_boot">自启动与后台（诊断）</string>
     <string name="settings_section_web">Web 远程管理（可选）</string>
@@ -289,8 +289,8 @@
     <string name="settings_toast_6">请先配置服务器地址与孩子ID</string>
     <string name="settings_toast_7">已开启联网拉题</string>
     <string name="settings_toast_8">请先切换到家长模式</string>
-    <string name="settings_toast_9">设置失败，请确认设备所有者状态</string>
-    <string name="settings_toast_10">当前不是设备所有者</string>
+    <string name="settings_toast_9">设置失败，请确认管理员状态</string>
+    <string name="settings_toast_10">当前不是设备所有者或配置文件所有者</string>
     <string name="settings_toast_11">已标记。请用遥控器「重启」或拔电源重启，开机后回到本页查看结果</string>
     <string name="settings_toast_12">Web 远程管理已开启</string>
     <string name="settings_toast_13">Web 远程管理已关闭</string>
@@ -299,7 +299,7 @@
     <string name="settings_toast_17">30 秒无操作，已退出设置模式，选择未保存</string>
     <string name="settings_toast_18">已进入设置模式（30 秒无操作自动退出，锁屏计时继续）</string>
     <string name="settings_toast_19">设置模式已超时退出（30 秒无操作）</string>
-    <string name="settings_toast_21">已解除设备所有者，「禁止卸载」已关闭，可重新启用桌面模式或直接卸载</string>
+    <string name="settings_toast_21">已释放管理员，「禁止卸载」已关闭，可重新启用桌面模式或直接卸载</string>
     <string name="settings_toast_22">桌面模式已开启（默认桌面：本应用）</string>
     <string name="settings_toast_23">已开启桌面模式：请在接下来的界面选择「儿童锁屏」作为桌面</string>
     <string name="settings_toast_24">本机系统不支持第三方桌面，已自动关闭桌面模式</string>
@@ -350,6 +350,7 @@
     <string name="web_perm_accessibility">无障碍权限</string>
     <string name="web_perm_overlay">悬浮窗权限</string>
     <string name="web_perm_device_owner">设备所有者</string>
+    <string name="web_perm_profile_owner">配置文件所有者</string>
     <string name="web_perm_uninstall_block">禁止卸载</string>
     <string name="web_app_mode_title">APP 模式</string>
     <string name="web_app_mode_current">当前模式</string>
@@ -460,12 +461,12 @@
     <string name="pin_verify_edit_title">进入设置模式：请验证 PIN</string>
     <string name="pin_set_title">设置家长PIN码（4位数字）</string>
 
-    <string name="device_owner_release_title">解除设备所有者？</string>
-    <string name="device_owner_release_message">解除后会：\n• 自动关闭「禁止卸载」\n• 防卸载失效，电视上可正常卸载\n• 桌面模式可重新启用\n• 再次设置设备所有者需要电脑 adb，且可能要求电视无账号或恢复出厂\n\n确定解除？</string>
+    <string name="device_owner_release_title">释放管理员？</string>
+    <string name="device_owner_release_message">释放后会：\n• 自动关闭「禁止卸载」\n• 防卸载失效，电视上可正常卸载\n• 桌面模式可重新启用\n• 再次设置管理员需要电脑 adb，且可能要求电视无账号或恢复出厂\n\n确定释放？</string>
     <string name="device_owner_release_confirm">解除</string>
     <string name="device_owner_release_failed">解除失败：%1$s</string>
-    <string name="device_owner_help_title">启用防卸载需要「设备所有者」</string>
-    <string name="device_owner_help_message">普通安装的应用无法阻止系统卸载。请在电脑上执行一次（电视需未登录任何账号，已登录需恢复出厂设置后再执行）：\n\nadb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver\n\n设置成功后回到本页即可开启「禁止卸载」。\n\n以后要卸载：先在本应用设置页点「解除设备所有者」，再执行 adb uninstall com.kidslock.app。\n应用已无法进入时，只能恢复出厂设置。</string>
+    <string name="device_owner_help_title">启用防卸载需要「设备所有者」或「配置文件所有者」</string>
+    <string name="device_owner_help_message">普通安装的应用无法阻止系统卸载。请在电脑上执行一次（电视需未登录任何账号，已登录需恢复出厂设置后再执行）：\n\nadb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver\n\n部分设备也支持配置文件所有者（Profile Owner）：\n\nadb shell dpm set-profile-owner com.kidslock.app/.KidsDeviceAdminReceiver\n\n设置成功后回到本页即可开启「禁止卸载」。\n\n以后要卸载：先在本应用设置页点「释放管理员」，再执行 adb uninstall com.kidslock.app。\n应用已无法进入时，只能恢复出厂设置。</string>
 
     <string name="confirm_disable_accessibility_title">关闭锁屏守护</string>
     <string name="confirm_disable_accessibility_message">关闭后将无法阻止孩子切换到其他应用，确定进入关闭页面吗？</string>
@@ -523,8 +524,9 @@
     <string name="settings_readonly_parent">家长模式：配置只读 · 点击任意灰色按钮验证 PIN 后可修改</string>
 
     <string name="uninstall_toggle">禁止卸载：%1$s</string>
-    <string name="device_owner_set">设备所有者：已设置 · 电视上无法卸载（卸载前先在 App 内解除设备所有者）</string>
-    <string name="device_owner_unset">设备所有者：未设置 · 需电脑执行一次 adb 命令后才能启用</string>
+    <string name="device_owner_set">设备所有者：已设置 · 电视上无法卸载（卸载前先在 App 内释放管理员）</string>
+    <string name="profile_owner_set">配置文件所有者：已设置 · 电视上无法卸载（卸载前先在 App 内释放管理员）</string>
+    <string name="device_owner_unset">管理员：未设置 · 需电脑执行一次 adb 命令后才能启用</string>
 
     <string name="accessibility_state">锁屏守护（无障碍）：%1$s</string>
     <string name="accessibility_btn_on">锁屏守护：已开启</string>

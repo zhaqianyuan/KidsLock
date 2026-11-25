@@ -1808,6 +1808,16 @@ public class WebRemoteServer {
         }
     }
 
+    private boolean isProfileOwner() {
+        try {
+            android.app.admin.DevicePolicyManager dpm =
+                    (android.app.admin.DevicePolicyManager) context.getSystemService(Context.DEVICE_POLICY_SERVICE);
+            return dpm != null && dpm.isProfileOwnerApp(context.getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private String permissionsCard() {
         StringBuilder sb = new StringBuilder();
         sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_permissions_card_title)))
@@ -1820,8 +1830,12 @@ public class WebRemoteServer {
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(),
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        boolean owner = isDeviceOwner();
-        sb.append(statusLine(context.getString(R.string.web_perm_device_owner), owner,
+        boolean deviceOwner = isDeviceOwner();
+        boolean profileOwner = isProfileOwner();
+        boolean owner = deviceOwner || profileOwner;
+        sb.append(statusLine(context.getString(R.string.web_perm_device_owner), deviceOwner,
+                context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_profile_owner), profileOwner,
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append(statusLine(context.getString(R.string.web_perm_uninstall_block),
                 owner && pref.isUninstallBlocked(),
