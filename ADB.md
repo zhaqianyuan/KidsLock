@@ -319,28 +319,40 @@ adb shell appops set com.kidslock.app SCHEDULE_EXACT_ALARM allow
 | 通知开启 | `settings put` | `settings put` | `cmd notification allow_listener` 或 settings |
 | 通知关闭 | `settings delete` | `settings delete` | `cmd notification disallow_listener` |
 
-## 3. 设备所有者（Device Owner）
+## 3. 设备所有者 / 配置文件所有者
 
-设备所有者（或 Profile Owner）才能调用 `setUninstallBlocked`；只有设备所有者才能用 DPM 持久锁定默认桌面。
+设备所有者（Device Owner）或配置文件所有者（Profile Owner）都能调用 `setUninstallBlocked`；只有设备所有者能用 DPM 持久锁定默认桌面。
 
 ### 前置检查
 
 ```bash
+adb shell dpm list-owners
 adb shell dumpsys device_policy | findstr /i "Device Owner"
-adb shell dumpsys account | findstr /i "Accounts:"
+adb shell dumpsys account | findstr /i "Account"
 adb shell pm list users
+adb shell pm list features | findstr /i "device_admin managed_users"
 ```
 
 条件：
 
 - 当前没有其它 device owner / profile owner；
-- `Accounts: 0`（电视上有账号时先在系统里删除，或恢复出厂）；
+- 账号数为 0（电视上有账号时先在系统里删除，或恢复出厂）；
 - 只有 User 0；
+- 系统 features 包含 `android.software.device_admin`；
 - ADB 已授权。
 
 `device_provisioned=1`、`user_setup_complete=1` 不一定是硬条件：T1 在系统已配置完成的情况下仍能设置成功；部分 ROM 会要求恢复出厂。
 
-### 设置
+如果 `pm list features` 里没有 `android.software.device_admin`，**设备所有者和配置文件所有者都无法设置**，与账号、ADB、包名无关。日志会提示：
+
+```text
+Cannot set ... as device owner/profile owner for user 0
+because device does not have the android.software.device_admin feature.
+```
+
+X96 就是这种情况，详见第 4 节。
+
+### 3.1 设置设备所有者
 
 ```bash
 adb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver
@@ -361,18 +373,48 @@ adb shell dumpsys device_policy | findstr /i "Device Owner"
 
 `adb install -r` 覆盖安装不会丢失设备所有者。
 
+### 3.2 设置配置文件所有者（Profile Owner）
+
+```bash
+adb shell dpm set-profile-owner --user 0 com.kidslock.app/.KidsDeviceAdminReceiver
+```
+
+成功输出类似：
+
+```text
+Success: Profile owner set to package ComponentInfo{com.kidslock.app/com.kidslock.app.KidsDeviceAdminReceiver}
+```
+
+验证：
+
+```bash
+adb shell dpm list-owners
+```
+
+注意：
+
+- 部分 Android 版本/ROM 只允许在受管用户（managed profile）上设置 Profile Owner，主用户 User 0 会失败；
+- 系统缺少 `android.software.device_admin` 时直接失败；
+- Profile Owner 不能设置所有设备级策略，也不能用 DPM 持久锁定默认桌面；
+- 能设置时，App 的「禁止卸载」开关可用，释放入口为「释放管理员」。
+
 ### 禁止卸载
 
-- 设备所有者身份本身就会阻止卸载，和「禁止卸载」开关开/关无关；
-- 开关只额外调用 `DevicePolicyManager.setUninstallBlocked`；
-- adb 没有设置或查询这个标记的子命令；`isUninstallBlocked` 只能由 App 在 API 24+ 查询。
+- owner 身份本身通常会阻止卸载；实际以 `adb uninstall` 结果为准；
+- 「禁止卸载」开关额外调用 `DevicePolicyManager.setUninstallBlocked`；
+- adb 没有设置或查询这个标记的子命令；`isUninstallBlocked` 只能由 App 在 API 24+ 查询；
+- Device Owner 和 Profile Owner 都可以调用 `setUninstallBlocked`。
 
 ### 解除与卸载
 
-1. 在 App 设置页点「解除设备所有者」；新版会先 `setUninstallBlocked(false)`，再 `clearDeviceOwnerApp`、`removeActiveAdmin`；
+1. 在 App 设置页点「释放管理员」；新版会先 `setUninstallBlocked(false)`，再：
+   - Device Owner：`clearDeviceOwnerApp`；
+   - Profile Owner：`clearProfileOwner`；
+   - 最后 `removeActiveAdmin`；
 2. 确认 owner 已清空：
 
 ```bash
+adb shell dpm list-owners
 adb shell dumpsys device_policy | findstr /i "Device Owner"
 ```
 
@@ -384,8 +426,8 @@ adb uninstall com.kidslock.app
 
 注意：
 
-- 不要在解除前直接 `adb uninstall`，会返回 `DELETE_FAILED_OWNER_BLOCKED`；
-- 解除后仍返回 `DELETE_FAILED_OWNER_BLOCKED`，说明 `setUninstallBlocked` 标记残留：重新设 owner → App 内关闭「禁止卸载」→ 再解除；或恢复出厂；
+- 不要在释放前直接 `adb uninstall`，可能返回 `DELETE_FAILED_OWNER_BLOCKED`；
+- 释放后仍返回 `DELETE_FAILED_OWNER_BLOCKED`，说明 `setUninstallBlocked` 标记残留：重新设 owner → App 内关闭「禁止卸载」→ 再释放；或恢复出厂；
 - 不要用 `dpm remove-active-admin`：Receiver 没有声明 `testOnly`，各版本都会失败。
 
 ## 4. 设备实测
@@ -429,6 +471,38 @@ Android：7.1.2 / SDK 25
 Android 7.1.2 没有 `cmd notification`，通知使用权必须用 `settings`；电池移除命令要加引号。
 
 设备所有者：`dpm set-device-owner` 成功；旧版本解除后曾残留卸载拦截，新版本已改为先清 `setUninstallBlocked` 再解除。
+
+### X96
+
+```text
+model：ross
+Android：14 / SDK 34
+```
+
+测试结果：
+
+```text
+dpm list-owners → no owners
+dumpsys account → 无账号
+pm list features → 无 android.software.device_admin
+```
+
+```text
+dpm set-device-owner --user 0 com.kidslock.app/.KidsDeviceAdminReceiver
+→ Cannot set ... as device owner for user 0
+  because device does not have the android.software.device_admin feature.
+
+dpm set-profile-owner --user 0 com.kidslock.app/.KidsDeviceAdminReceiver
+→ Cannot set ... as profile owner for user 0
+  同样因为缺少 android.software.device_admin
+```
+
+结论：
+
+- X96 的 ROM 不提供 `android.software.device_admin`；
+- Device Owner 和 Profile Owner 都无法设置；
+- 该系统上不能用 `setUninstallBlocked` 实现系统级防卸载；
+- 只能换支持该 feature 的固件/ROM、root 方案或外置 MDM。
 
 ### 创维电视
 
