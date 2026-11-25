@@ -53,6 +53,9 @@
 
   function pick() { byId('aiFileInput').click(); }
 
+  var MAX_IMPORT_BYTES = 32 * 1024 * 1024;
+  var MAX_IMPORT_LABEL = '32MB';
+
   function onFile(e) {
     var f = e.target.files[0];
     if (!f) return;
@@ -61,6 +64,13 @@
       file = null;
       byId('aiFile').textContent = '文件类型不匹配，请选择 ' + label(type);
       if (opts.notify) opts.notify('请选择 ' + label(type) + ' 文件', true);
+      return;
+    }
+    if (f.size > MAX_IMPORT_BYTES) {
+      file = null;
+      var tooBig = '文件超过 ' + MAX_IMPORT_LABEL + '，请拆分后再导入';
+      byId('aiFile').textContent = tooBig;
+      if (opts.notify) opts.notify(tooBig, true);
       return;
     }
     file = f;

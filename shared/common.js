@@ -26,8 +26,13 @@
     var data;
     try { data = text ? JSON.parse(text) : {}; } catch (e) { data = {error: text}; }
     if (!res.ok) {
-      var err = new Error(data.error || ('HTTP ' + res.status));
-      err.code = data.code || '';
+      var message = data.error || ('HTTP ' + res.status);
+      if (res.status === 413) {
+        message = data.error && String(data.error).indexOf('<') < 0
+          ? data.error : '请求内容过大，请减小文件或拆分后重试';
+      }
+      var err = new Error(message);
+      err.code = res.status === 413 ? 'PAYLOAD_TOO_LARGE' : (data.code || '');
       throw err;
     }
     return data;

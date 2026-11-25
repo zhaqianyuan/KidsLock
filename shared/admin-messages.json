@@ -1,6 +1,10 @@
 {
   "errors": {
     "BAD_JSON": "无效 JSON：{detail}",
+    "PAYLOAD_TOO_LARGE": "请求内容过大，上限 {limit}",
+    "LENGTH_REQUIRED": "缺少 Content-Length",
+    "BAD_CONTENT_LENGTH": "Content-Length 无效",
+    "HEADERS_TOO_LARGE": "请求头过大",
     "BAD_PARAMS": "参数错误",
     "QUESTION_REQUIRED": "缺少 question",
     "ID_INVALID": "ID 只能包含小写字母、数字、下划线，且以字母开头",
@@ -38,6 +42,7 @@
     "IMPORT_XLSX_NO_ID": "Excel 缺少必需列：ID",
     "IMPORT_XLSX_PARSE_FAILED": "解析 Excel 失败：{detail}",
     "IMPORT_XLSX_EMPTY": "Excel 中没有有效题目",
+    "IMPORT_XLSX_TOO_LARGE": "Excel 解压后过大，上限 {limit}",
     "IMPORT_WRITE_FAILED": "写入题库失败：{detail}",
     "FEATURE_UNAVAILABLE": "当前题库不支持该功能",
     "RESET_UNAVAILABLE": "在线题库不支持恢复默认",
