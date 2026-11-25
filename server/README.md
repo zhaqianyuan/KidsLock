@@ -22,7 +22,18 @@ python3 server.py 8080     # 指定端口
 
 - 电视端「在线题库」填 `http://<NAS_IP>:8000`，孩子 ID 填任意字符串（后台会自动创建）；
 - 浏览器打开 `http://<NAS_IP>:8000/admin` 管理题库；
-- 管理后台本身无需登录，只应在家庭可信局域网使用，不要映射到公网。
+- 管理后台需要密码登录，只应在家庭可信局域网使用，不要映射到公网。
+
+首次启动默认密码为 `admin`，此时管理页为全局只读；登录后到「修改密码」页改密即可恢复写操作。
+
+## 管理认证
+
+- 仅密码登录，无用户名；
+- 默认密码 `admin`，使用 PBKDF2 哈希保存；
+- 默认密码期间只读：除修改密码、导出题库和电视端接口外，其他写操作返回 `403 PASSWORD_CHANGE_REQUIRED`；
+- 设备心跳、取题、答题上报接口不需要登录；
+- 忘记密码：在 `server.py` 同目录放置 `RESET_ADMIN_PASSWORD` 文件后重启，密码恢复为 `admin`；
+- 凭据文件缺失且没有重置标记时，服务端拒绝启动。
 
 安装 Excel 支持：
 
@@ -35,6 +46,9 @@ pip install openpyxl
 - `questions.json`：固定使用 `server/questions.json`；启动时如果不存在，会自动生成一个空题库文件（`questions: []`、`subjects: []`、`meta: {}`），不再回退到 App 内置题库。
 - `questions.json.bak`：恢复接口使用的最近一次备份。
 - `mastery.json`：运行时自动生成，保存每个孩子的知识点掌握度和每日答题统计，已加入 `.gitignore`。
+- `admin_auth.json`：管理员密码哈希、盐和默认密码标记，已加入 `.gitignore`。
+- `admin_state.json`：初始化标记，用于区分首次启动和凭据文件丢失，已加入 `.gitignore`。
+- `RESET_ADMIN_PASSWORD`：显式重置标记，重启后恢复默认密码；已加入 `.gitignore`。
 - `VERSION`：发布包自动生成，内容为发布 tag，例如 `v1.5.4`；普通部署由 `server.py` 同目录读取，单文件服务端在构建时内嵌。
 - `shared/`：管理页共享资源，包括 `admin-page.html`、`admin.css`、`admin-common.js`、`admin-core.js`、`admin-api.js`、`admin-page.js`、`admin-boot.js`、`admin-shell.js`、`admin-question-form.js`、`admin-subject-panel.js`、`admin-import-panel.js`、`admin-mastery.js`、`admin-messages.json`。
 - `admin-messages.json`：管理后台错误码和业务提示文案。
