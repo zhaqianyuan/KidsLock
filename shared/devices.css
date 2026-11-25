@@ -58,3 +58,25 @@
 
 .device-badges { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
 .perm.unknown { background:#eef3f7; color:#5b7183; }
+
+.device-field label .device-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 7px;
+  margin-left: 6px;
+  font-size: 11px;
+  line-height: 1;
+  border: 1px solid #cbdae6;
+  border-radius: 9px;
+  background: #fbfdff;
+  color: #1d6f9c;
+  cursor: pointer;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.device-field label .device-refresh-btn:disabled {
+  opacity: .6;
+  cursor: default;
+}

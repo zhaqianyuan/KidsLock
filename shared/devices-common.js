@@ -141,7 +141,12 @@
     html += '<div class="device-field"><label>后台服务</label><span class="device-badge '
       + serviceClass(d.service_state) + '">' + Common.esc(serviceLabel(d.service_state)) + '</span></div>';
     html += '<div class="device-field"><label>Web 端口</label><span>' + Common.esc(String(d.web_port || 8080)) + '</span></div>';
-    html += '<div class="device-field"><label>最近上报</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
+    var canRefresh = d.web_enabled === true && d.web_listening === true
+      && d.refresh_supported === true;
+    html += '<div class="device-field"><label>最近上报'
+      + (canRefresh ? '<button type="button" class="device-refresh-btn" data-action="refresh" data-key="'
+          + Common.esc(d.key) + '">强制刷新</button>' : '')
+      + '</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
     html += '<div class="device-field"><label>最后 Web 探测</label><span>' + Common.esc(Common.formatTime(d.last_web_probe)) + '</span></div>';
     html += '<div class="device-field"><label>最近取题</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
     html += '</div>';
@@ -194,6 +199,29 @@
       load();
     } catch (e) {
       toast('保存失败：' + (e.message || e), true);
+    }
+  }
+
+  async function refreshDevice(key, btn) {
+    var oldText = btn ? btn.textContent : '强制刷新';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '刷新中…';
+    }
+    try {
+      await Common.fetchJson('/api/devices/refresh', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({key: key})
+      });
+      toast('已请求设备刷新');
+      setTimeout(load, 1200);
+      setTimeout(load, 4000);
+    } catch (e) {
+      toast('刷新失败：' + (e.message || e), true);
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
     }
   }
 
@@ -272,6 +300,8 @@
         removeDevice(key);
       } else if (btn.getAttribute('data-action') === 'merge') {
         openMerge(key);
+      } else if (btn.getAttribute('data-action') === 'refresh') {
+        refreshDevice(key, btn);
       }
     });
     load();

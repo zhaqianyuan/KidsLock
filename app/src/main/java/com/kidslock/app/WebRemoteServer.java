@@ -143,6 +143,10 @@ public class WebRemoteServer {
         return port;
     }
 
+    public boolean isRunning() {
+        return running && serverSocket != null && !serverSocket.isClosed();
+    }
+
     public synchronized void start() throws IOException {
         if (running) return;
         ServerSocket socket = new ServerSocket();
@@ -332,6 +336,18 @@ public class WebRemoteServer {
                     }
                 }
                 redirect(out, "/");
+                return;
+            }
+            if ("/api/device/refresh".equals(path) && "POST".equals(method)) {
+                String token = value(headers, "x-kidslock-device-token");
+                if (token.isEmpty() || !token.equals(pref.getWebRefreshToken())) {
+                    writeJson(out, 403, "{\"ok\":false,\"code\":\"UNAUTHORIZED\","
+                            + "\"error\":" + JSONObject.quote(
+                            AdminMessages.get("errors", "UNAUTHORIZED")) + "}");
+                    return;
+                }
+                DeviceHeartbeat.requestNow(context);
+                writeJson(out, 202, "{\"ok\":true}");
                 return;
             }
             if ("/message".equals(path) && "POST".equals(method)) {

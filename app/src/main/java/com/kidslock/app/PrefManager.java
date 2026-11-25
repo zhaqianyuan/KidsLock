@@ -137,6 +137,7 @@ public class PrefManager {
     private static final String KEY_LAST_AUTOSTART_BOOT = "last_autostart_boot_count";
     /** Web 远程管理：默认关闭，默认端口 8080。 */
     private static final String KEY_DEVICE_ID = "device_id";
+    private static final String KEY_WEB_REFRESH_TOKEN = "web_refresh_token";
     private static final String KEY_LOG_ENABLED = "log_enabled";
     private static final String KEY_LOG_RETENTION_DAYS = "log_retention_days";
     private static final String KEY_LOGGED_APPS = "logged_apps";
@@ -1024,6 +1025,15 @@ public class PrefManager {
         id = UUID.randomUUID().toString();
         prefs.edit().putString(KEY_DEVICE_ID, id).apply();
         return id;
+    }
+
+    /** 设备间刷新令牌：只发给 NAS 心跳，不返回给管理页。 */
+    public String getWebRefreshToken() {
+        String token = prefs.getString(KEY_WEB_REFRESH_TOKEN, "");
+        if (token != null && !token.trim().isEmpty()) return token.trim();
+        token = UUID.randomUUID().toString().replace("-", "");
+        prefs.edit().putString(KEY_WEB_REFRESH_TOKEN, token).apply();
+        return token;
     }
 
     public boolean isWebRemoteEnabled() {
