@@ -1022,11 +1022,11 @@ public class WebRemoteServer {
         List<LogStore.AnswerLog> rows = store.queryAnswers(from, to, type, limit, page * limit);
         int total = store.countAnswers(from, to);
         sb.append("<div class=card id=logList><b>").append(esc(context.getString(R.string.web_answer_logs))).append("</b>");
-        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed;min-width:1000px\">");
-        sb.append("<colgroup><col style=\"width:110px\"><col style=\"width:110px\">"
-                + "<col style=\"width:80px\"><col style=\"width:60px\"><col>"
-                + "<col style=\"width:52px\"><col style=\"width:52px\">"
-                + "<col style=\"width:72px\"><col style=\"width:100px\"></colgroup>");
+        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed\">");
+        sb.append("<colgroup><col style=\"width:14%\"><col style=\"width:14%\">"
+                + "<col style=\"width:9%\"><col style=\"width:7%\"><col style=\"width:25%\">"
+                + "<col style=\"width:6%\"><col style=\"width:6%\">"
+                + "<col style=\"width:8%\"><col style=\"width:11%\"></colgroup>");
         sb.append("<tr><th>").append(esc(context.getString(R.string.web_log_start))).append("</th><th>").append(esc(context.getString(R.string.web_log_end))).append("</th><th>").append(esc(context.getString(R.string.web_log_type))).append("</th><th>").append(esc(context.getString(R.string.web_log_total))).append("</th><th>").append(esc(context.getString(R.string.web_log_subjects))).append("</th><th>").append(esc(context.getString(R.string.web_log_correct))).append("</th><th>").append(esc(context.getString(R.string.web_log_wrong))).append("</th><th>").append(esc(context.getString(R.string.web_log_duration))).append("</th><th>").append(esc(context.getString(R.string.web_log_result))).append("</th></tr>");
         for (LogStore.AnswerLog r : rows) {
             sb.append("<tr><td>").append(esc(formatLogTimeShort(r.startedAt))).append("</td><td>")
@@ -1051,9 +1051,9 @@ public class WebRemoteServer {
         int total = store.countApps(from, to);
         sb.append("<div class=card id=logList><b>").append(esc(context.getString(R.string.web_app_logs)))
                 .append("</b><div class=hint>").append(esc(context.getString(R.string.web_log_apps_hint))).append("</div>");
-        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed;min-width:760px\">");
-        sb.append("<colgroup><col style=\"width:110px\"><col style=\"width:110px\">"
-                + "<col style=\"width:150px\"><col><col style=\"width:72px\"></colgroup>");
+        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed\">");
+        sb.append("<colgroup><col style=\"width:15%\"><col style=\"width:15%\">"
+                + "<col style=\"width:18%\"><col><col style=\"width:8%\"></colgroup>");
         sb.append("<tr><th>").append(esc(context.getString(R.string.web_log_opened))).append("</th><th>").append(esc(context.getString(R.string.web_log_closed))).append("</th><th>").append(esc(context.getString(R.string.web_log_app))).append("</th><th>").append(esc(context.getString(R.string.web_log_title))).append("</th><th>").append(esc(context.getString(R.string.web_log_duration))).append("</th></tr>");
         for (LogStore.AppLog r : rows) {
             sb.append("<tr><td>").append(esc(formatLogTimeShort(r.openedAt))).append("</td><td>")
