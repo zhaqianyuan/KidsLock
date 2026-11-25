@@ -1022,11 +1022,15 @@ public class WebRemoteServer {
         List<LogStore.AnswerLog> rows = store.queryAnswers(from, to, type, limit, page * limit);
         int total = store.countAnswers(from, to);
         sb.append("<div class=card id=logList><b>").append(esc(context.getString(R.string.web_answer_logs))).append("</b>");
-        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px\">");
+        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed;min-width:1000px\">");
+        sb.append("<colgroup><col style=\"width:110px\"><col style=\"width:110px\">"
+                + "<col style=\"width:80px\"><col style=\"width:60px\"><col>"
+                + "<col style=\"width:52px\"><col style=\"width:52px\">"
+                + "<col style=\"width:72px\"><col style=\"width:100px\"></colgroup>");
         sb.append("<tr><th>").append(esc(context.getString(R.string.web_log_start))).append("</th><th>").append(esc(context.getString(R.string.web_log_end))).append("</th><th>").append(esc(context.getString(R.string.web_log_type))).append("</th><th>").append(esc(context.getString(R.string.web_log_total))).append("</th><th>").append(esc(context.getString(R.string.web_log_subjects))).append("</th><th>").append(esc(context.getString(R.string.web_log_correct))).append("</th><th>").append(esc(context.getString(R.string.web_log_wrong))).append("</th><th>").append(esc(context.getString(R.string.web_log_duration))).append("</th><th>").append(esc(context.getString(R.string.web_log_result))).append("</th></tr>");
         for (LogStore.AnswerLog r : rows) {
-            sb.append("<tr><td>").append(esc(formatLogTime(r.startedAt))).append("</td><td>")
-                    .append(esc(formatLogTime(r.endedAt))).append("</td><td>")
+            sb.append("<tr><td>").append(esc(formatLogTimeShort(r.startedAt))).append("</td><td>")
+                    .append(esc(formatLogTimeShort(r.endedAt))).append("</td><td>")
                     .append(esc(answerTypeLabel(r.type))).append("</td><td>").append(r.total).append("</td><td>")
                     .append(esc(formatSubjects(r.subjects))).append("</td><td>").append(r.correct)
                     .append("</td><td>").append(r.wrong).append("</td><td>")
@@ -1047,11 +1051,14 @@ public class WebRemoteServer {
         int total = store.countApps(from, to);
         sb.append("<div class=card id=logList><b>").append(esc(context.getString(R.string.web_app_logs)))
                 .append("</b><div class=hint>").append(esc(context.getString(R.string.web_log_apps_hint))).append("</div>");
-        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px\">");
+        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed;min-width:760px\">");
+        sb.append("<colgroup><col style=\"width:110px\"><col style=\"width:110px\">"
+                + "<col style=\"width:150px\"><col><col style=\"width:72px\"></colgroup>");
         sb.append("<tr><th>").append(esc(context.getString(R.string.web_log_opened))).append("</th><th>").append(esc(context.getString(R.string.web_log_closed))).append("</th><th>").append(esc(context.getString(R.string.web_log_app))).append("</th><th>").append(esc(context.getString(R.string.web_log_title))).append("</th><th>").append(esc(context.getString(R.string.web_log_duration))).append("</th></tr>");
         for (LogStore.AppLog r : rows) {
-            sb.append("<tr><td>").append(esc(formatLogTime(r.openedAt))).append("</td><td>")
-                    .append(r.closedAt == null ? context.getString(R.string.web_log_in_progress) : esc(formatLogTime(r.closedAt)))
+            sb.append("<tr><td>").append(esc(formatLogTimeShort(r.openedAt))).append("</td><td>")
+                    .append(r.closedAt == null ? context.getString(R.string.web_log_in_progress)
+                            : esc(formatLogTimeShort(r.closedAt)))
                     .append("</td><td>").append(esc(r.label == null || r.label.isEmpty() ? r.pkg : r.label))
                     .append("</td><td>").append(appTitleCell(r))
                     .append("</td><td>").append(esc(formatLogDuration(r.durationSeconds))).append("</td></tr>");
@@ -1169,7 +1176,7 @@ public class WebRemoteServer {
         StringBuilder sb = new StringBuilder();
         sb.append("<details><summary>")
                 .append(esc(context.getString(R.string.web_log_title_count, r.titles.size())))
-                .append("</summary><div style=\"font-size:12px;line-height:1.7;white-space:nowrap\">");
+                .append("</summary><div style=\"font-size:12px;line-height:1.7;white-space:normal;word-break:break-word\">");
         for (LogStore.AppTitle t : r.titles) {
             String start = formatLogClock(t.startedAt);
             String end = t.endedAt == null
@@ -1183,6 +1190,14 @@ public class WebRemoteServer {
         }
         sb.append("</div></details>");
         return sb.toString();
+    }
+
+    private String formatLogTimeShort(long time) {
+        try {
+            return new SimpleDateFormat("MM-dd HH:mm:ss", Locale.CHINA).format(new Date(time));
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private String formatLogClock(long time) {
