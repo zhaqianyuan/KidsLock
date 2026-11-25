@@ -16,6 +16,8 @@ import org.json.JSONObject;
 
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
@@ -24,6 +26,12 @@ public final class DeviceHeartbeat {
     private static final String TAG = "DeviceHeartbeat";
     private static final long INTERVAL_MS = 60L * 1000L;
     private static DeviceHeartbeat instance;
+
+    /** ADB 5555 端口探测缓存：最多 10 分钟一次，避免频繁触碰 adbd。 */
+    private static final long ADB_PROBE_TTL_MS = 10 * 60 * 1000L;
+    private static volatile long adbProbeAt;
+    private static volatile boolean adbProbeOpen;
+    private Boolean lastAdbPort;
 
     private final Context context;
     private final Handler handler;
@@ -69,6 +77,10 @@ public final class DeviceHeartbeat {
             body.put("battery_state", batteryState());
             body.put("service_state", serviceState(pref));
             body.put("service_heartbeat_at", pref.getServiceHeartbeatAt());
+            body.put("android_version", Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE);
+            body.put("android_sdk", Build.VERSION.SDK_INT);
+            body.put("adb_state", adbState());
+            body.put("adb_port_5555", lastAdbPort == null ? JSONObject.NULL : lastAdbPort);
             body.put("child_mode", pref.isChildMode());
             body.put("timestamp", System.currentTimeMillis());
 
@@ -143,6 +155,52 @@ public final class DeviceHeartbeat {
         } catch (Exception e) {
             return "UNKNOWN";
         }
+    }
+
+    /** ADB 开关 + 本机 5555 端口兜底；设置值明确时尽量不探测。 */
+    private String adbState() {
+        String raw = null;
+        try {
+            raw = Settings.Global.getString(context.getContentResolver(),
+                    Settings.Global.ADB_ENABLED);
+        } catch (Exception ignore) {
+        }
+        if ("1".equals(raw)) {
+            lastAdbPort = null;
+            return "ENABLED";
+        }
+        boolean open = adbPortListening();
+        lastAdbPort = open;
+        if (raw == null || raw.isEmpty()) {
+            return open ? "ENABLED" : "UNKNOWN";
+        }
+        if ("0".equals(raw)) {
+            return open ? "ENABLED" : "DISABLED";
+        }
+        return open ? "ENABLED" : "UNKNOWN";
+    }
+
+    private boolean adbPortListening() {
+        long now = System.currentTimeMillis();
+        if (now - adbProbeAt < ADB_PROBE_TTL_MS) return adbProbeOpen;
+        boolean open = false;
+        Socket socket = null;
+        try {
+            socket = new Socket();
+            socket.connect(new InetSocketAddress("127.0.0.1", 5555), 250);
+            open = true;
+        } catch (Exception ignore) {
+        } finally {
+            if (socket != null) {
+                try {
+                    socket.close();
+                } catch (Exception ignore) {
+                }
+            }
+        }
+        adbProbeAt = now;
+        adbProbeOpen = open;
+        return open;
     }
 
     private String serviceState(PrefManager pref) {
