@@ -6,7 +6,9 @@
     accessibility: '无障碍',
     notification_access: '通知使用权',
     overlay: '悬浮窗',
-    notifications: '通知权限'
+    notifications: '通知权限',
+    device_owner: '设备所有者',
+    uninstall_blocked: '禁止卸载'
   };
   var currentDevices = [];
   var mergeSource = '';
@@ -61,6 +63,18 @@
     return 'web-unknown';
   }
 
+  function homeModeBadge(d) {
+    if (d.home_mode === true) return '<span class="device-badge mode-desktop">桌面模式</span>';
+    if (d.home_mode === false) return '<span class="device-badge mode-normal">普通模式</span>';
+    return '<span class="device-badge web-unknown">模式未知</span>';
+  }
+
+  function roleBadge(d) {
+    if (d.child_mode === true) return '<span class="device-badge mode-child">孩子模式</span>';
+    if (d.child_mode === false) return '<span class="device-badge mode-parent">家长模式</span>';
+    return '<span class="device-badge web-unknown">角色未知</span>';
+  }
+
   function serviceLabel(state) {
     if (state === 'RUNNING') return '运行中';
     if (state === 'IDLE') return '无需常驻';
@@ -90,9 +104,11 @@
     }
     var html = '<div class="permissions' + (d.permissions_stale ? ' stale' : '') + '">';
     Object.keys(PERM_LABELS).forEach(function (key) {
-      var ok = !!(d.permissions && d.permissions[key]);
-      html += '<span class="perm ' + (ok ? 'ok' : 'bad') + '">'
-        + (ok ? '✔ ' : '✘ ') + Common.esc(PERM_LABELS[key]) + '</span>';
+      var value = d.permissions ? d.permissions[key] : null;
+      var cls = value === true ? 'ok' : (value === false ? 'bad' : 'unknown');
+      var mark = value === true ? '✔ ' : (value === false ? '✘ ' : '');
+      html += '<span class="perm ' + cls + '">'
+        + mark + Common.esc(PERM_LABELS[key]) + '</span>';
     });
     html += batteryChip(d);
     html += adbChip(d);
@@ -112,9 +128,10 @@
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
       + Common.esc(d.model || '未知设备') + osText + '</div><div class="device-id">'
       + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
-      + '<span class="device-badge ' + appClass(d) + '">' + Common.esc(d.device_label || d.app_label) + '</span></div>';
+      + '<span class="device-badges"><span class="device-badge ' + appClass(d) + '">'
+      + Common.esc(d.device_label || d.app_label) + '</span>' + roleBadge(d) + '</span></div>';
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
-      + Common.esc(d.app_version || '-') + '</div>';
+      + Common.esc(d.app_version || '-') + ' ' + homeModeBadge(d) + '</div>';
     html += '<div class="device-grid">';
     html += '<div class="device-field"><label>App 在线</label><span><span class="device-badge '
       + appBadgeClass(d) + '">' + Common.esc(d.app_label) + '</span></span></div>';

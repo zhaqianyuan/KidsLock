@@ -1608,7 +1608,7 @@ public class WebRemoteServer {
         token(tokens, "app_block_search", R.string.web_app_block_search);
         tokens.put("app_block_apps", appRows(blockedList, blockedApps, "blocked_", 24));
 
-        tokens.put("desktop_section", desktopSection(homePkg, customHome));
+        tokens.put("app_mode_card", appModeCard(homePkg, customHome));
         token(tokens, "custom_home_title", R.string.web_custom_home_title);
         token(tokens, "custom_home_label", R.string.web_custom_home_label);
         tokens.put("custom_home_options", customHomeOptions(customHome));
@@ -1737,8 +1737,21 @@ public class WebRemoteServer {
         return sb.toString();
     }
 
-    private String desktopSection(String homePkg, String customHome) {
-        if (!pref.isHomeModeEnabled()) return "";
+    private String appModeCard(String homePkg, String customHome) {
+        boolean desktop = pref.isHomeModeEnabled();
+        StringBuilder sb = new StringBuilder();
+        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_app_mode_title)))
+                .append("</b>");
+        sb.append("<div>").append(esc(context.getString(R.string.web_app_mode_current)))
+                .append("：<span style=\"color:").append(desktop ? "#2a9d5c" : "#607d8b")
+                .append("\">")
+                .append(esc(context.getString(desktop
+                        ? R.string.web_app_mode_desktop : R.string.web_app_mode_normal)))
+                .append("</span></div>");
+        if (!desktop) {
+            sb.append("</div>");
+            return sb.toString();
+        }
         Set<String> desktopSelected = pref.getAppFilter();
         if (!pref.isAppFilterConfigured()) {
             desktopSelected = new HashSet<>();
@@ -1748,11 +1761,9 @@ public class WebRemoteServer {
         }
         List<ResolveInfo> desktopList = sortedAppsForSettings(desktopSelected, homePkg, customHome, true);
         int desktopCount = countSelected(desktopList, desktopSelected);
-        StringBuilder sb = new StringBuilder();
-        sb.append("<h2>").append(esc(context.getString(R.string.web_desktop_section_title)))
-                .append(" <span class=hint>")
+        sb.append("<p class=hint>")
                 .append(esc(context.getString(R.string.web_selected_count, desktopCount)))
-                .append("</span></h2>");
+                .append("</p>");
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_desktop_hint))).append("</p>");
         sb.append("<input type=hidden name=desktop_apps_present value=1>");
         sb.append("<input type=text placeholder=\"").append(esc(context.getString(R.string.web_desktop_search)))
@@ -1762,7 +1773,7 @@ public class WebRemoteServer {
         sb.append("<div id=desktopApps style=\"max-height:240px;overflow:auto;border:1px solid #d6e4ee;")
                 .append("border-radius:8px;padding:8px;margin:8px 0\">");
         sb.append(appRows(desktopList, desktopSelected, "deskapp_", 24));
-        sb.append("</div>");
+        sb.append("</div></div>");
         return sb.toString();
     }
 
@@ -1787,6 +1798,16 @@ public class WebRemoteServer {
         return sb.toString();
     }
 
+    private boolean isDeviceOwner() {
+        try {
+            android.app.admin.DevicePolicyManager dpm =
+                    (android.app.admin.DevicePolicyManager) context.getSystemService(Context.DEVICE_POLICY_SERVICE);
+            return dpm != null && dpm.isDeviceOwnerApp(context.getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private String permissionsCard() {
         StringBuilder sb = new StringBuilder();
         sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_permissions_card_title)))
@@ -1798,6 +1819,12 @@ public class WebRemoteServer {
         sb.append(statusLine(context.getString(R.string.permission_notifications), areNotificationsAllowed(),
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(),
+                context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        boolean owner = isDeviceOwner();
+        sb.append(statusLine(context.getString(R.string.web_perm_device_owner), owner,
+                context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        sb.append(statusLine(context.getString(R.string.web_perm_uninstall_block),
+                owner && pref.isUninstallBlocked(),
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append("</div>");
         return sb.toString();

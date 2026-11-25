@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.PowerManager;
+import android.app.admin.DevicePolicyManager;
 import android.os.HandlerThread;
 import android.provider.Settings;
 import android.util.Log;
@@ -82,6 +83,9 @@ public final class DeviceHeartbeat {
             body.put("adb_state", adbState());
             body.put("adb_port_5555", lastAdbPort == null ? JSONObject.NULL : lastAdbPort);
             body.put("child_mode", pref.isChildMode());
+            body.put("device_owner", isDeviceOwner());
+            body.put("uninstall_blocked", isDeviceOwner() && pref.isUninstallBlocked());
+            body.put("home_mode", pref.isHomeModeEnabled());
             body.put("timestamp", System.currentTimeMillis());
 
             byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
@@ -143,6 +147,16 @@ public final class DeviceHeartbeat {
     private boolean overlayAllowed() {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.M
                 || Settings.canDrawOverlays(context);
+    }
+
+    private boolean isDeviceOwner() {
+        try {
+            DevicePolicyManager dpm =
+                    (DevicePolicyManager) context.getSystemService(Context.DEVICE_POLICY_SERVICE);
+            return dpm != null && dpm.isDeviceOwnerApp(context.getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private String batteryState() {
