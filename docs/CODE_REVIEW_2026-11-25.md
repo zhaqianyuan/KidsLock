@@ -275,7 +275,7 @@
 | `app/src/main/AndroidManifest.xml:39` | `android:label="选择受限应用"` 硬编码中文，会出现在系统应用信息页 | AGENTS.md「App 原生文案统一 `strings.xml`」 |
 | `app/.../MainActivity.java:2478`、`2708`、`2780` | `" · "`、`"✓ "/"○ "`、`"、"` 拼接符散落在 Java | 同上（风险最低，建议先改） |
 | `gradle/wrapper/gradle-wrapper.properties:3` | 声明 `gradle-8.5`，但仓库**未提交 `gradlew`/`gradlew.bat`/`gradle-wrapper.jar`**，CI 硬编码下载 **8.4** 并注释承认「仓库未提交 gradle wrapper 脚本」 | DEVELOPMENT_RULES §1/§7；clone 后无法用 `./gradlew` 复现 CI 构建 |
-| 仓库根 | `FIX_PLAN.md`（规划稿）、`gen_icons.py`（一次性工具）堆在根目录 | DEVELOPMENT_RULES §5「不在仓库根目录堆积临时目录」；宜移入 `docs/` 或 `scripts/` |
+| 仓库根 | ~~`FIX_PLAN.md`、`gen_icons.py`~~ 已整理 | 已移至 `docs/FIX_PLAN.md`、`scripts/gen_icons.py`，符合 DEVELOPMENT_RULES §5 |
 
 > 说明：`QuestionBank.java`（119 处）与 `WebRemoteServer.java`（25 处）的中文字面量是**学科名与教材版本名，同时是 `SharedPreferences` 存储值与 `/api/next` 参数**，属跨端数据契约，不能简单迁 `strings.xml`，需要连同存储契约与接口参数一起改。`MainActivity` 本体 100% 走 `R.string`，做得很干净。
 

@@ -262,7 +262,7 @@
     <string name="settings_text_30">配置服务器/孩子ID</string>
     <string name="settings_text_31">开启/关闭联网</string>
     <string name="settings_text_32">禁止卸载：关</string>
-    <string name="settings_text_33">解除设备所有者（恢复普通安装）</string>
+    <string name="settings_text_33">释放管理员（恢复普通安装）</string>
     <string name="accessibility_enable">开启锁屏守护（无障碍）</string>
     <string name="overlay_permission_enable">开启悬浮窗权限</string>
     <string name="settings_text_37">⚠ 未开启「锁屏守护」和「悬浮窗」：电视 HOME 键可能绕过锁屏，建议先到上方开启</string>
@@ -320,7 +320,7 @@
     <string name="settings_unlock_count">解锁题数设为 %1$d 题</string>
     <string name="settings_wrong_delay">延时 %1$d 秒</string>
     <string name="settings_uninstall_on">已开启防卸载：电视上无法卸载</string>
-    <string name="settings_uninstall_off">已关闭卸载拦截（设备所有者仍在，卸载前需先解除设备所有者）</string>
+    <string name="settings_uninstall_off">已关闭卸载拦截（管理员仍在，卸载前需先释放管理员）</string>
     <string name="settings_autostart">开机自动锁屏：%1$s</string>
     <string name="settings_port_busy">端口 %1$d 已被占用，请先修改端口</string>
     <string name="settings_off">已关闭</string>
@@ -354,8 +354,8 @@
     <string name="web_perm_uninstall_block">禁止卸载</string>
     <string name="web_app_mode_title">APP 模式</string>
     <string name="web_app_mode_current">当前模式</string>
-    <string name="web_app_mode_normal">普通模式</string>
-    <string name="web_app_mode_desktop">桌面模式</string>
+    <string name="web_app_mode_normal">普通应用</string>
+    <string name="web_app_mode_desktop">桌面应用</string>
     <string name="web_perm_notification_access">通知使用权</string>
     <string name="status_off">未开启</string>
     <string name="web_battery_unsupported">系统不支持（Android 6 以下）</string>
@@ -466,7 +466,7 @@
     <string name="device_owner_release_confirm">解除</string>
     <string name="device_owner_release_failed">解除失败：%1$s</string>
     <string name="device_owner_help_title">启用防卸载需要「设备所有者」或「配置文件所有者」</string>
-    <string name="device_owner_help_message">普通安装的应用无法阻止系统卸载。请在电脑上执行一次（电视需未登录任何账号，已登录需恢复出厂设置后再执行）：\n\nadb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver\n\n部分设备也支持配置文件所有者（Profile Owner）：\n\nadb shell dpm set-profile-owner com.kidslock.app/.KidsDeviceAdminReceiver\n\n设置成功后回到本页即可开启「禁止卸载」。\n\n以后要卸载：先在本应用设置页点「释放管理员」，再执行 adb uninstall com.kidslock.app。\n应用已无法进入时，只能恢复出厂设置。</string>
+    <string name="device_owner_help_message">普通安装的应用无法阻止系统卸载。请在电脑上执行一次（电视需未登录任何账号，已登录需恢复出厂设置后再执行）：\n\nadb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver\n\n部分设备也支持配置文件所有者（Profile Owner）：\n\nAndroid 5.1：\nadb shell dpm set-profile-owner com.kidslock.app/.KidsDeviceAdminReceiver 0\n\nAndroid 6+：\nadb shell dpm set-profile-owner --user 0 com.kidslock.app/.KidsDeviceAdminReceiver\n\n设置成功后回到本页即可开启「禁止卸载」。\n\n以后要卸载：先在本应用设置页点「释放管理员」，再执行 adb uninstall com.kidslock.app。\n应用已无法进入时，只能恢复出厂设置。</string>
 
     <string name="confirm_disable_accessibility_title">关闭锁屏守护</string>
     <string name="confirm_disable_accessibility_message">关闭后将无法阻止孩子切换到其他应用，确定进入关闭页面吗？</string>

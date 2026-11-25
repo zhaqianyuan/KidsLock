@@ -30,7 +30,7 @@
 - 在部分后台 Activity 启动受限的设备上增加 overlay-only 兜底：只保留一次“电视已锁定”覆盖层，用户点击“答题解锁”后再启动 Activity，避免反复拉起。
 - 应用受限提示启动前主动收起 LockService 覆盖层，关闭受限提示后先结束提示 Activity，再延迟返回桌面；降低二次悬浮层概率。
 - 补回 NowPlayingService 异步读取，避免 Android 5 在主线程读取 MediaSession 导致 ANR。
-- 修复 Web 应用列表、搜索、数量提示、权限状态颜色、自定义桌面和 README 文档；无障碍/悬浮窗/电池优化/通知使用权命令拆分到 `ADB.md`。
+- 修复 Web 应用列表、搜索、数量提示、权限状态颜色、自定义桌面和 README 文档；无障碍/悬浮窗/电池优化/通知使用权命令拆分到 `docs/ADB.md`。
 - 统一提示关闭、来源包抑制和锁屏覆盖层状态，改善 TCL、斐讯 T1、创维等设备的兼容性。
 
 ## 功能
@@ -75,7 +75,7 @@
 
 ADB 开启、TCL/创维安装、无障碍/悬浮窗/电池/通知命令、设备实测差异已拆分到独立文档：
 
-[ADB 调试、安装与权限](ADB.md)
+[ADB 调试、安装与权限](docs/ADB.md)
 
 ### 方法三：U盘安装
 将 `app-universal-debug.apk` 拷贝到 U 盘，电视「文件管理」中找到并安装（需先开启「允许安装未知来源应用」）。
@@ -308,7 +308,7 @@ adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow
 
 无障碍、悬浮窗、电池优化、通知使用权的 ADB 命令，以及覆盖安装后的受限设置恢复步骤，统一见：
 
-[ADB 调试、安装与权限](ADB.md)
+[ADB 调试、安装与权限](docs/ADB.md)
 
 ## 自启动与后台保活（v1.0.5 起，v1.3.0 增强）
 
@@ -366,7 +366,7 @@ adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow
 
 无障碍、悬浮窗、电池优化、通知使用权的完整 ADB 命令见：
 
-[ADB 调试、安装与权限](ADB.md)
+[ADB 调试、安装与权限](docs/ADB.md)
 
 其它常用命令：
 
@@ -415,4 +415,4 @@ adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow
 
 ## 后续修复计划
 
-Web 管理页端口占用、服务重启等后续修复项见 [FIX_PLAN.md](FIX_PLAN.md)。
+Web 管理页端口占用、服务重启等后续修复项见 [FIX_PLAN.md](docs/FIX_PLAN.md)。

@@ -65,8 +65,8 @@
   }
 
   function homeModeBadge(d) {
-    if (d.home_mode === true) return '<span class="device-badge mode-desktop">桌面模式</span>';
-    if (d.home_mode === false) return '<span class="device-badge mode-normal">普通模式</span>';
+    if (d.home_mode === true) return '<span class="device-badge mode-desktop">桌面应用</span>';
+    if (d.home_mode === false) return '<span class="device-badge mode-normal">普通应用</span>';
     return '<span class="device-badge web-unknown">模式未知</span>';
   }
 
