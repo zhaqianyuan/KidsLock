@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 mastery.json
+devices.json
 admin_auth.json
 admin_state.json
 RESET_ADMIN_PASSWORD

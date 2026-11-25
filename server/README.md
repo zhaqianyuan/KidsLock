@@ -1,11 +1,27 @@
-# 题库后台服务（NAS）
+# 儿童锁屏 NAS 服务端
 
-儿童锁屏 App 的在线题库后端：单文件 Python 服务，默认端口 `8000`。
+儿童锁屏 App 的 NAS 服务端：单文件 Python 服务，默认端口 `8000`。
 
-- 提供电视端出题、答题结果回传接口；
-- 提供浏览器管理后台 `/admin`；
-- 支持 JSON / Excel 导入导出、学科管理、掌握度统计；
-- Excel 导入导出需要 `openpyxl`，未安装也不影响出题和答题。
+它不是单纯的在线题库接口，还负责：
+
+- 电视端出题、答题结果回传、设备心跳和在线状态；
+- 设备信息列表、强制刷新、合并、清理和手动端口；
+- 管理员登录、密码修改、默认密码只读和会话管理；
+- 在线题库、学科、掌握度、每日统计和 JSON / Excel 导入导出。
+
+Excel 导入导出需要 `openpyxl`，未安装也不影响出题和答题。
+
+## 服务端界面
+
+| 页面 | 路径 | 作用 |
+|---|---|---|
+| 登录页 | `/login` | 管理员密码登录；仅密码，无用户名。 |
+| 密码修改页 | `/password` | 修改管理员密码；默认密码期间管理端为全局只读。 |
+| 设备信息列表页 | `/devices` | 查看心跳、在线状态、Web 端口、权限和版本；支持强制刷新、合并、清理、修改端口。 |
+| 在线题库页 | `/admin` | 题库增删改查、学科、掌握度、统计、JSON/Excel 导入导出。 |
+
+登录页和密码修改页使用 `shared/login.html`、`shared/password.html`、`shared/auth.css`、`shared/auth-modal.js`；
+设备页使用 `shared/devices-page.html` 和相关静态资源。
 
 ## 运行
 
@@ -21,7 +37,7 @@ python3 server.py 8080     # 指定端口
 启动后：
 
 - 电视端「在线题库」填 `http://<NAS_IP>:8000`，孩子 ID 填任意字符串（后台会自动创建）；
-- 浏览器打开 `http://<NAS_IP>:8000/admin` 管理题库；
+- 浏览器打开 `http://<NAS_IP>:8000/devices` 查看设备，`/admin` 管理题库；
 - 管理后台需要密码登录，只应在家庭可信局域网使用，不要映射到公网。
 
 首次启动默认密码为 `admin`，此时管理页为全局只读；登录后到「修改密码」页改密即可恢复写操作。
@@ -45,12 +61,17 @@ pip install openpyxl
 
 - `questions.json`：固定使用 `server/questions.json`；启动时如果不存在，会自动生成一个空题库文件（`questions: []`、`subjects: []`、`meta: {}`），不再回退到 App 内置题库。
 - `questions.json.bak`：恢复接口使用的最近一次备份。
+- `devices.json`：设备心跳、在线状态、Web 端口、权限/版本和最近探测结果，运行时自动生成，已加入 `.gitignore`。
 - `mastery.json`：运行时自动生成，保存每个孩子的知识点掌握度和每日答题统计，已加入 `.gitignore`。
 - `admin_auth.json`：管理员密码哈希、盐和默认密码标记，已加入 `.gitignore`。
 - `admin_state.json`：初始化标记，用于区分首次启动和凭据文件丢失，已加入 `.gitignore`。
 - `RESET_ADMIN_PASSWORD`：显式重置标记，重启后恢复默认密码；已加入 `.gitignore`。
 - `VERSION`：发布包自动生成，内容为发布 tag，例如 `v1.5.4`；普通部署由 `server.py` 同目录读取，单文件服务端在构建时内嵌。
-- `shared/`：管理页共享资源，包括 `admin-page.html`、`admin.css`、`admin-common.js`、`admin-core.js`、`admin-api.js`、`admin-page.js`、`admin-boot.js`、`admin-shell.js`、`admin-question-form.js`、`admin-subject-panel.js`、`admin-import-panel.js`、`admin-mastery.js`、`admin-messages.json`。
+- `shared/`：管理页共享资源，包括：
+  - 题库页：`admin-page.html`、`admin.css`、`admin-common.js`、`admin-core.js`、`admin-api.js`、`admin-page.js`、`admin-boot.js`、`admin-shell.js`、`admin-question-form.js`、`admin-subject-panel.js`、`admin-import-panel.js`、`admin-mastery.js`；
+  - 设备页：`devices-page.html`、`devices.css`、`devices-common.js`；
+  - 认证页：`login.html`、`password.html`、`auth.css`、`auth-modal.js`；
+  - 文案：`admin-messages.json`、`devices-messages.json`。
 - `admin-messages.json`：管理后台错误码和业务提示文案。
 
 保存采用「临时文件 + `os.replace`」原子替换，避免写入过程中损坏题库。
@@ -128,9 +149,9 @@ pip install openpyxl
 
 ## 管理 API 与 TV API 的边界
 
-- `/api/admin/bootstrap`、`/api/questions*`、`/api/subjects`、`/api/import`、`/api/export.*`、`/api/restore`、`/api/reset`、`/api/mastery*` 属于 **admin API**：在线和内置题库使用同一套路径、参数、成功响应和错误结构。
-- `/api/availability`、`/api/next`、`/api/submit` 属于 **TV API**：只由在线服务端提供，内置题库不提供，继续保持旧版兼容响应。
-- 管理页负责题库维护；TV API 负责电视端取题和回传，两者不要混用。
+- `/api/admin/bootstrap`、`/api/questions*`、`/api/subjects`、`/api/import`、`/api/export.*`、`/api/restore`、`/api/reset`、`/api/mastery*`、`/api/devices*` 属于 **admin API**：需要管理员登录；在线和内置题库使用同一套题库路径、参数、成功响应和错误结构。
+- `/api/availability`、`/api/next`、`/api/submit`、`/api/device/heartbeat` 属于 **TV API**：只由在线服务端提供，不需要管理员登录，继续保持旧版兼容响应。
+- 管理页负责题库和设备维护；TV API 负责电视端取题、心跳和回传，两者不要混用。
 
 ## 通用约定
 
@@ -150,16 +171,33 @@ pip install openpyxl
 - TV API 保持旧版兼容响应，不强制使用上面的 admin 错误结构。
 - `update=1`、`update=true`、`update=yes` 均表示「新增 + 更新导入」。
 - 日期使用服务端本地时区。
-- 管理接口无鉴权，只适合内网。
+- 管理接口需要管理员登录；默认密码期间只读，写操作返回 `403 PASSWORD_CHANGE_REQUIRED`。
+- 电视端 API 不要求管理员登录，但只应在家庭可信局域网使用。
 
 ## API 总览
+
+### 管理页面
+
+| 接口 | 方法 | 用途 |
+|---|---|---|
+| `/login` | GET / POST | 管理员登录页与登录提交 |
+| `/logout` | GET | 退出登录并清除会话 |
+| `/password` | GET | 管理员密码修改页 |
+| `/devices` | GET | 设备信息列表页 |
+| `/admin` | GET | 在线题库管理页 |
+| `/api/admin/password` | POST | 修改管理员密码（默认密码只读期间仍允许） |
 
 ### Admin API
 
 | 接口 | 方法 | 用途 |
 |---|---|---|
-| `/admin` | GET | 浏览器题库管理后台 |
 | `/api/admin/bootstrap` | GET | 管理页启动数据、版本和功能开关 |
+| `/api/devices` | GET | 设备列表、在线状态和诊断信息 |
+| `/api/devices/clear` | POST | 清理全部设备记录 |
+| `/api/devices/delete` | POST | 删除单台设备 |
+| `/api/devices/merge` | POST | 合并设备记录 |
+| `/api/devices/port` | POST | 设置手动 Web 端口 |
+| `/api/devices/refresh` | POST | 请求电视强制刷新 Web 状态 |
 | `/api/questions` | GET | 读取完整题库 |
 | `/api/questions/save` | POST | 新增或更新单道题 |
 | `/api/questions/delete` | POST | 批量删除题目 |
@@ -180,6 +218,7 @@ pip install openpyxl
 | `/api/availability` | GET | 按年级 / 学科 / 版本统计可用题量 |
 | `/api/next` | GET | 电视端取题 |
 | `/api/submit` | POST | 回传答题结果与今日统计 |
+| `/api/device/heartbeat` | POST | 电视端心跳、Web 状态和设备信息上报 |
 
 ---
 
