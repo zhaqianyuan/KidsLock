@@ -567,6 +567,17 @@ public class GuardAccessibilityService extends AccessibilityService {
         }
     }
 
+    /**
+     * 供 LockService 调用：用无障碍服务进程拉起锁屏 Activity。
+     * 普通后台 Service 的 startActivity 可能被 ROM 拦截；无障碍服务通常更稳。
+     */
+    public static boolean requestLockScreen() {
+        GuardAccessibilityService service = instance;
+        if (service == null) return false;
+        service.pullLockScreen();
+        return true;
+    }
+
     public static void suppressPackage(String pkg) {
         if (pkg == null || pkg.isEmpty()) return;
         suppressedPackage = pkg;
