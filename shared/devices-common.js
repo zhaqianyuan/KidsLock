@@ -129,9 +129,9 @@
       + Common.esc(d.model || '未知设备') + osText + '</div><div class="device-id">'
       + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
       + '<span class="device-badges"><span class="device-badge ' + appClass(d) + '">'
-      + Common.esc(d.device_label || d.app_label) + '</span>' + roleBadge(d) + '</span></div>';
+      + Common.esc(d.device_label || d.app_label) + '</span></span></div>';
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
-      + Common.esc(d.app_version || '-') + ' ' + homeModeBadge(d) + '</div>';
+      + Common.esc(d.app_version || '-') + ' ' + homeModeBadge(d) + ' ' + roleBadge(d) + '</div>';
     html += '<div class="device-grid">';
     html += '<div class="device-field"><label>App 在线</label><span><span class="device-badge '
       + appBadgeClass(d) + '">' + Common.esc(d.app_label) + '</span></span></div>';
