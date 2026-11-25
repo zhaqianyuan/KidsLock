@@ -143,20 +143,28 @@
   }
 }
 
-.app {
-  position: relative;
+.topbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.topbar-main {
+  flex: 1;
+  min-width: 0;
 }
 
 .account-corner {
-  position: absolute;
-  top: 18px;
-  right: 24px;
+  position: static;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-top: 8px;
   font-size: 13px;
   color: #54738a;
-  z-index: 10;
+  white-space: nowrap;
 }
 
 .account-corner a {
@@ -168,17 +176,15 @@
   text-decoration: underline;
 }
 
-body.admin-online #adminHeader {
-  padding-right: 180px;
-}
-
 @media (max-width: 720px) {
-  .account-corner {
-    position: static;
-    justify-content: flex-end;
-    margin-bottom: 8px;
+  .topbar {
+    flex-wrap: wrap;
   }
-  body.admin-online #adminHeader {
-    padding-right: 0;
+  .account-corner {
+    order: -1;
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 0;
+    margin-bottom: 4px;
   }
 }
