@@ -1130,6 +1130,17 @@ public class LockScreenActivity extends AppCompatActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        boolean nowPromptOnly = intent.getBooleanExtra(EXTRA_PROMPT_ONLY, false);
+        if (nowPromptOnly != promptOnlyMode) {
+            // PromptManager 会用新 Intent 复用 singleTask 实例：
+            // 重新创建 Activity，让 onCreate 按新的 promptOnlyMode 选布局。
+            recreate();
+            return;
+        }
+        if (promptOnlyMode) {
+            onPromptsChanged();
+            return;
+        }
         boolean nowPractice = intent.getBooleanExtra(EXTRA_PRACTICE, false);
         if (nowPractice != practiceMode) {
             practiceMode = nowPractice;
