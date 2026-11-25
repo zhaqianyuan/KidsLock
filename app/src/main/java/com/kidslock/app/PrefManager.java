@@ -545,6 +545,14 @@ public class PrefManager {
     }
 
     // --- 当前播放器（MediaSession） ---
+    /** 播放信息缓存的 TTL：超过后不再参与标题拦截/展示。 */
+    public static final long NOW_PLAYING_TTL_MS = 30_000L;
+
+    public boolean isNowPlayingFresh() {
+        long at = getNowPlayingAt();
+        return at > 0 && System.currentTimeMillis() - at <= NOW_PLAYING_TTL_MS;
+    }
+
     public void setNowPlaying(String pkg, String title, String artist) {
         prefs.edit()
                 .putString(KEY_NOW_PLAYING_PACKAGE, pkg == null ? "" : pkg)

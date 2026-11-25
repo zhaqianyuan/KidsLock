@@ -12,6 +12,7 @@ import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 读取系统 MediaSession 的当前播放信息，供设置页和 Web 后台显示。
@@ -75,6 +76,11 @@ public class NowPlayingService extends NotificationListenerService {
         postRefresh();
     }
 
+    @Override
+    public void onNotificationRemoved(StatusBarNotification sbn) {
+        postRefresh();
+    }
+
     private void postRefresh() {
         if (workerHandler != null) workerHandler.post(this::refresh);
     }
@@ -97,18 +103,25 @@ public class NowPlayingService extends NotificationListenerService {
             if (pref != null) pref.clearNowPlaying();
             return;
         }
-        MediaController chosen = null;
-        MediaController fallback = null;
+        MediaController playingWithTitle = null;
+        MediaController anyWithTitle = null;
+        MediaController playingWithoutTitle = null;
         for (MediaController c : controllers) {
             if (c == null) continue;
-            if (fallback == null && hasTitle(c)) fallback = c;
             PlaybackState state = c.getPlaybackState();
-            if (state != null && state.getState() == PlaybackState.STATE_PLAYING) {
-                chosen = c;
+            boolean playing = state != null && state.getState() == PlaybackState.STATE_PLAYING;
+            boolean valid = hasValidTitle(c);
+            if (valid && anyWithTitle == null) anyWithTitle = c;
+            if (playing && valid) {
+                playingWithTitle = c;
                 break;
             }
+            if (playing && playingWithoutTitle == null) playingWithoutTitle = c;
         }
-        if (chosen == null) chosen = fallback;
+        // 优先：正在播放且有有效标题；其次：任意有有效标题；最后：无标题的播放中会话（等待 metadata 回调）。
+        MediaController chosen = playingWithTitle;
+        if (chosen == null) chosen = anyWithTitle;
+        if (chosen == null) chosen = playingWithoutTitle;
         if (chosen == null) {
             detach();
             if (pref != null) pref.clearNowPlaying();
@@ -117,11 +130,26 @@ public class NowPlayingService extends NotificationListenerService {
         attach(chosen);
     }
 
-    private boolean hasTitle(MediaController controller) {
+    private boolean hasValidTitle(MediaController controller) {
+        return isValidTitle(titleOf(controller));
+    }
+
+    private String titleOf(MediaController controller) {
         MediaMetadata metadata = controller.getMetadata();
-        if (metadata == null) return false;
-        String title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE);
-        return title != null && !title.trim().isEmpty();
+        return metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_TITLE);
+    }
+
+    /** 过滤「加载中」等占位标题，避免写进缓存参与拦截。 */
+    static boolean isValidTitle(String title) {
+        if (title == null) return false;
+        String t = title.trim();
+        if (t.isEmpty()) return false;
+        String lower = t.toLowerCase(Locale.ROOT);
+        if (lower.contains("加载中") || lower.contains("正在加载")
+                || lower.contains("loading") || lower.contains("缓冲")) {
+            return false;
+        }
+        return !"广告".equals(t);
     }
 
     private void attach(MediaController controller) {
@@ -162,11 +190,15 @@ public class NowPlayingService extends NotificationListenerService {
             title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE);
             artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST);
         }
-        pref.setNowPlaying(pkg, title == null ? "" : title, artist == null ? "" : artist);
+        if (!isValidTitle(title)) {
+            title = "";
+        }
+        pref.setNowPlaying(pkg, title == null ? "" : title.trim(), artist == null ? "" : artist);
     }
 
     @Override
     public void onDestroy() {
+        if (pref != null) pref.clearNowPlaying();
         if (workerHandler != null) workerHandler.post(this::detach);
         if (workerThread != null) {
             workerThread.quitSafely();

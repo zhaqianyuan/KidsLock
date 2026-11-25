@@ -120,11 +120,11 @@ public final class LogStore {
     }
 
     public void updateAppTitle(long id, String title, long at) {
-        if (id <= 0 || title == null || title.trim().isEmpty()) return;
+        if (id <= 0) return;
         synchronized (LOCK) {
             try {
                 ContentValues values = new ContentValues();
-                values.put("title", title.trim());
+                values.put("title", title == null ? "" : title.trim());
                 helper.getWritableDatabase().update("app_usage_log", values,
                         "id=? AND closed_at IS NULL", new String[]{String.valueOf(id)});
             } catch (Exception e) {
