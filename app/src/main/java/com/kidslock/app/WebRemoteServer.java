@@ -909,6 +909,7 @@ public class WebRemoteServer {
 
         Map<String, String> tokens = new HashMap<>();
         token(tokens, "title", R.string.web_logs_title);
+        tokens.put("warning", defaultPinWarning());
         String flash = takeFlash(session);
         tokens.put("flash", flash.isEmpty() ? "" : "<div class=msg>" + esc(flash) + "</div>");
         token(tokens, "answer_logs", R.string.web_answer_logs);
@@ -1202,13 +1203,19 @@ public class WebRemoteServer {
         return html;
     }
 
+    /** 默认 PIN 未修改时的统一提示。 */
+    private String defaultPinWarning() {
+        return pref.isUsingDefaultPin()
+                ? "<div style=\"background:#e0a800;color:#1b263b;padding:10px;border-radius:8px;"
+                + "margin:12px 0;font-weight:bold\">"
+                + esc(context.getString(R.string.default_pin_warning)) + "</div>"
+                : "";
+    }
+
     private String dashboardPage(String msg) {
         Map<String, String> tokens = new HashMap<>();
         token(tokens, "title", R.string.web_title);
-        tokens.put("warning", pref.isUsingDefaultPin()
-                ? "<div style=\"background:#e0a800;color:#1b263b;padding:10px;border-radius:8px;"
-                + "margin:12px 0;font-weight:bold\">" + esc(context.getString(R.string.default_pin_warning)) + "</div>"
-                : "");
+        tokens.put("warning", defaultPinWarning());
         tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
         tokens.put("version_line", esc(context.getString(R.string.web_version_label) + versionText()));
         tokens.put("mode_line", esc(context.getString(R.string.web_mode_label)
@@ -1324,10 +1331,7 @@ public class WebRemoteServer {
     private String settingsPage(int grade, String msg) {
         Map<String, String> tokens = new HashMap<>();
         token(tokens, "title", R.string.web_settings_title);
-        tokens.put("warning", pref.isUsingDefaultPin()
-                ? "<div style=\"background:#e0a800;color:#1b263b;padding:10px;border-radius:8px;"
-                + "margin:12px 0;font-weight:bold\">" + esc(context.getString(R.string.default_pin_warning)) + "</div>"
-                : "");
+        tokens.put("warning", defaultPinWarning());
         tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
         token(tokens, "refresh", R.string.web_refresh);
         token(tokens, "builtin_admin", R.string.web_builtin_admin);
