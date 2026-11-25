@@ -1270,12 +1270,13 @@ public class WebRemoteServer {
     }
 
     private String playingLine() {
-        String title = pref.getNowPlayingTitle();
-        String artist = pref.getNowPlayingArtist();
-        String pkg = pref.getNowPlayingPackage();
+        boolean nowPlayingFresh = pref.isNowPlayingFresh();
+        String title = nowPlayingFresh ? pref.getNowPlayingTitle() : "";
+        String artist = nowPlayingFresh ? pref.getNowPlayingArtist() : "";
+        String pkg = nowPlayingFresh ? pref.getNowPlayingPackage() : "";
         boolean uiFallback = false;
         if ((title == null || title.trim().isEmpty())
-                && pref.getUiTitle() != null && !pref.getUiTitle().trim().isEmpty()
+                && NowPlayingService.isValidTitle(pref.getUiTitle())
                 && pref.getUiTitlePackage().equals(pref.getForegroundPackage())
                 && !pref.getUiTitlePackage().equals(defaultHomePackage())
                 && System.currentTimeMillis() - pref.getUiTitleAt() <= 60_000L) {

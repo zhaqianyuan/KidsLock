@@ -347,22 +347,28 @@ public class GuardAccessibilityService extends AccessibilityService {
         }
         if (activeAppLogId > 0) {
             String title = currentAppTitle(pkg);
-            if (title != null && !title.isEmpty() && !title.equals(activeAppLogTitle)) {
+            if (!title.equals(activeAppLogTitle)) {
                 LogStore.get(this).updateAppTitle(activeAppLogId, title, now);
                 activeAppLogTitle = title;
             }
         }
     }
 
+    /** 只有未过期的 NowPlaying 标题才参与日志/拦截。 */
+    private String freshNowPlayingTitle(String pkg) {
+        if (pkg == null || !pkg.equals(pref.getNowPlayingPackage())) return "";
+        if (!pref.isNowPlayingFresh()) return "";
+        String title = pref.getNowPlayingTitle();
+        return title == null ? "" : title;
+    }
+
     private String currentAppTitle(String pkg) {
         try {
-            String title = "";
-            if (pkg.equals(pref.getNowPlayingPackage())) {
-                title = pref.getNowPlayingTitle();
-            }
+            String title = freshNowPlayingTitle(pkg);
             if ((title == null || title.trim().isEmpty())
                     && pkg.equals(pref.getUiTitlePackage())
-                    && System.currentTimeMillis() - pref.getUiTitleAt() <= 15_000L) {
+                    && System.currentTimeMillis() - pref.getUiTitleAt() <= 15_000L
+                    && NowPlayingService.isValidTitle(pref.getUiTitle())) {
                 title = pref.getUiTitle();
             }
             return title == null ? "" : title.trim();
@@ -462,14 +468,11 @@ public class GuardAccessibilityService extends AccessibilityService {
         if (isSuppressed(pkg)) return false;
         if (!pref.isTitleBlockApp(pkg)) return false;
 
-        String title = "";
-        String playingPkg = pref.getNowPlayingPackage();
-        if (pkg.equals(playingPkg)) {
-            title = pref.getNowPlayingTitle();
-        }
+        String title = freshNowPlayingTitle(pkg);
         if (title == null || title.trim().isEmpty()) {
             if (pkg.equals(pref.getUiTitlePackage())
-                    && System.currentTimeMillis() - pref.getUiTitleAt() <= 15_000L) {
+                    && System.currentTimeMillis() - pref.getUiTitleAt() <= 15_000L
+                    && NowPlayingService.isValidTitle(pref.getUiTitle())) {
                 title = pref.getUiTitle();
             }
         }
