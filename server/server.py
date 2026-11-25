@@ -470,6 +470,10 @@ def record_heartbeat(payload, client_ip):
             "battery_state": _battery_state(payload),
             "service_state": _service_state(payload),
             "service_heartbeat_at": _safe_int(payload.get("service_heartbeat_at")),
+            "android_version": _text(payload.get("android_version"), 40),
+            "android_sdk": _safe_int(payload.get("android_sdk")),
+            "adb_state": _adb_state(payload),
+            "adb_port_5555": _adb_port(payload),
             "permissions_reported": permissions_reported,
             "child_mode": _as_bool(payload.get("child_mode")),
             "first_seen": int(old.get("first_seen") or now),
@@ -506,6 +510,22 @@ def _service_state(payload):
         return ""
     value = _text(payload.get("service_state"), 20).upper()
     return value if value in ("RUNNING", "IDLE", "STALE", "STOPPED") else "UNKNOWN"
+
+
+def _adb_state(payload):
+    if "adb_state" not in payload:
+        return ""
+    value = _text(payload.get("adb_state"), 20).upper()
+    return value if value in ("ENABLED", "DISABLED", "UNKNOWN") else "UNKNOWN"
+
+
+def _adb_port(payload):
+    if "adb_port_5555" not in payload:
+        return None
+    value = payload.get("adb_port_5555")
+    if value is None:
+        return None
+    return _as_bool(value)
 
 
 def touch_fetch_device(child_id, client_ip):
@@ -577,13 +597,15 @@ def merge_devices(source_key, target_key):
                           "accessibility_enabled", "notification_access_enabled",
                           "overlay_allowed", "notifications_allowed",
                           "battery_state", "service_state", "service_heartbeat_at",
+                          "android_version", "android_sdk", "adb_state", "adb_port_5555",
                           "permissions_reported", "child_mode"):
                 dst[field] = src.get(field)
         elif src.get("has_heartbeat"):
             dst["has_heartbeat"] = True
             dst["source"] = "heartbeat"
             if _num(src, "last_seen") >= _num(dst, "last_seen"):
-                for field in ("battery_state", "service_state", "service_heartbeat_at"):
+                for field in ("battery_state", "service_state", "service_heartbeat_at",
+                              "android_version", "android_sdk", "adb_state", "adb_port_5555"):
                     dst[field] = src.get(field)
         if not dst.get("permissions_reported") and src.get("permissions_reported"):
             for field in ("accessibility_enabled", "notification_access_enabled",
@@ -705,6 +727,10 @@ def _device_view(rec, now):
         "permissions": perms,
         "battery_state": rec.get("battery_state") or "",
         "service_state": rec.get("service_state") or "",
+        "android_version": rec.get("android_version") or "",
+        "android_sdk": _safe_int(rec.get("android_sdk")),
+        "adb_state": rec.get("adb_state") or "",
+        "adb_port_5555": rec.get("adb_port_5555"),
         "service_heartbeat_at": _safe_int(rec.get("service_heartbeat_at")),
     }
 

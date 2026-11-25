@@ -69,6 +69,20 @@
     return '未知';
   }
 
+  function adbChip(d) {
+    var port = d.adb_port_5555;
+    var tip = port === true ? '端口 5555：监听'
+      : (port === false ? '端口 5555：未监听' : '端口 5555：未探测');
+    var state = d.adb_state;
+    if (state === 'ENABLED') {
+      return '<span class="perm warn" title="' + Common.esc(tip) + '">⚠ ADB 已启用</span>';
+    }
+    if (state === 'DISABLED') {
+      return '<span class="perm ok" title="' + Common.esc(tip) + '">✔ ADB 未启用</span>';
+    }
+    return '<span class="perm unknown" title="' + Common.esc(tip) + '">ADB 未知</span>';
+  }
+
   function permissionHtml(d) {
     if (!d.permissions_reported) {
       return '<div class="permissions-hint"><i class="fas fa-circle-info"></i> '
@@ -80,6 +94,7 @@
       html += '<span class="perm ' + (ok ? 'ok' : 'bad') + '">'
         + (ok ? '✔ ' : '✘ ') + Common.esc(PERM_LABELS[key]) + '</span>';
     });
+    html += adbChip(d);
     html += batteryChip(d);
     html += '</div>';
     if (d.permissions_stale) {
@@ -91,8 +106,11 @@
   function card(d) {
     var key = Common.esc(d.key);
     var html = '<div class="device-card" data-key="' + key + '">';
+    var osText = d.android_version
+      ? ' · Android ' + Common.esc(d.android_version)
+      : ' · Android 未知';
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
-      + Common.esc(d.model || '未知设备') + '</div><div class="device-id">'
+      + Common.esc(d.model || '未知设备') + osText + '</div><div class="device-id">'
       + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
       + '<span class="device-badge ' + appClass(d) + '">' + Common.esc(d.device_label || d.app_label) + '</span></div>';
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
