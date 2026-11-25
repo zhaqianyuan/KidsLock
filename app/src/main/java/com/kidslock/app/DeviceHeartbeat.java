@@ -50,8 +50,19 @@ public final class DeviceHeartbeat {
         instance.schedule();
     }
 
+    private final Runnable tick = this::send;
+
     private void schedule() {
-        handler.post(this::send);
+        handler.post(tick);
+    }
+
+    /** 供 Web 刷新接口调用：取消下一次定时，立即上报一次。 */
+    public static void requestNow(Context context) {
+        start(context);
+        DeviceHeartbeat instance = DeviceHeartbeat.instance;
+        if (instance == null) return;
+        instance.handler.removeCallbacks(instance.tick);
+        instance.handler.post(instance.tick);
     }
 
     private void send() {
@@ -71,6 +82,9 @@ public final class DeviceHeartbeat {
             body.put("app_version", appVersion());
             body.put("web_port", pref.getWebPort());
             body.put("web_enabled", pref.isWebRemoteEnabled());
+            body.put("web_listening", WebRemoteService.isHttpListening());
+            body.put("web_refresh_token", pref.getWebRefreshToken());
+            body.put("refresh_supported", true);
             body.put("accessibility_enabled", AccessibilityUtils.isEnabled(context));
             body.put("notification_access_enabled", notificationAccessEnabled());
             body.put("overlay_allowed", overlayAllowed());
@@ -108,7 +122,7 @@ public final class DeviceHeartbeat {
             Log.d(TAG, "heartbeat skipped: " + e.getClass().getSimpleName());
         } finally {
             if (conn != null) conn.disconnect();
-            handler.postDelayed(this::send, INTERVAL_MS);
+            handler.postDelayed(tick, INTERVAL_MS);
         }
     }
 

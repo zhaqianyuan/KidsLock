@@ -31,6 +31,12 @@ public class WebRemoteService extends Service {
         return service != null && service.server != null;
     }
 
+    /** Web 端口是否真的处于监听状态。 */
+    public static boolean isHttpListening() {
+        WebRemoteService service = sInstance;
+        return service != null && service.server != null && service.server.isRunning();
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();

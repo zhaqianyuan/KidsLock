@@ -11,7 +11,7 @@
 - 单文件部署：构建脚本把 shared/ 资源写入 EMBEDDED_ASSETS。
 """
 
-import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil, ipaddress, zipfile
+import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil, ipaddress, zipfile, http.client
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -49,6 +49,76 @@ MAX_BODY_DEVICE = 16 * 1024
 MAX_BODY_SUBJECT = 64 * 1024
 MAX_BODY_QUESTION = 256 * 1024
 MAX_XLSX_UNCOMPRESSED = 128 * 1024 * 1024
+
+# 设备刷新只允许连接这些网段；多网段环境可通过环境变量追加。
+DEFAULT_DEVICE_ALLOWED_CIDRS = (
+    "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7")
+DEVICE_ALLOWED_CIDRS = [
+    item.strip() for item in os.environ.get(
+        "KIDSLOCK_ALLOWED_DEVICE_CIDRS", DEFAULT_DEVICE_ALLOWED_CIDRS).split(",")
+    if item.strip()
+]
+DEVICE_ALLOWED_NETS = []
+for item in DEVICE_ALLOWED_CIDRS:
+    try:
+        DEVICE_ALLOWED_NETS.append(ipaddress.ip_network(item, strict=False))
+    except ValueError:
+        pass
+
+
+def _is_allowed_device_ip(ip):
+    try:
+        addr = ipaddress.ip_address(str(ip or "").strip())
+    except ValueError:
+        return False
+    if addr.is_unspecified or addr.is_loopback or addr.is_multicast:
+        return False
+    if addr.is_link_local:
+        return False
+    return any(addr.version == net.version and addr in net
+               for net in DEVICE_ALLOWED_NETS)
+
+
+def _web_refresh_port(rec):
+    return int(rec.get("web_port") or 0) or int(rec.get("manual_port") or 0) or 8080
+
+
+def _request_device_refresh(rec):
+    ip = str(rec.get("ip") or "").strip()
+    if not _is_allowed_device_ip(ip):
+        raise DeviceError("REFRESH_IP_DENIED")
+    if not _as_bool(rec.get("web_enabled")):
+        raise DeviceError("REFRESH_WEB_OFF")
+    if not _as_bool(rec.get("web_listening")):
+        raise DeviceError("REFRESH_WEB_NOT_LISTENING")
+    token = str(rec.get("web_refresh_token") or "").strip()
+    if not token:
+        raise DeviceError("REFRESH_UNSUPPORTED")
+    port = _web_refresh_port(rec)
+    conn = None
+    try:
+        conn = http.client.HTTPConnection(ip, port, timeout=3)
+        conn.request("POST", "/api/device/refresh", body=b"",
+                     headers={"X-KidsLock-Device-Token": token,
+                              "Connection": "close"})
+        resp = conn.getresponse()
+        try:
+            resp.read(1024)
+        except Exception:
+            pass
+        if not 200 <= resp.status < 300:
+            raise DeviceError("REFRESH_FAILED", detail="HTTP %d" % resp.status)
+    except DeviceError:
+        raise
+    except Exception as e:
+        raise DeviceError("REFRESH_FAILED", detail=e)
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
 
 
 def _human_bytes(n):
@@ -500,14 +570,20 @@ def record_heartbeat(payload, client_ip):
         old_ip = _norm_ip(old.get("ip"))
         old_port = int(old.get("web_port") or 0)
         old_web = _as_bool(old.get("web_enabled"))
+        old_listening = _as_bool(old.get("web_listening"))
         new_ip = client_ip or old_ip
         new_web = _as_bool(payload.get("web_enabled"))
+        new_listening = _as_bool(payload.get("web_listening"))
         old_last_seen = int(old.get("last_seen") or 0)
         coming_back = (bool(old.get("has_heartbeat")) and old_last_seen > 0
                        and now - old_last_seen > HEARTBEAT_TIMEOUT_MS)
         probe_changed = (not old or old_ip != new_ip or old_port != web_port
-                         or old_web != new_web or coming_back)
+                         or old_web != new_web or old_listening != new_listening
+                         or coming_back)
         record = old
+        refresh_token = _text(payload.get("web_refresh_token"), 128)
+        if refresh_token:
+            record["web_refresh_token"] = refresh_token
         if probe_changed:
             record["probe_epoch"] = int(old.get("probe_epoch") or 0) + 1
             record["last_web_ok"] = None
@@ -530,6 +606,7 @@ def record_heartbeat(payload, client_ip):
             "ip": client_ip or _text(old.get("ip"), 64),
             "web_port": web_port,
             "web_enabled": _as_bool(payload.get("web_enabled")),
+            "web_listening": _as_bool(payload.get("web_listening")),
             "accessibility_enabled": _as_bool(payload.get("accessibility_enabled")),
             "notification_access_enabled": _as_bool(payload.get("notification_access_enabled")),
             "overlay_allowed": _as_bool(payload.get("overlay_allowed")),
@@ -667,11 +744,13 @@ def merge_devices(source_key, target_key):
         dst["last_ping_ok"] = (src.get("last_ping_ok") if probe_src > probe_dst
                                 else dst.get("last_ping_ok"))
         dst["manual_port"] = int(dst.get("manual_port") or 0) or int(src.get("manual_port") or 0)
-        for field in ("child_id", "ip", "model", "app_version", "android_id", "web_port", "web_enabled"):
+        for field in ("child_id", "ip", "model", "app_version", "android_id",
+                      "web_port", "web_enabled", "web_listening", "web_refresh_token"):
             if not dst.get(field) and src.get(field):
                 dst[field] = src.get(field)
         if src.get("has_heartbeat") and not dst.get("has_heartbeat"):
             for field in ("device_id", "source", "has_heartbeat", "web_port", "web_enabled",
+                          "web_listening", "web_refresh_token",
                           "accessibility_enabled", "notification_access_enabled",
                           "overlay_allowed", "notifications_allowed",
                           "battery_state", "service_state", "service_heartbeat_at",
@@ -792,6 +871,9 @@ def _device_view(rec, now):
         "app_version": rec.get("app_version") or "",
         "ip": rec.get("ip") or "",
         "web_port": int(rec.get("web_port") or 0) or int(rec.get("manual_port") or 0) or 8080,
+        "web_enabled": _as_bool(rec.get("web_enabled")),
+        "web_listening": _as_bool(rec.get("web_listening")),
+        "refresh_supported": bool(rec.get("web_refresh_token")),
         "web_url": _web_url(rec),
         "last_seen": last_seen,
         "last_fetch": last_fetch,
@@ -1831,6 +1913,27 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/devices/clear":
             clear_devices()
             return self._send_json(200, {"ok": True})
+
+        if p == "/api/devices/refresh":
+            raw = self._read_body(MAX_BODY_DEVICE)
+            if not raw:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": devices_msg("errors", "BAD_JSON", detail="empty")})
+            try:
+                payload = json.loads(raw.decode("utf-8") or "{}")
+                key = str(payload.get("key") or "")
+                with DEVICES_LOCK:
+                    rec = dict(DEVICES.get(key) or {})
+                if not rec:
+                    raise DeviceError("DEVICE_NOT_FOUND")
+                _request_device_refresh(rec)
+                with DEVICES_LOCK:
+                    current = DEVICES.get(key)
+                    if current:
+                        current["last_refresh_request_at"] = _now_ms()
+                        _save_devices_unlocked()
+            except Exception as e:
+                return self._send_devices_error(e, "REFRESH_FAILED")
+            return self._send_json(200, {"ok": True, "requested": True})
 
         if p == "/api/devices/delete":
             raw = self._read_body(MAX_BODY_DEVICE)
