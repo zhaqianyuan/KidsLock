@@ -74,6 +74,14 @@
 {{diagnostics_card}}
 <button type=submit>{{save}}</button>
 </form>
+<div class=card><b>{{pin_title}}</b>
+<form method=post action=/settings/pin>
+<input type=hidden name=csrf value="{{csrf}}">
+<label>{{pin_current}}<input type=password name=current_pin inputmode=numeric maxlength=4 autocomplete=off></label>
+<label>{{pin_new}}<input type=password name=new_pin inputmode=numeric maxlength=4 autocomplete=off></label>
+<label>{{pin_confirm}}<input type=password name=confirm_pin inputmode=numeric maxlength=4 autocomplete=off></label>
+<button type=submit>{{pin_save}}</button>
+</form></div>
 {{logout_form}}
 <script src="/web.js?v=1"></script>
 </body></html>

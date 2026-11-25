@@ -112,6 +112,8 @@ public class WebRemoteServer {
     private final SharedPreferences sessionPrefs;
     /** 一次性提示消息（session token -> msg），刷新页面后不再重复显示。 */
     private final Map<String, String> flashMessages = new HashMap<>();
+    /** Web 会话的 CSRF token。 */
+    private final Map<String, String> csrfTokens = new HashMap<>();
     private final Map<String, byte[]> appIconMemory = new HashMap<>();
     private File appIconDir;
 
@@ -234,7 +236,9 @@ public class WebRemoteServer {
 
             if ("/".equals(path) && "GET".equals(method)) {
                 if (session != null) redirect(out, "/dashboard");
-                else writeHtml(out, 200, "OK", loginPage(""));
+                else writeHtml(out, 200, "OK", loginPage("",
+                        "1".equals(value(params, "pin_changed"))
+                                ? context.getString(R.string.web_flash_pin_changed) : ""));
                 return;
             }
             if ("/login".equals(path) && "POST".equals(method)) {
@@ -249,6 +253,9 @@ public class WebRemoteServer {
                     removePersistedSession(session);
                     synchronized (flashMessages) {
                         flashMessages.remove(session);
+                    }
+                    synchronized (csrfTokens) {
+                        csrfTokens.remove(session);
                     }
                 }
                 redirect(out, "/");
@@ -401,7 +408,7 @@ public class WebRemoteServer {
                     return;
                 }
                 int grade = clamp(parseInt(value(params, "grade"), pref.getGrade()), 1, 9);
-                writeHtml(out, 200, "OK", settingsPage(grade, takeFlash(session)));
+                writeHtml(out, 200, "OK", settingsPage(grade, takeFlash(session), session));
                 return;
             }
             if ("/reset-reward".equals(path) && "POST".equals(method)) {
@@ -459,6 +466,14 @@ public class WebRemoteServer {
                 LogStore.get(context).cleanup(1);
                 setFlash(session, context.getString(R.string.web_flash_logs_cleared));
                 redirect(out, "/logs");
+                return;
+            }
+            if ("/settings/pin".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                handlePinChange(out, params, session, clientIp);
                 return;
             }
             if ("/save".equals(path) && "POST".equals(method)) {
@@ -522,7 +537,7 @@ public class WebRemoteServer {
                 sessions.put(token, expireAt);
             }
             persistSession(token, expireAt);
-            String cookie = "Set-Cookie: KIDSWEB=" + token + "; Path=/; HttpOnly; Max-Age=86400\r\n";
+            String cookie = "Set-Cookie: KIDSWEB=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400\r\n";
             writeHtml(out, 302, "Found", "", cookie + "Location: /dashboard\r\n");
         } else {
             recordWebFailure(ip);
@@ -647,8 +662,87 @@ public class WebRemoteServer {
             }
             sessions.remove(token);
             removePersistedSession(token);
+            synchronized (csrfTokens) {
+                csrfTokens.remove(token);
+            }
         }
         return null;
+    }
+
+    /** 为会话生成/复用 CSRF token。 */
+    private String csrfFor(String session) {
+        if (session == null) return "";
+        synchronized (csrfTokens) {
+            String token = csrfTokens.get(session);
+            if (token == null) {
+                token = UUID.randomUUID().toString().replace("-", "");
+                csrfTokens.put(session, token);
+            }
+            return token;
+        }
+    }
+
+    private void clearAllWebSessions() {
+        synchronized (sessions) {
+            sessions.clear();
+        }
+        synchronized (csrfTokens) {
+            csrfTokens.clear();
+        }
+        synchronized (flashMessages) {
+            flashMessages.clear();
+        }
+        synchronized (webLoginAttempts) {
+            webLoginAttempts.clear();
+        }
+        sessionPrefs.edit().clear().apply();
+    }
+
+    private void handlePinChange(OutputStream out, Map<String, String> params,
+                                 String session, String clientIp) throws IOException {
+        String ip = clientIp == null || clientIp.isEmpty() ? "unknown" : clientIp;
+        long lockRemaining = webLockRemaining(ip);
+        if (lockRemaining > 0) {
+            long sec = Math.max(1, lockRemaining / 1000);
+            setFlash(session, context.getString(R.string.web_flash_pin_retry, sec));
+            redirect(out, "/settings");
+            return;
+        }
+        String csrf = value(params, "csrf");
+        if (!csrfFor(session).equals(csrf)) {
+            setFlash(session, context.getString(R.string.web_flash_pin_csrf));
+            redirect(out, "/settings");
+            return;
+        }
+        String current = value(params, "current_pin").trim();
+        String newPin = value(params, "new_pin").trim();
+        String confirm = value(params, "confirm_pin").trim();
+        if (!current.equals(pref.getParentPin())) {
+            recordWebFailure(ip);
+            setFlash(session, context.getString(R.string.web_flash_pin_wrong));
+            redirect(out, "/settings");
+            return;
+        }
+        if (!newPin.matches("\\d{4}")) {
+            setFlash(session, context.getString(R.string.web_flash_pin_invalid));
+            redirect(out, "/settings");
+            return;
+        }
+        if (!newPin.equals(confirm)) {
+            setFlash(session, context.getString(R.string.web_flash_pin_mismatch));
+            redirect(out, "/settings");
+            return;
+        }
+        if (newPin.equals(pref.getParentPin())) {
+            setFlash(session, context.getString(R.string.web_flash_pin_same));
+            redirect(out, "/settings");
+            return;
+        }
+        resetWebFailures(ip);
+        pref.setParentPin(newPin);
+        clearAllWebSessions();
+        String cookie = "Set-Cookie: KIDSWEB=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0\r\n";
+        writeHtml(out, 302, "Found", "", cookie + "Location: /?pin_changed=1\r\n");
     }
 
     // ==================== 设置保存 ====================
@@ -1227,11 +1321,18 @@ public class WebRemoteServer {
     // ==================== 页面 ====================
 
     private String loginPage(String error) {
+        return loginPage(error, "");
+    }
+
+    private String loginPage(String error, String notice) {
         Map<String, String> tokens = new HashMap<>();
         tokens.put("title", esc(context.getString(R.string.web_title)));
         tokens.put("login_hint", esc(context.getString(R.string.web_login_hint)));
         tokens.put("pin_label", esc(context.getString(R.string.web_pin_label)));
         tokens.put("login", esc(context.getString(R.string.web_login)));
+        tokens.put("notice", notice == null || notice.isEmpty()
+                ? ""
+                : "<div class=msg>" + esc(notice) + "</div>");
         tokens.put("error", error == null || error.isEmpty()
                 ? ""
                 : "<div class=err>" + esc(error) + "</div>");
@@ -1380,7 +1481,7 @@ public class WebRemoteServer {
         return "<div>" + label + esc(context.getString(R.string.web_status_idle)) + "</div>";
     }
 
-    private String settingsPage(int grade, String msg) {
+    private String settingsPage(int grade, String msg, String session) {
         Map<String, String> tokens = new HashMap<>();
         token(tokens, "title", R.string.web_settings_title);
         tokens.put("warning", defaultPinWarning());
@@ -1389,6 +1490,13 @@ public class WebRemoteServer {
         token(tokens, "builtin_admin", R.string.web_builtin_admin);
         token(tokens, "manage", R.string.web_manage);
         token(tokens, "logs", R.string.web_logs);
+
+        token(tokens, "pin_title", R.string.web_pin_title);
+        token(tokens, "pin_current", R.string.web_pin_current);
+        token(tokens, "pin_new", R.string.web_pin_new);
+        token(tokens, "pin_confirm", R.string.web_pin_confirm);
+        token(tokens, "pin_save", R.string.web_pin_save);
+        tokens.put("csrf", csrfFor(session));
 
         token(tokens, "mode_title", R.string.section_mode);
         tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child), pref.isChildMode())
