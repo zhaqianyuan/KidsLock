@@ -230,6 +230,8 @@ COMMON_JS = _asset_path("common.js")
 DEVICES_PAGE = _asset_path("devices-page.html")
 LOGIN_HTML = _asset_path("login.html")
 PASSWORD_HTML = _asset_path("password.html")
+AUTH_CSS = _asset_path("auth.css")
+AUTH_MODAL_JS = _asset_path("auth-modal.js")
 DEVICES_CSS = _asset_path("devices.css")
 DEVICES_JS = _asset_path("devices-common.js")
 
@@ -491,6 +493,8 @@ ASSET_FILES = {
     "/admin-subject-panel.js": ("admin-subject-panel.js", ADMIN_SUBJECT_PANEL, "application/javascript; charset=utf-8"),
     "/admin-import-panel.js": ("admin-import-panel.js", ADMIN_IMPORT_PANEL, "application/javascript; charset=utf-8"),
     "/admin-shell.js": ("admin-shell.js", ADMIN_SHELL, "application/javascript; charset=utf-8"),
+    "/auth.css": ("auth.css", AUTH_CSS, "text/css; charset=utf-8"),
+    "/auth-modal.js": ("auth-modal.js", AUTH_MODAL_JS, "application/javascript; charset=utf-8"),
     "/common.css": ("common.css", COMMON_CSS, "text/css; charset=utf-8"),
     "/common.js": ("common.js", COMMON_JS, "application/javascript; charset=utf-8"),
     "/devices-page.html": ("devices-page.html", DEVICES_PAGE, "text/html; charset=utf-8"),
@@ -1765,7 +1769,7 @@ class H(BaseHTTPRequestHandler):
 
     def _send_login_page(self, error=""):
         html = read_asset("login.html", LOGIN_HTML).decode("utf-8")
-        notice = ('<div class="err">' + error + '</div>') if error else ""
+        notice = ('<div class="auth-error">' + error + '</div>') if error else ""
         self._send_html(200, html.replace("{{ERROR}}", notice))
 
     def _send_password_page(self):
@@ -1895,7 +1899,7 @@ class H(BaseHTTPRequestHandler):
         banner = ('<div style="margin:12px 0;padding:10px 14px;border:1px solid #e6b800;'
                   'background:#fff8d6;color:#6b4e00;border-radius:8px;font-size:14px">'
                   + admin_msg("status", "DEFAULT_PASSWORD_WARNING")
-                  + ' <a href="/password" style="color:#1d6f9c">修改密码</a></div>')
+                  + ' <a href="/password" data-auth-password="1" style="color:#1d6f9c">修改密码</a></div>')
         return html.replace('<div class="app">', '<div class="app">' + banner, 1)
 
     def do_GET(self):
