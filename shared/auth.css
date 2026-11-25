@@ -143,48 +143,21 @@
   }
 }
 
-.topbar {
+.account-row {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.topbar-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.account-corner {
-  position: static;
-  flex: 0 0 auto;
-  display: flex;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
-  padding-top: 8px;
   font-size: 13px;
   color: #54738a;
-  white-space: nowrap;
+  margin-bottom: 6px;
 }
 
-.account-corner a {
+.account-row a {
   color: #1d6f9c;
   text-decoration: none;
 }
 
-.account-corner a:hover {
+.account-row a:hover {
   text-decoration: underline;
-}
-
-@media (max-width: 720px) {
-  .topbar {
-    flex-wrap: wrap;
-  }
-  .account-corner {
-    order: -1;
-    width: 100%;
-    justify-content: flex-end;
-    padding-top: 0;
-    margin-bottom: 4px;
-  }
 }
