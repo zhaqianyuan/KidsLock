@@ -1,0 +1,144 @@
+.modal {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 20, 30, .5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  visibility: hidden;
+  opacity: 0;
+  transition: .15s;
+}
+
+.modal.active {
+  visibility: visible;
+  opacity: 1;
+}
+
+.auth-page {
+  background: #f4f7fb;
+  padding: 0;
+}
+
+.auth-page .modal {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(47, 143, 187, .14), transparent 32%),
+    radial-gradient(circle at 80% 80%, rgba(29, 111, 156, .10), transparent 34%),
+    #eef4fa;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.auth-modal-box {
+  max-width: 480px;
+  width: 92%;
+  background: #fff;
+  border-radius: 28px;
+  padding: 28px 32px 30px;
+  box-shadow: 0 30px 50px -10px rgba(0, 0, 0, .3);
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+.auth-modal-box h2 {
+  margin: 0 0 10px;
+  font-size: 21px;
+  color: #0b2b3c;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-hint {
+  color: #7f9eb3;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 16px;
+}
+
+.auth-form label {
+  display: block;
+  margin: 14px 0;
+  color: #365a73;
+  font-size: 14px;
+}
+
+.auth-form input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid #cbdae6;
+  border-radius: 12px;
+  background: #fbfdff;
+  color: #1a3c4e;
+  font-size: 15px;
+  box-sizing: border-box;
+}
+
+.auth-form input:focus {
+  outline: none;
+  border-color: #7fb3d0;
+  box-shadow: 0 0 0 3px rgba(47, 143, 187, .12);
+}
+
+.auth-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+
+.auth-actions button {
+  min-width: 96px;
+  justify-content: center;
+}
+
+.auth-actions .auth-link {
+  margin-right: auto;
+  color: #54738a;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.auth-actions .auth-link:hover {
+  color: #1d6f9c;
+}
+
+.auth-error,
+.auth-ok {
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin: 12px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.auth-error {
+  background: #fdecea;
+  color: #b13e3e;
+  border: 1px solid #f1b5b0;
+}
+
+.auth-ok {
+  background: #e7f6ec;
+  color: #1d6b3a;
+  border: 1px solid #a9d9b8;
+}
+
+@media (max-width: 520px) {
+  .auth-modal-box {
+    padding: 22px 20px 24px;
+  }
+  .auth-actions button {
+    flex: 1;
+  }
+}
