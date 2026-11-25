@@ -4,7 +4,7 @@
 .device-card { border:1px solid #d8e4ed; border-radius:18px; background:#fff; padding:16px 18px; box-shadow:0 4px 12px rgba(0,20,30,.04); min-width:0; display:flex; flex-direction:column; }
 .device-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
 .device-name { font-size:17px; font-weight:600; color:#0b2b3c; display:flex; align-items:center; gap:8px; }
-.device-os { color:#54738a; }
+.device-os { color:#54738a; font-size:12.5px; }
 .device-id { color:#7f9eb3; font-size:11.5px; word-break:break-all; margin-top:2px; }
 .device-badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:600; white-space:nowrap; }
 .device-badge.online { background:#d4edda; color:#0d5e2e; }
