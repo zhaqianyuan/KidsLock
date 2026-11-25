@@ -50,3 +50,11 @@
 .device-modal-box select { width:100%; padding:10px; border:1px solid #cbdae6; border-radius:12px; color:#1e4a62; background:#fbfdff; font-size:14px; }
 .device-modal-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:18px; }
 .device-modal-actions button { padding:9px 18px; }
+
+.device-badge.mode-normal { background:#e3edf5; color:#365a73; }
+.device-badge.mode-desktop { background:#e1ddf7; color:#3c2b6b; }
+.device-badge.mode-parent { background:#fff3cd; color:#8a5b00; }
+.device-badge.mode-child { background:#d4edda; color:#0d5e2e; }
+
+.device-badges { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+.perm.unknown { background:#eef3f7; color:#5b7183; }

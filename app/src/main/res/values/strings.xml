@@ -349,6 +349,12 @@
     <string name="web_limit_reached">（已达上限）</string>
     <string name="web_perm_accessibility">无障碍权限</string>
     <string name="web_perm_overlay">悬浮窗权限</string>
+    <string name="web_perm_device_owner">设备所有者</string>
+    <string name="web_perm_uninstall_block">禁止卸载</string>
+    <string name="web_app_mode_title">APP 模式</string>
+    <string name="web_app_mode_current">当前模式</string>
+    <string name="web_app_mode_normal">普通模式</string>
+    <string name="web_app_mode_desktop">桌面模式</string>
     <string name="web_perm_notification_access">通知使用权</string>
     <string name="status_off">未开启</string>
     <string name="web_battery_unsupported">系统不支持（Android 6 以下）</string>
@@ -623,7 +629,6 @@
     <string name="web_flash_mode_parent">已切换到家长模式</string>
     <string name="web_flash_mode_child">已切换到孩子模式</string>
     <!-- Web 设置页：桌面/标题关键词区块 -->
-    <string name="web_desktop_section_title">桌面应用显示</string>
     <string name="web_selected_count">已选：%1$d 个</string>
     <string name="web_desktop_hint">仅桌面模式开启时生效；未配置时默认显示全部应用。</string>
     <string name="web_desktop_search">搜索桌面应用名称或包名</string>

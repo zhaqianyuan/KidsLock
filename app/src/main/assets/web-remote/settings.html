@@ -55,7 +55,6 @@
 {{app_block_warning}}
 <input type=text placeholder="{{app_block_search}}" oninput="filterAppList('blockedApps',this.value)" style="width:100%;box-sizing:border-box;padding:8px;margin:8px 0;border:1px solid #d6e4ee;border-radius:8px">
 <div id=blockedApps style="max-height:260px;overflow:auto;border:1px solid #d6e4ee;border-radius:8px;padding:8px;margin:8px 0">{{app_block_apps}}</div>
-{{desktop_section}}
 
 <h2>{{custom_home_title}}</h2>
 <label>{{custom_home_label}}<select name=custom_home_pkg>{{custom_home_options}}</select></label>
@@ -70,6 +69,7 @@
 <input type=text placeholder="{{title_apps_search}}" oninput="filterAppList('titleApps',this.value)" style="width:100%;box-sizing:border-box;padding:8px;margin:8px 0;border:1px solid #d6e4ee;border-radius:8px">
 <div id=titleApps style="max-height:240px;overflow:auto;border:1px solid #d6e4ee;border-radius:8px;padding:8px;margin:8px 0">{{title_apps_list}}</div>
 
+{{app_mode_card}}
 {{permissions_card}}
 {{diagnostics_card}}
 <button type=submit>{{save}}</button>
