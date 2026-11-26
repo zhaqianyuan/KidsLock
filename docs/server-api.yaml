@@ -376,6 +376,15 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [ok, version, devices]
+                properties:
+                  ok: { type: boolean }
+                  version:
+                    type: string
+                    description: 服务端发布版本，设备页标题徽标使用，与 /api/admin/bootstrap 的 version 同源
+                  devices:
+                    type: array
+                    items: { type: object, additionalProperties: true }
                 additionalProperties: true
         "401":
           $ref: "#/components/responses/Unauthorized"

@@ -269,6 +269,17 @@ class AdminApiContractTest(unittest.TestCase):
             self.assertTrue(text, key)
             self.assertIsNone(re.fullmatch(r"[A-Z_]+", text), text)
 
+    def test_devices_payload_reports_version(self):
+        """设备页标题要显示服务端版本，接口必须带 version 且与 bootstrap 同源。"""
+        status, body = self.request("GET", "/api/devices")
+        self.assertEqual(status, 200)
+        self.assertIsInstance(body.get("version"), str)
+        self.assertTrue(body["version"])
+
+        status, bootstrap = self.request("GET", "/api/admin/bootstrap")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["version"], bootstrap["version"])
+
     def test_admin_page_texts_are_localized(self):
         status, body = self.request("GET", "/api/admin/bootstrap")
         self.assertEqual(status, 200)

@@ -1104,7 +1104,7 @@ def devices_payload():
         items = list(DEVICES.values())
     views = [_device_view(rec, now) for rec in items]
     views.sort(key=lambda x: int(x.get("last_seen") or x.get("last_fetch") or 0), reverse=True)
-    return {"ok": True, "devices": views}
+    return {"ok": True, "version": VERSION, "devices": views}
 
 
 def clear_devices():
