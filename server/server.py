@@ -1809,6 +1809,18 @@ class H(BaseHTTPRequestHandler):
         except Exception:
             pass
 
+    def _drain_body(self, limit):
+        """有上限地读掉请求体，避免响应前直接关连接导致客户端收到 RST。"""
+        try:
+            remaining = max(0, int(limit))
+            while remaining > 0:
+                chunk = self.rfile.read(min(65536, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except Exception:
+            pass
+
     def _read_body(self, max_bytes):
         raw_len = self.headers.get("Content-Length")
         if raw_len is None:
@@ -1820,6 +1832,7 @@ class H(BaseHTTPRequestHandler):
         if n < 0:
             raise BodyError(400, "BAD_CONTENT_LENGTH", admin_msg("errors", "BAD_CONTENT_LENGTH"))
         if n > max_bytes:
+            self._drain_body(min(n, max_bytes + 1024 * 1024))
             raise BodyError(413, "PAYLOAD_TOO_LARGE",
                             admin_msg("errors", "PAYLOAD_TOO_LARGE", limit=_human_bytes(max_bytes)))
         if n == 0:
@@ -1943,7 +1956,8 @@ class H(BaseHTTPRequestHandler):
         locked = _login_locked(ip)
         if locked > 0:
             return self._send_login_page(
-                admin_msg("errors", "PASSWORD_WRONG") + "（请稍后再试）")
+                admin_msg("errors", "LOGIN_LOCKED",
+                          sec=max(1, (locked + 999) // 1000)))
         if not _verify_admin_password(password):
             _record_login_failure(ip)
             return self._send_login_page(admin_msg("errors", "PASSWORD_WRONG"))

@@ -34,6 +34,7 @@ class AdminApiContractTest(unittest.TestCase):
         shutil.copy(ROOT / "server" / "server.py", cls.dir / "server.py")
         shutil.copy(ROOT / "shared" / "admin-page.html", cls.dir / "admin-page.html")
         shutil.copy(ROOT / "shared" / "devices-page.html", cls.dir / "devices-page.html")
+        shutil.copy(ROOT / "shared" / "login.html", cls.dir / "login.html")
         shutil.copy(ROOT / "shared" / "admin-messages.json", cls.dir / "admin-messages.json")
         shutil.copy(ROOT / "shared" / "devices-messages.json", cls.dir / "devices-messages.json")
         (cls.dir / "questions.json").write_text(
@@ -514,6 +515,23 @@ class AdminApiContractTest(unittest.TestCase):
         status, body = self.request("POST", "/api/questions/save", {"question": question})
         self.assertEqual(status, 413)
         self.assertEqual(body["code"], "PAYLOAD_TOO_LARGE")
+
+    def test_login_lock_message_shows_seconds(self):
+        """P-22：锁定期提示要带剩余秒数，便于用户判断何时重试。"""
+        module = self.server_module
+        payload = urllib.parse.urlencode({"password": "wrong-password"}).encode()
+        try:
+            for _ in range(module.LOGIN_MAX_FAILS):
+                self.opener.open(urllib.request.Request(
+                    f"http://127.0.0.1:{self.port}/login",
+                    data=payload, method="POST"), timeout=5).read()
+            page = self.opener.open(urllib.request.Request(
+                f"http://127.0.0.1:{self.port}/login",
+                data=payload, method="POST"), timeout=5).read().decode("utf-8", "replace")
+            self.assertRegex(page, r"\d+\s*秒后重试")
+            self.assertNotIn("密码错误", page)
+        finally:
+            module._reset_login_failures("127.0.0.1")
 
     def test_login_throttle_locks_and_persists(self):
         """P-22：5 次失败后按指数退避上锁，且计数落盘、可重新加载。"""
