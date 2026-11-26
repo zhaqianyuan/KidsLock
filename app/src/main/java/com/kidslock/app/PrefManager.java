@@ -67,6 +67,11 @@ public class PrefManager {
     private static final String KEY_LAST_LOCK_SHOWN = "last_lock_shown";
     /** 最近一次锁屏失败原因，例如 overlay_denied。 */
     private static final String KEY_LAST_LOCK_ERROR = "last_lock_error";
+    /** 最近一次 Web 远程重启请求（审计）。 */
+    private static final String KEY_LAST_REBOOT_REQUEST_AT = "last_reboot_request_at";
+    private static final String KEY_LAST_REBOOT_SOURCE = "last_reboot_source";
+    private static final String KEY_LAST_REBOOT_RESULT = "last_reboot_result";
+    private static final String KEY_LAST_REBOOT_ERROR = "last_reboot_error";
     /** 开机自启测试：标记待验证时间 / 验证通过时间。 */
     private static final String KEY_BOOT_TEST_PENDING_AT = "boot_test_pending_at";
     private static final String KEY_BOOT_TEST_OK_AT = "boot_test_ok_at";
@@ -1269,6 +1274,38 @@ public class PrefManager {
 
     public String getLastLockError() {
         return prefs.getString(KEY_LAST_LOCK_ERROR, "");
+    }
+
+    public void setLastRebootRequestAt(long at) {
+        prefs.edit().putLong(KEY_LAST_REBOOT_REQUEST_AT, at).apply();
+    }
+
+    public long getLastRebootRequestAt() {
+        return prefs.getLong(KEY_LAST_REBOOT_REQUEST_AT, 0);
+    }
+
+    public void setLastRebootSource(String source) {
+        prefs.edit().putString(KEY_LAST_REBOOT_SOURCE, source == null ? "" : source).apply();
+    }
+
+    public String getLastRebootSource() {
+        return prefs.getString(KEY_LAST_REBOOT_SOURCE, "");
+    }
+
+    public void setLastRebootResult(String result) {
+        prefs.edit().putString(KEY_LAST_REBOOT_RESULT, result == null ? "" : result).apply();
+    }
+
+    public String getLastRebootResult() {
+        return prefs.getString(KEY_LAST_REBOOT_RESULT, "");
+    }
+
+    public void setLastRebootError(String error) {
+        prefs.edit().putString(KEY_LAST_REBOOT_ERROR, error == null ? "" : error).apply();
+    }
+
+    public String getLastRebootError() {
+        return prefs.getString(KEY_LAST_REBOOT_ERROR, "");
     }
 
     // --- 开机自启测试 ---

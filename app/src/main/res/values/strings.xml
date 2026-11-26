@@ -191,6 +191,12 @@
     <string name="web_reboot_button">重启盒子/电视</string>
     <string name="web_reboot_hint">重启会中断当前观看、答题和 Web 连接。</string>
     <string name="web_reboot_started">设备正在重启，请稍后重新连接。</string>
+    <string name="web_device_ops_title">设备操作</string>
+    <string name="web_reboot_last">上次重启：%1$s</string>
+    <string name="web_reboot_last_none">上次重启：无</string>
+    <string name="web_reboot_result_requested">请求已发送</string>
+    <string name="web_reboot_result_failed">重启失败</string>
+    <string name="web_reboot_error">失败原因：%1$s</string>
     <string name="web_flash_reboot_confirm">请先勾选确认</string>
     <string name="web_flash_reboot_unsupported">当前设备不支持远程重启</string>
     <string name="log_result_complete">完成</string>
