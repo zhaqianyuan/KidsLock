@@ -1,8 +1,15 @@
 # 儿童锁屏 NAS 服务端
 
-儿童锁屏 App 的 NAS 服务端：单文件 Python 服务，默认端口 `8000`。
+儿童锁屏 App 的 NAS 服务端：Python 服务，默认端口 `8000`。
 
-它不是单纯的在线题库接口，还负责：
+发布形态有两种，功能一致：
+
+- **普通包** `server_<tag>.zip`：`server.py` + `shared/` 静态资源 + `README.md` + `VERSION`，脚本从 `shared/` 读取页面；
+- **单文件包** `server_<tag>_single.zip`：只有 `server.py`，构建时把 `shared/` 资源内嵌到 `EMBEDDED_ASSETS`。
+
+源码目录里的 `server/server.py` 是普通部署版，必须带 `shared/` 才能跑；只有 Releases 里单文件包中的 `server.py` 才是真正可独立运行的单文件服务端。
+
+它不只提供在线题库接口，还负责：
 
 - 电视端出题、答题结果回传、设备心跳和在线状态；
 - 设备信息列表、强制刷新、合并、清理和手动端口；
@@ -27,10 +34,14 @@ Excel 导入导出需要 `openpyxl`，未安装也不影响出题和答题。
 
 需要 Python 3.8+。
 
+源码目录运行要求 `server.py` 与 `shared/` 目录在同一层（普通包形态）：
+
 ```bash
 python3 server.py          # 默认 8000 端口
 python3 server.py 8080     # 指定端口
 ```
+
+单文件包里的 `server.py` 已内嵌 `shared/` 资源，单独一个文件即可运行。
 
 发布包会在 `server.py` 同目录附带 `VERSION` 文件，用于页面标题显示发布版本；开发环境缺少该文件时显示 `dev`。
 
@@ -40,6 +51,51 @@ python3 server.py 8080     # 指定端口
 - 浏览器打开 `http://<NAS_IP>:8000` 登录服务端后台，可查看设备和管理在线题库。
 
 首次启动默认密码为 `admin`，此时管理页为全局只读；登录后到「修改密码」页改密即可恢复写操作。
+
+## Docker 部署
+
+用 `docker compose` 运行普通包形态（`server.py` + `shared/`）。先把 `server.py`、`shared/` 和可选的 `VERSION` 放进宿主机目录，再在该目录创建 `docker-compose.yml`：
+
+```yaml
+version: '3.8'
+services:
+  python-kidslock:
+    image: python:latest
+    container_name: python-kidslock
+    hostname: python-kidslock
+    working_dir: /usr/src/app/
+    volumes:
+      - /config/docker/kidslock:/usr/src/app   # 映射宿主机工作目录
+    ports:
+      - "8080:8000"                  # 宿主机8080 → 容器实际监听端口
+    environment:
+      KIDSLOCK_HOST: ""              # 日志里展示的可访问地址：优先 KIDSLOCK_HOST，不设置则回退显示本机出口 IP
+      TZ: Asia/Shanghai
+      PYTHONPATH: /usr/src/app/libs  #设置PYTHONPATH环境变量
+      PIP_EXTRA_INDEX_URL: https://pypi.org/simple/  #设置PIP_EXTRA_INDEX_URL环境变量得以从PyPI安装包
+      PYTHONUNBUFFERED: "1"          # 日志实时可见，强烈建议
+    command: >                       # 使用command指令安装依赖和运行应用程序
+      bash -c "pip install --no-cache-dir openpyxl ping3 &&
+               exec python server.py 8000"
+    restart: unless-stopped
+```
+
+启动：
+
+```bash
+docker compose up -d
+docker compose logs -f python-kidslock
+```
+
+说明：
+
+- 容器内监听 `8000`，宿主机映射为 `8080`，所以电视端「在线题库」和浏览器后台都填 `http://<NAS_IP>:8080`；
+- `volumes` 左侧路径改成你自己的宿主机目录，`questions.json`、`devices.json`、`mastery.json`、`admin_auth.json` 都会生成在该目录，重建容器不丢数据；
+- 依赖在每次启动时安装：`openpyxl` 用于 Excel 导入导出，`ping3` 用于设备探测；都装不上时服务端仍能出题，只是对应功能降级；
+- 只想跑单文件包时，把 `volumes` 里的内容换成单文件 `server.py` 即可，无需 `shared/`；
+- 容器内 `/usr/src/app/libs` 若不存在会被忽略，需要额外依赖时再挂载；
+- `version: '3.8'` 在 Compose v2 下已废弃但仍兼容，可删除该行；
+- 安全提示同样适用：HTTP 明文，仅限家庭可信局域网，不要把端口映射到公网。
 
 ## 管理认证
 
