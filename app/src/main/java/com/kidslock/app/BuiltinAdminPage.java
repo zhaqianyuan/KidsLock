@@ -9,6 +9,7 @@ final class BuiltinAdminPage {
         String page = template == null ? "" : template;
         page = page.replace("{{TITLE}}", title == null ? "" : title)
                    .replace("{{MODE}}", "builtin")
+                   .replace("{{ACCOUNT_ROW}}", "")
                    .replace("{{BODY_CLASS}}", "admin-builtin");
         if (message != null && !message.isEmpty()) {
             page = page.replace("<div id=\"adminPageWarn\"></div>",
