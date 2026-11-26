@@ -185,8 +185,10 @@
     <string name="web_reboot_title">设备维护</string>
     <string name="web_reboot_android">Android 版本</string>
     <string name="web_reboot_supported">远程重启</string>
-    <string name="web_reboot_unsupported_version">系统低于 Android 7.0，不支持标准远程重启</string>
-    <string name="web_reboot_requires_owner">需要设备所有者权限，当前未设置</string>
+    <string name="web_reboot_yes">支持</string>
+    <string name="web_reboot_no">不支持</string>
+    <string name="web_reboot_unsupported_version">系统低于 Android 7.0</string>
+    <string name="web_reboot_requires_owner">需要设备所有者权限</string>
     <string name="web_reboot_confirm">我确认要重启设备</string>
     <string name="web_reboot_button">重启盒子/电视</string>
     <string name="web_reboot_hint">重启会中断当前观看、答题和 Web 连接。</string>
