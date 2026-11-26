@@ -2056,14 +2056,19 @@ public class WebRemoteServer {
                 .append("：").append(esc(Build.VERSION.RELEASE)).append("</div>");
         sb.append(statusLine(context.getString(R.string.web_perm_device_owner), owner,
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append(statusLine(context.getString(R.string.web_reboot_supported), supported,
-                context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        if (!supported) {
+        String rebootLabel = context.getString(R.string.web_reboot_supported);
+        if (supported) {
+            sb.append("<div>").append(esc(rebootLabel)).append("：<span style=\"color:#2a9d5c\">")
+                    .append(esc(context.getString(R.string.web_reboot_yes))).append("</span></div>");
+        } else {
             String reason = Build.VERSION.SDK_INT < Build.VERSION_CODES.N
                     ? context.getString(R.string.web_reboot_unsupported_version)
                     : context.getString(R.string.web_reboot_requires_owner);
-            sb.append("<p class=hint>").append(esc(reason)).append("</p>");
-        } else {
+            sb.append("<div>").append(esc(rebootLabel)).append("：<span style=\"color:#e63946\">")
+                    .append(esc(context.getString(R.string.web_reboot_no))).append("</span>（")
+                    .append(esc(reason)).append("）</div>");
+        }
+        if (supported) {
             sb.append("<form method=post action=/reboot>")
                     .append("<input type=hidden name=csrf value=\"").append(esc(csrfFor(session))).append("\">")
                     .append("<label><input type=checkbox name=confirm value=1> ")
