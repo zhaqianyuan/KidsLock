@@ -7,6 +7,7 @@ server.
 """
 import importlib.util
 import json
+import os
 import re
 import shutil
 import sys
@@ -33,6 +34,7 @@ class AdminApiContractTest(unittest.TestCase):
         shutil.copy(ROOT / "server" / "server.py", cls.dir / "server.py")
         shutil.copy(ROOT / "shared" / "admin-page.html", cls.dir / "admin-page.html")
         shutil.copy(ROOT / "shared" / "devices-page.html", cls.dir / "devices-page.html")
+        shutil.copy(ROOT / "shared" / "login.html", cls.dir / "login.html")
         shutil.copy(ROOT / "shared" / "admin-messages.json", cls.dir / "admin-messages.json")
         shutil.copy(ROOT / "shared" / "devices-messages.json", cls.dir / "devices-messages.json")
         (cls.dir / "questions.json").write_text(
@@ -474,6 +476,98 @@ class AdminApiContractTest(unittest.TestCase):
         names = {s["name"] for s in body["subjects"]}
         for i in range(3):
             self.assertIn("导入前学科%d" % i, names)
+
+    # ---------- 第四批：P-13 字段/请求体上限、P-22 登录限速 ----------
+
+    def test_field_too_long_is_rejected(self):
+        """P-13：字段超长返回 400 FIELD_TOO_LONG，并指向具体字段。"""
+        base = {"subject": "数学", "grade": 5, "type": "choice",
+                "options": ["1", "2"], "answer": "1"}
+
+        cases = [
+            ("stem", dict(base, stem="长" * 2001)),
+            ("subject", dict(base, subject="学" * 33, stem="短题干")),
+            ("explanation", dict(base, stem="短题干", explanation="解" * 4001)),
+            ("options", dict(base, stem="短题干",
+                             options=["选%d" % i for i in range(13)], answer="选0")),
+        ]
+        for field, question in cases:
+            status, body = self.request("POST", "/api/questions/save",
+                                        {"question": question})
+            self.assertEqual(status, 400, field)
+            self.assertEqual(body["code"], "FIELD_TOO_LONG", field)
+            self.assertEqual(body["field"], field, field)
+            self.assertIn("超长", body["error"], field)
+
+        # 单选项超长
+        status, body = self.request("POST", "/api/questions/save", {
+            "question": dict(base, stem="短题干", options=["1" * 201, "2"], answer="2"),
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["code"], "FIELD_TOO_LONG")
+        self.assertEqual(body["field"], "options")
+
+    def test_payload_too_large_is_rejected(self):
+        """P-13：请求体超过单题上限时返回 413。"""
+        question = {"subject": "数学", "grade": 5, "type": "choice",
+                    "stem": "题", "options": ["1", "2"], "answer": "1",
+                    "explanation": "解" * 300000}
+        status, body = self.request("POST", "/api/questions/save", {"question": question})
+        self.assertEqual(status, 413)
+        self.assertEqual(body["code"], "PAYLOAD_TOO_LARGE")
+
+    def test_login_lock_message_shows_seconds(self):
+        """P-22：锁定期提示要带剩余秒数，便于用户判断何时重试。"""
+        module = self.server_module
+        payload = urllib.parse.urlencode({"password": "wrong-password"}).encode()
+        try:
+            for _ in range(module.LOGIN_MAX_FAILS):
+                self.opener.open(urllib.request.Request(
+                    f"http://127.0.0.1:{self.port}/login",
+                    data=payload, method="POST"), timeout=5).read()
+            page = self.opener.open(urllib.request.Request(
+                f"http://127.0.0.1:{self.port}/login",
+                data=payload, method="POST"), timeout=5).read().decode("utf-8", "replace")
+            self.assertRegex(page, r"\d+\s*秒后重试")
+            self.assertNotIn("密码错误", page)
+        finally:
+            module._reset_login_failures("127.0.0.1")
+
+    def test_login_throttle_locks_and_persists(self):
+        """P-22：5 次失败后按指数退避上锁，且计数落盘、可重新加载。"""
+        module = self.server_module
+        ip = "10.9.9.9"
+        try:
+            for _ in range(5):
+                module._record_login_failure(ip)
+            self.assertGreater(module._login_locked(ip), 0)
+
+            state_file = module.LOGIN_FILE
+            self.assertTrue(os.path.exists(state_file), "登录失败计数未落盘")
+            with open(state_file, encoding="utf-8") as f:
+                saved = json.load(f)
+            self.assertIn(ip, saved.get("fails", {}))
+
+            # 重新加载后仍然锁定（模拟服务重启）
+            module.LOGIN_FAILS = {}
+            module._load_login_fails()
+            self.assertGreater(module._login_locked(ip), 0)
+
+            module._reset_login_failures(ip)
+            self.assertEqual(module._login_locked(ip), 0)
+        finally:
+            module._reset_login_failures(ip)
+
+    def test_login_throttle_global_threshold(self):
+        """P-22：不同 IP 累计失败达到全局阈值时也会上锁。"""
+        module = self.server_module
+        try:
+            for i in range(module.LOGIN_GLOBAL_MAX_FAILS):
+                module._record_login_failure("10.8.0.%d" % i)
+            self.assertGreater(module._login_locked("10.7.7.7"), 0,
+                               "全局阈值未触发锁定")
+        finally:
+            module._reset_login_failures("10.7.7.7")
 
 
 if __name__ == "__main__":

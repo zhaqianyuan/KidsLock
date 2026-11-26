@@ -150,6 +150,32 @@ public class MainActivity extends AppCompatActivity {
     private static final int FULL_REFRESH_TICKS = 10;
     private int tickCount;
 
+    /** Web 远程启动后多久确认端口在监听（DECISIONS D-13）。 */
+    private static final long WEB_START_CHECK_MS = 2000L;
+    private int webStartFailures;
+    private final Runnable webStartCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (!pref.isWebRemoteEnabled()) {
+                webStartFailures = 0;
+                return;
+            }
+            if (WebRemoteService.isHttpListening()) {
+                webStartFailures = 0;
+                return;
+            }
+            webStartFailures++;
+            if (webStartFailures >= 2) {
+                // 连续失败：关闭开关，避免每次切回设置页都静默重试
+                pref.setWebRemoteEnabled(false);
+                toast(getString(R.string.web_start_failed_off));
+            } else {
+                toast(getString(R.string.web_start_failed_port, pref.getWebPort()));
+            }
+            updateStatus();
+        }
+    };
+
     private final Runnable updateRunnable = new Runnable() {
         @Override
         public void run() {
@@ -1666,6 +1692,9 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception e) {
             toast(getString(R.string.settings_toast_36));
         }
+        // DECISIONS D-13：启动后确认真的在监听，失败则回滚开关
+        handler.removeCallbacks(webStartCheck);
+        handler.postDelayed(webStartCheck, WEB_START_CHECK_MS);
     }
 
     /** 端口是否可用（能被本机绑定）。 */

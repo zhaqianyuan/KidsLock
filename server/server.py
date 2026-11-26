@@ -41,6 +41,38 @@ RESET_PASSWORD_MARKER = os.path.abspath(os.path.join(DIR, "RESET_ADMIN_PASSWORD"
 DEFAULT_ADMIN_PASSWORD = "admin"
 ADMIN_PASSWORD_MIN = 8
 SESSION_TTL_MS = 12 * 60 * 60 * 1000
+LOGIN_FILE = os.path.abspath(os.path.join(DIR, "login_fails.json"))
+
+# 登录限速（与 App 侧 Web 登录保持同一套策略，见 DECISIONS D-12）
+LOGIN_WINDOW_MS = 5 * 60 * 1000
+LOGIN_MAX_FAILS = 5
+LOGIN_GLOBAL_KEY = "__global__"
+LOGIN_GLOBAL_MAX_FAILS = 20
+LOGIN_BASE_LOCK_MS = 60 * 1000
+LOGIN_MAX_LOCK_MS = 30 * 60 * 1000
+
+# 字段级长度上限（App 与 NAS 两侧保持一致，见 DECISIONS D-10）
+MAX_LEN_ID = 64
+MAX_LEN_SUBJECT = 32
+MAX_LEN_EDITION = 32
+MAX_LEN_UNIT = 64
+MAX_LEN_KNOWLEDGE = 64
+MAX_LEN_STEM = 2000
+MAX_LEN_OPTION = 200
+MAX_OPTIONS = 12
+MAX_LEN_EXPLANATION = 4000
+FIELD_LABELS = {
+    "id": "ID",
+    "subject": "学科",
+    "edition": "版本",
+    "unit": "单元",
+    "knowledge": "知识点",
+    "stem": "题目",
+    "options": "选项",
+    "explanation": "解析",
+    "name": "学科名称",
+    "prefix": "缩写词",
+}
 
 # HTTP 防护上限：按请求路由限制 body，避免未认证大请求耗尽内存/线程。
 MAX_CONNECTIONS = int(os.environ.get("KIDSLOCK_MAX_CONNECTIONS", "64"))
@@ -434,34 +466,90 @@ def _drop_session(token):
 
 
 def _login_locked(ip):
+    """返回还需等待的毫秒数；0 表示可以尝试登录。"""
     now = _now_ms()
+    remain = 0
     with LOGIN_LOCK:
-        item = LOGIN_FAILS.get(ip)
-        if not item:
-            return 0
-        if item.get("locked_until", 0) > now:
-            return item["locked_until"] - now
-        if now - item.get("first", 0) > 5 * 60 * 1000:
-            LOGIN_FAILS.pop(ip, None)
-            return 0
-        return 0
+        for key in (ip, LOGIN_GLOBAL_KEY):
+            item = LOGIN_FAILS.get(key)
+            if not item:
+                continue
+            locked_until = int(item.get("locked_until") or 0)
+            if locked_until > now:
+                remain = max(remain, locked_until - now)
+            elif now - int(item.get("first") or 0) > LOGIN_WINDOW_MS:
+                LOGIN_FAILS.pop(key, None)
+    return remain
+
+
+def _bump_login_entry(key, now, threshold):
+    """累计一次失败；达到阈值时按指数退避上锁。"""
+    item = LOGIN_FAILS.get(key)
+    if not item or now - int(item.get("first") or 0) > LOGIN_WINDOW_MS:
+        item = {"count": 0, "first": now, "lock_level": 0, "locked_until": 0}
+    item["count"] = int(item.get("count") or 0) + 1
+    if item["count"] >= threshold:
+        level = min(int(item.get("lock_level") or 0) + 1, 10)
+        item["lock_level"] = level
+        item["locked_until"] = now + min(LOGIN_BASE_LOCK_MS * (2 ** (level - 1)), LOGIN_MAX_LOCK_MS)
+        item["count"] = 0
+        item["first"] = now
+    LOGIN_FAILS[key] = item
+
+
+def _save_login_fails_locked():
+    """把登录失败计数落盘；调用方必须持有 LOGIN_LOCK。"""
+    try:
+        _atomic_write_json(LOGIN_FILE, {"fails": LOGIN_FAILS, "saved_at": _now_ms()})
+    except Exception:
+        pass
 
 
 def _record_login_failure(ip):
     now = _now_ms()
     with LOGIN_LOCK:
-        item = LOGIN_FAILS.get(ip)
-        if not item or now - item.get("first", 0) > 5 * 60 * 1000:
-            item = {"count": 0, "first": now, "locked_until": 0}
-        item["count"] += 1
-        if item["count"] >= 5:
-            item["locked_until"] = now + 60 * 1000
-        LOGIN_FAILS[ip] = item
+        _bump_login_entry(ip, now, LOGIN_MAX_FAILS)
+        _bump_login_entry(LOGIN_GLOBAL_KEY, now, LOGIN_GLOBAL_MAX_FAILS)
+        _save_login_fails_locked()
 
 
 def _reset_login_failures(ip):
     with LOGIN_LOCK:
         LOGIN_FAILS.pop(ip, None)
+        LOGIN_FAILS.pop(LOGIN_GLOBAL_KEY, None)
+        _save_login_fails_locked()
+
+
+def _load_login_fails():
+    """启动时加载持久化的失败计数，并清理已过期条目。"""
+    global LOGIN_FAILS
+    try:
+        with open(LOGIN_FILE, encoding="utf-8") as f:
+            raw = json.load(f)
+    except Exception:
+        return
+    items = raw.get("fails") if isinstance(raw, dict) else None
+    if not isinstance(items, dict):
+        return
+    now = _now_ms()
+    loaded = {}
+    for key, item in items.items():
+        if not isinstance(item, dict):
+            continue
+        locked_until = int(item.get("locked_until") or 0)
+        first = int(item.get("first") or 0)
+        if locked_until > now or now - first <= LOGIN_WINDOW_MS:
+            loaded[str(key)] = {
+                "count": int(item.get("count") or 0),
+                "first": first,
+                "lock_level": int(item.get("lock_level") or 0),
+                "locked_until": locked_until,
+            }
+    with LOGIN_LOCK:
+        LOGIN_FAILS = loaded
+
+
+_load_login_fails()
 
 
 class DeviceError(ValueError):
@@ -1324,6 +1412,10 @@ def op_add_subject(name: str, prefix: str):
     name = (name or "").strip(); prefix = (prefix or "").strip().lower()
     if not name: raise AdminError("SUBJECT_NAME_REQUIRED", "name")
     if not prefix: raise AdminError("SUBJECT_PREFIX_REQUIRED", "prefix")
+    if len(name) > MAX_LEN_SUBJECT:
+        raise AdminError("FIELD_TOO_LONG", "name", field=FIELD_LABELS["name"], limit=MAX_LEN_SUBJECT)
+    if len(prefix) > MAX_LEN_SUBJECT:
+        raise AdminError("FIELD_TOO_LONG", "prefix", field=FIELD_LABELS["prefix"], limit=MAX_LEN_SUBJECT)
     if not re.fullmatch(r'[a-z][a-z0-9_]*', prefix):
         raise AdminError("SUBJECT_PREFIX_INVALID", "prefix")
 
@@ -1345,6 +1437,10 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
     if not old_name: raise AdminError("ORIGINAL_SUBJECT_REQUIRED", "old_name")
     if not new_name: raise AdminError("SUBJECT_NAME_REQUIRED", "name")
     if not new_prefix: raise AdminError("SUBJECT_PREFIX_REQUIRED", "prefix")
+    if len(new_name) > MAX_LEN_SUBJECT:
+        raise AdminError("FIELD_TOO_LONG", "name", field=FIELD_LABELS["name"], limit=MAX_LEN_SUBJECT)
+    if len(new_prefix) > MAX_LEN_SUBJECT:
+        raise AdminError("FIELD_TOO_LONG", "prefix", field=FIELD_LABELS["prefix"], limit=MAX_LEN_SUBJECT)
     if not re.fullmatch(r'[a-z][a-z0-9_]*', new_prefix):
         raise AdminError("SUBJECT_PREFIX_INVALID", "prefix")
 
@@ -1630,13 +1726,28 @@ def _next_question_id(bank: dict, subject: str, grade: int) -> str:
 def _question_issues(q: dict) -> list:
     """校验单题字段，返回 (错误码, 字段, 占位符参数) 列表。"""
     issues = []
+
+    def too_long(name, value, limit):
+        if len(str(value or "")) > limit:
+            issues.append(("FIELD_TOO_LONG", name,
+                           {"field": FIELD_LABELS.get(name, name), "limit": limit}))
+
     qid = str(q.get("id", "") or "").strip()
     if qid and not re.fullmatch(r"[a-z][a-z0-9_]*", qid):
         issues.append(("ID_INVALID", "id", {}))
-    if not str(q.get("subject", "") or "").strip():
+    too_long("id", qid, MAX_LEN_ID)
+    subject = str(q.get("subject", "") or "").strip()
+    if not subject:
         issues.append(("SUBJECT_REQUIRED", "subject", {}))
-    if not str(q.get("stem", "") or "").strip():
+    too_long("subject", subject, MAX_LEN_SUBJECT)
+    stem = str(q.get("stem", "") or "").strip()
+    if not stem:
         issues.append(("STEM_REQUIRED", "stem", {}))
+    too_long("stem", stem, MAX_LEN_STEM)
+    too_long("edition", q.get("edition"), MAX_LEN_EDITION)
+    too_long("unit", q.get("unit"), MAX_LEN_UNIT)
+    too_long("knowledge", q.get("knowledge"), MAX_LEN_KNOWLEDGE)
+    too_long("explanation", q.get("explanation"), MAX_LEN_EXPLANATION)
     try:
         grade = int(q.get("grade", 0) or 0)
     except (TypeError, ValueError):
@@ -1646,6 +1757,14 @@ def _question_issues(q: dict) -> list:
     qtype = str(q.get("type") or "choice").strip()
     ans = str(q.get("answer", "") or "").strip()
     opts = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()]
+    if len(opts) > MAX_OPTIONS:
+        issues.append(("FIELD_TOO_LONG", "options",
+                       {"field": FIELD_LABELS["options"], "limit": MAX_OPTIONS}))
+    for opt in opts:
+        if len(opt) > MAX_LEN_OPTION:
+            issues.append(("FIELD_TOO_LONG", "options",
+                           {"field": FIELD_LABELS["options"], "limit": MAX_LEN_OPTION}))
+            break
     if qtype == "bool":
         if ans not in ("正确", "错误"):
             issues.append(("BOOL_ANSWER_INVALID", "answer", {}))
@@ -1690,6 +1809,18 @@ class H(BaseHTTPRequestHandler):
         except Exception:
             pass
 
+    def _drain_body(self, limit):
+        """有上限地读掉请求体，避免响应前直接关连接导致客户端收到 RST。"""
+        try:
+            remaining = max(0, int(limit))
+            while remaining > 0:
+                chunk = self.rfile.read(min(65536, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except Exception:
+            pass
+
     def _read_body(self, max_bytes):
         raw_len = self.headers.get("Content-Length")
         if raw_len is None:
@@ -1701,6 +1832,7 @@ class H(BaseHTTPRequestHandler):
         if n < 0:
             raise BodyError(400, "BAD_CONTENT_LENGTH", admin_msg("errors", "BAD_CONTENT_LENGTH"))
         if n > max_bytes:
+            self._drain_body(min(n, max_bytes + 1024 * 1024))
             raise BodyError(413, "PAYLOAD_TOO_LARGE",
                             admin_msg("errors", "PAYLOAD_TOO_LARGE", limit=_human_bytes(max_bytes)))
         if n == 0:
@@ -1824,7 +1956,8 @@ class H(BaseHTTPRequestHandler):
         locked = _login_locked(ip)
         if locked > 0:
             return self._send_login_page(
-                admin_msg("errors", "PASSWORD_WRONG") + "（请稍后再试）")
+                admin_msg("errors", "LOGIN_LOCKED",
+                          sec=max(1, (locked + 999) // 1000)))
         if not _verify_admin_password(password):
             _record_login_failure(ip)
             return self._send_login_page(admin_msg("errors", "PASSWORD_WRONG"))

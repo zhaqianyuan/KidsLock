@@ -83,6 +83,23 @@ public class WebRemoteServer {
     private static final long WEB_PIN_BASE_LOCK_MS = 60 * 1000L;
     private static final long WEB_PIN_MAX_LOCK_MS = 30 * 60 * 1000L;
     private static final int WEB_MAX_TRACKED_IPS = 500;
+    /** 全局失败阈值：任意 IP 累计错这么多次也会上锁（DECISIONS D-12）。 */
+    private static final int WEB_PIN_GLOBAL_FAILS = 20;
+
+    // 请求体与字段上限（与 NAS 服务端保持一致，DECISIONS D-10）
+    private static final int MAX_BODY_IMPORT = 32 * 1024 * 1024;
+    private static final int MAX_BODY_QUESTION = 256 * 1024;
+    private static final int MAX_BODY_SUBJECT = 64 * 1024;
+    private static final int MAX_BODY_DEFAULT = 256 * 1024;
+    private static final int MAX_LEN_ID = 64;
+    private static final int MAX_LEN_SUBJECT = 32;
+    private static final int MAX_LEN_EDITION = 32;
+    private static final int MAX_LEN_UNIT = 64;
+    private static final int MAX_LEN_KNOWLEDGE = 64;
+    private static final int MAX_LEN_STEM = 2000;
+    private static final int MAX_LEN_OPTION = 200;
+    private static final int MAX_OPTIONS = 12;
+    private static final int MAX_LEN_EXPLANATION = 4000;
 
     private static final class WebLoginAttempt {
         int failures;
@@ -114,13 +131,18 @@ public class WebRemoteServer {
     }
     private final Map<String, Long> sessions = new HashMap<>();
     private final Map<String, WebLoginAttempt> webLoginAttempts = new HashMap<>();
+    /** 全局失败计数（跨 IP 累计，DECISIONS D-12）。 */
+    private WebLoginAttempt webLoginGlobal = new WebLoginAttempt();
     private final SharedPreferences sessionPrefs;
+    private final SharedPreferences loginPrefs;
+    private static final String LOGIN_STATE_KEY = "state";
     /** 一次性提示消息（session token -> msg），刷新页面后不再重复显示。 */
     private final Map<String, String> flashMessages = new HashMap<>();
     /** Web 会话的 CSRF token。 */
     private final Map<String, String> csrfTokens = new HashMap<>();
-    private final Map<String, byte[]> appIconMemory = new HashMap<>();
-    private File appIconDir;
+    private final ConcurrentHashMap<String, byte[]> appIconMemory = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Object> appIconLocks = new ConcurrentHashMap<>();
+    private volatile File appIconDir;
 
     private ServerSocket serverSocket;
     private Thread acceptThread;
@@ -134,7 +156,9 @@ public class WebRemoteServer {
         this.port = port;
         this.pref = new PrefManager(this.context);
         this.sessionPrefs = this.context.getSharedPreferences("kidslock_web_sessions", Context.MODE_PRIVATE);
+        this.loginPrefs = this.context.getSharedPreferences("kidslock_web_login", Context.MODE_PRIVATE);
         loadSessions();
+        loadLoginState();
         this.bank = QuestionBank.loadFromAssets(this.context);
         AdminMessages.init(this.context);
     }
@@ -295,22 +319,53 @@ public class WebRemoteServer {
                 params.putAll(parseForm(target.substring(queryIndex + 1)));
             }
 
-            int contentLength = 0;
-            try {
-                contentLength = Integer.parseInt(value(headers, "content-length"));
-            } catch (Exception ignore) {
-            }
             byte[] body = new byte[0];
-            if (contentLength > 0 && contentLength < 500000) {
-                body = new byte[contentLength];
-                int filled = 0;
-                while (filled < contentLength) {
-                    int read = in.read(body, filled, contentLength - filled);
-                    if (read < 0) break;
-                    filled += read;
+            String rawLength = value(headers, "content-length");
+            if (rawLength.isEmpty()) {
+                if ("POST".equals(method)) {
+                    writeJson(out, 411, errorJson("LENGTH_REQUIRED", "",
+                            AdminMessages.get("errors", "LENGTH_REQUIRED")));
+                    return;
                 }
-                if ("POST".equals(method) && !path.startsWith("/api/questions") && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")) {
-                    params.putAll(parseForm(new String(body, 0, filled, StandardCharsets.UTF_8)));
+            } else {
+                int contentLength;
+                try {
+                    contentLength = Integer.parseInt(rawLength.trim());
+                } catch (Exception e) {
+                    writeJson(out, 400, errorJson("BAD_CONTENT_LENGTH", "",
+                            AdminMessages.get("errors", "BAD_CONTENT_LENGTH")));
+                    return;
+                }
+                if (contentLength < 0) {
+                    writeJson(out, 400, errorJson("BAD_CONTENT_LENGTH", "",
+                            AdminMessages.get("errors", "BAD_CONTENT_LENGTH")));
+                    return;
+                }
+                int limit = bodyLimitFor(path);
+                if (contentLength > limit) {
+                    // 先把声明的一部分 body 读掉，否则直接关连接会让客户端收到 RST、拿不到 413
+                    drainQuietly(in, Math.min(contentLength, limit + 1024 * 1024));
+                    writeJson(out, 413, errorJson("PAYLOAD_TOO_LARGE", "",
+                            AdminMessages.get("errors", "PAYLOAD_TOO_LARGE", "limit", humanBytes(limit))));
+                    return;
+                }
+                if (contentLength > 0) {
+                    body = new byte[contentLength];
+                    int filled = 0;
+                    while (filled < contentLength) {
+                        int read = in.read(body, filled, contentLength - filled);
+                        if (read < 0) break;
+                        filled += read;
+                    }
+                    if (filled != contentLength) {
+                        writeJson(out, 400, errorJson("BAD_CONTENT_LENGTH", "",
+                                AdminMessages.get("errors", "BAD_CONTENT_LENGTH")));
+                        return;
+                    }
+                    if ("POST".equals(method) && !path.startsWith("/api/questions")
+                            && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")) {
+                        params.putAll(parseForm(new String(body, 0, filled, StandardCharsets.UTF_8)));
+                    }
                 }
             }
 
@@ -686,19 +741,20 @@ public class WebRemoteServer {
         }
     }
 
-    /** Web 登录按来源 IP 独立限速；锁定期内不累加、不续期。 */
+    /** Web 登录按来源 IP + 全局累计限速，且计数持久化（DECISIONS D-12）。 */
     private long webLockRemaining(String ip) {
+        long now = System.currentTimeMillis();
         synchronized (webLoginAttempts) {
-            WebLoginAttempt a = webLoginAttempts.get(ip);
-            if (a == null) return 0;
-            long now = System.currentTimeMillis();
-            long remain = a.lockedUntil - now;
-            if (remain <= 0 && now - a.windowStart > WEB_PIN_FAIL_WINDOW_MS) {
-                webLoginAttempts.remove(ip);
-                return 0;
-            }
-            return Math.max(0, remain);
+            long mine = remainingOf(webLoginAttempts.get(ip), now);
+            long global = remainingOf(webLoginGlobal, now);
+            return Math.max(mine, global);
         }
+    }
+
+    private static long remainingOf(WebLoginAttempt a, long now) {
+        if (a == null) return 0;
+        long remain = a.lockedUntil - now;
+        return remain > 0 ? remain : 0;
     }
 
     private void recordWebFailure(String ip) {
@@ -707,21 +763,10 @@ public class WebRemoteServer {
             WebLoginAttempt a = webLoginAttempts.get(ip);
             if (a == null) {
                 a = new WebLoginAttempt();
-                a.windowStart = now;
                 webLoginAttempts.put(ip, a);
             }
-            if (now - a.windowStart > WEB_PIN_FAIL_WINDOW_MS && a.lockedUntil <= now) {
-                a.failures = 0;
-                a.windowStart = now;
-            }
-            a.failures++;
-            if (a.failures >= WEB_MAX_PIN_FAILS) {
-                a.lockLevel = Math.min(5, a.lockLevel + 1);
-                long lockMs = WEB_PIN_BASE_LOCK_MS * (1L << (a.lockLevel - 1));
-                a.lockedUntil = now + Math.min(lockMs, WEB_PIN_MAX_LOCK_MS);
-                a.failures = 0;
-                a.windowStart = now;
-            }
+            bump(a, now, WEB_MAX_PIN_FAILS);
+            bump(webLoginGlobal, now, WEB_PIN_GLOBAL_FAILS);
             if (webLoginAttempts.size() > WEB_MAX_TRACKED_IPS) {
                 for (String key : new ArrayList<>(webLoginAttempts.keySet())) {
                     WebLoginAttempt old = webLoginAttempts.get(key);
@@ -731,12 +776,89 @@ public class WebRemoteServer {
                     }
                 }
             }
+            persistLoginState();
+        }
+    }
+
+    /** 累加一次失败；达到阈值按指数退避上锁。 */
+    private static void bump(WebLoginAttempt a, long now, int threshold) {
+        if (a.windowStart == 0) a.windowStart = now;
+        if (now - a.windowStart > WEB_PIN_FAIL_WINDOW_MS && a.lockedUntil <= now) {
+            a.failures = 0;
+            a.windowStart = now;
+        }
+        a.failures++;
+        if (a.failures >= threshold) {
+            a.lockLevel = Math.min(5, a.lockLevel + 1);
+            long lockMs = WEB_PIN_BASE_LOCK_MS * (1L << (a.lockLevel - 1));
+            a.lockedUntil = now + Math.min(lockMs, WEB_PIN_MAX_LOCK_MS);
+            a.failures = 0;
+            a.windowStart = now;
         }
     }
 
     private void resetWebFailures(String ip) {
         synchronized (webLoginAttempts) {
             webLoginAttempts.remove(ip);
+            webLoginGlobal = new WebLoginAttempt();
+            persistLoginState();
+        }
+    }
+
+    private void persistLoginState() {
+        try {
+            JSONObject root = new JSONObject();
+            JSONObject ips = new JSONObject();
+            for (Map.Entry<String, WebLoginAttempt> e : webLoginAttempts.entrySet()) {
+                ips.put(e.getKey(), attemptJson(e.getValue()));
+            }
+            root.put("ips", ips);
+            root.put("global", attemptJson(webLoginGlobal));
+            loginPrefs.edit().putString(LOGIN_STATE_KEY, root.toString()).apply();
+        } catch (Exception ignore) {
+        }
+    }
+
+    private static JSONObject attemptJson(WebLoginAttempt a) throws org.json.JSONException {
+        JSONObject o = new JSONObject();
+        o.put("f", a.failures);
+        o.put("w", a.windowStart);
+        o.put("u", a.lockedUntil);
+        o.put("l", a.lockLevel);
+        return o;
+    }
+
+    private static WebLoginAttempt attemptFrom(JSONObject o) {
+        if (o == null) return null;
+        WebLoginAttempt a = new WebLoginAttempt();
+        a.failures = o.optInt("f", 0);
+        a.windowStart = o.optLong("w", 0L);
+        a.lockedUntil = o.optLong("u", 0L);
+        a.lockLevel = o.optInt("l", 0);
+        return a;
+    }
+
+    /** 启动时恢复失败计数，并丢弃已过期条目。 */
+    private void loadLoginState() {
+        try {
+            String raw = loginPrefs.getString(LOGIN_STATE_KEY, "");
+            if (raw == null || raw.isEmpty()) return;
+            JSONObject root = new JSONObject(raw);
+            long now = System.currentTimeMillis();
+            JSONObject ips = root.optJSONObject("ips");
+            if (ips != null) {
+                for (Iterator<String> it = ips.keys(); it.hasNext(); ) {
+                    String key = it.next();
+                    WebLoginAttempt a = attemptFrom(ips.optJSONObject(key));
+                    if (a == null) continue;
+                    if (a.lockedUntil > now || now - a.windowStart <= WEB_PIN_FAIL_WINDOW_MS) {
+                        webLoginAttempts.put(key, a);
+                    }
+                }
+            }
+            WebLoginAttempt global = attemptFrom(root.optJSONObject("global"));
+            if (global != null) webLoginGlobal = global;
+        } catch (Exception ignore) {
         }
     }
 
@@ -835,6 +957,8 @@ public class WebRemoteServer {
         }
         synchronized (webLoginAttempts) {
             webLoginAttempts.clear();
+            webLoginGlobal = new WebLoginAttempt();
+            persistLoginState();
         }
         sessionPrefs.edit().clear().apply();
     }
@@ -2239,16 +2363,43 @@ public class WebRemoteServer {
         }
     }
 
-    private synchronized byte[] appIcon(String pkg) {
+    /**
+     * 取应用图标（P-14 / DECISIONS D-11）：
+     * 不再整段持有实例锁——缓存命中零锁返回，未命中只锁当前包名。
+     */
+    private byte[] appIcon(String pkg) {
         if (pkg == null || pkg.isEmpty()) return null;
+        long version;
+        int size;
         try {
             PackageInfo info = context.getPackageManager().getPackageInfo(pkg, 0);
-            long version = info.lastUpdateTime;
-            int size = Math.max(32, (int) (40 * context.getResources().getDisplayMetrics().density));
-            String key = pkg + "_" + version + "_" + size;
-            byte[] cached = appIconMemory.get(key);
-            if (cached != null) return cached;
+            version = info.lastUpdateTime;
+            size = Math.max(32, (int) (40 * context.getResources().getDisplayMetrics().density));
+        } catch (Exception e) {
+            return null;
+        }
+        String key = pkg + "_" + version + "_" + size;
+        byte[] cached = appIconMemory.get(key);
+        if (cached != null) return cached;
 
+        Object lock = appIconLocks.get(key);
+        if (lock == null) {
+            Object fresh = new Object();
+            Object existing = appIconLocks.putIfAbsent(key, fresh);
+            lock = existing != null ? existing : fresh;
+        }
+        synchronized (lock) {
+            // 抢到锁之后再查一次，避免并发重复生成
+            byte[] again = appIconMemory.get(key);
+            if (again != null) return again;
+            byte[] generated = buildAppIcon(pkg, version, size, key);
+            return generated;
+        }
+    }
+
+    /** 真正生成图标并落盘；调用方已持有该包的锁。 */
+    private byte[] buildAppIcon(String pkg, long version, int size, String key) {
+        try {
             File dir = appIconDir;
             if (dir == null) {
                 dir = new File(context.getFilesDir(), "app_icons");
@@ -2522,6 +2673,13 @@ public class WebRemoteServer {
                 if (subject.isEmpty()) throw new ApiException(400, "SUBJECT_REQUIRED", "subject", AdminMessages.get("errors", "SUBJECT_REQUIRED"));
                 if (stem.isEmpty()) throw new ApiException(400, "STEM_REQUIRED", "stem", AdminMessages.get("errors", "STEM_REQUIRED"));
                 if (grade < 1 || grade > 9) throw new ApiException(400, "GRADE_INVALID", "grade", AdminMessages.get("errors", "GRADE_INVALID"));
+                // 字段长度上限（与 NAS 服务端一致，DECISIONS D-10）
+                checkLength("subject", "学科", subject, MAX_LEN_SUBJECT);
+                checkLength("stem", "题目", stem, MAX_LEN_STEM);
+                checkLength("edition", "版本", q.optString("edition"), MAX_LEN_EDITION);
+                checkLength("unit", "单元", q.optString("unit"), MAX_LEN_UNIT);
+                checkLength("knowledge", "知识点", q.optString("knowledge"), MAX_LEN_KNOWLEDGE);
+                checkLength("explanation", "解析", q.optString("explanation"), MAX_LEN_EXPLANATION);
                 ensureSubject(root, subject);
 
                 String id = q.optString("id").trim();
@@ -2563,10 +2721,17 @@ public class WebRemoteServer {
                             String opt = options.optString(i).trim();
                             if (opt.isEmpty()) continue;
                             count++;
+                            if (opt.length() > MAX_LEN_OPTION) {
+                                throw new ApiException(400, "FIELD_TOO_LONG", "options",
+                                        AdminMessages.get("errors", "FIELD_TOO_LONG", "field", "选项",
+                                                "limit", String.valueOf(MAX_LEN_OPTION)));
+                            }
                             if (opt.equals(answer)) answerFound = true;
                         }
                     }
                     if (count < 2) throw new ApiException(400, "CHOICE_OPTIONS_MIN", "options", AdminMessages.get("errors", "CHOICE_OPTIONS_MIN"));
+                    if (count > MAX_OPTIONS) throw new ApiException(400, "FIELD_TOO_LONG", "options",
+                            AdminMessages.get("errors", "FIELD_TOO_LONG", "field", "选项", "limit", String.valueOf(MAX_OPTIONS)));
                     if (answer.isEmpty()) throw new ApiException(400, "ANSWER_REQUIRED", "answer", AdminMessages.get("errors", "ANSWER_REQUIRED"));
                     if (!answerFound) throw new ApiException(400, "ANSWER_NOT_IN_OPTIONS", "answer", AdminMessages.get("errors", "ANSWER_NOT_IN_OPTIONS", "answer", answer));
                 }
@@ -2956,6 +3121,52 @@ public class WebRemoteServer {
             int n;
             while ((n = is.read(buf)) > 0) buffer.write(buf, 0, n);
             return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    /** 按路由返回请求体上限，与 NAS 服务端保持同一套数值（DECISIONS D-10）。 */
+    private static int bodyLimitFor(String path) {
+        if (path.startsWith("/api/import")) return MAX_BODY_IMPORT;
+        if (path.startsWith("/api/questions")) return MAX_BODY_QUESTION;
+        if (path.startsWith("/api/subjects")) return MAX_BODY_SUBJECT;
+        return MAX_BODY_DEFAULT;
+    }
+
+    /** 人类可读的大小，用于 413 提示。 */
+    private static String humanBytes(int bytes) {
+        if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)) + "MB";
+        if (bytes >= 1024) return (bytes / 1024) + "KB";
+        return bytes + "B";
+    }
+
+    /** 组装错误 JSON，供请求解析阶段的早期返回使用。 */
+    private static String errorJson(String code, String field, String message) {
+        return "{\"ok\":false,\"code\":" + JSONObject.quote(code)
+                + ",\"field\":" + JSONObject.quote(field == null ? "" : field)
+                + ",\"error\":" + JSONObject.quote(message == null ? "" : message) + "}";
+    }
+
+    /** 有上限地读掉请求体，避免提前关连接导致响应被 RST 掉。 */
+    private static void drainQuietly(InputStream in, long maxBytes) {
+        try {
+            byte[] buf = new byte[8192];
+            long remaining = Math.max(0L, maxBytes);
+            while (remaining > 0) {
+                int n = in.read(buf, 0, (int) Math.min(buf.length, remaining));
+                if (n < 0) break;
+                remaining -= n;
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
+    /** 字段长度校验；超限抛 ApiException(FIELD_TOO_LONG)。 */
+    private static void checkLength(String field, String label, String value, int limit)
+            throws ApiException {
+        if (value != null && value.length() > limit) {
+            throw new ApiException(400, "FIELD_TOO_LONG", field,
+                    AdminMessages.get("errors", "FIELD_TOO_LONG",
+                            "field", label, "limit", String.valueOf(limit)));
         }
     }
 
