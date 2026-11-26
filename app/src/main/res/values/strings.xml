@@ -590,6 +590,8 @@
     <string name="web_status_off">Web 远程管理未开启（默认关闭）</string>
     <string name="web_status_need_pin">Web 远程管理已关闭：请先修改家长 PIN</string>
     <string name="web_need_change_pin">家长 PIN 仍是默认值，请先修改 PIN 再开启 Web 远程管理</string>
+    <string name="web_start_failed_port">Web 远程管理启动失败：端口 %1$d 被占用</string>
+    <string name="web_start_failed_off">Web 远程管理启动失败，已自动关闭</string>
 
     <string name="challenge_btn">答题挑战：%1$s</string>
     <string name="challenge_questions">挑战题数：%1$d 题</string>

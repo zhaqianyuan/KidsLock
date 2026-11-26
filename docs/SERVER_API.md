@@ -357,6 +357,35 @@ TV API 的提示和错误继续按旧版兼容方式返回，不使用 admin API
 
 ---
 
+## 请求体与字段限制
+
+请求体按接口限制，超限返回 `413 PAYLOAD_TOO_LARGE`：
+
+| 接口 | 上限 |
+|---|---|
+| `/api/questions/save`、`/api/questions/delete` | 256 KB |
+| `/api/subjects`、`/api/mastery/reset` | 64 KB |
+| `/api/import` | 32 MB |
+| `/api/device/heartbeat`、`/api/devices/*` | 16 KB |
+| 其它 | 256 KB |
+
+字段级上限（超限返回 `400 FIELD_TOO_LONG`，`field` 指向具体字段）：
+
+| 字段 | 上限 |
+|---|---|
+
+| `id` | 64 |
+| `subject` / `edition` | 32 |
+| `unit` / `knowledge` | 64 |
+| `stem` | 2000 |
+| 单个 `options` 项 | 200 |
+| `options` 数量 | 12 |
+| `explanation` | 4000 |
+
+内置题库页（App）使用同一套数值，两侧提示文案共用 `shared/admin-messages.json`。
+
+---
+
 ## 常见 Admin 错误码
 
 | 错误码 | 含义 |
@@ -366,6 +395,8 @@ TV API 的提示和错误继续按旧版兼容方式返回，不使用 admin API
 | `ID_NOT_FOUND` | 删除时题目不存在 |
 | `QUESTION_REQUIRED` | 缺少题目数据 |
 | `STEM_REQUIRED` | 题干为空 |
+| `FIELD_TOO_LONG` | 字段超长（`field` 指向该字段） |
+| `PAYLOAD_TOO_LARGE` | 请求体超过该接口上限 |
 | `GRADE_INVALID` | 年级不合法 |
 | `ANSWER_REQUIRED` / `ANSWER_NOT_IN_OPTIONS` | 答案为空或不在选项内 |
 | `DUPLICATE_QUESTION` | 内容重复 |
