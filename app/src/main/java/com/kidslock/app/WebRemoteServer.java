@@ -594,7 +594,8 @@ public class WebRemoteServer {
                 // 先让浏览器收到“正在重启”，再执行设备所有者重启。
                 new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
                     try {
-                        dpm.reboot(null);
+                        // Android 7.x 部分 ROM 对 null reason 抛 NPE，必须传非空值。
+                        dpm.reboot("kidslock-web");
                     } catch (Exception e) {
                         pref.setLastRebootResult("failed");
                         pref.setLastRebootError(e.getMessage() == null ? e.toString() : e.getMessage());
