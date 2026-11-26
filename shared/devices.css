@@ -41,6 +41,10 @@
   .devices-page .btn-group button { width:100%; justify-content:center; }
 }
 .devices-page .status { min-height:20px; margin:0 0 12px; }
+.devices-page .admin-version { display:inline-block; font-size:12px; font-weight:500; color:#54738a; background:#eef5fa; padding:2px 8px; border-radius:20px; margin-left:8px; vertical-align:middle; white-space:nowrap; }
+@media (max-width: 720px) {
+  .devices-page .admin-version { font-size:11px; padding:1px 7px; margin-left:6px; }
+}
 .devices-page .empty { border:1px dashed #d8e4ed; border-radius:18px; background:#fbfdff; }
 .device-modal { position:fixed; top:0; right:0; bottom:0; left:0; width:100%; height:100%; background:rgba(0,20,30,.5); display:flex; align-items:center; justify-content:center; z-index:1000; opacity:0; visibility:hidden; transition:.15s; }
 .device-modal.open { opacity:1; visibility:visible; }

@@ -136,6 +136,20 @@
 
 `version` 来自 `VERSION` 文件；没有时为 `dev`。
 
+### GET /api/devices
+
+返回设备列表、在线状态和诊断信息。
+
+```json
+{
+  "ok": true,
+  "version": "v1.5.4",
+  "devices": []
+}
+```
+
+`version` 与 `/api/admin/bootstrap` 同源，设备页标题徽标使用。
+
 ### GET /api/questions
 
 返回完整题库。

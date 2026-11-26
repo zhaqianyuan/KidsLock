@@ -171,6 +171,18 @@
     return html;
   }
 
+  function mountVersion(version) {
+    var title = document.getElementById('devicesTitle');
+    if (!title || !version) return;
+    var badge = title.querySelector('.admin-version');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'admin-version';
+      title.appendChild(badge);
+    }
+    badge.textContent = version;
+  }
+
   async function load() {
     var list = document.getElementById('devicesList');
     var status = document.getElementById('devicesStatus');
@@ -178,6 +190,7 @@
     status.textContent = '正在读取设备状态...';
     try {
       var data = await Common.fetchJson('/api/devices');
+      mountVersion(data.version);
       currentDevices = data.devices || [];
       status.textContent = '共 ' + currentDevices.length + ' 台设备';
       list.innerHTML = currentDevices.length
