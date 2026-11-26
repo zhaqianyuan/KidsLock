@@ -111,6 +111,33 @@
       ? global.Common.escapeAttr(s) : String(s == null ? '' : s);
   }
 
+  /** 按需加载的管理页模块；只在真正打开对应面板时下载。 */
+  var MODULE_SRC = {
+    form: '/admin-question-form.js?v=7',
+    subjects: '/admin-subject-panel.js?v=7',
+    import: '/admin-import-panel.js?v=7',
+    mastery: '/admin-mastery.js?v=7'
+  };
+  var moduleLoads = {};
+
+  function ensureModule(name) {
+    var src = MODULE_SRC[name];
+    if (!src) return Promise.reject(new Error('未知模块：' + name));
+    if (moduleLoads[name]) return moduleLoads[name];
+    moduleLoads[name] = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () {
+        delete moduleLoads[name];
+        reject(new Error('模块加载失败：' + name));
+      };
+      document.head.appendChild(s);
+    });
+    return moduleLoads[name];
+  }
+
   global.AdminCommon = {
     rules: RULES,
     text: TEXT,
@@ -118,6 +145,7 @@
     readFile: readFile,
     escapeHtml: escapeHtml,
     escapeAttr: escapeAttr,
+    ensureModule: ensureModule,
     dupKey: dupKey,
     saveDupKey: saveDupKey,
     isValidId: function (id) { return RULES.idPattern.test(id); },

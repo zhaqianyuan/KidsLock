@@ -90,6 +90,20 @@ class AdminApiContractTest(unittest.TestCase):
         except urllib.error.HTTPError as exc:
             return exc.code, json.loads(exc.read() or b"{}")
 
+    def request_form(self, path, form):
+        data = urllib.parse.urlencode(form).encode()
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}",
+            data=data,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            method="POST",
+        )
+        try:
+            with self.opener.open(req, timeout=10) as resp:
+                return resp.status, json.loads(resp.read() or b"{}")
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read() or b"{}")
+
     def test_bootstrap_shape(self):
         status, body = self.request("GET", "/api/admin/bootstrap")
         self.assertEqual(status, 200)
@@ -335,6 +349,77 @@ class AdminApiContractTest(unittest.TestCase):
             r'new ApiException\(\s*\d+\s*,\s*"([A-Z_]+)"\s*,\s*"[a-z_]*"\s*\)', java_source)
         for code in three_arg:
             self.assertNotIn(code, with_params, f"ApiException 缺参数：{code}")
+
+    # ---------- 复审第二批：P-05 / P-17 / P-24 ----------
+
+    def test_paths_are_not_absolute(self):
+        """P-17：接口只返回文件名，不泄露服务器绝对路径。"""
+        for path in ("/api/admin/bootstrap", "/api/questions", "/api/mastery"):
+            status, body = self.request("GET", path)
+            self.assertEqual(status, 200, path)
+            value = body.get("path") or ""
+            self.assertTrue(value, path)
+            self.assertNotIn("/", value, f"{path} 仍返回绝对路径：{value}")
+            self.assertNotIn("\\", value, f"{path} 仍返回绝对路径：{value}")
+
+    def test_submit_ignores_bad_results(self):
+        """P-24：results/child_id 异常不得 500，也不得写入脏键。"""
+        cases = [
+            {"child_id": "t_bad_results", "results": "not-json"},
+            {"child_id": "t_bad_results", "results": '{"a":1}'},
+            {"child_id": "t_bad_results",
+             "results": json.dumps([1, "x", None, {"knowledge": "k1", "correct": True}],
+                                   ensure_ascii=False)},
+            {"child_id": "", "results": json.dumps([{"knowledge": "k2", "correct": True}],
+                                                   ensure_ascii=False)},
+            {"child_id": "t_bad_results", "results": json.dumps([{"knowledge": "", "correct": True}],
+                                                                ensure_ascii=False)},
+        ]
+        for payload in cases:
+            status, body = self.request_form("/api/submit", payload)
+            self.assertEqual(status, 200, payload)
+            self.assertIs(body.get("ok"), True, payload)
+
+        status, body = self.request("GET", "/api/mastery")
+        self.assertEqual(status, 200)
+        self.assertNotIn("", body["mastery"], "空 child_id 被写进 mastery")
+        self.assertIn("t_bad_results", body["mastery"])
+        self.assertNotIn("", body["mastery"]["t_bad_results"], "空 knowledge 被写进 mastery")
+        self.assertIn("k1", body["mastery"]["t_bad_results"])
+
+    def test_mastery_concurrent_access(self):
+        """P-05：并发提交与读取掌握度不得抛异常或丢数据。"""
+        errors = []
+
+        def worker(idx):
+            for _ in range(4):
+                status, _body = self.request_form("/api/submit", {
+                    "child_id": "t_conc",
+                    "results": json.dumps([{"knowledge": "k%d" % idx, "correct": True}],
+                                          ensure_ascii=False),
+                })
+                if status != 200:
+                    errors.append(("submit", status))
+
+        def reader():
+            for _ in range(12):
+                status, _body = self.request("GET", "/api/mastery")
+                if status != 200:
+                    errors.append(("read", status))
+
+        threads = [threading.Thread(target=worker, args=(i,)) for i in range(4)]
+        threads.append(threading.Thread(target=reader))
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+
+        self.assertEqual(errors, [])
+        status, body = self.request("GET", "/api/mastery")
+        self.assertEqual(status, 200)
+        self.assertIn("t_conc", body["mastery"])
+        for idx in range(4):
+            self.assertIn("k%d" % idx, body["mastery"]["t_conc"])
 
 
 if __name__ == "__main__":

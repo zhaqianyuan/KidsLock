@@ -36,13 +36,13 @@
       html.push('<button id="restoreBtn"><i class="fas fa-clock-rotate-left"></i> 恢复备份</button>');
     }
     if (f.backToDevices) {
-      html.push('<button type="button" onclick="location.href=\'/devices\'"><i class="fas fa-server"></i> 返回设备列表</button>');
+      html.push('<button type="button" data-href="/devices"><i class="fas fa-server"></i> 返回设备列表</button>');
     }
     if (f.reset) {
       html.push('<button class="danger" id="resetBtn"><i class="fas fa-rotate-left"></i> 恢复默认</button>');
     }
     if (f.backToWeb) {
-      html.push('<button onclick="location.href=\'/dashboard\'"><i class="fas fa-arrow-left"></i> 返回 Web 管理</button>');
+      html.push('<button type="button" data-href="/dashboard"><i class="fas fa-arrow-left"></i> 返回 Web 管理</button>');
     }
     return html.join('');
   }
@@ -95,9 +95,9 @@
 
   function mountHeader(config) {
     var c = config || {};
-    var icon = c.headerIcon || 'fa-pen-to-square';
-    var color = c.headerIconColor || '#1d6f9c';
-    var subIcon = c.subtitleIcon === undefined ? 'fa-database' : c.subtitleIcon;
+    var icon = safeClass(c.headerIcon, 'fa-pen-to-square');
+    var color = safeColor(c.headerIconColor);
+    var subIcon = c.subtitleIcon === undefined ? 'fa-database' : safeClass(c.subtitleIcon, '');
     var title = esc(c.title || '题库后台 · 编辑器');
     var version = c.version ? ' <span class="admin-version">' + esc(c.version) + '</span>' : '';
     var subtitle = esc(c.subtitle || '正在读取题库文件...');
@@ -109,6 +109,19 @@
         ' <span class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</span>' +
         '</div>';
     }
+  }
+
+  /** 只允许 fa- 图标类名，防止注入额外 class/style。 */
+  function safeClass(value, fallback) {
+    var text = String(value == null ? '' : value).trim();
+    if (!text) return fallback;
+    return /^[a-z0-9-]+$/i.test(text) ? text : fallback;
+  }
+
+  /** 只允许 #rgb/#rrggbb 颜色，其余回退默认色。 */
+  function safeColor(value) {
+    var text = String(value == null ? '' : value).trim();
+    return /^#[0-9a-fA-F]{3,8}$/.test(text) ? text : '#1d6f9c';
   }
 
   function mountFooter(config) {
@@ -167,13 +180,24 @@
     var c = { saving: '#e6a23c', saved: '#67c23a', error: '#f56c6c', idle: '#7f9eb3' }[state] || '#7f9eb3';
     var ico = { saving: 'fa-spinner fa-spin', saved: 'fa-check-circle', error: 'fa-exclamation-circle', idle: 'fa-circle' }[state] || 'fa-circle';
     var sz = state === 'idle' ? '8px' : '14px';
-    el.innerHTML = '<i class="fas ' + ico + '" style="color:' + c + ';font-size:' + sz + '"></i> ' + text;
+    el.textContent = '';
+    var icon = document.createElement('i');
+    icon.className = 'fas ' + ico;
+    icon.style.color = c;
+    icon.style.fontSize = sz;
+    el.appendChild(icon);
+    el.appendChild(document.createTextNode(' ' + (text == null ? '' : String(text))));
   }
 
   function mountToolbar(features) {
     var box = document.getElementById('adminToolbar');
     if (!box) return;
     box.innerHTML = toolbarHtml(features);
+    Array.prototype.forEach.call(box.querySelectorAll('[data-href]'), function (btn) {
+      var href = btn.getAttribute('data-href') || '';
+      if (href !== '/devices' && href !== '/dashboard') return;
+      btn.addEventListener('click', function () { location.href = href; });
+    });
   }
 
   function clearFieldError(fieldId, errorId) {

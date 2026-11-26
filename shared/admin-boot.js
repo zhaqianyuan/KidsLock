@@ -123,7 +123,7 @@
         }
       });
     } else {
-      bind('importJsonBtn', function () { global.AdminImportPanel.open('json'); });
+      bind('importJsonBtn', function () { global.pickJson(); });
     }
 
     bind('restoreBtn', function () {
@@ -142,23 +142,10 @@
   }
 
 
-  function loadScript(src) {
-    return new Promise(function (resolve, reject) {
-      if (document.querySelector('script[data-admin-mastery]')) { resolve(); return; }
-      var s = document.createElement('script');
-      s.src = src;
-      s.async = true;
-      s.setAttribute('data-admin-mastery', '1');
-      s.onload = function () { resolve(); };
-      s.onerror = function () { reject(new Error('掌握度模块加载失败')); };
-      document.head.appendChild(s);
-    });
-  }
-
   async function startFromBootstrap() {
     var b = await global.AdminApi.bootstrap();
     if (b.features && b.features.mastery && !global.AdminMastery) {
-      try { await loadScript('/admin-mastery.js?v=7'); }
+      try { await global.AdminCommon.ensureModule('mastery'); }
       catch (e) { if (global.console && console.warn) console.warn(e); }
     }
     var pageTitle = b.title || '';

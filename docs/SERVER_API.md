@@ -114,7 +114,7 @@
   "subtitle": "正在读取题库文件...",
   "subtitleIcon": "fa-database",
   "footerNote": "",
-  "path": "/path/to/questions.json",
+  "path": "questions.json",
   "bank": {
     "questions": [],
     "subjects": [],
@@ -135,6 +135,8 @@
 ```
 
 `version` 来自 `VERSION` 文件；没有时为 `dev`。
+
+`path` 只返回文件名（如 `questions.json`），不暴露服务器绝对路径。
 
 ### GET /api/devices
 
@@ -157,7 +159,7 @@
 ```json
 {
   "ok": true,
-  "path": "/path/to/questions.json",
+  "path": "questions.json",
   "data": {
     "questions": [],
     "subjects": [],
@@ -165,6 +167,8 @@
   }
 }
 ```
+
+`path` 同为文件名；`data` 为题库快照。
 
 ### POST /api/questions/save
 
@@ -346,6 +350,8 @@ TV API 只由在线服务端提供，内置题库不实现。
 ### POST /api/submit
 
 回传答题结果和今日统计。保持旧版响应结构。
+
+`results` 必须是 JSON 数组，元素为对象且带非空 `knowledge`；其它元素会被忽略（不再返回 500）。`child_id` 为空时不写掌握度，只返回 `{"ok": true}`。
 
 TV API 的提示和错误继续按旧版兼容方式返回，不使用 admin API 的统一错误码。
 
