@@ -2426,7 +2426,7 @@ public class WebRemoteServer {
             if ("/api/questions".equals(path) && "GET".equals(method)) {
                 JSONObject wrapper = new JSONObject();
                 wrapper.put("ok", true);
-                wrapper.put("path", BuiltinBank.file(context).getAbsolutePath());
+                wrapper.put("path", BuiltinBank.file(context).getName());
                 wrapper.put("data", root);
                 writeJson(out, 200, wrapper.toString());
                 return;
@@ -2474,7 +2474,7 @@ public class WebRemoteServer {
                 outJson.put("subtitle", context.getString(R.string.web_builtin_loading));
                 outJson.put("subtitleIcon", "");
                 outJson.put("footerNote", context.getString(R.string.web_builtin_no_excel));
-                outJson.put("path", BuiltinBank.file(context).getAbsolutePath());
+                outJson.put("path", BuiltinBank.file(context).getName());
                 outJson.put("bank", root);
                 outJson.put("meta", meta);
                 outJson.put("features", features);

@@ -304,25 +304,96 @@
     if (!el) return;
     var esc = o.esc || global.AdminCommon.escapeHtml;
     var oldStatus = document.getElementById('saveStatus');
-    var statusHtml = oldStatus ? oldStatus.innerHTML : '';
+    // 不把 saveStatus 的 innerHTML 读出来再拼回去，避免 HTML round-trip
+    var statusNode = oldStatus ? oldStatus.cloneNode(true) : null;
     el.innerHTML = '<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">' + esc(o.path) + '</code> · ' +
-      (o.questions || 0) + ' 题 · ' + (o.subjects || 0) + ' 学科 · 修改立即保存 <span class="status" id="saveStatus">' + statusHtml + '</span>';
+      (o.questions || 0) + ' 题 · ' + (o.subjects || 0) + ' 学科 · 修改立即保存 <span class="status" id="saveStatus"></span>';
+    var slot = document.getElementById('saveStatus');
+    if (slot && statusNode) slot.parentNode.replaceChild(statusNode, slot);
   }
 
   function initPanels(o) {
     o = o || {};
+    var Common = global.AdminCommon;
+    var inited = { import: false, subjects: false, form: false };
     function notify(msg, isError) {
       if (o.notify) o.notify(msg, isError);
       else if (global.AdminShell) global.AdminShell.toast(msg, !!isError);
     }
 
-    function openQuestion() { global.AdminQuestionForm.open(null); }
+    // 面板模块按需加载：只在真正打开时才下载并初始化
+    function ensurePanel(name) {
+      return Common.ensureModule(name).then(function () {
+        if (name === 'import' && !inited.import) {
+          global.AdminImportPanel.init({
+            allowedTypes: o.importTypes || ['json'],
+            onImport: async function (file, type, update) {
+              var j = await o.adapter.importFile(file, type, update);
+              if (o.reload) await o.reload();
+              return j;
+            },
+            notify: notify
+          });
+          inited.import = true;
+        }
+        if (name === 'subjects' && !inited.subjects) {
+          global.AdminSubjectPanel.init({
+            getSubjects: function () { return o.getSubjects ? o.getSubjects() : []; },
+            getQuestions: function () { return o.getQuestions ? o.getQuestions() : []; },
+            onSave: async function (payload) {
+              await o.adapter.saveSubject(payload);
+              if (o.reload) await o.reload();
+            },
+            onDelete: async function (name) {
+              await o.adapter.deleteSubject(name);
+              if (o.reload) await o.reload();
+            },
+            onRefresh: async function () { if (o.reload) await o.reload(); },
+            notify: notify
+          });
+          inited.subjects = true;
+        }
+        if (name === 'form' && !inited.form) {
+          global.AdminQuestionForm.init({
+            getSubjects: function () { return o.getSubjects ? o.getSubjects() : []; },
+            getQuestions: function () { return o.getQuestions ? o.getQuestions() : []; },
+            onSave: async function (q, isEdit) {
+              if (!q.id && o.autoId) q.id = o.autoId(q);
+              await saveQuestion({
+                adapter: o.adapter,
+                question: q,
+                reload: o.reload,
+                success: function () {
+                  var text = o.successText ? o.successText(isEdit) : (isEdit ? '题目已更新' : '题目已新增');
+                  notify(text, false);
+                }
+              });
+            }
+          });
+          inited.form = true;
+        }
+      });
+    }
+
+    function fail(e) { notify(e && e.message ? e.message : '面板加载失败', true); }
+
+    function openQuestion() {
+      ensurePanel('form').then(function () { global.AdminQuestionForm.open(null); }).catch(fail);
+    }
     function editQuestion(id) {
       var q = (o.getQuestions ? o.getQuestions() : []).find(function (x) { return x.id === id; });
-      if (q) global.AdminQuestionForm.open(q);
+      if (!q) return;
+      ensurePanel('form').then(function () { global.AdminQuestionForm.open(q); }).catch(fail);
     }
-    function openSubjects() { global.AdminSubjectPanel.open(); }
-    function pickJson() { global.AdminImportPanel.open('json'); }
+    function openSubjects() {
+      ensurePanel('subjects').then(function () { global.AdminSubjectPanel.open(); }).catch(fail);
+    }
+    function pickJson() {
+      ensurePanel('import').then(function () { global.AdminImportPanel.open('json'); }).catch(fail);
+    }
+    function pickType(type) {
+      ensurePanel('import').then(function () { global.AdminImportPanel.open(type); }).catch(fail);
+    }
 
     global.openAdd = openQuestion;
     global.openQuestion = openQuestion;
@@ -330,16 +401,6 @@
     global.editQuestion = editQuestion;
     global.openSubjects = openSubjects;
     global.pickJson = pickJson;
-
-    global.AdminImportPanel.init({
-      allowedTypes: o.importTypes || ['json'],
-      onImport: async function (file, type, update) {
-        var j = await o.adapter.importFile(file, type, update);
-        if (o.reload) await o.reload();
-        return j;
-      },
-      notify: notify
-    });
 
     if (o.importMenu) {
       ['importExcelBtn', 'importJsonBtn'].forEach(function (id) {
@@ -350,42 +411,10 @@
         clone.addEventListener('click', function (e) {
           e.stopPropagation();
           toggleImportMenu(false);
-          global.AdminImportPanel.open(id === 'importExcelBtn' ? 'xlsx' : 'json');
+          pickType(id === 'importExcelBtn' ? 'xlsx' : 'json');
         });
       });
     }
-
-    global.AdminSubjectPanel.init({
-      getSubjects: function () { return o.getSubjects ? o.getSubjects() : []; },
-      getQuestions: function () { return o.getQuestions ? o.getQuestions() : []; },
-      onSave: async function (payload) {
-        await o.adapter.saveSubject(payload);
-        if (o.reload) await o.reload();
-      },
-      onDelete: async function (name) {
-        await o.adapter.deleteSubject(name);
-        if (o.reload) await o.reload();
-      },
-      onRefresh: async function () { if (o.reload) await o.reload(); },
-      notify: notify
-    });
-
-    global.AdminQuestionForm.init({
-      getSubjects: function () { return o.getSubjects ? o.getSubjects() : []; },
-      getQuestions: function () { return o.getQuestions ? o.getQuestions() : []; },
-      onSave: async function (q, isEdit) {
-        if (!q.id && o.autoId) q.id = o.autoId(q);
-        await saveQuestion({
-          adapter: o.adapter,
-          question: q,
-          reload: o.reload,
-          success: function () {
-            var text = o.successText ? o.successText(isEdit) : (isEdit ? '题目已更新' : '题目已新增');
-            notify(text, false);
-          }
-        });
-      }
-    });
   }
 
 

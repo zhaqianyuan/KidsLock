@@ -14,6 +14,12 @@
   var currentDevices = [];
   var mergeSource = '';
 
+  /** 只接受 http/https 链接，避免 javascript: 等 scheme 进入 href。 */
+  function isHttpUrl(value) {
+    var text = String(value == null ? '' : value).trim();
+    return /^https?:\/\//i.test(text);
+  }
+
   function toast(msg, error) {
     var el = document.getElementById('adminToast');
     if (!el) return;
@@ -159,7 +165,7 @@
     html += '</div>';
     html += permissionHtml(d);
     html += '<div class="device-actions">';
-    if (d.web_url) {
+    if (d.web_url && isHttpUrl(d.web_url)) {
       html += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener" title="打开管理页">'
         + '<i class="fas fa-arrow-up-right-from-square"></i> 管理页</a>';
     }

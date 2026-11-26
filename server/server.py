@@ -1199,19 +1199,18 @@ def start_probe_thread():
         print(devices_msg("logs", key), flush=True)
 
 
-def save_mastery():
-    """原子写入 mastery.json。"""
-    with MASTERY_LOCK:
-        fd, tmp_path = tempfile.mkstemp(prefix="mastery.", suffix=".tmp", dir=DIR)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(mastery, f, ensure_ascii=False, indent=1)
-                f.flush(); os.fsync(f.fileno())
-            os.replace(tmp_path, MASTERY_FILE)
-        finally:
-            if os.path.exists(tmp_path):
-                try: os.remove(tmp_path)
-                except Exception: pass
+def _save_mastery_unlocked():
+    """原子写入 mastery.json；调用方必须持有 MASTERY_LOCK。"""
+    fd, tmp_path = tempfile.mkstemp(prefix="mastery.", suffix=".tmp", dir=DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(mastery, f, ensure_ascii=False, indent=1)
+            f.flush(); os.fsync(f.fileno())
+        os.replace(tmp_path, MASTERY_FILE)
+    finally:
+        if os.path.exists(tmp_path):
+            try: os.remove(tmp_path)
+            except Exception: pass
 
 
 def today_str():
@@ -1964,7 +1963,7 @@ class H(BaseHTTPRequestHandler):
                 "subtitle": admin_msg("status", "PAGE_SUBTITLE"),
                 "subtitleIcon": "fa-database",
                 "footerNote": "",
-                "path": BANK,
+                "path": os.path.basename(BANK),
                 "bank": bank,
                 "meta": {},
                 "features": {
@@ -1982,7 +1981,7 @@ class H(BaseHTTPRequestHandler):
 
         if p == "/api/questions":
             with BANK_LOCK:
-                return self._send_json(200, {"ok": True, "path": BANK, "data": BANK_DATA})
+                return self._send_json(200, {"ok": True, "path": os.path.basename(BANK), "data": BANK_DATA})
         if p == "/api/subjects":
             with BANK_LOCK:
                 subjects = json.loads(json.dumps(BANK_DATA.get("subjects", []), ensure_ascii=False))
@@ -1992,13 +1991,15 @@ class H(BaseHTTPRequestHandler):
             for s in subjects: s["count"] = counts.get(s["name"], 0)
             return self._send_json(200, {"ok": True, "subjects": subjects})
         if p == "/api/mastery":
-            with BANK_LOCK:
+            with MASTERY_LOCK:
                 snapshot = json.loads(json.dumps(mastery, ensure_ascii=False))
+            with BANK_LOCK:
                 all_knowledge = sorted({q.get("knowledge", "") for q in QUESTIONS if q.get("knowledge")})
             stats = snapshot.pop("_stats", {})
             return self._send_json(200, {"ok": True, "mastery": snapshot,
                                          "stats": stats, "today": today_str(),
-                                         "all_knowledge": all_knowledge, "path": MASTERY_FILE})
+                                         "all_knowledge": all_knowledge,
+                                         "path": os.path.basename(MASTERY_FILE)})
 
         if p == "/api/export.xlsx":
             if not HAS_OPENPYXL:
@@ -2504,59 +2505,77 @@ class H(BaseHTTPRequestHandler):
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
                 return self._send_json(400, {"ok": False, "error": admin_msg("errors", "BAD_JSON", detail=e)})
-            if payload.get("all"):
-                mastery.clear(); removed = "all"
-            else:
-                cid = payload.get("child_id")
-                if not cid: return self._send_json(400, {"ok": False, "code": "MASTERY_CHILD_REQUIRED", "field": "child_id", "error": admin_msg("errors", "MASTERY_CHILD_REQUIRED")})
-                removed = cid if cid in mastery else None
-                mastery.pop(cid, None)
-                stats_all = mastery.get("_stats", {})
-                stats_all.pop(cid, None)
-                if not stats_all:
-                    mastery.pop("_stats", None)
             try:
-                save_mastery()
+                with MASTERY_LOCK:
+                    if payload.get("all"):
+                        mastery.clear(); removed = "all"
+                    else:
+                        cid = payload.get("child_id")
+                        if not cid:
+                            return self._send_json(400, {"ok": False, "code": "MASTERY_CHILD_REQUIRED", "field": "child_id", "error": admin_msg("errors", "MASTERY_CHILD_REQUIRED")})
+                        removed = cid if cid in mastery else None
+                        mastery.pop(cid, None)
+                        stats_all = mastery.get("_stats", {})
+                        stats_all.pop(cid, None)
+                        if not stats_all:
+                            mastery.pop("_stats", None)
+                    count = len([k for k in mastery if k != "_stats"])
+                    _save_mastery_unlocked()
             except Exception as e:
                 return self._send_json(500, {"ok": False, "code": "MASTERY_WRITE_FAILED", "field": "", "error": admin_msg("errors", "MASTERY_WRITE_FAILED", detail=e)})
-            return self._send_json(200, {"ok": True, "removed": removed, "count": len([k for k in mastery if k != "_stats"])})
+            return self._send_json(200, {"ok": True, "removed": removed, "count": count})
 
         if p == "/api/submit":
             form = {k: v[0] for k, v in parse_qs(self._read_body(MAX_BODY_SUBJECT).decode("utf-8")).items()}
-            child_id = form.get("child_id", "")
+            child_id = str(form.get("child_id", "") or "").strip()
             try:
                 touch_fetch_device(child_id, self.client_address[0])
             except Exception:
                 pass
-            m = mastery.setdefault(child_id, {})
-            try: results = json.loads(form.get("results", "[]"))
-            except Exception: results = []
-            for r in results:
-                k = r.get("knowledge", ""); v = m.get(k, 0.5)
-                m[k] = min(1.0, v + 0.15) if r.get("correct") else max(0.0, v - 0.2)
+            try:
+                results = json.loads(form.get("results", "[]"))
+            except Exception:
+                results = []
+            if not isinstance(results, list):
+                results = []
 
-            # 可选：今日答题统计（旧 App 不传，保持兼容）
-            stats_raw = form.get("stats", "")
-            if stats_raw and child_id and child_id != "_stats":
-                try:
-                    st = json.loads(stats_raw)
-                    day = str(st.get("date") or today_str())[:10]
-                    if day:
-                        def _int(key):
-                            try: return max(0, int(st.get(key, 0)))
-                            except Exception: return 0
-                        entry = {
-                            "answered": _int("answered"),
-                            "correct": _int("correct"),
-                            "wrong": _int("wrong"),
-                            "lock_rounds": _int("lock_rounds"),
-                            "practice_rounds": _int("practice_rounds"),
-                            "watch_seconds": _int("watch_seconds"),
-                        }
-                        mastery.setdefault("_stats", {}).setdefault(child_id, {})[day] = entry
-                except Exception:
-                    pass
-            save_mastery()
+            with MASTERY_LOCK:
+                if child_id and child_id != "_stats":
+                    m = mastery.setdefault(child_id, {})
+                    for r in results:
+                        if not isinstance(r, dict):
+                            continue
+                        k = str(r.get("knowledge") or "").strip()
+                        if not k or k == "_stats":
+                            continue
+                        v = m.get(k, 0.5)
+                        m[k] = min(1.0, v + 0.15) if r.get("correct") else max(0.0, v - 0.2)
+
+                # 可选：今日答题统计（旧 App 不传，保持兼容）
+                stats_raw = form.get("stats", "")
+                if stats_raw and child_id and child_id != "_stats":
+                    try:
+                        st = json.loads(stats_raw)
+                    except Exception:
+                        st = None
+                    if isinstance(st, dict):
+                        day = str(st.get("date") or today_str())[:10]
+                        if day:
+                            def _int(key):
+                                try: return max(0, int(st.get(key, 0)))
+                                except Exception: return 0
+                            entry = {
+                                "answered": _int("answered"),
+                                "correct": _int("correct"),
+                                "wrong": _int("wrong"),
+                                "lock_rounds": _int("lock_rounds"),
+                                "practice_rounds": _int("practice_rounds"),
+                                "watch_seconds": _int("watch_seconds"),
+                            }
+                            mastery.setdefault("_stats", {}).setdefault(child_id, {})[day] = entry
+
+                if child_id:
+                    _save_mastery_unlocked()
             return self._send_tv_json(200, {"ok": True})
 
         return self._send_json(404, {"error": admin_msg("errors", "NOT_FOUND")})
