@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KidsLock NAS admin, device and TV API
-  version: "2.0.2"
+  version: "2.0.3"
   description: |
     Shared HTTP contract for the online Python NAS server and the built-in Java
     server. Feature-only endpoints may return 501 FEATURE_UNAVAILABLE.
