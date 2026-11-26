@@ -23,3 +23,5 @@
   button.danger{background:#fff6f5;border-color:#f1b5b0;color:#b13e3e}
   button.danger i{color:#b13e3e}
   button.danger:hover:not(:disabled){background:#ffe5e2;border-color:#e0857c}
+  .admin-version{display:inline-block;font-size:12px;font-weight:500;color:#54738a;background:#eef5fa;padding:2px 8px;border-radius:20px;margin-left:8px;vertical-align:middle;white-space:nowrap}
+  @media(max-width:720px){.admin-version{font-size:11px;padding:1px 7px;margin-left:6px}}
