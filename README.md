@@ -1,6 +1,6 @@
 # 儿童锁屏 · 电视答题锁屏（家长/孩子模式）
 
-一款面向所有 **Android TV / 电视盒子** 的儿童锁屏应用（不限品牌）。改造自开源 KidsLock：把原"计时→到期锁屏"升级为"**答题通关 → 自由窗口 → 到期再锁**"循环，题目按孩子的**年级 / 教材 / 科目 / 学习进度**自动生成。
+一款面向所有 **Android TV / 电视盒子** 的儿童锁屏应用（不限品牌），同时适用于 **Android 手机 / 平板**（触屏操作；电视专属能力取决于系统）。改造自开源 KidsLock，并经过大量重构与代码规范化：把原“计时→到期锁屏”升级为“**答题通关 → 自由窗口 → 到期再锁**”循环，题目按孩子的 **年级 / 教材 / 科目 / 学习进度** 自动取题（支持本地题库 / 在线题库）。
 
 ## 近期更新（v1.6.2）
 
@@ -58,8 +58,8 @@
 - **应用列表筛选（桌面模式）**：开启桌面模式后，设置里以图标宫格（每行 10 个）多选/全选需要显示的应用，只有勾选的应用才会出现在桌面宫格中；修改后返回桌面自动生效。
 - **桌面调整应用顺序（孩子/家长模式都可用）**：在桌面把焦点移到某个应用，按遥控器**菜单键**进入调整模式，用**上下左右**移动图标位置，按**确认键或再次按菜单键**保存并退出（长按确认键也可进入调整模式）。
 - **版本信息**：设置页顶部显示当前版本号（如 `v1.5.4`）。
-- **防卸载（可选）**：把应用设为「设备所有者」后，可在设置模式开启「禁止卸载」，电视上无法卸载，只能用 adb 处理（见下文）。
-- **防绕过权限（可选）**：设置页可查看/开启「锁屏守护（无障碍）」与「悬浮窗权限」，电视设置没有入口时可弹出 adb 命令（见下文）。
+- **防卸载（可选）**：将应用设为「设备所有者」后，可在设置模式开启「禁止卸载」。详细设备所有者/ADB 处理见 [ADB 调试、安装与权限](docs/ADB.md)。
+- **防绕过权限（可选）**：设置页可查看/开启「锁屏守护（无障碍）」与「悬浮窗权限」；不同品牌电视的入口和 ADB 命令见 [ADB 调试、安装与权限](docs/ADB.md)。
 - **Web 远程管理（可选，默认关闭）**：在设置里开启后，电脑/手机浏览器访问电视地址（默认 8080 端口）即可远程修改模式、年级、学科版本、间隔、题数、答错跳转、在线题库、每日时长限制，并查看版本、当前状态/倒计时、今日统计和上次锁屏诊断；锁屏时还可远程家长解锁。进入网页需要家长 PIN 登录，仅限可信局域网使用。
 - **桌面模式（可选，默认关闭）**：设为默认桌面后开机由系统直接启动，不依赖开机广播、也不需要悬浮窗；未锁屏时以「图标 + 名称」宫格展示电视应用。开启时会**校验系统 HOME 候选**：部分电视/盒子（如斐讯 T1）会过滤第三方桌面，此时会提示「本机系统不支持第三方桌面」并自动关闭桌面模式，避免误以为已生效。
 - **防绕过**：全屏悬浮锁屏 + 无障碍守护 + 拦截 HOME / 返回键 + 重启持久化（关机再开仍锁）。
@@ -179,7 +179,7 @@ ADB 开启、TCL/创维安装、无障碍/悬浮窗/电池/通知命令、设备
 
 > 说明：HTTP 明文传输，仅建议在家庭可信局域网使用；会话 30 分钟过期，PIN 错误会计入电视端同一套失败锁定。
 
-## 题库后台与管理
+## NAS 服务端与题库
 
 ### NAS 服务端
 
@@ -237,51 +237,66 @@ App 升级不会覆盖用户修改；「恢复默认」会先备份当前文件�
 
 ## 锁屏防绕过机制
 
-- 全屏悬浮窗覆盖层遮挡桌面
-- 遥控器 HOME 键被拦截，无法回桌面
-- 返回键无效
-- 无障碍守护：锁屏期间切到桌面/设置等自动把答题界面拉回前台
-- 每日自由观看超限：立即锁屏，答完本轮继续下一轮，直到家长解锁或第二天
-- 锁屏标题：间隔锁屏显示「今日可观看剩余X小时Y分」；每日超限显示「今日观看已经超X小时Y分，需家长解锁」
-- 关机重启 → 锁屏界面自动弹出（状态存 SharedPreferences）
+- 全屏锁屏答题界面 + 悬浮窗兜底，锁屏期间遮挡桌面；
+- 无障碍守护拦截 HOME / 返回键，切到桌面或设置时自动拉回；
+- 锁屏状态持久化，关机重启后仍会恢复锁屏；
+- 设备所有者模式下可开启「禁止卸载」，并可作为后台启动兜底。
+
+不同品牌的权限入口、设备所有者设置和 ADB 命令差异较大，完整说明见：
+
+[ADB 调试、安装与权限](docs/ADB.md)
+
+> 限制：用户关闭无障碍、强制停止应用，或系统 ROM 拦截后台启动时，防绕过能力会下降；具体兼容性以设备实测为准。
 
 ## 项目结构
 
 ```
 kidslock/
-├─ .github/workflows/build.yml    # GitHub Actions 自动构建 APK
+├─ .github/workflows/
+│  ├─ build.yml                    # GitHub Actions 自动构建 APK
+│  └─ server-check.yml             # 服务端契约 / 文案检查
 ├─ app/src/main/
-│  ├─ AndroidManifest.xml         # 清单（权限 / 开机接收器 / 桌面模式别名）
+│  ├─ AndroidManifest.xml          # 清单（权限 / 开机接收器 / 桌面模式别名）
 │  ├─ java/com/kidslock/app/
-│  │  ├─ MainActivity.java        # 设置界面 + 自启动/保活诊断
-│  │  ├─ LockScreenActivity.java  # 答题锁屏
-│  │  ├─ LockService.java         # 前台服务（计时/锁屏守护/悬浮窗/心跳）
-│  │  ├─ KeepAlive.java           # 保活工具（看门狗/到期闹钟/安全启动服务）
-│  │  ├─ WatchdogReceiver.java    # 心跳看门狗（被系统清理后自动拉起服务）
-│  │  ├─ BootReceiver.java        # 开机/升级/改时间接收器
-│  │  ├─ KidsHomeActivity.java    # 桌面模式（图标宫格 + 锁屏入口）
-│  │  ├─ HomeBootActivity.java    # 桌面模式直接启动入口（解锁前显示「正在启动」）
-│  │  ├─ WebRemoteService.java    # Web 远程管理前台服务（保持 HTTP 服务常驻）
-│  │  ├─ WebRemoteServer.java     # 内嵌 HTTP 服务（PIN 登录 + 远程设置页面）
-│  │  ├─ NetUtils.java            # 局域网地址工具（展示 Web 访问地址）
-│  │  ├─ GuardAccessibilityService.java  # 锁屏守护（无障碍）+ 开机补启服务/自动锁屏兜底
-│  │  ├─ KidsDeviceAdminReceiver.java    # 设备管理员（防卸载）
-│  │  ├─ PinKeypadDialog.java     # 遥控器 PIN 键盘
-│  │  ├─ QuestionBank.java        # 题库（内置 + 在线拉取，版本前缀匹配）
-│  │  ├─ BuiltinBank.java         # 内置题库可写副本 / 备份 / 恢复
-│  │  ├─ BuiltinAdminPage.java    # 内置题库 Web 管理页
-│  │  └─ PrefManager.java         # 设置/状态持久化（心跳、开机记录、应用筛选、每日限制/统计）
-│  ├─ assets/questions.json       # 内置题库（人教版 5 年级语数英）
+│  │  ├─ MainActivity.java         # 设置界面 + 自启动/保活诊断
+│  │  ├─ LockScreenActivity.java   # 答题锁屏
+│  │  ├─ LockService.java          # 前台服务（计时/锁屏守护/悬浮窗/心跳）
+│  │  ├─ GuardAccessibilityService.java  # 锁屏守护（无障碍）+ 开机补启/自动锁屏兜底
+│  │  ├─ KeepAlive.java            # 保活工具（看门狗/到期闹钟/安全启动服务）
+│  │  ├─ WatchdogReceiver.java     # 心跳看门狗（被系统清理后自动拉起服务）
+│  │  ├─ BootReceiver.java         # 开机/升级/改时间接收器
+│  │  ├─ KidsHomeActivity.java     # 桌面模式（图标宫格 + 锁屏入口）
+│  │  ├─ HomeBootActivity.java     # 桌面模式直接启动入口
+│  │  ├─ WebRemoteService.java     # Web 远程管理前台服务
+│  │  ├─ WebRemoteServer.java      # 内嵌 HTTP 服务（PIN 登录 + 概览/设置/日志/内置题库）
+│  │  ├─ QuestionBank.java         # 题库（内置 + 在线拉取，版本前缀匹配）
+│  │  ├─ BuiltinBank.java          # 内置题库可写副本 / 备份 / 恢复
+│  │  ├─ BuiltinAdminPage.java     # 内置题库 Web 管理页
+│  │  ├─ PrefManager.java          # 设置/状态持久化
+│  │  ├─ DeviceHeartbeat.java      # NAS 设备心跳与诊断上报
+│  │  ├─ LogStore.java             # 答题 / 应用使用日志
+│  │  ├─ PromptManager.java        # 家长消息 / 应用受限 / 内容受限提示宿主
+│  │  └─ ...                       # 设备管理、网络、PIN 等辅助类
+│  ├─ assets/
+│  │  ├─ questions.json            # 内置题库（人教版 5 年级语数英）
+│  │  └─ web-remote/               # 电视内嵌 Web 页面：概览/设置/日志/登录
 │  └─ res/
-│     ├─ layout/                  # 设置页 / 锁屏页 / 桌面宫格（activity_kids_home、item_home_app、activity_home_boot）
-│     ├─ drawable/                # 按钮与宫格高亮样式
-│     └─ xml/                     # 无障碍服务、设备管理员配置
-├─ shared/                        # 题库管理页共享 HTML / CSS / JS / 消息字典
-├─ server/                        # 可选 NAS 题库后台（Python）
+│     ├─ layout/                   # 设置页 / 锁屏页 / 桌面宫格 / 提示页
+│     ├─ drawable/                 # 按钮与宫格样式
+│     ├─ values/                   # strings.xml 等文案与主题
+│     └─ xml/                      # 无障碍服务、设备管理员配置
+├─ shared/                         # NAS 服务端共享页面：登录/密码/设备/题库
+├─ server/                         # NAS 服务端（Python 单文件）
+├─ docs/                           # ADB、开发规范、服务端 API 等文档
+├─ scripts/                        # 图标生成、单文件服务端构建
+├─ tests/                          # 服务端契约与字符串资源测试
+├─ build.gradle / settings.gradle  # Android 构建配置
+└─ gradle.properties               # Gradle 参数
 ```
 
 ## 技术参数
 
+- 设备形态：Android TV / 电视盒子，同时适用于 Android 手机 / 平板（触屏操作；桌面模式、开机自启等电视专属能力取决于系统）
 - 最低支持：Android 5.0 (API 21)
 - 兼容 Android 6.0.1 (API 23)：未使用 API 26+ 接口；在线拉题走后台线程，明文 HTTP 已允许（`usesCleartextTraffic`）
 - 目标版本：Android 13 (API 33)
@@ -314,41 +329,21 @@ kidslock/
 
 ## 防止卸载（可选，需设备所有者）
 
-普通安装的 APK 无法阻止系统卸载。若要在电视上禁止卸载（设置模式下可开关）：
+将应用设为「设备所有者」后，可在设置模式开启「禁止卸载」；未设置设备所有者时该开关不生效。
 
-1. 电视**不要登录任何账号**（已登录需先恢复出厂设置），安装本应用后，在电脑上执行一次：
-   ```bash
-   adb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver
-   ```
-2. 打开应用 → 家长模式 → 点任意灰色设置项验证 PIN 进入设置模式 →「防卸载」区域会显示「设备所有者：已设置」，点「禁止卸载」开启。
-3. 开启后电视上无法卸载本应用；需要卸载时：
-   ```bash
-   adb shell dpm remove-active-admin com.kidslock.app/.KidsDeviceAdminReceiver
-   adb uninstall com.kidslock.app
-   ```
+- 设为设备所有者通常要求电视未登录账号，需用 adb 完成；
+- 解除设备所有者、卸载应用或恢复普通安装，也可能需要 adb，部分设备需要恢复出厂设置。
 
-注意：
-
-- 未设置设备所有者时该开关无法生效，点击会弹出操作指引。
-- 一旦设为设备所有者，系统本身就会禁止从电视卸载；恢复需 adb 或恢复出厂设置。
-- 设置页「防卸载」区域会显示「解除设备所有者（恢复普通安装）」按钮（仅设备所有者可见），确认后解除 DO、清除防卸载；再次设置 DO 仍需 adb，且通常要求电视无账号，部分情况需恢复出厂。
+完整命令、限制和恢复步骤见 [ADB 调试、安装与权限](docs/ADB.md)。
 
 ## 防绕过权限（可选）
 
-设置页「防绕过权限」区域显示状态，点按钮会先尝试打开电视系统设置；如果系统没有对应入口，会弹出 adb 命令提示。以下操作均需先点任意灰色设置项验证 PIN 进入设置模式。
+设置页「防绕过权限」会显示「锁屏守护（无障碍）」和「悬浮窗权限」状态；系统设置没有入口时，可按页面提示通过 adb 开启。
 
-- **锁屏守护（无障碍）**：锁屏期间检测前台应用，切到桌面/设置等会自动把答题界面拉回前台；同时作为收不到开机广播设备的开机自启兜底。
-- **悬浮窗权限**：用于全屏覆盖层拦截，防止直接回到桌面。电视设置无入口时：
+- 无障碍：锁屏期间检测前台应用，切到桌面/设置时拉回答题界面；
+- 悬浮窗：用于全屏覆盖层兜底，防止直接回到桌面。
 
-```bash
-adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow
-```
-
-### 无障碍与受限设置
-
-无障碍、悬浮窗、电池优化、通知使用权的 ADB 命令，以及覆盖安装后的受限设置恢复步骤，统一见：
-
-[ADB 调试、安装与权限](docs/ADB.md)
+不同品牌的入口差异、ADB 命令和覆盖安装后的受限设置恢复见 [ADB 调试、安装与权限](docs/ADB.md)。
 
 ## 自启动与后台保活（v1.0.5 起，v1.3.0 增强）
 
@@ -452,6 +447,14 @@ adb shell appops set com.kidslock.app SYSTEM_ALERT_WINDOW allow
 - 安装后需给予「开机自启」「后台运行」权限；部分电视/电视盒子的安全中心（厂商自带的清理、自启动管理）可能拦截后台，请将本应用加入白名单。
 - 内置题库默认 5 年级人教版语数英；扩充题库可在电视端 `/builtin-admin` 或 NAS 后台 `/admin` 管理，导入格式与 API 见 [`server/README.md`](server/README.md)。
 - 题库答案经人工核对；若接入 LLM 生成变式，须保证参考答案正确。
+
+## 上游项目与版权
+
+- 上游原始项目：[wplleo/kidslock](https://github.com/wplleo/kidslock)
+- 二次开发分支：[Siumingkm/kidslock](https://github.com/Siumingkm/kidslock)（源自 `wplleo/kidslock`）
+- 当前仓库：[zhaqianyuan/kidslock](https://github.com/zhaqianyuan/kidslock)
+
+本项目改造自开源 KidsLock，并经过大量重构与代码规范化。原项目及相关第三方资源的版权归原作者所有；使用、修改和分发时请遵循原项目及其依赖的许可要求。
 
 ## 后续修复计划
 

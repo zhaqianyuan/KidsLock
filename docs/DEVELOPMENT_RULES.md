@@ -2,6 +2,8 @@
 
 本文件是详细规则的唯一来源；`AGENTS.md` 只做入口摘要。
 
+NAS 服务端 API 边界、通用约定、接口和错误码见 [SERVER_API.md](SERVER_API.md)。
+
 ## 1. 变更影响与构建
 
 | 修改内容 | APK | 后端测试 |

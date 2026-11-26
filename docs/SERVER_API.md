@@ -1,0 +1,382 @@
+# NAS 服务端 API 开发文档
+
+本文是 NAS 服务端（`server/server.py`）的开发和接口约定，面向修改服务端代码或接入 API 的开发者。
+用户部署、页面入口和日常操作说明见 [`server/README.md`](../server/README.md)。
+
+## 管理 API 与 TV API 的边界
+
+- `/api/admin/bootstrap`、`/api/questions*`、`/api/subjects`、`/api/import`、`/api/export.*`、`/api/restore`、`/api/reset`、`/api/mastery*`、`/api/devices*` 属于 **admin API**：需要管理员登录；在线和内置题库使用同一套题库路径、参数、成功响应和错误结构。
+- `/api/availability`、`/api/next`、`/api/submit`、`/api/device/heartbeat` 属于 **TV API**：只由在线服务端提供，不需要管理员登录，继续保持旧版兼容响应。
+- 管理页负责题库和设备维护；TV API 负责电视端取题、心跳和回传，两者不要混用。
+
+## 通用约定
+
+- 请求 / 响应均为 UTF-8。
+- Admin API 成功响应通常为 `{"ok": true, ...}`。
+- Admin API 错误统一为：
+
+```json
+{
+  "ok": false,
+  "code": "ERROR_CODE",
+  "field": "field_name_or_empty",
+  "error": "人类可读错误信息"
+}
+```
+
+- TV API 保持旧版兼容响应，不强制使用上面的 admin 错误结构。
+- `update=1`、`update=true`、`update=yes` 均表示「新增 + 更新导入」。
+- 日期使用服务端本地时区。
+- 管理接口需要管理员登录；默认密码期间只读，写操作返回 `403 PASSWORD_CHANGE_REQUIRED`。
+- 电视端 API 不要求管理员登录，但只应在家庭可信局域网使用。
+
+## API 总览
+
+### 管理页面
+
+| 接口 | 方法 | 用途 |
+|---|---|---|
+| `/login` | GET / POST | 管理员登录页与登录提交 |
+| `/logout` | GET | 退出登录并清除会话 |
+| `/password` | GET | 管理员密码修改页 |
+| `/devices` | GET | 设备信息列表页 |
+| `/admin` | GET | 在线题库管理页 |
+| `/api/admin/password` | POST | 修改管理员密码（默认密码只读期间仍允许） |
+
+### Admin API
+
+| 接口 | 方法 | 用途 |
+|---|---|---|
+| `/api/admin/bootstrap` | GET | 管理页启动数据、版本和功能开关 |
+| `/api/devices` | GET | 设备列表、在线状态和诊断信息 |
+| `/api/devices/clear` | POST | 清理全部设备记录 |
+| `/api/devices/delete` | POST | 删除单台设备 |
+| `/api/devices/merge` | POST | 合并设备记录 |
+| `/api/devices/port` | POST | 设置手动 Web 端口 |
+| `/api/devices/refresh` | POST | 请求电视强制刷新 Web 状态 |
+| `/api/questions` | GET | 读取完整题库 |
+| `/api/questions/save` | POST | 新增或更新单道题 |
+| `/api/questions/delete` | POST | 批量删除题目 |
+| `/api/subjects` | GET | 学科列表及题目数量 |
+| `/api/subjects` | POST | 学科新增 / 修改 / 删除 |
+| `/api/import` | POST | 导入 JSON / XLSX |
+| `/api/export.json` | GET | 导出完整 JSON |
+| `/api/export.xlsx` | GET | 导出 Excel |
+| `/api/restore` | POST | 恢复 `questions.json.bak` |
+| `/api/reset` | POST | 在线端固定返回 501 |
+| `/api/mastery` | GET | 掌握度与每日统计 |
+| `/api/mastery/reset` | POST | 重置掌握度 |
+
+### TV API
+
+| 接口 | 方法 | 用途 |
+|---|---|---|
+| `/api/availability` | GET | 按年级 / 学科 / 版本统计可用题量 |
+| `/api/next` | GET | 电视端取题 |
+| `/api/submit` | POST | 回传答题结果与今日统计 |
+| `/api/device/heartbeat` | POST | 电视端心跳、Web 状态和设备信息上报 |
+
+---
+
+## Admin API
+
+### GET /admin
+
+返回管理后台 HTML，无参数。
+
+功能包括：
+
+- 题目列表、多关键字搜索、学科 / 年级 / 题型 / 单元 / 知识点筛选；
+- 重复题筛选；
+- 新增 / 编辑 / 删除题目；
+- 学科管理；
+- 掌握度查看与重置；
+- JSON / Excel 导入导出；
+- 每日统计查看；
+- 标题显示发布版本。
+
+### GET /api/admin/bootstrap
+
+返回管理页启动数据和功能开关。
+
+响应示例：
+
+```json
+{
+  "ok": true,
+  "mode": "online",
+  "title": "在线题库 · 编辑器",
+  "version": "v1.5.4",
+  "headerIcon": "fa-pen-to-square",
+  "headerIconColor": "#1d6f9c",
+  "subtitle": "正在读取题库文件...",
+  "subtitleIcon": "fa-database",
+  "footerNote": "",
+  "path": "/path/to/questions.json",
+  "bank": {
+    "questions": [],
+    "subjects": [],
+    "meta": {}
+  },
+  "meta": {},
+  "features": {
+    "mastery": true,
+    "excel": true,
+    "restore": true,
+    "reset": false,
+    "appEligible": false,
+    "backToWeb": false,
+    "autoId": false,
+    "importMenu": true
+  }
+}
+```
+
+`version` 来自 `VERSION` 文件；没有时为 `dev`。
+
+### GET /api/questions
+
+返回完整题库。
+
+```json
+{
+  "ok": true,
+  "path": "/path/to/questions.json",
+  "data": {
+    "questions": [],
+    "subjects": [],
+    "meta": {}
+  }
+}
+```
+
+### POST /api/questions/save
+
+保存单道题。请求体：
+
+```json
+{
+  "question": {
+    "id": "math_g5_q1",
+    "subject": "数学",
+    "grade": 5,
+    "stem": "0.25 × 0.4 = ?",
+    "options": ["0.1", "1"],
+    "answer": "0.1",
+    "type": "choice",
+    "difficulty": 1
+  },
+  "old_id": ""
+}
+```
+
+`old_id` 非空时表示编辑，允许修改 ID。
+
+成功：
+
+```json
+{ "ok": true, "question": { "id": "math_g5_q1" } }
+```
+
+### POST /api/questions/delete
+
+批量删除题目。请求体：
+
+```json
+{ "ids": ["math_g5_q1", "math_g5_q2"] }
+```
+
+成功：
+
+```json
+{ "ok": true, "deleted": 2 }
+```
+
+### GET /api/subjects
+
+返回学科列表及题目数量。
+
+```json
+{
+  "ok": true,
+  "subjects": [
+    { "name": "数学", "prefix": "math", "count": 123 }
+  ]
+}
+```
+
+### POST /api/subjects
+
+请求体：
+
+```json
+{ "action": "add", "subject": { "name": "数学", "prefix": "math" } }
+```
+
+支持：
+
+- `add`：新增学科；
+- `update`：修改学科，需 `old_name`；
+- `delete`：删除学科，需 `name`。
+
+成功：
+
+```json
+{ "ok": true, "result": { "name": "数学", "prefix": "math" } }
+```
+
+删除成功返回删除结果。学科被题目使用、名称或前缀冲突时会返回对应错误码。
+
+### POST /api/import
+
+导入 JSON 或 Excel。
+
+```text
+POST /api/import?type=json&update=0
+POST /api/import?type=xlsx&update=1
+```
+
+请求体为文件原始字节。
+
+成功：
+
+```json
+{
+  "ok": true,
+  "added": 10,
+  "updated": 2,
+  "skipped_dup": 1,
+  "count": 11,
+  "skipped_blank_rows": 0
+}
+```
+
+`update=0` 时只新增；`update=1` 时按 ID 更新已有题目、新增未匹配题目。
+
+### GET /api/export.json
+
+导出完整题库 JSON，带下载文件名。
+
+### GET /api/export.xlsx
+
+导出 Excel。缺少 `openpyxl` 时返回 501 `FEATURE_UNAVAILABLE`。
+
+### POST /api/restore
+
+恢复 `questions.json.bak`。
+
+- 备份不存在：404 `BACKUP_NOT_FOUND`
+- 备份无效：500 `RESTORE_FAILED`
+
+成功：
+
+```json
+{ "ok": true }
+```
+
+### POST /api/reset
+
+在线端不支持恢复内置默认题库，固定返回：
+
+```json
+{
+  "ok": false,
+  "code": "FEATURE_UNAVAILABLE",
+  "field": "",
+  "error": "在线题库不支持恢复默认题库"
+}
+```
+
+HTTP 501。
+
+### GET /api/mastery
+
+返回所有孩子的掌握度和每日统计。
+
+### POST /api/mastery/reset
+
+请求体：
+
+```json
+{ "child_id": "child1" }
+```
+
+或清空全部：
+
+```json
+{ "all": true }
+```
+
+成功：
+
+```json
+{ "ok": true, "removed": "child1", "count": 3 }
+```
+
+---
+
+## TV API
+
+TV API 只由在线服务端提供，内置题库不实现。
+
+### GET /api/availability
+
+按年级 / 学科 / 版本统计可用题量。保持旧版响应结构。
+
+### GET /api/next
+
+电视端取题。保持旧版响应结构。
+
+### POST /api/submit
+
+回传答题结果和今日统计。保持旧版响应结构。
+
+TV API 的提示和错误继续按旧版兼容方式返回，不使用 admin API 的统一错误码。
+
+---
+
+## 常见 Admin 错误码
+
+| 错误码 | 含义 |
+|---|---|
+| `ID_INVALID` | 题目 ID 格式错误 |
+| `ID_EXISTS` / `ID_CONFLICT` | ID 已存在或冲突 |
+| `ID_NOT_FOUND` | 删除时题目不存在 |
+| `QUESTION_REQUIRED` | 缺少题目数据 |
+| `STEM_REQUIRED` | 题干为空 |
+| `GRADE_INVALID` | 年级不合法 |
+| `ANSWER_REQUIRED` / `ANSWER_NOT_IN_OPTIONS` | 答案为空或不在选项内 |
+| `DUPLICATE_QUESTION` | 内容重复 |
+| `SAVE_FAILED` | 保存失败 |
+| `SUBJECT_NAME_REQUIRED` | 学科名称为空 |
+| `SUBJECT_PREFIX_REQUIRED` / `SUBJECT_PREFIX_INVALID` | 学科缩写词缺失或格式错误 |
+| `SUBJECT_EXISTS` / `SUBJECT_PREFIX_IN_USE` | 学科名或前缀冲突 |
+| `SUBJECT_NOT_FOUND` | 学科不存在 |
+| `SUBJECT_IN_USE` | 学科仍被题目使用 |
+| `IMPORT_JSON_PARSE_FAILED` / `IMPORT_XLSX_PARSE_FAILED` | 导入文件解析失败 |
+| `IMPORT_JSON_EMPTY` / `IMPORT_XLSX_EMPTY` | 导入文件没有有效题目 |
+| `IMPORT_WRITE_FAILED` | 导入写入失败 |
+| `BACKUP_NOT_FOUND` | 没有可恢复备份 |
+| `RESTORE_FAILED` | 恢复备份失败 |
+| `FEATURE_UNAVAILABLE` | 当前端不支持该功能 |
+| `BAD_JSON` / `BAD_PARAMS` | 请求格式或参数错误 |
+| `NOT_FOUND` | 接口不存在 |
+| `API_ERROR` | 未分类兜底错误 |
+
+字段级错误的 `field` 会指向具体字段，例如 `id`、`stem`、`answer`、`name`、`prefix`。
+
+---
+
+## 导入与查重规则
+
+- 导入按题目 ID 区分「仅新增」和「新增 + 更新」；
+- 仅新增：忽略文件 ID，重新生成 `<prefix>_g<grade>_q<n>`，内容重复跳过；
+- 新增 + 更新：按 ID 匹配并覆盖，未匹配到的新题生成 ID；内容重复跳过；
+- 导入和保存题目时，查重键为「年级 + 学科 + 题干 + 选项」；
+- 列表「疑似重复」与重复筛选暂不按年级区分；
+- 学科、题干会合并连续空白并去首尾空格；
+- 选择题选项去空、去首尾空格、排序后比较；
+- 判断题只比较年级 + 学科 + 题干；
+- Excel 导入导出选项使用 `" | "`（空格 + 竖线 + 空格）分隔；Excel 题型导出为「选择题 / 判断题」，导入兼容旧值 `choice` / `bool`。
+
+---
