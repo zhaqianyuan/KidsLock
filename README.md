@@ -287,7 +287,8 @@ kidslock/
 │     └─ xml/                      # 无障碍服务、设备管理员配置
 ├─ shared/                         # NAS 服务端共享页面：登录/密码/设备/题库
 ├─ server/                         # NAS 服务端（Python 单文件）
-├─ docs/                           # ADB、开发规范、服务端 API 等文档
+├─ docs/                           # 用户文档：ADB、服务端 API、OpenAPI
+├─ dev-docs/                       # 内部开发文档：规则、修复计划、远程授权
 ├─ scripts/                        # 图标生成、单文件服务端构建
 ├─ tests/                          # 服务端契约与字符串资源测试
 ├─ build.gradle / settings.gradle  # Android 构建配置
@@ -455,7 +456,3 @@ kidslock/
 - 当前仓库：[zhaqianyuan/kidslock](https://github.com/zhaqianyuan/kidslock)
 
 本项目改造自开源 KidsLock，并经过大量重构与代码规范化。原项目及相关第三方资源的版权归原作者所有；使用、修改和分发时请遵循原项目及其依赖的许可要求。
-
-## 后续修复计划
-
-Web 管理页端口占用、服务重启等后续修复项见 [FIX_PLAN.md](docs/FIX_PLAN.md)。

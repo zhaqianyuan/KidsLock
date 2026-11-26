@@ -1,4 +1,4 @@
-# 后续修复计划
+﻿# 后续修复计划
 
 ## App 内 ADB 提示文案优化
 
@@ -77,7 +77,7 @@
   - `restrictedSettings(context)`
 - 不使用大而全的 `Map<String, String>` 命令字典。
 - `MainActivity` 只负责弹窗，不自行拼长命令。
-- 保持 `ADB.md`、`AdbHelp` 和 App 提示三者一致。
+- 保持 `../docs/ADB.md`、`AdbHelp` 和 App 提示三者一致。
 
 ### P2：Web 服务提示
 
@@ -95,5 +95,5 @@
 - TCL：无障碍开启不会覆盖系统原有服务。
 - 创维 Android 5：悬浮窗和电池优化提示符合系统能力。
 - Android 7/9：通知使用权提示不再出现不可用的 `cmd notification`。
-- App 提示与 `ADB.md` 命令一致。
+- App 提示与 `../docs/ADB.md` 命令一致。
 - 不直接修改代码，需确认后再实施。
