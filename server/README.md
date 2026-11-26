@@ -121,7 +121,7 @@ pip install openpyxl
 - `admin_auth.json`：管理员密码哈希、盐和默认密码标记，已加入 `.gitignore`。
 - `admin_state.json`：初始化标记，用于区分首次启动和凭据文件丢失，已加入 `.gitignore`。
 - `RESET_ADMIN_PASSWORD`：显式重置标记，重启后恢复默认密码；已加入 `.gitignore`。
-- `VERSION`：发布包自动生成，内容为发布 tag，例如 `v1.5.4`；普通部署由 `server.py` 同目录读取，单文件服务端在构建时内嵌。
+- `VERSION`：发布包自动生成，内容为发布 tag，例如 `v2.0.0`；普通部署由 `server.py` 同目录读取，单文件服务端在构建时内嵌。
 - `shared/`：管理页共享资源，包括：
   - 题库页：`admin-page.html`、`admin.css`、`admin-common.js`、`admin-core.js`、`admin-api.js`、`admin-page.js`、`admin-boot.js`、`admin-shell.js`、`admin-question-form.js`、`admin-subject-panel.js`、`admin-import-panel.js`、`admin-mastery.js`；
   - 设备页：`devices-page.html`、`devices.css`、`devices-common.js`；
@@ -207,6 +207,12 @@ pip install openpyxl
 管理 API / TV API 的边界、通用约定、完整接口、错误码和导入查重规则已移至开发文档：
 
 [NAS 服务端 API 开发文档](../docs/SERVER_API.md)
+
+机器可读契约：
+
+[`docs/server-api.yaml`](../docs/server-api.yaml)
+
+`server-check` 会校验 OpenAPI 语法、`info.version` 与最新 tag、必需接口和公开接口标记。
 
 ---
 
