@@ -108,9 +108,9 @@
     var appEligible = opts.appEligible || null;
     var answerProblem = opts.answerProblem || null;
 
-    var h = '<table><colgroup><col style="width:34px"><col style="width:96px"><col style="width:64px"><col style="width:48px"><col style="width:84px"><col style="width:74px"><col style="width:130px"><col style="width:220px"><col style="width:130px"><col style="width:70px"><col style="width:84px"></colgroup><thead><tr>' +
+    var h = '<table><colgroup><col style="width:34px"><col style="width:96px"><col style="width:64px"><col style="width:48px"><col style="width:84px"><col style="width:74px"><col style="width:130px"><col style="width:220px"><col style="width:260px"><col style="width:84px"></colgroup><thead><tr>' +
       '<th style="width:34px"><input type="checkbox" id="selAll"></th>' +
-      '<th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项</th><th>答案</th><th>操作</th>' +
+      '<th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项/答案</th><th>操作</th>' +
       '</tr></thead><tbody>';
 
     (list || []).forEach(function (q) {
@@ -120,9 +120,12 @@
       var rowCls = (!ok || prob) ? 'row-bad' : '';
       var t = q.type || 'choice';
       var typeCls = t === 'bool' ? 'badge type type-bool' : 'badge type';
-      var ansCls = (prob || (t === 'bool' && q.answer !== '正确')) ? 'ans ans-bad' : 'ans';
+      var ansText = String(q.answer == null ? '' : q.answer).trim();
+      var ansBad = !!prob || (t === 'bool' && ansText !== '正确');
       var optsHtml = (q.options || []).map(function (o) {
-        return '<span class="opt" title="' + attr(o) + '">' + esc(o) + '</span>';
+        var isAnswer = ansText !== '' && String(o).trim() === ansText;
+        var optCls = 'opt' + (isAnswer ? (ansBad ? ' ans ans-bad' : ' ans') : '');
+        return '<span class="' + optCls + '" title="' + attr(o) + '">' + esc(o) + '</span>';
       }).join('');
       var appWarn = !ok ? '<br><span class="warn-tag"><i class="fas fa-triangle-exclamation"></i> App当前不可选</span>' : '';
       var probIcon = prob ? '<span class="warn-tag" title="' + attr(prob) + '"><i class="fas fa-triangle-exclamation"></i></span>' : '';
@@ -139,8 +142,7 @@
         '<td style="max-width:170px"><div style="font-weight:500">' + esc(q.unit || '-') + '</div>' +
         '<div style="font-size:12px;color:#5f7d91">' + esc(q.knowledge || '') + '</div></td>' +
         '<td style="max-width:300px">' + esc(q.stem) + appWarn + '</td>' +
-        '<td><div class="opts">' + (optsHtml || '<span style="color:#9ab0c0">—</span>') + '</div></td>' +
-        '<td>' + probIcon + dupIcon + '<span class="' + ansCls + '" title="' + attr(ansTitle) + '">' + esc(q.answer) + '</span></td>' +
+        '<td title="' + attr(ansTitle) + '"><div class="opts">' + probIcon + dupIcon + (optsHtml || '<span style="color:#9ab0c0">—</span>') + '</div></td>' +
         '<td><div class="acts">' +
         '<button class="icon-btn editBtn" data-id="' + attr(q.id) + '" title="编辑"><i class="fas fa-pen"></i></button>' +
         '<button class="icon-btn danger delBtn" data-id="' + attr(q.id) + '" title="删除"><i class="fas fa-trash"></i></button>' +
