@@ -557,6 +557,45 @@ public class WebRemoteServer {
                 redirect(out, "/logs");
                 return;
             }
+            if ("/reboot".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                if (!csrfFor(session).equals(value(params, "csrf"))) {
+                    setFlash(session, context.getString(R.string.web_flash_pin_csrf));
+                    redirect(out, "/settings");
+                    return;
+                }
+                if (!"1".equals(value(params, "confirm"))) {
+                    setFlash(session, context.getString(R.string.web_flash_reboot_confirm));
+                    redirect(out, "/settings");
+                    return;
+                }
+                if (!canRestartDevice()) {
+                    setFlash(session, context.getString(R.string.web_flash_reboot_unsupported));
+                    redirect(out, "/settings");
+                    return;
+                }
+                android.app.admin.DevicePolicyManager dpm =
+                        (android.app.admin.DevicePolicyManager) context.getSystemService(Context.DEVICE_POLICY_SERVICE);
+                if (dpm == null) {
+                    setFlash(session, context.getString(R.string.web_flash_reboot_unsupported));
+                    redirect(out, "/settings");
+                    return;
+                }
+                writeHtml(out, 200, "OK", rebootPage());
+                out.flush();
+                // 先让浏览器收到“正在重启”，再执行设备所有者重启。
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                    try {
+                        dpm.reboot(null);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Device reboot failed", e);
+                    }
+                }, 500L);
+                return;
+            }
             if ("/settings/pin".equals(path) && "POST".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
@@ -1725,6 +1764,7 @@ public class WebRemoteServer {
 
         tokens.put("permissions_card", permissionsCard());
         tokens.put("diagnostics_card", diagnosticsCard());
+        tokens.put("reboot_card", rebootCard(session));
         token(tokens, "save", R.string.web_save_settings);
         tokens.put("logout_form", logoutForm());
         return renderTemplate("web-remote/settings.html", tokens);
@@ -1995,6 +2035,50 @@ public class WebRemoteServer {
         }
         sb.append("</div>");
         return sb.toString();
+    }
+
+    private String rebootCard(String session) {
+        boolean owner = isDeviceOwner();
+        boolean supported = canRestartDevice();
+        StringBuilder sb = new StringBuilder();
+        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_reboot_title)))
+                .append("</b>");
+        sb.append("<div>").append(esc(context.getString(R.string.web_reboot_android)))
+                .append("：").append(esc(Build.VERSION.RELEASE)).append("</div>");
+        sb.append(statusLine(context.getString(R.string.web_perm_device_owner), owner,
+                context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        sb.append(statusLine(context.getString(R.string.web_reboot_supported), supported,
+                context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        if (!supported) {
+            String reason = Build.VERSION.SDK_INT < Build.VERSION_CODES.N
+                    ? context.getString(R.string.web_reboot_unsupported_version)
+                    : context.getString(R.string.web_reboot_requires_owner);
+            sb.append("<p class=hint>").append(esc(reason)).append("</p>");
+        } else {
+            sb.append("<form method=post action=/reboot>")
+                    .append("<input type=hidden name=csrf value=\"").append(esc(csrfFor(session))).append("\">")
+                    .append("<label><input type=checkbox name=confirm value=1> ")
+                    .append(esc(context.getString(R.string.web_reboot_confirm))).append("</label>")
+                    .append("<button type=submit>").append(esc(context.getString(R.string.web_reboot_button)))
+                    .append("</button></form>");
+        }
+        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_reboot_hint)))
+                .append("</p></div>");
+        return sb.toString();
+    }
+
+    private boolean canRestartDevice() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isDeviceOwner();
+    }
+
+    private String rebootPage() {
+        return "<!doctype html><html lang=zh-CN><head><meta charset=utf-8>"
+                + "<meta name=viewport content=\"width=device-width,initial-scale=1\">"
+                + "<title>" + esc(context.getString(R.string.web_reboot_title)) + "</title>"
+                + "<link rel=stylesheet href=\"/web.css?v=1\"></head><body>"
+                + "<h1>" + esc(context.getString(R.string.web_reboot_title)) + "</h1>"
+                + "<div class=card>" + esc(context.getString(R.string.web_reboot_started)) + "</div>"
+                + "</body></html>";
     }
 
     private String logoutForm() {

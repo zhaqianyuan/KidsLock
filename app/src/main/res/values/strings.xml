@@ -182,6 +182,17 @@
     <string name="web_app_block_no_a11y">应用使用限制已开启，但缺少无障碍权限，当前不生效；权限恢复后自动生效。</string>
     <string name="web_app_block_search">搜索应用名称或包名</string>
     <string name="web_save_settings">保存设置</string>
+    <string name="web_reboot_title">设备维护</string>
+    <string name="web_reboot_android">Android 版本</string>
+    <string name="web_reboot_supported">远程重启</string>
+    <string name="web_reboot_unsupported_version">系统低于 Android 7.0，不支持标准远程重启</string>
+    <string name="web_reboot_requires_owner">需要设备所有者权限，当前未设置</string>
+    <string name="web_reboot_confirm">我确认要重启设备</string>
+    <string name="web_reboot_button">重启盒子/电视</string>
+    <string name="web_reboot_hint">重启会中断当前观看、答题和 Web 连接。</string>
+    <string name="web_reboot_started">设备正在重启，请稍后重新连接。</string>
+    <string name="web_flash_reboot_confirm">请先勾选确认</string>
+    <string name="web_flash_reboot_unsupported">当前设备不支持远程重启</string>
     <string name="log_result_complete">完成</string>
     <string name="log_result_exit">退出</string>
     <string name="log_result_success">成功</string>
