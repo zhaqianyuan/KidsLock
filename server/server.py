@@ -1561,12 +1561,23 @@ def parse_json_to_questions(raw: bytes):
     return questions, meta, subjects_hint, skipped_blank
 
 # ---------------- HTML（前半：CSS + 弹窗结构） ----------------
+ADMIN_ACCOUNT_ROW = (
+    '  <div class="account-row">\n'
+    '    <a href="/password" data-auth-password="1">修改密码</a>\n'
+    '    <span>·</span>\n'
+    '    <a href="/logout">退出登录</a>\n'
+    '  </div>'
+)
+
+
 def render_admin_page(mode, title):
     """用共享模板渲染管理页面。"""
     template = read_asset("admin-page.html", ADMIN_PAGE_HTML).decode("utf-8")
+    account_row = "" if mode == "builtin" else ADMIN_ACCOUNT_ROW
     return (template
             .replace("{{TITLE}}", title)
             .replace("{{MODE}}", mode)
+            .replace("{{ACCOUNT_ROW}}", account_row)
             .replace("{{BODY_CLASS}}", "admin-" + mode))
 
 
