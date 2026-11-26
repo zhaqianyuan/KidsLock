@@ -94,7 +94,7 @@ public class WebRemoteServer {
     private final Context context;
     private final int port;
     private final PrefManager pref;
-    private QuestionBank bank;
+    private volatile QuestionBank bank;
 
     static final class ApiException extends Exception {
         final int status;
@@ -2509,9 +2509,9 @@ public class WebRemoteServer {
                 String subject = q.optString("subject").trim();
                 String stem = q.optString("stem").trim();
                 int grade = q.optInt("grade", 0);
-                if (subject.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "subject", AdminMessages.get("errors", "SUBJECT_REQUIRED"));
-                if (stem.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "stem", AdminMessages.get("errors", "STEM_REQUIRED"));
-                if (grade < 1 || grade > 9) throw new ApiException(400, "ANSWER_INVALID", "grade", AdminMessages.get("errors", "GRADE_INVALID"));
+                if (subject.isEmpty()) throw new ApiException(400, "SUBJECT_REQUIRED", "subject", AdminMessages.get("errors", "SUBJECT_REQUIRED"));
+                if (stem.isEmpty()) throw new ApiException(400, "STEM_REQUIRED", "stem", AdminMessages.get("errors", "STEM_REQUIRED"));
+                if (grade < 1 || grade > 9) throw new ApiException(400, "GRADE_INVALID", "grade", AdminMessages.get("errors", "GRADE_INVALID"));
                 ensureSubject(root, subject);
 
                 String id = q.optString("id").trim();
@@ -2529,7 +2529,7 @@ public class WebRemoteServer {
                 }
                 if (id.isEmpty()) id = oldId.isEmpty() ? generateId(root, subject, grade) : oldId;
                 if (!id.matches("[a-z][a-z0-9_]*")) {
-                    throw new ApiException(400, "ANSWER_INVALID", "id", AdminMessages.get("errors", "ID_INVALID"));
+                    throw new ApiException(400, "ID_INVALID", "id", AdminMessages.get("errors", "ID_INVALID"));
                 }
                 for (int i = 0; i < questions.length(); i++) {
                     if (i != existing && id.equals(questions.getJSONObject(i).optString("id"))) {
@@ -2543,7 +2543,7 @@ public class WebRemoteServer {
                 JSONArray options = q.optJSONArray("options");
                 if ("bool".equals(type)) {
                     if (!"正确".equals(answer) && !"错误".equals(answer)) {
-                        throw new ApiException(400, "ANSWER_INVALID", "answer", AdminMessages.get("errors", "BOOL_ANSWER_INVALID"));
+                        throw new ApiException(400, "BOOL_ANSWER_INVALID", "answer", AdminMessages.get("errors", "BOOL_ANSWER_INVALID"));
                     }
                 } else if ("choice".equals(type)) {
                     int count = 0;
@@ -2556,9 +2556,9 @@ public class WebRemoteServer {
                             if (opt.equals(answer)) answerFound = true;
                         }
                     }
-                    if (count < 2) throw new ApiException(400, "ANSWER_INVALID", "options", AdminMessages.get("errors", "CHOICE_OPTIONS_MIN"));
-                    if (answer.isEmpty()) throw new ApiException(400, "ANSWER_INVALID", "answer", AdminMessages.get("errors", "ANSWER_REQUIRED"));
-                    if (!answerFound) throw new ApiException(400, "ANSWER_INVALID", "answer", AdminMessages.get("errors", "ANSWER_NOT_IN_OPTIONS", "answer", answer));
+                    if (count < 2) throw new ApiException(400, "CHOICE_OPTIONS_MIN", "options", AdminMessages.get("errors", "CHOICE_OPTIONS_MIN"));
+                    if (answer.isEmpty()) throw new ApiException(400, "ANSWER_REQUIRED", "answer", AdminMessages.get("errors", "ANSWER_REQUIRED"));
+                    if (!answerFound) throw new ApiException(400, "ANSWER_NOT_IN_OPTIONS", "answer", AdminMessages.get("errors", "ANSWER_NOT_IN_OPTIONS", "answer", answer));
                 }
 
                 q.remove("_old_id");
@@ -2619,7 +2619,8 @@ public class WebRemoteServer {
                     for (int i = 0; i < questions.length(); i++) {
                         if (name.equals(questions.getJSONObject(i).optString("subject"))) count++;
                     }
-                    if (count > 0) throw new ApiException(400, "SUBJECT_IN_USE", "name");
+                    if (count > 0) throw new ApiException(400, "SUBJECT_IN_USE", "name",
+                            AdminMessages.get("errors", "SUBJECT_IN_USE", "name", name, "count", String.valueOf(count)));
                     JSONArray subs = root.optJSONArray("subjects");
                     JSONArray kept = new JSONArray();
                     if (subs != null) {
@@ -2659,8 +2660,10 @@ public class WebRemoteServer {
                 if ("add".equals(action)) {
                     for (int i = 0; i < subs.length(); i++) {
                         JSONObject s = subs.getJSONObject(i);
-                        if (name.equals(s.optString("name"))) throw new ApiException(400, "SUBJECT_EXISTS", "name");
-                        if (prefix.equals(s.optString("prefix"))) throw new ApiException(400, "SUBJECT_PREFIX_IN_USE", "prefix");
+                        if (name.equals(s.optString("name"))) throw new ApiException(400, "SUBJECT_EXISTS", "name",
+                                AdminMessages.get("errors", "SUBJECT_EXISTS", "name", name));
+                        if (prefix.equals(s.optString("prefix"))) throw new ApiException(400, "SUBJECT_PREFIX_IN_USE", "prefix",
+                                AdminMessages.get("errors", "SUBJECT_PREFIX_IN_USE", "prefix", prefix));
                     }
                     subs.put(new JSONObject().put("name", name).put("prefix", prefix));
                 } else {
@@ -2677,15 +2680,18 @@ public class WebRemoteServer {
                             break;
                         }
                     }
-                    if (idx < 0) throw new ApiException(400, "SUBJECT_NOT_FOUND", "name");
+                    if (idx < 0) throw new ApiException(400, "SUBJECT_NOT_FOUND", "name",
+                            AdminMessages.get("errors", "SUBJECT_NOT_FOUND", "name", oldName));
                     prefixChanged = !prefix.equals(oldPrefix);
                     for (int i = 0; i < subs.length(); i++) {
                         if (i == idx) continue;
                         JSONObject s = subs.getJSONObject(i);
                         if (!name.equals(oldName) && name.equals(s.optString("name")))
-                            throw new ApiException(400, "SUBJECT_EXISTS", "name");
+                            throw new ApiException(400, "SUBJECT_EXISTS", "name",
+                                    AdminMessages.get("errors", "SUBJECT_EXISTS", "name", name));
                         if (!prefix.equals(oldPrefix) && prefix.equals(s.optString("prefix")))
-                            throw new ApiException(400, "SUBJECT_PREFIX_IN_USE", "prefix");
+                            throw new ApiException(400, "SUBJECT_PREFIX_IN_USE", "prefix",
+                                    AdminMessages.get("errors", "SUBJECT_PREFIX_IN_USE", "prefix", prefix));
                     }
                     JSONArray questions = root.getJSONArray("questions");
                     if (!name.equals(oldName)) {
@@ -2705,7 +2711,8 @@ public class WebRemoteServer {
                             String id = q.optString("id");
                             if (!id.startsWith(oldPrefix + "_")) continue;
                             String nid = prefix + id.substring(oldPrefix.length());
-                            if (ids.contains(nid)) throw new ApiException(409, "ID_CONFLICT", "id");
+                            if (ids.contains(nid)) throw new ApiException(409, "ID_CONFLICT", "id",
+                                    AdminMessages.get("errors", "ID_CONFLICT", "ids", nid));
                             ids.remove(id);
                             ids.add(nid);
                             q.put("id", nid);

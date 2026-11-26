@@ -1155,6 +1155,7 @@ def _probe_ping(ip):
 def _probe_loop():
     PROBE_WAKE.wait(5)
     while True:
+        PROBE_WAKE.clear()
         try:
             with DEVICES_LOCK:
                 keys = list(DEVICES.keys())
@@ -1187,8 +1188,8 @@ def _probe_loop():
                         cur["last_ping_ok"] = ping_ok
                         cur["probe_pending"] = False
                         _save_devices_unlocked()
-        except Exception:
-            pass
+        except Exception as e:
+            print(devices_msg("logs", "PROBE_FAILED", detail=e), flush=True)
         PROBE_WAKE.wait(PROBE_INTERVAL_SEC)
 
 
@@ -1716,7 +1717,12 @@ class H(BaseHTTPRequestHandler):
             text = "" if text is None else str(text)
             obj["code"] = str(obj.get("code") or self._error_code(code, text))
             obj["field"] = str(obj.get("field") or "")
-            obj["error"] = text or obj["code"]
+            if not text:
+                fallback = _section_message(ADMIN_MESSAGES, "errors", obj["code"], detail="")
+                if "{" in fallback or fallback == obj["code"]:
+                    fallback = admin_msg("errors", "GENERIC_ERROR")
+                text = fallback
+            obj["error"] = text
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -2356,7 +2362,7 @@ class H(BaseHTTPRequestHandler):
             issues = _question_issues(q)
             if issues:
                 code, field, params = issues[0]
-                return self._send_json(400, {"ok": False, "code": "ANSWER_INVALID", "field": field,
+                return self._send_json(400, {"ok": False, "code": code, "field": field,
                                              "error": admin_msg("errors", code, **params)})
             qid = str(q.get("id", "") or "").strip()
             with BANK_LOCK:
