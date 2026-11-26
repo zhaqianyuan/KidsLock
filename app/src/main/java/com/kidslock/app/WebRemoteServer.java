@@ -586,11 +586,18 @@ public class WebRemoteServer {
                 }
                 writeHtml(out, 200, "OK", rebootPage());
                 out.flush();
+                pref.setLastRebootRequestAt(System.currentTimeMillis());
+                pref.setLastRebootSource(clientIp == null ? "" : clientIp);
+                pref.setLastRebootResult("requested");
+                pref.setLastRebootError("");
+                Log.i(TAG, "Device reboot requested by web, source=" + clientIp);
                 // 先让浏览器收到“正在重启”，再执行设备所有者重启。
                 new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
                     try {
                         dpm.reboot(null);
                     } catch (Exception e) {
+                        pref.setLastRebootResult("failed");
+                        pref.setLastRebootError(e.getMessage() == null ? e.toString() : e.getMessage());
                         Log.e(TAG, "Device reboot failed", e);
                     }
                 }, 500L);
@@ -1138,6 +1145,7 @@ public class WebRemoteServer {
         token(tokens, "app_logs", R.string.web_app_logs);
         token(tokens, "manage", R.string.web_manage);
         token(tokens, "settings", R.string.web_settings);
+        tokens.put("device_ops_card", deviceOpsCard());
         token(tokens, "start_label", R.string.web_start_label);
         token(tokens, "end_label", R.string.web_end_label);
         token(tokens, "query", R.string.web_query);
@@ -2063,8 +2071,46 @@ public class WebRemoteServer {
                     .append("</button></form>");
         }
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_reboot_hint)))
-                .append("</p></div>");
+                .append("</p>");
+        sb.append(lastRebootHtml());
+        sb.append("</div>");
         return sb.toString();
+    }
+
+    private String lastRebootHtml() {
+        long at = pref.getLastRebootRequestAt();
+        if (at <= 0) {
+            return "<div>" + esc(context.getString(R.string.web_reboot_last_none)) + "</div>";
+        }
+        String result = pref.getLastRebootResult();
+        String resultLabel;
+        if ("requested".equals(result)) {
+            resultLabel = context.getString(R.string.web_reboot_result_requested);
+        } else if ("failed".equals(result)) {
+            resultLabel = context.getString(R.string.web_reboot_result_failed);
+        } else {
+            resultLabel = result;
+        }
+        StringBuilder text = new StringBuilder(formatTime(at));
+        String source = pref.getLastRebootSource();
+        if (!source.isEmpty()) text.append(" · ").append(source);
+        if (!resultLabel.isEmpty()) text.append(" · ").append(resultLabel);
+        StringBuilder html = new StringBuilder("<div>")
+                .append(esc(context.getString(R.string.web_reboot_last, text.toString())))
+                .append("</div>");
+        String error = pref.getLastRebootError();
+        if (!error.isEmpty()) {
+            html.append("<div class=hint>")
+                    .append(esc(context.getString(R.string.web_reboot_error, error)))
+                    .append("</div>");
+        }
+        return html.toString();
+    }
+
+    private String deviceOpsCard() {
+        return "<div class=card id=deviceOps><b>"
+                + esc(context.getString(R.string.web_device_ops_title)) + "</b>"
+                + lastRebootHtml() + "</div>";
     }
 
     private boolean canRestartDevice() {
