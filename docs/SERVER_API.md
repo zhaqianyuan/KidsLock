@@ -3,6 +3,8 @@
 本文是 NAS 服务端（`server/server.py`）的开发和接口约定，面向修改服务端代码或接入 API 的开发者。
 用户部署、页面入口和日常操作说明见 [`server/README.md`](../server/README.md)。
 
+机器可读的 OpenAPI 契约见 [`server-api.yaml`](server-api.yaml)，CI 会校验其语法、版本和必需接口。
+
 ## 管理 API 与 TV API 的边界
 
 - `/api/admin/bootstrap`、`/api/questions*`、`/api/subjects`、`/api/import`、`/api/export.*`、`/api/restore`、`/api/reset`、`/api/mastery*`、`/api/devices*` 属于 **admin API**：需要管理员登录；在线和内置题库使用同一套题库路径、参数、成功响应和错误结构。

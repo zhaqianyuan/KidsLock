@@ -1,15 +1,19 @@
 openapi: 3.0.3
 info:
-  title: KidsLock admin and TV API
-  version: "1.5.2"
+  title: KidsLock NAS admin, device and TV API
+  version: "1.6.2"
   description: |
-    Shared HTTP contract for the online Python server and the built-in Java
+    Shared HTTP contract for the online Python NAS server and the built-in Java
     server. Feature-only endpoints may return 501 FEATURE_UNAVAILABLE.
 servers:
   - url: /
+security:
+  - AdminCookie: []
 tags:
   - name: admin
   - name: tv
+  - name: auth
+  - name: devices
 paths:
   /api/admin/bootstrap:
     get:
@@ -224,6 +228,7 @@ paths:
   /api/availability:
     get:
       tags: [tv]
+      security: []
       summary: Online TV availability lookup
       responses:
         "400":
@@ -240,6 +245,7 @@ paths:
   /api/next:
     get:
       tags: [tv]
+      security: []
       summary: Online TV next question
       responses:
         "400":
@@ -256,6 +262,7 @@ paths:
   /api/submit:
     post:
       tags: [tv]
+      security: []
       summary: Online TV answer submission
       responses:
         "400":
@@ -269,7 +276,256 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+  /login:
+    get:
+      tags: [auth]
+      security: []
+      summary: Admin login page
+      responses:
+        "200":
+          description: HTML login page
+          content:
+            text/html:
+              schema: { type: string }
+    post:
+      tags: [auth]
+      security: []
+      summary: Admin password login
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: HTML login page with an error message
+          content:
+            text/html:
+              schema: { type: string }
+        "302":
+          description: Login success; sets KIDLOCK_ADMIN cookie and redirects to /devices
+  /logout:
+    get:
+      tags: [auth]
+      security: []
+      summary: Clear the admin session
+      responses:
+        "302":
+          description: Redirect to /login
+  /password:
+    get:
+      tags: [auth]
+      summary: Admin password change page
+      responses:
+        "200":
+          description: HTML password change page
+          content:
+            text/html:
+              schema: { type: string }
+        "302":
+          description: Not logged in; redirect to /login
+  /devices:
+    get:
+      tags: [devices]
+      summary: Device information list page
+      responses:
+        "200":
+          description: HTML device list page
+          content:
+            text/html:
+              schema: { type: string }
+        "302":
+          description: Not logged in; redirect to /login
+  /api/admin/password:
+    post:
+      tags: [auth]
+      summary: Change the admin password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current, new_password, confirm]
+              properties:
+                current: { type: string, format: password }
+                new_password: { type: string, minLength: 8, format: password }
+                confirm: { type: string, format: password }
+      responses:
+        "200":
+          description: Password changed; all admin sessions are cleared
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ok" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/devices:
+    get:
+      tags: [devices]
+      summary: Device list and online/probe diagnostics
+      responses:
+        "200":
+          description: Device list
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/devices/clear:
+    post:
+      tags: [devices]
+      summary: Clear all device records
+      responses:
+        "200":
+          description: Cleared
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ok" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PasswordChangeRequired"
+  /api/devices/delete:
+    post:
+      tags: [devices]
+      summary: Delete one device record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ok" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PasswordChangeRequired"
+  /api/devices/merge:
+    post:
+      tags: [devices]
+      summary: Merge a source device into a target device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_key, target_key]
+              properties:
+                source_key: { type: string }
+                target_key: { type: string }
+      responses:
+        "200":
+          description: Merged
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ok" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PasswordChangeRequired"
+  /api/devices/port:
+    post:
+      tags: [devices]
+      summary: Set a manual Web port for a device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, port]
+              properties:
+                key: { type: string }
+                port: { type: integer, minimum: 1024, maximum: 65535 }
+      responses:
+        "200":
+          description: Port saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ok" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PasswordChangeRequired"
+  /api/devices/refresh:
+    post:
+      tags: [devices]
+      summary: Ask a device to refresh its Web status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string }
+      responses:
+        "200":
+          description: Refresh request sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, requested]
+                properties:
+                  ok: { type: boolean }
+                  requested: { type: boolean }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PasswordChangeRequired"
+  /api/device/heartbeat:
+    post:
+      tags: [tv]
+      security: []
+      summary: Device heartbeat and Web diagnostics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Heartbeat accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ok" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
 components:
+  securitySchemes:
+    AdminCookie:
+      type: apiKey
+      in: cookie
+      name: KIDLOCK_ADMIN
   schemas:
     Ok:
       type: object
@@ -398,6 +654,16 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     FeatureUnavailable:
       description: Feature not available on this backend
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Not logged in
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    PasswordChangeRequired:
+      description: Default password is still in use; the admin session is read-only
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }

@@ -7,6 +7,7 @@ on:
       - 'shared/**'
       - 'tests/**'
       - 'scripts/**'
+      - 'docs/server-api.yaml'
   push:
     branches: [main, master]
     paths:
@@ -14,6 +15,7 @@ on:
       - 'shared/**'
       - 'tests/**'
       - 'scripts/**'
+      - 'docs/server-api.yaml'
 
 permissions:
   contents: read
@@ -23,10 +25,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Install OpenAPI validator
+        run: |
+          python3 -m pip install --disable-pip-version-check \
+            pyyaml==6.0.2 openapi-spec-validator==0.7.1
+
+      - name: Validate OpenAPI contract
+        run: python3 scripts/validate_openapi.py docs/server-api.yaml
 
       - name: Validate server syntax
         run: |
