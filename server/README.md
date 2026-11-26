@@ -151,10 +151,35 @@ pip install openpyxl
       "options": ["0.1", "1", "0.01", "0.25"],
       "answer": "0.1",
       "explanation": "先按整数乘法计算，再点小数点。"
+    },
+    {
+      "id": "math_g5_q2",
+      "subject": "数学",
+      "grade": 5,
+      "edition": "人教版",
+      "unit": "简易方程",
+      "knowledge": "方程的解",
+      "type": "bool",
+      "difficulty": 1,
+      "stem": "x = 3 是方程 5x = 15 的解。",
+      "options": ["正确", "错误"],
+      "answer": "正确",
+      "explanation": "5 × 3 = 15，等式成立，所以 x = 3 是方程的解。"
     }
   ],
   "subjects": [
-    { "name": "数学", "prefix": "math" }
+    { "name": "语文", "prefix": "chinese" },
+    { "name": "数学", "prefix": "math" },
+    { "name": "英语", "prefix": "english" },
+    { "name": "荷兰语", "prefix": "dutch" },
+    { "name": "物理", "prefix": "physics" },
+    { "name": "化学", "prefix": "chemistry" },
+    { "name": "生物", "prefix": "biology" },
+    { "name": "历史", "prefix": "history" },
+    { "name": "地理", "prefix": "geography" },
+    { "name": "道德与法治", "prefix": "moral" },
+    { "name": "科学", "prefix": "science" },
+    { "name": "政治", "prefix": "politics" }
   ],
   "meta": {}
 }
@@ -176,6 +201,16 @@ pip install openpyxl
 | `options` | array | 选择题选项；判断题固定为「正确 / 错误」 |
 | `answer` | string | 选择题必须是选项之一；判断题必须是「正确」或「错误」 |
 | `explanation` | string | 解析 |
+
+判断题（`type` 为 `bool`）的额外约定：
+
+1. **`answer` 必须写中文「正确」或「错误」**，不能写 `true` / `false`，也不能写「对」「错」，否则报 `BOOL_ANSWER_INVALID`（「判断题答案只能是『正确』或『错误』」）；
+2. **`options` 仍建议写成 `["正确","错误"]`**：服务端对判断题只校验 `answer`，不校验选项数量，但前端按两项展示，不写会显示不全；
+3. **查重不比较选项**：判断题查重键为「年级 + 学科 + 题干 + `<BOOL>`」，同一个题干换个问法（哪怕答案相反）会被判为重复，导入和保存时跳过；同题干的选择题与判断题也不会互相判重；
+4. **出题时选项不乱序**：只有 `choice` 会打乱选项，判断题固定保持「正确 / 错误」顺序；
+5. **Excel 导入导出**：导出时 `type` 写成「判断题」，导入时「判断题」「判断」都归一为 `bool`。
+
+示例中的 `subjects` 是服务端内置的默认学科与前缀全集；题库文件缺少 `subjects` 时，服务端会按题目实际用到的学科自动补齐，并不会把全部默认学科都写入。
 
 `subjects[].prefix` 用于生成题目 ID，格式约束：
 
