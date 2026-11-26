@@ -2,7 +2,18 @@
 
 本文件是详细规则的唯一来源；`AGENTS.md` 只做入口摘要。
 
-NAS 服务端 API 边界、通用约定、接口和错误码见 [SERVER_API.md](SERVER_API.md)。
+NAS 服务端 API 边界、通用约定、接口和错误码见 [`docs/SERVER_API.md`](../docs/SERVER_API.md)。
+
+## 0. 文档边界
+
+- `docs/` 放面向使用者的文档、接口说明和 OpenAPI 契约。
+- `dev-docs/` 放内部开发规则、修复计划、远程授权记录等开发文档。
+- README 只描述当前功能、安装和使用方式；不展示内部修复计划，不链接 `FIX_PLAN.md`。
+- `FIX_PLAN.md` 属于内部开发文档，只放在 `dev-docs/`。
+- OpenAPI 契约固定放在 `docs/server-api.yaml`，不移动到 `tests/`。
+- `tests/` 只放测试、校验脚本和测试夹具，不放对外接口契约。
+- 移动开发文档时，必须同步更新 `AGENTS.md`、README、CI 路径和所有相对链接。
+- `build.yml` 的 `paths-ignore` 必须覆盖 `dev-docs/**`，避免只改内部文档时触发 APK 构建。
 
 ## 1. 变更影响与构建
 
@@ -11,6 +22,7 @@ NAS 服务端 API 边界、通用约定、接口和错误码见 [SERVER_API.md](
 | `server/server.py` | 否 | 是 |
 | `server/README.md` | 否 | 否 |
 | `docs/**` | 否 | 否 |
+| `dev-docs/**` | 否 | 否 |
 | `tests/**` | 否 | 是 |
 | `scripts/**` | 否 | 是 |
 | `app/**` | 是 | 视情况 |

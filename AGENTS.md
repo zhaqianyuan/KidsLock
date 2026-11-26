@@ -1,13 +1,13 @@
-# KidsLock 开发约定
+﻿# KidsLock 开发约定
 
-本文件是进入仓库后的第一份开发约束，只列入门规则；详细说明、表格和示例统一见 `docs/DEVELOPMENT_RULES.md`。
+本文件是进入仓库后的第一份开发约束，只列入门规则；详细说明、表格和示例统一见 `dev-docs/DEVELOPMENT_RULES.md`。
 
 ## 入口规则
 
-- **构建与测试**：先判断改动类型，按 `docs/DEVELOPMENT_RULES.md` §1 决定是否构建 APK、是否跑后端测试；手工构建前先说明原因。
-- **后端消息**：错误、日志、状态文案必须进 `shared/admin-messages.json` 或 `shared/devices-messages.json`，不硬编码；详见 docs §2。
-- **前后端分离**：`server/server.py` 只做后端；页面资源放 `shared/`；App 独有 Web 管理页放 `app/src/main/assets/web-remote/`；详见 docs §4。
-- **临时文件**：不提交、不进发布目录，用完删除；优先使用工作区外 scratch；详见 docs §5。
-- **兼容与发布**：保持 `/api/next`、`/api/submit` 等旧接口兼容；发版检查详见 docs §6–§7。
-- **代码习惯**：不直接改 `main`，除非用户明确要求；大范围重构先给清单；详见 docs §8。
-- **前端文案**：题库前端静态文案可留在 JS/HTML；App 原生文案统一 `strings.xml`，不在 Java 中硬编码；不再使用 `shared/ui-messages.json`（详见 docs 文末）。
+- **构建与测试**：先判断改动类型，按 `dev-docs/DEVELOPMENT_RULES.md` §1 决定是否构建 APK、是否跑后端测试；手工构建前先说明原因。
+- **后端消息**：错误、日志、状态文案必须进 `shared/admin-messages.json` 或 `shared/devices-messages.json`，不硬编码；详见开发规则 §2。
+- **前后端分离**：`server/server.py` 只做后端；页面资源放 `shared/`；App 独有 Web 管理页放 `app/src/main/assets/web-remote/`；详见开发规则 §4。
+- **临时文件**：不提交、不进发布目录，用完删除；优先使用工作区外 scratch；详见开发规则 §5。
+- **兼容与发布**：保持 `/api/next`、`/api/submit` 等旧接口兼容；发版检查详见开发规则 §6–§7。
+- **代码习惯**：不直接改 `main`，除非用户明确要求；大范围重构先给清单；详见开发规则 §8。
+- **前端文案**：题库前端静态文案可留在 JS/HTML；App 原生文案统一 `strings.xml`，不在 Java 中硬编码；不再使用 `shared/ui-messages.json`（详见开发规则文末）。
