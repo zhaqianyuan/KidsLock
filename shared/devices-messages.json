@@ -28,7 +28,8 @@
     "PING_INSTALL_HINT": "请先安装：apt install iputils-ping 或先执行：pip install ping3",
     "PING_BACKEND_IPUTILS": "Ping 探测：使用 iputils-ping",
     "PING_BACKEND_PING3": "Ping 探测：使用 ping3",
-    "PING_DISABLED": "Ping 探测：已关闭"
+    "PING_DISABLED": "Ping 探测：已关闭",
+    "PROBE_FAILED": "设备探测异常：{detail}"
   },
   "status": {
     "ONLINE": "在线",

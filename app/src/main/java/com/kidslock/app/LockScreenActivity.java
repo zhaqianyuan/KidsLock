@@ -678,14 +678,25 @@ public class LockScreenActivity extends AppCompatActivity {
     }
 
     private void loadCurrent() {
+        if (round == null || roundIndex < 0 || roundIndex >= round.size()) {
+            tvStem.setText(R.string.lock_loading);
+            return;
+        }
         current = round.get(roundIndex);
-        currentOptions = current.options;
-        tvSubject.setText(current.subject + " · " + current.unit);
+        if (current == null) {
+            tvStem.setText(R.string.lock_loading);
+            return;
+        }
+        currentOptions = current.options == null ? new ArrayList<>() : current.options;
+        String subject = current.subject == null ? "" : current.subject;
+        String unit = current.unit == null ? "" : current.unit;
+        tvSubject.setText(subject + " · " + unit);
         boolean portrait = getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_PORTRAIT;
-        tvStem.setText(current.stem);
+        String stem = current.stem == null ? "" : current.stem;
+        tvStem.setText(stem);
         // 题干较长（如英语）时缩小字号，避免溢出
-        int stemSize = current.stem.length() > 16
+        int stemSize = stem.length() > 16
                 ? (portrait ? 22 : 28) : (portrait ? 28 : 40);
         tvStem.setTextSize(stemSize);
 
@@ -1219,6 +1230,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         finishAnswerLog("abort");
         if (promptLayer != null) {
             ViewGroup parent = (ViewGroup) promptLayer.getParent();

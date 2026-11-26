@@ -286,6 +286,56 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertEqual(body["title"], "在线题库 · 编辑器")
         self.assertIn("题库", body["subtitle"])
 
+    # ---------- 复审回归：P-01 / P-12 / P-16 ----------
+
+    def test_probe_loop_clears_wake_flag(self):
+        """P-01：PROBE_WAKE 被 set() 过之后必须 clear()，否则探测线程退化为死循环。"""
+        source = (ROOT / "server" / "server.py").read_text(encoding="utf-8")
+        start = source.index("def _probe_loop()")
+        end = source.index("def start_probe_thread()")
+        body = source[start:end]
+        self.assertIn("PROBE_WAKE.clear()", body)
+        self.assertLess(body.index("PROBE_WAKE.clear()"), body.index("PROBE_WAKE.wait(PROBE_INTERVAL_SEC)"))
+
+    def test_probe_loop_logs_failure_instead_of_swallowing(self):
+        """P-25：探测异常必须输出日志，不能静默 pass。"""
+        source = (ROOT / "server" / "server.py").read_text(encoding="utf-8")
+        start = source.index("def _probe_loop()")
+        end = source.index("def start_probe_thread()")
+        body = source[start:end]
+        self.assertNotIn("except Exception:\n            pass", body)
+        self.assertIn('devices_msg("logs", "PROBE_FAILED"', body)
+
+    def test_save_validation_returns_specific_code(self):
+        """P-16：单题校验失败时 code 与 error 必须指向同一个原因。"""
+        status, body = self.request(
+            "POST", "/api/questions/save",
+            {"question": {"subject": "数学", "grade": 5, "type": "choice",
+                          "stem": "", "options": ["1", "2"], "answer": "2"}},
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(body["code"], "STEM_REQUIRED")
+        self.assertEqual(body["field"], "stem")
+        self.assertEqual(body["error"], "题目不能为空")
+
+    def test_message_placeholders_are_filled(self):
+        """P-12：带占位符的文案，Python 与 Java 调用点都必须传参。"""
+        messages = json.loads(
+            (ROOT / "shared" / "admin-messages.json").read_text(encoding="utf-8"))["errors"]
+        with_params = {k for k, v in messages.items() if "{" in v}
+
+        py_source = (ROOT / "server" / "server.py").read_text(encoding="utf-8")
+        for code in re.findall(r'admin_msg\("errors", "([A-Z_]+)"\)', py_source):
+            self.assertNotIn(code, with_params, f"admin_msg 缺参数：{code}")
+
+        java_source = (
+            ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
+            / "WebRemoteServer.java").read_text(encoding="utf-8")
+        three_arg = re.findall(
+            r'new ApiException\(\s*\d+\s*,\s*"([A-Z_]+)"\s*,\s*"[a-z_]*"\s*\)', java_source)
+        for code in three_arg:
+            self.assertNotIn(code, with_params, f"ApiException 缺参数：{code}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

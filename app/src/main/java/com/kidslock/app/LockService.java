@@ -143,6 +143,9 @@ public class LockService extends Service {
                 triggerLock();
                 return START_STICKY;
             }
+            // 家长模式不需要锁屏服务：不留僵尸前台服务与常驻通知
+            stopForeground(true);
+            stopSelf();
             return START_NOT_STICKY;
         }
 

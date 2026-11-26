@@ -2102,16 +2102,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openNotificationAccessSettings(boolean disable) {
-        try {
-            Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
-            if (intent.resolveActivity(getPackageManager()) != null) {
-                startActivity(intent);
-            } else {
-                showNotificationAccessAdbHelp(disable);
-            }
-        } catch (Exception e) {
-            showNotificationAccessAdbHelp(disable);
-        }
+        Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        if (tryStart(intent)) return;
+        showNotificationAccessAdbHelp(disable);
     }
 
     private void showNotificationAccessAdbHelp(boolean disable) {
