@@ -149,6 +149,11 @@ public class WebRemoteServer {
 
     public synchronized void start() throws IOException {
         if (running) return;
+        if (pref.isUsingDefaultPin()) {
+            // 防御性检查：默认 PIN 不允许启用 Web 远程（DECISIONS D-02）
+            pref.setWebRemoteEnabled(false);
+            throw new IOException("parent PIN is still the default");
+        }
         ServerSocket socket = new ServerSocket();
         socket.setReuseAddress(true);
         try {
@@ -871,6 +876,11 @@ public class WebRemoteServer {
         }
         if (newPin.equals(pref.getParentPin())) {
             setFlash(session, context.getString(R.string.web_flash_pin_same));
+            redirect(out, "/settings");
+            return;
+        }
+        if (PrefManager.isDefaultPinValue(newPin)) {
+            setFlash(session, context.getString(R.string.pin_default_not_allowed));
             redirect(out, "/settings");
             return;
         }

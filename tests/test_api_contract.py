@@ -421,6 +421,60 @@ class AdminApiContractTest(unittest.TestCase):
         for idx in range(4):
             self.assertIn("k%d" % idx, body["mastery"]["t_conc"])
 
+    def test_bank_mutations_are_atomic(self):
+        """P-06：并发新增学科不得丢更新（读改写必须在同一临界区）。"""
+        errors = []
+
+        def worker(idx):
+            for j in range(3):
+                status, _body = self.request("POST", "/api/subjects", {
+                    "action": "add",
+                    "subject": {"name": "并发学科%d_%d" % (idx, j),
+                                "prefix": "conc%d_%d" % (idx, j)},
+                })
+                if status != 200:
+                    errors.append((idx, j, status))
+
+        threads = [threading.Thread(target=worker, args=(i,)) for i in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+
+        self.assertEqual(errors, [])
+        status, body = self.request("GET", "/api/subjects")
+        self.assertEqual(status, 200)
+        names = {s["name"] for s in body["subjects"]}
+        missing = ["并发学科%d_%d" % (i, j)
+                   for i in range(4) for j in range(3)
+                   if "并发学科%d_%d" % (i, j) not in names]
+        self.assertEqual(missing, [], "并发新增学科丢更新")
+
+    def test_import_keeps_existing_questions(self):
+        """P-06：导入不能覆盖并发窗口内的其它改动。"""
+        status, body = self.request("GET", "/api/questions")
+        self.assertEqual(status, 200)
+        before = len(body["data"]["questions"])
+        for i in range(3):
+            self.request("POST", "/api/subjects", {
+                "action": "add",
+                "subject": {"name": "导入前学科%d" % i, "prefix": "pre%d" % i},
+            })
+        status, body = self.request(
+            "POST", "/api/import?type=json",
+            {"questions": [{"subject": "并发学科0_0", "grade": 5,
+                            "stem": "导入原子性题%d" % j, "type": "choice",
+                            "options": ["1", "2"], "answer": "1"} for j in range(3)]},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["added"], 3)
+        status, body = self.request("GET", "/api/questions")
+        self.assertEqual(len(body["data"]["questions"]), before + 3)
+        status, body = self.request("GET", "/api/subjects")
+        names = {s["name"] for s in body["subjects"]}
+        for i in range(3):
+            self.assertIn("导入前学科%d" % i, names)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
