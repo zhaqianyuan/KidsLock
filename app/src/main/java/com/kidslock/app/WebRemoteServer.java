@@ -594,7 +594,8 @@ public class WebRemoteServer {
                 // 先让浏览器收到“正在重启”，再执行设备所有者重启。
                 new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
                     try {
-                        dpm.reboot(null);
+                        // reboot(ComponentName) 需要设备管理员组件；传 null 会在系统内部 NPE。
+                        dpm.reboot(new ComponentName(context, KidsDeviceAdminReceiver.class));
                     } catch (Exception e) {
                         pref.setLastRebootResult("failed");
                         pref.setLastRebootError(e.getMessage() == null ? e.toString() : e.getMessage());
