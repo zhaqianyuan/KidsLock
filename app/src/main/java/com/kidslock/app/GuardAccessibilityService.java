@@ -615,8 +615,29 @@ public class GuardAccessibilityService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
+        // P-11：被系统中断后必须彻底回到未初始化状态，
+        // 否则静态 instance 仍指向死服务、pref 仍是旧对象，再连回来会半初始化。
+        Log.w(TAG, "accessibility interrupted, reset service state");
+        if (instance == this) instance = null;
+        closeActiveAppLog(System.currentTimeMillis());
+        try {
+            unregisterReceiver(screenReceiver);
+        } catch (Exception ignore) {
+        }
         guardHandler.removeCallbacks(fallbackTick);
         guardHandler.removeCallbacks(deferredInitRunnable);
-        if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
+        if (pref != null) {
+            try {
+                pref.unregisterPreferenceChangeListener(preferenceListener);
+            } catch (Exception ignore) {
+            }
+            pref = null;
+        }
+        suppressedPackage = null;
+        suppressUntil = 0;
+        lastTitleBlockPkg = null;
+        lastTitleBlockTitle = null;
+        titleBackPending = false;
+        matchedTitle = null;
     }
 }

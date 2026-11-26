@@ -94,6 +94,8 @@ public class LockScreenActivity extends AppCompatActivity {
     // 本轮状态
     private List<QuestionBank.Question> round;
     private int roundIndex = 0;
+    /** 取题代际（P-32）：只有最新一次 loadRound 的结果能落地，避免晚到结果覆盖新题。 */
+    private int roundGeneration;
     private int requiredCount;
     private QuestionBank.Question current;
     private List<String> currentOptions;
@@ -429,6 +431,7 @@ public class LockScreenActivity extends AppCompatActivity {
         if (challengeMode) challengeWrong = 0;
         recordRoundStart();
         submitPendingRoundResults();
+        final int generation = ++roundGeneration;
         // 在线模式：后台线程拉题（Android 6+ 禁止主线程网络）；失败自动回退内置题库
         if (pref.isOnline() && !pref.getServerUrl().isEmpty() && !pref.getChildId().isEmpty()) {
             final String serverUrl = pref.getServerUrl();
@@ -516,6 +519,10 @@ public class LockScreenActivity extends AppCompatActivity {
                 final boolean onlineFetched = onlineStrict != null || onlineAny != null;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
+                    if (generation != roundGeneration) {
+                        // 已有更新的取题请求，丢弃这次晚到的结果
+                        return;
+                    }
                     if (!finalResult.isEmpty()) {
                         if (finalUsedLocal) pref.setLastFetchResult("online_partial_local");
                         else pref.setLastFetchResult("online_ok");
@@ -1231,6 +1238,7 @@ public class LockScreenActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        roundGeneration++; // 让仍在后台的取题结果失效
         finishAnswerLog("abort");
         if (promptLayer != null) {
             ViewGroup parent = (ViewGroup) promptLayer.getParent();
