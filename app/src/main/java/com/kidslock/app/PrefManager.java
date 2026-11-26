@@ -689,10 +689,6 @@ public class PrefManager {
         }
         SharedPreferences.Editor editor = prefs.edit()
                 .putBoolean(KEY_DAILY_LIMIT_ENABLED, enabled);
-        if (enabled && getDailyLimitMinutes() * 60L < getDailyUsedSeconds()) {
-            // 启用时新限制小于今日已用时间：重新计算限制用量
-            editor.putLong(KEY_DAILY_WATCH_SECONDS, 0);
-        }
         editor.apply();
     }
 
@@ -707,10 +703,9 @@ public class PrefManager {
         SharedPreferences.Editor editor = prefs.edit().putInt(KEY_DAILY_LIMIT_MINUTES, value);
         if (value == 0) {
             editor.putBoolean(KEY_DAILY_LIMIT_ENABLED, false);
-        } else if (value * 60L < getDailyUsedSeconds()) {
-            // 新限制小于今日已用时间：重新计算限制用量（总时长不回退）
-            editor.putLong(KEY_DAILY_WATCH_SECONDS, 0);
         }
+        // DECISIONS D-03：收紧限额时保留今日已用时长；若已超出新上限，
+        // 由 LockService 每秒检查后立即锁屏，不再清零放水。
         editor.apply();
     }
 
@@ -1338,6 +1333,11 @@ public class PrefManager {
     /** 当前是否仍在使用出厂默认 PIN。 */
     public boolean isUsingDefaultPin() {
         return DEFAULT_PARENT_PIN.equals(getParentPin());
+    }
+
+    /** 某个 PIN 是否等于出厂默认值（默认 PIN 不允许用于 Web 远程，见 DECISIONS D-02）。 */
+    public static boolean isDefaultPinValue(String pin) {
+        return DEFAULT_PARENT_PIN.equals(pin == null ? "" : pin.trim());
     }
 
     // --- PIN 防暴力尝试 ---

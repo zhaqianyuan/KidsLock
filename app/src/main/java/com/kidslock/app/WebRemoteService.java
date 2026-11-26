@@ -53,6 +53,11 @@ public class WebRemoteService extends Service {
 
     private synchronized void startServer() {
         PrefManager pref = new PrefManager(this);
+        if (pref.isUsingDefaultPin() && pref.isWebRemoteEnabled()) {
+            // DECISIONS D-02：默认 PIN 不允许开启 Web 远程，自动关闭开关
+            pref.setWebRemoteEnabled(false);
+            Log.i(TAG, "web remote disabled: parent PIN is still the default");
+        }
         if (!pref.isWebRemoteEnabled()) {
             if (server != null) {
                 server.stop();

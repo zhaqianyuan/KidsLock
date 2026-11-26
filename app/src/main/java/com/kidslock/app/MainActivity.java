@@ -146,10 +146,16 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_APP_PICKER = 0x51;
     private static final int REQ_DESKTOP_PICKER = 0x52;
 
+    /** 设置页每秒刷新一次：只更新倒计时等廉价信息，完整刷新每 N 秒一次。 */
+    private static final int FULL_REFRESH_TICKS = 10;
+    private int tickCount;
+
     private final Runnable updateRunnable = new Runnable() {
         @Override
         public void run() {
-            updateStatus();
+            tickCount++;
+            updateRuntimeStatus();
+            if (tickCount % FULL_REFRESH_TICKS == 0) updateStatus();
             handler.postDelayed(this, 1000);
         }
     };
@@ -703,6 +709,11 @@ public class MainActivity extends AppCompatActivity {
             if (!requireEditMode()) return;
             boolean enable = !pref.isWebRemoteEnabled();
             if (enable) {
+                if (pref.isUsingDefaultPin()) {
+                    // DECISIONS D-02：默认 PIN 不允许开启 Web 远程
+                    toast(getString(R.string.web_need_change_pin));
+                    return;
+                }
                 int port = pref.getWebPort();
                 if (!isPortAvailable(port)) {
                     toast(getString(R.string.settings_port_busy, port));
@@ -1556,6 +1567,10 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             String pin = input.getText().toString().trim();
+            if (PrefManager.isDefaultPinValue(pin)) {
+                toast(getString(R.string.pin_default_not_allowed));
+                return;
+            }
             if (pin.length() == 4) {
                 pref.setParentPin(pin);
                 updateStatus();
@@ -1636,6 +1651,11 @@ public class MainActivity extends AppCompatActivity {
     // ==================== Web 远程管理 ====================
 
     private void startWebService() {
+        if (pref.isUsingDefaultPin()) {
+            // DECISIONS D-02：默认 PIN 下不启动 Web 远程，开关保持关闭
+            pref.setWebRemoteEnabled(false);
+            return;
+        }
         try {
             Intent intent = new Intent(this, WebRemoteService.class);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1714,6 +1734,10 @@ public class MainActivity extends AppCompatActivity {
             tvWebStatus.setTextColor(getResources().getColor(R.color.correct_green));
         } else if (on) {
             tvWebStatus.setText(getString(R.string.web_status_not_listening, pref.getWebPort()));
+            tvWebStatus.setTextColor(getResources().getColor(R.color.warning_orange));
+        } else if (pref.isUsingDefaultPin()) {
+            // DECISIONS D-02：默认 PIN 下 Web 远程被强制关闭，明确告诉家长原因
+            tvWebStatus.setText(R.string.web_status_need_pin);
             tvWebStatus.setTextColor(getResources().getColor(R.color.warning_orange));
         } else {
             tvWebStatus.setText(R.string.web_status_off);
@@ -2571,6 +2595,21 @@ public class MainActivity extends AppCompatActivity {
         updateAppMonitorUi(editable);
 
         // 状态
+        updateRuntimeStatus();
+
+        // 在线题库状态
+        if (tvOnline != null) {
+            if (pref.isOnline() && !pref.getServerUrl().isEmpty()) {
+                tvOnline.setText(getString(R.string.online_on, pref.getServerUrl(), pref.getChildId()));
+            } else {
+                tvOnline.setText(R.string.online_off);
+            }
+        }
+    }
+
+    /** 只更新「锁屏状态 + 倒计时」，每秒调用；不读系统设置、不扫题库。 */
+    private void updateRuntimeStatus() {
+        if (tvStatus == null) return;
         if (pref.isLocked()) {
             tvStatus.setText(statusText(R.string.status_locked));
             tvStatus.setTextColor(getResources().getColor(R.color.wrong_red));
@@ -2591,15 +2630,6 @@ public class MainActivity extends AppCompatActivity {
             tvStatus.setText(statusText(R.string.status_idle));
             tvStatus.setTextColor(getResources().getColor(R.color.text_secondary));
             tvRemaining.setText("");
-        }
-
-        // 在线题库状态
-        if (tvOnline != null) {
-            if (pref.isOnline() && !pref.getServerUrl().isEmpty()) {
-                tvOnline.setText(getString(R.string.online_on, pref.getServerUrl(), pref.getChildId()));
-            } else {
-                tvOnline.setText(R.string.online_off);
-            }
         }
     }
 

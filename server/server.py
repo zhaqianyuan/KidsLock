@@ -1265,10 +1265,18 @@ def _save_bank_unlocked(data: dict, backup: bool = True) -> None:
     QUESTIONS = data["questions"]
 
 
-def save_bank(data: dict, backup: bool = True) -> None:
-    """在 BANK_LOCK 保护下保存整个题库。"""
+def _mutate_bank(mutate):
+    """在 BANK_LOCK 内完成「深拷贝 → 修改 → 写盘」，避免读改写被并发覆盖。
+
+    mutate(data) 就地修改题库副本，返回 (结果, 是否写盘)；
+    抛出异常时不会写盘（例如校验失败）。
+    """
     with BANK_LOCK:
-        _save_bank_unlocked(data, backup=backup)
+        data = _ensure_subjects(json.loads(json.dumps(BANK_DATA, ensure_ascii=False)))
+        result, should_save = mutate(data)
+        if should_save:
+            _save_bank_unlocked(data)
+        return result
 
 
 # ==================== 查重 ====================
@@ -1318,14 +1326,16 @@ def op_add_subject(name: str, prefix: str):
     if not prefix: raise AdminError("SUBJECT_PREFIX_REQUIRED", "prefix")
     if not re.fullmatch(r'[a-z][a-z0-9_]*', prefix):
         raise AdminError("SUBJECT_PREFIX_INVALID", "prefix")
-    new_data = _snapshot(); new_data = _ensure_subjects(new_data)
-    if any(s.get("name") == name for s in new_data["subjects"]):
-        raise AdminError("SUBJECT_EXISTS", "name", name=name)
-    if any(s.get("prefix") == prefix for s in new_data["subjects"]):
-        raise AdminError("SUBJECT_PREFIX_IN_USE", "prefix", prefix=prefix)
-    new_data["subjects"].append({"name": name, "prefix": prefix})
-    save_bank(new_data)
-    return {"name": name, "prefix": prefix}
+
+    def mutate(data):
+        if any(s.get("name") == name for s in data["subjects"]):
+            raise AdminError("SUBJECT_EXISTS", "name", name=name)
+        if any(s.get("prefix") == prefix for s in data["subjects"]):
+            raise AdminError("SUBJECT_PREFIX_IN_USE", "prefix", prefix=prefix)
+        data["subjects"].append({"name": name, "prefix": prefix})
+        return {"name": name, "prefix": prefix}, True
+
+    return _mutate_bank(mutate)
 
 
 def op_update_subject(old_name: str, new_name: str, new_prefix: str):
@@ -1337,60 +1347,65 @@ def op_update_subject(old_name: str, new_name: str, new_prefix: str):
     if not new_prefix: raise AdminError("SUBJECT_PREFIX_REQUIRED", "prefix")
     if not re.fullmatch(r'[a-z][a-z0-9_]*', new_prefix):
         raise AdminError("SUBJECT_PREFIX_INVALID", "prefix")
-    new_data = _snapshot(); new_data = _ensure_subjects(new_data)
-    idx = None
-    for i, s in enumerate(new_data["subjects"]):
-        if s.get("name") == old_name: idx = i; break
-    if idx is None: raise AdminError("SUBJECT_NOT_FOUND", "name", name=old_name)
-    old_prefix = new_data["subjects"][idx].get("prefix", "")
-    name_changed = (new_name != old_name); prefix_changed = (new_prefix != old_prefix)
-    for i, s in enumerate(new_data["subjects"]):
-        if i == idx: continue
-        if name_changed and s.get("name") == new_name:
-            raise AdminError("SUBJECT_EXISTS", "name", name=new_name)
-        if prefix_changed and s.get("prefix") == new_prefix:
-            raise AdminError("SUBJECT_PREFIX_IN_USE", "prefix", prefix=new_prefix)
-    if name_changed:
-        for q in new_data["questions"]:
-            if q.get("subject") == old_name: q["subject"] = new_name
-    renames = []
-    if prefix_changed and old_prefix:
-        old_re = re.compile(r'^' + re.escape(old_prefix) + r'(_|$)')
-        for q in new_data["questions"]:
-            if q.get("subject") != new_name: continue
-            qid = q.get("id", "")
-            if old_re.match(qid):
-                renames.append((q, new_prefix + qid[len(old_prefix):]))
-        other_ids = {q.get("id") for q in new_data["questions"] if q.get("subject") != new_name}
-        new_ids_set = set(); conflicts = []
-        for _, nid in renames:
-            if nid in other_ids or nid in new_ids_set: conflicts.append(nid)
-            new_ids_set.add(nid)
-        if conflicts:
-            raise AdminError("ID_CONFLICT", "id", ids=", ".join(conflicts[:5]) + ("..." if len(conflicts) > 5 else ""))
-        for q, nid in renames: q["id"] = nid
-    new_data["subjects"][idx] = {"name": new_name, "prefix": new_prefix}
-    save_bank(new_data)
-    return {"name": new_name, "prefix": new_prefix,
-            "renamed": name_changed, "prefix_changed": prefix_changed,
-            "id_updated": len(renames) if prefix_changed and old_prefix else 0}
+
+    def mutate(data):
+        idx = None
+        for i, s in enumerate(data["subjects"]):
+            if s.get("name") == old_name: idx = i; break
+        if idx is None: raise AdminError("SUBJECT_NOT_FOUND", "name", name=old_name)
+        old_prefix = data["subjects"][idx].get("prefix", "")
+        name_changed = (new_name != old_name); prefix_changed = (new_prefix != old_prefix)
+        for i, s in enumerate(data["subjects"]):
+            if i == idx: continue
+            if name_changed and s.get("name") == new_name:
+                raise AdminError("SUBJECT_EXISTS", "name", name=new_name)
+            if prefix_changed and s.get("prefix") == new_prefix:
+                raise AdminError("SUBJECT_PREFIX_IN_USE", "prefix", prefix=new_prefix)
+        if name_changed:
+            for q in data["questions"]:
+                if q.get("subject") == old_name: q["subject"] = new_name
+        renames = []
+        if prefix_changed and old_prefix:
+            old_re = re.compile(r'^' + re.escape(old_prefix) + r'(_|$)')
+            for q in data["questions"]:
+                if q.get("subject") != new_name: continue
+                qid = q.get("id", "")
+                if old_re.match(qid):
+                    renames.append((q, new_prefix + qid[len(old_prefix):]))
+            other_ids = {q.get("id") for q in data["questions"] if q.get("subject") != new_name}
+            new_ids_set = set(); conflicts = []
+            for _, nid in renames:
+                if nid in other_ids or nid in new_ids_set: conflicts.append(nid)
+                new_ids_set.add(nid)
+            if conflicts:
+                raise AdminError("ID_CONFLICT", "id", ids=", ".join(conflicts[:5]) + ("..." if len(conflicts) > 5 else ""))
+            for q, nid in renames: q["id"] = nid
+        data["subjects"][idx] = {"name": new_name, "prefix": new_prefix}
+        result = {"name": new_name, "prefix": new_prefix,
+                  "renamed": name_changed, "prefix_changed": prefix_changed,
+                  "id_updated": len(renames) if prefix_changed and old_prefix else 0}
+        return result, True
+
+    return _mutate_bank(mutate)
 
 
 def op_delete_subject(name: str):
     """删除空学科；学科下仍有题目时拒绝。"""
     name = (name or "").strip()
     if not name: raise AdminError("SUBJECT_NAME_REQUIRED", "name")
-    new_data = _snapshot(); new_data = _ensure_subjects(new_data)
-    idx = None
-    for i, s in enumerate(new_data["subjects"]):
-        if s.get("name") == name: idx = i; break
-    if idx is None: raise AdminError("SUBJECT_NOT_FOUND", "name", name=name)
-    cnt = sum(1 for q in new_data["questions"] if q.get("subject") == name)
-    if cnt > 0:
-        raise AdminError("SUBJECT_IN_USE", "name", name=name, count=cnt)
-    del new_data["subjects"][idx]
-    save_bank(new_data)
-    return {"name": name, "deleted": True}
+
+    def mutate(data):
+        idx = None
+        for i, s in enumerate(data["subjects"]):
+            if s.get("name") == name: idx = i; break
+        if idx is None: raise AdminError("SUBJECT_NOT_FOUND", "name", name=name)
+        cnt = sum(1 for q in data["questions"] if q.get("subject") == name)
+        if cnt > 0:
+            raise AdminError("SUBJECT_IN_USE", "name", name=name, count=cnt)
+        del data["subjects"][idx]
+        return {"name": name, "deleted": True}, True
+
+    return _mutate_bank(mutate)
 
 
 # ==================== Excel ====================
@@ -2171,92 +2186,91 @@ class H(BaseHTTPRequestHandler):
         return self._send_json(404, {"error": admin_msg("errors", "NOT_FOUND")})
 
     def _merge_imported(self, imported, meta, subjects_hint, update_existing):
-        """把导入题目合并进题库，支持按 ID 更新。"""
-        new_data = _snapshot(); new_data = _ensure_subjects(new_data)
-        used_prefixes = {s.get("prefix") for s in new_data["subjects"] if s.get("prefix")}
-        if subjects_hint:
-            for s in subjects_hint:
-                if not isinstance(s, dict): continue
-                name = str(s.get("name", "") or "").strip()
-                pfx = str(s.get("prefix", "") or "").strip().lower()
-                if not name: continue
-                if any(x.get("name") == name for x in new_data["subjects"]): continue
-                if not pfx or not re.fullmatch(r'[a-z][a-z0-9_]*', pfx) or pfx in used_prefixes:
-                    pfx = _normalize_subject_prefix(name, used_prefixes)
-                else:
-                    used_prefixes.add(pfx)
-                new_data["subjects"].append({"name": name, "prefix": pfx})
-        for q in imported:
-            subj = q.get("subject", "")
-            if subj and not any(s.get("name") == subj for s in new_data["subjects"]):
-                pfx = _normalize_subject_prefix(subj, used_prefixes)
-                new_data["subjects"].append({"name": subj, "prefix": pfx})
-        prefix_map = {s["name"]: s["prefix"] for s in new_data["subjects"] if s.get("name") and s.get("prefix")}
+        """把导入题目合并进题库，支持按 ID 更新（读改写在同一临界区）。"""
+        def mutate(new_data):
+            used_prefixes = {s.get("prefix") for s in new_data["subjects"] if s.get("prefix")}
+            if subjects_hint:
+                for s in subjects_hint:
+                    if not isinstance(s, dict): continue
+                    name = str(s.get("name", "") or "").strip()
+                    pfx = str(s.get("prefix", "") or "").strip().lower()
+                    if not name: continue
+                    if any(x.get("name") == name for x in new_data["subjects"]): continue
+                    if not pfx or not re.fullmatch(r'[a-z][a-z0-9_]*', pfx) or pfx in used_prefixes:
+                        pfx = _normalize_subject_prefix(name, used_prefixes)
+                    else:
+                        used_prefixes.add(pfx)
+                    new_data["subjects"].append({"name": name, "prefix": pfx})
+            for q in imported:
+                subj = q.get("subject", "")
+                if subj and not any(s.get("name") == subj for s in new_data["subjects"]):
+                    pfx = _normalize_subject_prefix(subj, used_prefixes)
+                    new_data["subjects"].append({"name": subj, "prefix": pfx})
+            prefix_map = {s["name"]: s["prefix"] for s in new_data["subjects"] if s.get("name") and s.get("prefix")}
 
-        max_seq = {}
-        seq_re = re.compile(r'^(.+_g\d+_)q(\d+)$')
-        for q in new_data["questions"]:
-            m = seq_re.match(str(q.get("id", "")))
-            if m:
-                key = m.group(1); n = int(m.group(2))
-                if n > max_seq.get(key, 0): max_seq[key] = n
+            max_seq = {}
+            seq_re = re.compile(r'^(.+_g\d+_)q(\d+)$')
+            for q in new_data["questions"]:
+                m = seq_re.match(str(q.get("id", "")))
+                if m:
+                    key = m.group(1); n = int(m.group(2))
+                    if n > max_seq.get(key, 0): max_seq[key] = n
 
-        existing_map = {q.get("id"): i for i, q in enumerate(new_data["questions"])}
-        used_ids = set(existing_map.keys())
-        existing_keys = set(_import_dup_key(q) for q in new_data["questions"])
-        file_keys = set()
+            existing_map = {q.get("id"): i for i, q in enumerate(new_data["questions"])}
+            used_ids = set(existing_map.keys())
+            existing_keys = set(_import_dup_key(q) for q in new_data["questions"])
+            file_keys = set()
 
-        added = 0; updated = 0; skipped_dup = 0
+            added = 0; updated = 0; skipped_dup = 0
 
-        for q in imported:
-            qid = q.get("id", "")
-            if update_existing and qid and qid in existing_map:
+            for q in imported:
+                qid = q.get("id", "")
+                if update_existing and qid and qid in existing_map:
+                    k = _import_dup_key(q)
+                    old_k = _import_dup_key(new_data["questions"][existing_map[qid]])
+                    other_keys = existing_keys - {old_k}
+                    if k in other_keys or k in file_keys:
+                        skipped_dup += 1; continue
+                    new_data["questions"][existing_map[qid]] = q
+                    existing_keys.discard(old_k); existing_keys.add(k)
+                    file_keys.add(k); updated += 1
+                    continue
+
                 k = _import_dup_key(q)
-                old_k = _import_dup_key(new_data["questions"][existing_map[qid]])
-                other_keys = existing_keys - {old_k}
-                if k in other_keys or k in file_keys:
+                if k in existing_keys or k in file_keys:
                     skipped_dup += 1; continue
-                new_data["questions"][existing_map[qid]] = q
-                existing_keys.discard(old_k); existing_keys.add(k)
-                file_keys.add(k); updated += 1
-                continue
 
-            k = _import_dup_key(q)
-            if k in existing_keys or k in file_keys:
-                skipped_dup += 1; continue
+                subj = q.get("subject", "")
+                grade = q.get("grade", 0) or 0
+                pfx = prefix_map.get(subj)
+                if not pfx:
+                    pfx = _normalize_subject_prefix(subj or 'subj', used_prefixes)
+                    new_data["subjects"].append({"name": subj or pfx, "prefix": pfx})
+                    prefix_map[subj or pfx] = pfx
+                key = f"{pfx}_g{grade}_"
+                n = max_seq.get(key, 0) + 1
+                new_id = f"{key}q{n}"
+                while new_id in used_ids:
+                    n += 1; new_id = f"{key}q{n}"
+                max_seq[key] = n; used_ids.add(new_id)
 
-            subj = q.get("subject", "")
-            grade = q.get("grade", 0) or 0
-            pfx = prefix_map.get(subj)
-            if not pfx:
-                pfx = _normalize_subject_prefix(subj or 'subj', used_prefixes)
-                new_data["subjects"].append({"name": subj or pfx, "prefix": pfx})
-                prefix_map[subj or pfx] = pfx
-            key = f"{pfx}_g{grade}_"
-            n = max_seq.get(key, 0) + 1
-            new_id = f"{key}q{n}"
-            while new_id in used_ids:
-                n += 1; new_id = f"{key}q{n}"
-            max_seq[key] = n; used_ids.add(new_id)
+                q2 = dict(q); q2["id"] = new_id
+                new_data["questions"].append(q2)
+                existing_keys.add(k); file_keys.add(k); added += 1
 
-            q2 = dict(q); q2["id"] = new_id
-            new_data["questions"].append(q2)
-            existing_keys.add(k); file_keys.add(k); added += 1
+            if meta is not None:
+                old_meta = new_data.get("meta") or {}
+                if not isinstance(old_meta, dict): old_meta = {}
+                old_meta.update(meta); new_data["meta"] = old_meta
+            elif not new_data.get("meta"):
+                new_data["meta"] = {}
 
-        if meta is not None:
-            old_meta = new_data.get("meta") or {}
-            if not isinstance(old_meta, dict): old_meta = {}
-            old_meta.update(meta); new_data["meta"] = old_meta
-        elif not new_data.get("meta"):
-            new_data["meta"] = {}
+            result = {"ok": True, "added": added, "updated": updated,
+                      "skipped_dup": skipped_dup, "count": len(new_data["questions"])}
+            # 没有实际改动就不写盘，避免无谓的备份与 fsync
+            return result, (added > 0 or updated > 0)
 
-        result = {"ok": True, "added": added, "updated": updated,
-                  "skipped_dup": skipped_dup, "count": len(new_data["questions"])}
-        if added == 0 and updated == 0:
-            return result
-
-        save_bank(new_data)
-        return result
+        return _mutate_bank(mutate)
 
     def do_POST(self):
         try:
