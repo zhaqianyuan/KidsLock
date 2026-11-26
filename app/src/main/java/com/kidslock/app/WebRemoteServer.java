@@ -343,6 +343,8 @@ public class WebRemoteServer {
                 }
                 int limit = bodyLimitFor(path);
                 if (contentLength > limit) {
+                    // 先把声明的一部分 body 读掉，否则直接关连接会让客户端收到 RST、拿不到 413
+                    drainQuietly(in, Math.min(contentLength, limit + 1024 * 1024));
                     writeJson(out, 413, errorJson("PAYLOAD_TOO_LARGE", "",
                             AdminMessages.get("errors", "PAYLOAD_TOO_LARGE", "limit", humanBytes(limit))));
                     return;
@@ -3142,6 +3144,20 @@ public class WebRemoteServer {
         return "{\"ok\":false,\"code\":" + JSONObject.quote(code)
                 + ",\"field\":" + JSONObject.quote(field == null ? "" : field)
                 + ",\"error\":" + JSONObject.quote(message == null ? "" : message) + "}";
+    }
+
+    /** 有上限地读掉请求体，避免提前关连接导致响应被 RST 掉。 */
+    private static void drainQuietly(InputStream in, long maxBytes) {
+        try {
+            byte[] buf = new byte[8192];
+            long remaining = Math.max(0L, maxBytes);
+            while (remaining > 0) {
+                int n = in.read(buf, 0, (int) Math.min(buf.length, remaining));
+                if (n < 0) break;
+                remaining -= n;
+            }
+        } catch (Exception ignore) {
+        }
     }
 
     /** 字段长度校验；超限抛 ApiException(FIELD_TOO_LONG)。 */
