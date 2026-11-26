@@ -3145,7 +3145,8 @@ public class WebRemoteServer {
     }
 
     /** 字段长度校验；超限抛 ApiException(FIELD_TOO_LONG)。 */
-    private static void checkLength(String field, String label, String value, int limit) {
+    private static void checkLength(String field, String label, String value, int limit)
+            throws ApiException {
         if (value != null && value.length() > limit) {
             throw new ApiException(400, "FIELD_TOO_LONG", field,
                     AdminMessages.get("errors", "FIELD_TOO_LONG",
