@@ -1044,16 +1044,8 @@ public class WebRemoteServer {
         pref.setLocked(true);
         pref.setHomeAliasEnabled(context, true);
         pref.stopTimer();
-        try {
-            KeepAlive.startService(context, null);
-        } catch (Exception ignore) {
-        }
-        try {
-            Intent intent = new Intent(context, LockScreenActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            context.startActivity(intent);
-        } catch (Exception ignore) {
-        }
+        // D-17：不再自己 startActivity，统一交给 LockService 的锁屏链路
+        UiLauncher.requestLock(context, "web_child_lock");
     }
 
     private static String scopeEditionParameter(List<String> subjects,

@@ -226,8 +226,14 @@ public class MainActivity extends AppCompatActivity {
         lockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP
                 | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        startActivity(lockIntent);
-        finishAndRemoveTask();
+        // 前台启动最可靠，这里保留直接拉起；D-17 统一入口负责后台场景
+        try {
+            startActivity(lockIntent);
+        } catch (Exception ignore) {
+        }
+        // D-16：只关闭当前页面，不用 finishAndRemoveTask——否则会把任务连同锁屏页一起移除，
+        // 用户从系统设置返回时会直接落到桌面。
+        finish();
         return false;
     }
 

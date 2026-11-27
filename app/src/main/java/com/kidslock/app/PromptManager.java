@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
 
@@ -53,6 +54,11 @@ public final class PromptManager {
     /** 无悬浮窗且后台启动被系统拦截时的通知兜底（D-15）。 */
     private static final String CHANNEL_PROMPT_ID = "kids_lock_prompt";
     private static final int PROMPT_NOTIFICATION_ID = 0x4B52;
+    /** 拉起重试：5 秒一次，最多 6 次（与锁屏类的重试节奏对齐）。 */
+    private static final long LAUNCH_RETRY_MS = 5000L;
+    private static final int MAX_LAUNCH_ATTEMPTS = 6;
+    /** 第 3 次仍失败才动用无障碍兜底。 */
+    private static final int ACCESSIBILITY_ATTEMPT = 2;
 
     private PromptManager() {
     }
@@ -74,16 +80,38 @@ public final class PromptManager {
         queue.addLast(prompt);
         if (current == null) current = queue.pollFirst();
         final Context app = context.getApplicationContext();
-        main.post(() -> {
-            LockScreenActivity host = hostRef == null ? null : hostRef.get();
-            if (host != null && host.isPromptHostUsable()) {
-                host.onPromptsChanged();
-            } else {
-                if (host != null) unregisterHost(host);
-                launch(app);
-                notifyIfNotShown(app, prompt);
-            }
-        });
+        main.post(() -> deliver(app, prompt, 0));
+    }
+
+    /**
+     * 投递一次提示：宿主可用就内嵌（绝不重开答题），否则拉起页面并重试，
+     * 同时发通知兜底，必要时用无障碍服务拉起（与锁屏类对齐，D-17）。
+     */
+    private static void deliver(Context app, Prompt prompt, int attempt) {
+        LockScreenActivity host = hostRef == null ? null : hostRef.get();
+        if (host != null && host.isPromptHostUsable()) {
+            host.onPromptsChanged();
+            cancelNotification(app);
+            return;
+        }
+        if (host != null) unregisterHost(host);
+        launch(app);
+        if (attempt >= ACCESSIBILITY_ATTEMPT) {
+            requestPromptViaAccessibility(app);
+        }
+        notifyIfNotShown(app, prompt);
+        if (attempt + 1 < MAX_LAUNCH_ATTEMPTS) {
+            main.postDelayed(() -> deliver(app, prompt, attempt + 1), LAUNCH_RETRY_MS);
+        }
+    }
+
+    private static void requestPromptViaAccessibility(Context app) {
+        try {
+            boolean locked = new PrefManager(app).isLocked();
+            boolean ok = GuardAccessibilityService.requestPrompt(locked);
+            if (ok) Log.d("PromptManager", "prompt launch via accessibility");
+        } catch (Exception ignore) {
+        }
     }
 
     static void registerHost(LockScreenActivity host) {

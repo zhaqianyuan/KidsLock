@@ -568,6 +568,27 @@ public class GuardAccessibilityService extends AccessibilityService {
     }
 
     /**
+     * 供 PromptManager 调用：用无障碍服务进程拉起提示页（D-17 统一兜底）。
+     * locked=true 时带完整锁屏布局，false 时只显示提示。
+     */
+    public static boolean requestPrompt(boolean locked) {
+        GuardAccessibilityService svc = instance;
+        if (svc == null) return false;
+        try {
+            Intent intent = new Intent(svc, LockScreenActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            intent.putExtra(PromptManager.EXTRA_PROMPT, true);
+            intent.putExtra(PromptManager.EXTRA_PROMPT_ONLY, !locked);
+            svc.startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
      * 供 LockService 调用：用无障碍服务进程拉起锁屏 Activity。
      * 普通后台 Service 的 startActivity 可能被 ROM 拦截；无障碍服务通常更稳。
      */

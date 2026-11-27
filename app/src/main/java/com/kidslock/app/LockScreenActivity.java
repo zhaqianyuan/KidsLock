@@ -1150,10 +1150,12 @@ public class LockScreenActivity extends AppCompatActivity {
         setIntent(intent);
         boolean nowPromptOnly = intent.getBooleanExtra(EXTRA_PROMPT_ONLY, false);
         if (nowPromptOnly != promptOnlyMode) {
-            // PromptManager 会用新 Intent 复用 singleTask 实例：
-            // 重新创建 Activity，让 onCreate 按新的 promptOnlyMode 选布局。
-            recreate();
-            return;
+            if (promptOnlyMode && !nowPromptOnly) {
+                // 提示页 → 锁屏页：布局不同，只能重建
+                recreate();
+                return;
+            }
+            // 锁屏页收到「仅提示」Intent：忽略差异，走内嵌提示，保留当前答题进度（D-17）
         }
         if (promptOnlyMode) {
             onPromptsChanged();
