@@ -76,3 +76,6 @@ jobs:
 
       - name: Check static assets are self-hosted
         run: python3 tests/test_static_assets.py
+
+      - name: Check devices page badges
+        run: python3 tests/test_devices_js_smoke.py

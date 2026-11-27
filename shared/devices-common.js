@@ -317,7 +317,7 @@
     }
   }
 
-  global.DevicesPage = {load: load, editPort: editPort};
+  global.DevicesPage = {load: load, editPort: editPort, permissionHtml: permissionHtml};
 
   document.addEventListener('DOMContentLoaded', function () {
     var refresh = document.getElementById('devicesRefreshBtn');
