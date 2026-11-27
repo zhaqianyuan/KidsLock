@@ -297,6 +297,14 @@ def _section_message(messages, section, key, **kwargs):
     return text
 
 
+def localized_error(code: str) -> str:
+    """把错误码翻成中文；文案缺失或占位符未填时退回通用文案（P-29）。"""
+    text = _section_message(ADMIN_MESSAGES, "errors", code, detail="")
+    if not text or "{" in text or text == code:
+        text = admin_msg("errors", "GENERIC_ERROR")
+    return text
+
+
 def admin_msg(section: str, key: str, **kwargs) -> str:
     """按分类取题库后台文案。"""
     return _section_message(ADMIN_MESSAGES, section, key, **kwargs)
@@ -1921,10 +1929,7 @@ class H(BaseHTTPRequestHandler):
             obj["code"] = str(obj.get("code") or self._error_code(code, text))
             obj["field"] = str(obj.get("field") or "")
             if not text:
-                fallback = _section_message(ADMIN_MESSAGES, "errors", obj["code"], detail="")
-                if "{" in fallback or fallback == obj["code"]:
-                    fallback = admin_msg("errors", "GENERIC_ERROR")
-                text = fallback
+                text = localized_error(obj["code"])
             obj["error"] = text
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)

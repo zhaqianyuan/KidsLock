@@ -139,6 +139,10 @@
     <string name="web_log_wrong">错</string>
     <string name="web_log_duration">时长</string>
     <string name="web_log_result">结果</string>
+    <string name="join_separator_middle"> · </string>
+    <string name="join_separator_list">、</string>
+    <string name="mark_selected">✓ </string>
+    <string name="mark_unselected">○ </string>
     <string name="web_log_blocked">受限</string>
     <string name="web_log_blocked_pending">命中未弹出</string>
     <string name="web_log_blocked_sum">含受限</string>

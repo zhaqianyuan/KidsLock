@@ -79,6 +79,8 @@ public class WebRemoteServer {
         DEFAULT_SUBJECT_PREFIX.put("政治", "politics");
     }
     private static final long SESSION_MS = 30 * 60 * 1000L;
+    /** 会话绝对上限：即使一直在用，也必须重新登录。 */
+    private static final long SESSION_MAX_MS = 12 * 60 * 60 * 1000L;
     private static final int WEB_MAX_PIN_FAILS = 5;
     private static final long WEB_PIN_FAIL_WINDOW_MS = 5 * 60 * 1000L;
     private static final long WEB_PIN_BASE_LOCK_MS = 60 * 1000L;
@@ -130,7 +132,22 @@ public class WebRemoteServer {
             this.field = field;
         }
     }
-    private final Map<String, Long> sessions = new HashMap<>();
+    private final Map<String, Session> sessions = new HashMap<>();
+
+    /** Web 会话：lastSeen 用于滑动过期，createdAt 用于绝对上限。 */
+    private static final class Session {
+        final long createdAt;
+        long lastSeen;
+
+        Session(long createdAt, long lastSeen) {
+            this.createdAt = createdAt;
+            this.lastSeen = lastSeen;
+        }
+
+        boolean isExpired(long now) {
+            return now - lastSeen > SESSION_MS || now - createdAt > SESSION_MAX_MS;
+        }
+    }
     private final Map<String, WebLoginAttempt> webLoginAttempts = new HashMap<>();
     /** 全局失败计数（跨 IP 累计，DECISIONS D-12）。 */
     private WebLoginAttempt webLoginGlobal = new WebLoginAttempt();
@@ -751,12 +768,15 @@ public class WebRemoteServer {
         if (pin.equals(pref.getParentPin())) {
             resetWebFailures(ip);
             String token = UUID.randomUUID().toString().replace("-", "");
-            long expireAt = System.currentTimeMillis() + SESSION_MS;
+            long now = System.currentTimeMillis();
+            Session fresh = new Session(now, now);
             synchronized (sessions) {
-                sessions.put(token, expireAt);
+                sessions.put(token, fresh);
             }
-            persistSession(token, expireAt);
-            String cookie = "Set-Cookie: KIDSWEB=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400\r\n";
+            persistSession(token, fresh);
+            String cookie = "Set-Cookie: KIDSWEB=" + token
+                    + "; Path=/; HttpOnly; SameSite=Strict; Max-Age="
+                    + (SESSION_MS / 1000) + "\r\n";
             writeHtml(out, 302, "Found", "", cookie + "Location: /dashboard\r\n");
         } else {
             recordWebFailure(ip);
@@ -980,10 +1000,9 @@ public class WebRemoteServer {
         Map<String, ?> all = sessionPrefs.getAll();
         synchronized (sessions) {
             for (Map.Entry<String, ?> entry : all.entrySet()) {
-                if (!(entry.getValue() instanceof Long)) continue;
-                long expire = (Long) entry.getValue();
-                if (expire > now) {
-                    sessions.put(entry.getKey(), expire);
+                Session restored = parsePersistedSession(entry.getValue());
+                if (restored != null && !restored.isExpired(now)) {
+                    sessions.put(entry.getKey(), restored);
                 } else {
                     sessionPrefs.edit().remove(entry.getKey()).apply();
                 }
@@ -991,8 +1010,33 @@ public class WebRemoteServer {
         }
     }
 
-    private void persistSession(String token, long expireAt) {
-        sessionPrefs.edit().putLong(token, expireAt).apply();
+    /** 新格式 "createdAt,lastSeen"；旧版本存的是过期时间戳（Long 或数字字符串）。 */
+    private Session parsePersistedSession(Object raw) {
+        try {
+            if (raw instanceof Long) {
+                long expire = (Long) raw;
+                return new Session(expire - SESSION_MS, expire - SESSION_MS);
+            }
+            if (raw instanceof String) {
+                String text = ((String) raw).trim();
+                int comma = text.indexOf(',');
+                if (comma > 0) {
+                    long created = Long.parseLong(text.substring(0, comma).trim());
+                    long seen = Long.parseLong(text.substring(comma + 1).trim());
+                    return new Session(created, seen);
+                }
+                long expire = Long.parseLong(text);
+                return new Session(expire - SESSION_MS, expire - SESSION_MS);
+            }
+        } catch (Exception ignore) {
+        }
+        return null;
+    }
+
+    private void persistSession(String token, Session session) {
+        sessionPrefs.edit()
+                .putString(token, session.createdAt + "," + session.lastSeen)
+                .apply();
     }
 
     private void removePersistedSession(String token) {
@@ -1012,11 +1056,11 @@ public class WebRemoteServer {
         }
         if (token == null) return null;
         synchronized (sessions) {
-            Long expire = sessions.get(token);
-            if (expire != null && expire > System.currentTimeMillis()) {
-                long renewed = System.currentTimeMillis() + SESSION_MS;
-                sessions.put(token, renewed);
-                persistSession(token, renewed);
+            long now = System.currentTimeMillis();
+            Session current = sessions.get(token);
+            if (current != null && !current.isExpired(now)) {
+                current.lastSeen = now;
+                persistSession(token, current);
                 return token;
             }
             sessions.remove(token);
