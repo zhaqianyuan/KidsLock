@@ -47,6 +47,9 @@ jobs:
       - name: Check daily stats reset and locking
         run: python3 tests/test_daily_stats_guard.py
 
+      - name: Check static assets are self-hosted
+        run: python3 tests/test_static_assets.py
+
       # 非 tag 构建（push main / 手动运行）使用最近一次发版 tag 的版本号
       - name: Resolve latest release tag
         if: github.ref_type != 'tag'

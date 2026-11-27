@@ -248,6 +248,8 @@ ADMIN_COMMON = _asset_path("admin-common.js")
 ADMIN_CORE = _asset_path("admin-core.js")
 ADMIN_PAGE = _asset_path("admin-page.js")
 ADMIN_PAGE_HTML = _asset_path("admin-page.html")
+FA_CSS = _asset_path("fa.css")
+FA_SOLID_WOFF2 = _asset_path("fa-solid-900.woff2")
 ADMIN_MESSAGES_FILE = _asset_path("admin-messages.json")
 DEVICES_MESSAGES_FILE = _asset_path("devices-messages.json")
 ADMIN_MASTERY = _asset_path("admin-mastery.js")
@@ -571,6 +573,8 @@ class AdminError(ValueError):
 
 ASSET_FILES = {
     "/admin.css": ("admin.css", ADMIN_CSS, "text/css; charset=utf-8"),
+    "/fa.css": ("fa.css", FA_CSS, "text/css; charset=utf-8"),
+    "/fa-solid-900.woff2": ("fa-solid-900.woff2", FA_SOLID_WOFF2, "font/woff2"),
     "/admin-common.js": ("admin-common.js", ADMIN_COMMON, "application/javascript; charset=utf-8"),
     "/admin-core.js": ("admin-core.js", ADMIN_CORE, "application/javascript; charset=utf-8"),
     "/admin-page.js": ("admin-page.js", ADMIN_PAGE, "application/javascript; charset=utf-8"),

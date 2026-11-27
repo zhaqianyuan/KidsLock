@@ -471,6 +471,14 @@ public class WebRemoteServer {
                 writeAsset(out, "admin.css", "text/css; charset=utf-8");
                 return;
             }
+            if ("/fa.css".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "fa.css", "text/css; charset=utf-8");
+                return;
+            }
+            if ("/fa-solid-900.woff2".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "fa-solid-900.woff2", "font/woff2");
+                return;
+            }
             if ("/common.css".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "common.css", "text/css; charset=utf-8");
                 return;

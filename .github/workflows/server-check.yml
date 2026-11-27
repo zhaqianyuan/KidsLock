@@ -73,3 +73,6 @@ jobs:
 
       - name: Check daily stats reset and locking
         run: python3 tests/test_daily_stats_guard.py
+
+      - name: Check static assets are self-hosted
+        run: python3 tests/test_static_assets.py
