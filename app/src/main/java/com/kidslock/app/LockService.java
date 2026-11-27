@@ -70,6 +70,8 @@ public class LockService extends Service {
     /** 锁屏界面重试：开机/到点时若系统拦截后台启动，持续重试一段时间。 */
     private int lockUiAttempts;
     private static final int MAX_LOCK_UI_ATTEMPTS = 24;
+    /** 上次常驻通知文案，用于去重。 */
+    private String lastNotificationText;
     private boolean overlayOnlyMode;
     /** 静默尝试的截止时间；到点仍没显示才升级到通知兜底（D-17）。 */
     private long lockEscalateAt;
@@ -760,17 +762,7 @@ public class LockService extends Service {
     }
 
     private Notification buildNotification() {
-        String contentText;
-        if (pref.isLocked()) {
-            contentText = getString(R.string.notif_locked);
-        } else if (pref.isTimerPaused()) {
-            contentText = getString(R.string.notif_practice);
-        } else if (pref.isTimerActive()) {
-            long remaining = pref.getRemainingMillis();
-            contentText = getString(R.string.notif_free, formatTime(remaining));
-        } else {
-            contentText = getString(R.string.notif_idle);
-        }
+        String contentText = notificationText();
 
         Intent openIntent = new Intent(this, LaunchGateActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -789,7 +781,24 @@ public class LockService extends Service {
                 .build();
     }
 
+    /** 常驻通知的文案；内容不变时不重复 notify，避免每秒打扰系统。 */
+    private String notificationText() {
+        if (pref.isLocked()) return getString(R.string.notif_locked);
+        if (pref.isTimerPaused()) return getString(R.string.notif_practice);
+        if (pref.isTimerActive()) {
+            return getString(R.string.notif_free, formatTime(pref.getRemainingMillis()));
+        }
+        return getString(R.string.notif_idle);
+    }
+
     private void updateNotification() {
+        // 倒计时按 5 秒分桶：状态不变时不每秒打扰系统
+        String key = pref.isLocked() ? "locked"
+                : pref.isTimerPaused() ? "paused"
+                : pref.isTimerActive() ? ("free:" + (pref.getRemainingMillis() / 5000L))
+                : "idle";
+        if (key.equals(lastNotificationText)) return;
+        lastNotificationText = key;
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             nm.notify(NOTIFICATION_ID, buildNotification());
