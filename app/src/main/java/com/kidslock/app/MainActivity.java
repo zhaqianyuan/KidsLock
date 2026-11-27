@@ -107,7 +107,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvAccessibilityStatus, tvOverlayStatus, tvRestrictedSettingsHelp;
     private TextView tvBootStatus, tvHeartbeatStatus, tvBatteryStatus, tvNotifyStatus, tvSafetyWarning;
     private TextView tvLockStatus, tvBootHint;
-    private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
+    private Button btnBatteryOptimization, btnNotificationPermission, btnFullScreenIntent, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
     private TextView tvHomeStatus;
     private TextView tvDailyLimitStatus, tvDailyHours, tvDailyMinutes, tvDailyStats, tvDailyWatch;
     private Button btnDailyLimitToggle, btnDailyHourMinus, btnDailyHourPlus, btnDailyMinMinus, btnDailyMinPlus;
@@ -142,6 +142,8 @@ public class MainActivity extends AppCompatActivity {
     private boolean editMode;
     private long editModeDeadline;
     private boolean pendingAccessibilityCheck;
+    /** 刚从系统电池优化弹窗返回，等待复检（D-14）。 */
+    private boolean pendingBatteryCheck;
     private boolean openingAppPicker;
     private static final int REQ_APP_PICKER = 0x51;
     private static final int REQ_DESKTOP_PICKER = 0x52;
@@ -268,6 +270,10 @@ public class MainActivity extends AppCompatActivity {
         if (pref.isWebRemoteEnabled()) {
             startWebService();
         }
+        if (pendingBatteryCheck) {
+            // 系统弹窗可能不触发 onResume 的时机差异，这里再兜一次
+            handler.post(this::checkBatteryOptimizationApplied);
+        }
         if (pendingAccessibilityCheck) {
             pendingAccessibilityCheck = false;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isAccessibilityEnabled()) {
@@ -344,6 +350,7 @@ public class MainActivity extends AppCompatActivity {
         tvLockStatus = findViewById(R.id.tvLockStatus);
         tvBootHint = findViewById(R.id.tvBootHint);
         btnBatteryOptimization = findViewById(R.id.btnBatteryOptimization);
+        btnFullScreenIntent = findViewById(R.id.btnFullScreenIntent);
         btnNotificationPermission = findViewById(R.id.btnNotificationPermission);
         btnAppDetails = findViewById(R.id.btnAppDetails);
         btnAutoStartToggle = findViewById(R.id.btnAutoStartToggle);
@@ -710,6 +717,10 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         btnNotificationPermission.setOnClickListener(v -> onNotificationPermissionClicked());
+        btnFullScreenIntent.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            openFullScreenIntentSettings();
+        });
         btnAppDetails.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             openAppDetails();
@@ -1196,6 +1207,22 @@ public class MainActivity extends AppCompatActivity {
         btnNotificationPermission.setEnabled(true);
         btnNotificationPermission.setAlpha(editable ? 1f : 0.4f);
 
+        // Android 14 起，非闹钟/通话类应用要单独授权才能用全屏通知（远程锁屏兜底）
+        if (btnFullScreenIntent != null) {
+            if (Build.VERSION.SDK_INT >= 34) {
+                boolean fullScreen = canUseFullScreenIntent();
+                btnFullScreenIntent.setVisibility(View.VISIBLE);
+                btnFullScreenIntent.setText(fullScreen
+                        ? R.string.full_screen_intent_ok : R.string.full_screen_intent_add);
+                btnFullScreenIntent.setTextColor(getResources().getColor(
+                        fullScreen ? R.color.correct_green : R.color.warning_orange));
+                btnFullScreenIntent.setEnabled(true);
+                btnFullScreenIntent.setAlpha(editable ? 1f : 0.4f);
+            } else {
+                btnFullScreenIntent.setVisibility(View.GONE);
+            }
+        }
+
         // 防绕过能力提示：两项都没开时红色警告
         boolean accessibility = isAccessibilityEnabled();
         boolean overlay = isOverlayGranted();
@@ -1379,9 +1406,53 @@ public class MainActivity extends AppCompatActivity {
         }
         Intent direct = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                 Uri.parse("package:" + getPackageName()));
-        if (tryStart(direct)) return;
+        if (tryStart(direct)) {
+            // D-14：部分系统（Flyme/MIUI）弹窗能同意却不写白名单，回来要复检并引导
+            pendingBatteryCheck = true;
+            handler.postDelayed(this::checkBatteryOptimizationApplied, 2500L);
+            return;
+        }
         if (tryStart(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) return;
         showBatteryAdbHelp(false);
+    }
+
+    /** 从系统弹窗返回后复检白名单；没生效就引导用户去系统列表手动关闭。 */
+    private void checkBatteryOptimizationApplied() {
+        if (!pendingBatteryCheck) return;
+        pendingBatteryCheck = false;
+        updateStatus();
+        if (isIgnoringBatteryOptimizations()) return;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.battery_not_applied_title)
+                .setMessage(R.string.battery_not_applied_message)
+                .setPositiveButton(R.string.battery_open_list, (dialog, which) -> {
+                    if (!tryStart(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) {
+                        showBatteryAdbHelp(false);
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    /** Android 14 起全屏通知需要单独授权；低于该版本恒为可用。 */
+    private boolean canUseFullScreenIntent() {
+        if (Build.VERSION.SDK_INT < 34) return true;
+        try {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            return nm == null || nm.canUseFullScreenIntent();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void openFullScreenIntentSettings() {
+        if (Build.VERSION.SDK_INT < 34) return;
+        Intent intent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                Uri.parse("package:" + getPackageName()));
+        if (tryStart(intent)) return;
+        if (tryStart(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))) return;
+        toast(getString(R.string.full_screen_intent_add));
     }
 
     /**

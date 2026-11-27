@@ -800,6 +800,15 @@ public class LockService extends Service {
         long now = System.currentTimeMillis();
         if (now - lastAlertAt < 20_000L) return; // 最多每 20 秒刷新一次，避免刷屏
         lastAlertAt = now;
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                NotificationManager check = getSystemService(NotificationManager.class);
+                if (check != null && !check.canUseFullScreenIntent()) {
+                    Log.w(TAG, "full-screen intent not permitted, alert falls back to heads-up");
+                }
+            } catch (Exception ignore) {
+            }
+        }
         try {
             Intent openIntent = new Intent(this, LockScreenActivity.class);
             openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

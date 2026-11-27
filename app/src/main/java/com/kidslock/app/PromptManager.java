@@ -1,9 +1,17 @@
 package com.kidslock.app;
 
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+
+import androidx.core.app.NotificationCompat;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
@@ -42,6 +50,10 @@ public final class PromptManager {
     private static WeakReference<LockScreenActivity> hostRef;
     private static final Handler main = new Handler(Looper.getMainLooper());
 
+    /** 无悬浮窗且后台启动被系统拦截时的通知兜底（D-15）。 */
+    private static final String CHANNEL_PROMPT_ID = kids_lock_prompt;
+    private static final int PROMPT_NOTIFICATION_ID = 0x4B52;
+
     private PromptManager() {
     }
 
@@ -69,12 +81,68 @@ public final class PromptManager {
             } else {
                 if (host != null) unregisterHost(host);
                 launch(app);
+                notifyIfNotShown(app, prompt);
             }
         });
     }
 
     static void registerHost(LockScreenActivity host) {
         hostRef = new WeakReference<>(host);
+        cancelNotification(host);
+    }
+
+    /**
+     * Android 10+ 后台启动 Activity 会被静默丢弃，家长消息原先没有任何兜底。
+     * 这里额外发一条通知：即使界面没拉起来，用户点通知也能进来。
+     */
+    private static void notifyIfNotShown(Context app, Prompt prompt) {
+        try {
+            NotificationManager nm = (NotificationManager)
+                    app.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= 33
+                    && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel channel = new NotificationChannel(
+                        CHANNEL_PROMPT_ID,
+                        app.getString(R.string.prompt_channel_name),
+                        NotificationManager.IMPORTANCE_HIGH);
+                channel.setShowBadge(true);
+                nm.createNotificationChannel(channel);
+            }
+            Intent intent = new Intent(app, LockScreenActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            intent.putExtra(EXTRA_PROMPT, true);
+            PendingIntent pending = PendingIntent.getActivity(app, PROMPT_NOTIFICATION_ID, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            String title = prompt.title == null || prompt.title.trim().isEmpty()
+                    ? app.getString(R.string.prompt_channel_name) : prompt.title;
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(app, CHANNEL_PROMPT_ID)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle(title)
+                    .setContentText(prompt.text)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(prompt.text))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setAutoCancel(true)
+                    .setContentIntent(pending);
+            nm.notify(PROMPT_NOTIFICATION_ID, builder.build());
+        } catch (Exception ignore) {
+        }
+    }
+
+    private static void cancelNotification(Context context) {
+        try {
+            NotificationManager nm = (NotificationManager)
+                    context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(PROMPT_NOTIFICATION_ID);
+        } catch (Exception ignore) {
+        }
     }
 
     static void relaunch(Context context) {
