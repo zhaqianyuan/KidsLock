@@ -852,7 +852,7 @@ def record_heartbeat(payload, client_ip):
             DEVICES.pop(old_key, None)
         permissions_reported = any(k in payload for k in (
             "accessibility_enabled", "notification_access_enabled",
-            "overlay_allowed", "notifications_allowed"))
+            "overlay_allowed", "notifications_allowed", "full_screen_intent_allowed"))
         old_ip = _norm_ip(old.get("ip"))
         old_port = int(old.get("web_port") or 0)
         old_web = _as_bool(old.get("web_enabled"))
@@ -897,6 +897,8 @@ def record_heartbeat(payload, client_ip):
             "notification_access_enabled": _as_bool(payload.get("notification_access_enabled")),
             "overlay_allowed": _as_bool(payload.get("overlay_allowed")),
             "notifications_allowed": _as_bool(payload.get("notifications_allowed")),
+            # 全屏通知权限：老客户端没有该字段时保持 None（未知）
+            "full_screen_intent_allowed": _optional_bool(payload, "full_screen_intent_allowed"),
             "battery_state": _battery_state(payload),
             "service_state": _service_state(payload),
             "service_heartbeat_at": _safe_int(payload.get("service_heartbeat_at")),
