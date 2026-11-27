@@ -105,7 +105,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnUninstallBlock;
     private TextView tvUninstallStatus;
     private Button btnAccessibilitySettings, btnOverlaySettings;
-    private TextView tvAccessibilityStatus, tvOverlayStatus, tvRestrictedSettingsHelp;
+    private TextView tvAccessibilityStatus, tvOverlayStatus, tvRestrictedSettingsHelp, tvFullScreenHint;
     private TextView tvBootStatus, tvHeartbeatStatus, tvBatteryStatus, tvNotifyStatus, tvSafetyWarning;
     private TextView tvLockStatus, tvBootHint;
     private Button btnBatteryOptimization, btnNotificationPermission, btnFullScreenIntent, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
@@ -292,6 +292,8 @@ public class MainActivity extends AppCompatActivity {
                 showRestrictedSettingsHelp();
             }
         }
+        // 从系统设置返回时立即刷新权限按钮状态（原来要等 10 秒的完整刷新）
+        updateStatus();
         handler.post(updateRunnable);
     }
 
@@ -352,6 +354,7 @@ public class MainActivity extends AppCompatActivity {
         tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus);
         tvRestrictedSettingsHelp = findViewById(R.id.tvRestrictedSettingsHelp);
         tvOverlayStatus = findViewById(R.id.tvOverlayStatus);
+        tvFullScreenHint = findViewById(R.id.tvFullScreenHint);
 
         // 自启动与后台（诊断）
         tvBootStatus = findViewById(R.id.tvBootStatus);
@@ -1073,13 +1076,13 @@ public class MainActivity extends AppCompatActivity {
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? View.VISIBLE : View.GONE);
         }
 
-        tvOverlayStatus.setText(getString(R.string.overlay_state,
-                getString(overlay ? R.string.status_on : R.string.status_off)));
-        tvOverlayStatus.setTextColor(getResources().getColor(
-                overlay ? R.color.correct_green : R.color.warning_orange));
+        // 悬浮窗：状态直接写在按钮上（绿=开，橙=关）；关闭时补一行灰色说明
         btnOverlaySettings.setText(overlay ? R.string.overlay_btn_on : R.string.overlay_btn_off);
+        btnOverlaySettings.setTextColor(getResources().getColor(
+                overlay ? R.color.correct_green : R.color.warning_orange));
         btnOverlaySettings.setEnabled(true);
         btnOverlaySettings.setAlpha(editable ? 1f : 0.4f);
+        tvOverlayStatus.setVisibility(overlay ? View.GONE : View.VISIBLE);
     }
 
     /** 电视设置没有无障碍入口时，用 adb 开启。 */
@@ -1208,18 +1211,7 @@ public class MainActivity extends AppCompatActivity {
         btnBatteryOptimization.setEnabled(true);
         btnBatteryOptimization.setAlpha(editable ? 1f : 0.4f);
 
-        // 允许通知：Android 5~12 也有系统通知开关，统一展示
-        boolean notify = areNotificationsAllowed();
-        tvNotifyStatus.setVisibility(View.VISIBLE);
-        btnNotificationPermission.setVisibility(View.VISIBLE);
-        tvNotifyStatus.setText(notify ? R.string.notify_enabled : R.string.notify_disabled);
-        tvNotifyStatus.setTextColor(getResources().getColor(
-                notify ? R.color.correct_green : R.color.warning_orange));
-        btnNotificationPermission.setText(notify ? R.string.notify_enabled : R.string.permission_notifications);
-        btnNotificationPermission.setEnabled(true);
-        btnNotificationPermission.setAlpha(editable ? 1f : 0.4f);
-
-        // Android 14 起，非闹钟/通话类应用要单独授权才能用全屏通知（远程锁屏兜底）
+        // 全屏通知（Android 14+ 才有独立授权入口）：缓存未授权时红色提示
         if (btnFullScreenIntent != null) {
             if (Build.VERSION.SDK_INT >= 34) {
                 boolean fullScreen = canUseFullScreenIntent();
@@ -1230,10 +1222,24 @@ public class MainActivity extends AppCompatActivity {
                         fullScreen ? R.color.correct_green : R.color.warning_orange));
                 btnFullScreenIntent.setEnabled(true);
                 btnFullScreenIntent.setAlpha(editable ? 1f : 0.4f);
+                if (tvFullScreenHint != null) {
+                    tvFullScreenHint.setVisibility(fullScreen ? View.GONE : View.VISIBLE);
+                }
             } else {
                 btnFullScreenIntent.setVisibility(View.GONE);
+                if (tvFullScreenHint != null) tvFullScreenHint.setVisibility(View.GONE);
             }
         }
+
+        // 允许通知栏：Android 5~12 也有系统通知开关，统一展示
+        boolean notify = areNotificationsAllowed();
+        btnNotificationPermission.setVisibility(View.VISIBLE);
+        btnNotificationPermission.setText(notify ? R.string.notify_btn_on : R.string.notify_btn_off);
+        btnNotificationPermission.setTextColor(getResources().getColor(
+                notify ? R.color.correct_green : R.color.warning_orange));
+        btnNotificationPermission.setEnabled(true);
+        btnNotificationPermission.setAlpha(editable ? 1f : 0.4f);
+        tvNotifyStatus.setVisibility(notify ? View.GONE : View.VISIBLE);
 
         // 防绕过能力提示：两项都没开时红色警告
         boolean accessibility = isAccessibilityEnabled();
@@ -1464,7 +1470,16 @@ public class MainActivity extends AppCompatActivity {
         if (tryStart(intent)) return;
         if (tryStart(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))) return;
-        toast(getString(R.string.full_screen_intent_add));
+        showFullScreenAdbHelp();
+    }
+
+    /** 系统没有全屏通知入口时的兜底说明（与无障碍/电池一致）。 */
+    private void showFullScreenAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.adb_full_screen_title)
+                .setMessage(R.string.adb_full_screen_message)
+                .setPositiveButton(R.string.action_got_it, null)
+                .show();
     }
 
     /**
