@@ -26,7 +26,7 @@ def main():
 
     assets = []
     for path in sorted(shared.iterdir()):
-        if path.is_file() and path.suffix in (".js", ".css", ".html", ".json"):
+        if path.is_file() and path.suffix in (".js", ".css", ".html", ".json", ".woff2"):
             assets.append((path.name, path.read_bytes()))
 
     if not assets:
