@@ -1,11 +1,16 @@
 package com.kidslock.app;
 
 import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.util.Log;
+
+import androidx.core.app.NotificationCompat;
 
 /**
  * 保活 / 自恢复工具。
@@ -18,6 +23,13 @@ import android.util.Log;
 public final class KeepAlive {
 
     private static final String TAG = "KeepAlive";
+
+    private static final String KEEPALIVE_CHANNEL_ID = "kids_keepalive";
+    private static final int KEEPALIVE_NOTIFICATION_ID = 0x4B60;
+    private static final int REQ_KEEPALIVE_NOTIFY = 1203;
+    /** 同一条失败提醒最多 10 分钟一次，避免看门狗每 5 分钟刷屏。 */
+    private static final long START_BLOCKED_NOTIFY_MS = 10 * 60 * 1000L;
+    private static volatile long lastStartBlockedAt;
 
     /** 家长临时解锁（保持孩子模式，进入自由窗口）。 */
     public static final String ACTION_UNLOCK = "com.kidslock.app.ACTION_UNLOCK";
@@ -42,9 +54,14 @@ public final class KeepAlive {
     private KeepAlive() {
     }
 
-    /** 启动（或重启）锁屏服务；被系统拦截时只记录日志，不让调用方崩溃。 */
-    public static void startService(Context context, String action) {
-        if (context == null) return;
+    /**
+     * 启动（或重启）锁屏服务。
+     *
+     * @return true 表示系统接受了启动请求；false 表示被拦（Android 12+ 后台 FGS 限制等），
+     *         此时会补一条可见通知，让家长点一下即可恢复守护（复审 N-04）。
+     */
+    public static boolean startService(Context context, String action) {
+        if (context == null) return false;
         Context ctx = context.getApplicationContext();
         Intent intent = new Intent(ctx, LockService.class);
         if (action != null) intent.setAction(action);
@@ -54,8 +71,53 @@ public final class KeepAlive {
             } else {
                 ctx.startService(intent);
             }
+            return true;
         } catch (Exception e) {
             Log.w(TAG, "startService failed: " + action, e);
+            notifyStartBlocked(ctx);
+            return false;
+        }
+    }
+
+    /** 后台启动被系统拒绝时发一条可点击的通知：点击即由用户触发，可绕过 FGS 限制。 */
+    private static void notifyStartBlocked(Context context) {
+        long now = System.currentTimeMillis();
+        if (now - lastStartBlockedAt < START_BLOCKED_NOTIFY_MS) return;
+        lastStartBlockedAt = now;
+        try {
+            NotificationManager nm = (NotificationManager)
+                    context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= 33
+                    && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel channel = new NotificationChannel(
+                        KEEPALIVE_CHANNEL_ID,
+                        context.getString(R.string.keepalive_channel_name),
+                        NotificationManager.IMPORTANCE_DEFAULT);
+                nm.createNotificationChannel(channel);
+            }
+            Intent restart = new Intent(context, LockService.class);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pending = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? PendingIntent.getForegroundService(context, REQ_KEEPALIVE_NOTIFY, restart, flags)
+                    : PendingIntent.getService(context, REQ_KEEPALIVE_NOTIFY, restart, flags);
+            Notification n = new NotificationCompat.Builder(context, KEEPALIVE_CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                    .setContentTitle(context.getString(R.string.keepalive_failed_title))
+                    .setContentText(context.getString(R.string.keepalive_failed_text))
+                    .setStyle(new NotificationCompat.BigTextStyle()
+                            .bigText(context.getString(R.string.keepalive_failed_text)))
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setAutoCancel(true)
+                    .setContentIntent(pending)
+                    .build();
+            nm.notify(KEEPALIVE_NOTIFICATION_ID, n);
+        } catch (Exception e) {
+            Log.w(TAG, "notify start blocked failed", e);
         }
     }
 

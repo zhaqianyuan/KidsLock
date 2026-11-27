@@ -139,6 +139,9 @@
     <string name="web_log_wrong">错</string>
     <string name="web_log_duration">时长</string>
     <string name="web_log_result">结果</string>
+    <string name="keepalive_channel_name">锁屏守护提醒</string>
+    <string name="keepalive_failed_title">锁屏守护未在运行</string>
+    <string name="keepalive_failed_text">系统限制了后台启动，点此通知恢复锁屏守护。</string>
     <string name="join_separator_middle"> · </string>
     <string name="join_separator_list">、</string>
     <string name="mark_selected">✓ </string>

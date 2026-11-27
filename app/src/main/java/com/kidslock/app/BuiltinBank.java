@@ -18,6 +18,8 @@ public final class BuiltinBank {
     private static final String TAG = "BuiltinBank";
     private static final String FILE = "questions.json";
     private static final String BAK = "questions.json.bak";
+    /** 读改写全部串行化：Web 线程（8 线程池）与主线程会同时读写同一份文件（复审 N-05）。 */
+    private static final Object LOCK = new Object();
 
     private BuiltinBank() {
     }
@@ -31,18 +33,34 @@ public final class BuiltinBank {
     }
 
     public static String loadRaw(Context context) {
-        File f = file(context);
-        if (!f.exists()) {
-            String asset = readAsset(context);
-            if (asset != null) {
-                try { writeRaw(context, asset, false); } catch (Exception ignore) { }
+        synchronized (LOCK) {
+            File f = file(context);
+            if (!f.exists()) {
+                // 文件不在（首次启动，或上次写盘在 rename 前被打断）：
+                // 先试 .bak，避免直接用 asset 覆盖掉家长最后一次保存。
+                String bak = readFile(backupFile(context));
+                if (bak != null && isValid(bak)) {
+                    try {
+                        writeRawLocked(context, bak, false);
+                        return bak;
+                    } catch (Exception e) {
+                        Log.w(TAG, "restore from bak failed", e);
+                        return bak;
+                    }
+                }
+                String asset = readAsset(context);
+                if (asset != null) {
+                    try { writeRawLocked(context, asset, false); } catch (Exception ignore) { }
+                    return asset;
+                }
+                return null;
             }
+            String text = readFile(f);
+            if (text != null && isValid(text)) return text;
+            String bak = readFile(backupFile(context));
+            if (bak != null && isValid(bak)) return bak;
+            return readAsset(context);
         }
-        String text = readFile(f);
-        if (text != null && isValid(text)) return text;
-        String bak = readFile(backupFile(context));
-        if (bak != null && isValid(bak)) return bak;
-        return readAsset(context);
     }
 
     public static JSONObject loadRoot(Context context) throws Exception {
@@ -54,19 +72,31 @@ public final class BuiltinBank {
     }
 
     public static void reset(Context context) throws Exception {
-        String asset = readAsset(context);
-        if (asset == null) throw new Exception(AdminMessages.get("errors", "ASSET_BANK_UNREADABLE"));
-        writeRaw(context, asset, true);
+        synchronized (LOCK) {
+            String asset = readAsset(context);
+            if (asset == null) throw new Exception(AdminMessages.get("errors", "ASSET_BANK_UNREADABLE"));
+            writeRawLocked(context, asset, true);
+        }
     }
 
     /** 恢复最近一次 questions.json.bak（不覆盖备份本身）。 */
     public static void restore(Context context) throws Exception {
-        String bak = readFile(backupFile(context));
-        if (bak == null || !isValid(bak)) throw new Exception(AdminMessages.get("errors", "BACKUP_NOT_FOUND"));
-        writeRaw(context, bak, false);
+        synchronized (LOCK) {
+            String bak = readFile(backupFile(context));
+            if (bak == null || !isValid(bak)) {
+                throw new Exception(AdminMessages.get("errors", "BACKUP_NOT_FOUND"));
+            }
+            writeRawLocked(context, bak, false);
+        }
     }
 
     public static void backup(Context context) {
+        synchronized (LOCK) {
+            backupLocked(context);
+        }
+    }
+
+    private static void backupLocked(Context context) {
         try {
             File f = file(context);
             if (!f.exists()) return;
@@ -77,19 +107,34 @@ public final class BuiltinBank {
     }
 
     private static void writeRaw(Context context, String text, boolean backup) throws Exception {
-        if (backup) backup(context);
+        synchronized (LOCK) {
+            writeRawLocked(context, text, backup);
+        }
+    }
+
+    /**
+     * 原子替换：写唯一临时文件 → fsync → rename 覆盖目标。
+     * 不再「先 delete 再 rename」，避免中间窗口文件不存在。
+     */
+    private static void writeRawLocked(Context context, String text, boolean backup) throws Exception {
+        if (backup) backupLocked(context);
         File f = file(context);
-        File tmp = new File(context.getFilesDir(), FILE + ".tmp");
+        File tmp = new File(context.getFilesDir(),
+                FILE + ".tmp." + System.nanoTime());
         try (FileOutputStream out = new FileOutputStream(tmp)) {
             out.write(text.getBytes(StandardCharsets.UTF_8));
             out.flush();
             out.getFD().sync();
         }
+        if (tmp.renameTo(f)) return;
+        // rename 失败（极少数文件系统）：退回「删旧 + 复制」，但仍保证 tmp 不残留
+        Log.w(TAG, "rename over bank failed, fallback to copy");
         if (f.exists() && !f.delete()) {
             Log.w(TAG, "delete old bank failed");
         }
-        if (!tmp.renameTo(f)) {
+        try {
             copy(tmp, f);
+        } finally {
             //noinspection ResultOfMethodCallIgnored
             tmp.delete();
         }

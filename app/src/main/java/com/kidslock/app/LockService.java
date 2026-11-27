@@ -468,13 +468,19 @@ public class LockService extends Service {
         if (lockScreenVisible || lockStartAttemptPending) return;
         if (overlayOnlyMode && canDrawOverlays()) {
             showOverlayIfPermitted();
+            if (overlayView != null || overlayAttached) return;
+            // 覆盖层建不起来（被 ROM 拒绝）：至少让通知兜底能生效
+            scheduleEscalation();
             return;
         }
 
         if (canDrawOverlays()) {
             // 有悬浮窗：覆盖层会在 400ms 后自动拉起答题界面，不需要反复 startActivity
             showOverlayIfPermitted();
-            return;
+            if (overlayView != null || overlayAttached) return;
+            // 覆盖层立刻就没建起来（例如 addView 抛异常）：不要再 return，
+            // 直接走下面的 Activity + 通知兜底，否则会出现「已锁定但没有任何界面」。
+            Log.w(TAG, "overlay not created, fallback to activity + alert");
         }
 
         // 无悬浮窗：无障碍/设备所有者可后台启动 Activity；否则会被系统拦截，
@@ -607,6 +613,10 @@ public class LockService extends Service {
             pref.setLastLockShown(false);
             overlayRetryAt = SystemClock.uptimeMillis() + OVERLAY_RETRY_MS;
             hideOverlay();
+            // 覆盖层被系统静默拒绝：不能只等无障碍，必须同时尝试 Activity 与通知兜底，
+            // 否则「有悬浮窗权限但 addView 不生效」的机型会完全没有锁屏界面（复审 N-01）。
+            startLockScreenActivity();
+            scheduleEscalation();
             fallbackToAccessibility();
             return;
         }
@@ -849,8 +859,10 @@ public class LockService extends Service {
             stopLockAlert();
             return;
         }
-        if (canDrawOverlays() || isAccessibilityEnabled()) {
-            // 有悬浮窗或无障碍：由覆盖层/守护兜底，不需要额外通知
+        if (overlayAttached || lockScreenVisible || isAccessibilityEnabled()) {
+            // 覆盖层已真实挂载 / 答题页在前台 / 无障碍可用：不需要额外通知。
+            // 注意这里判「是否已挂载」而不是 canDrawOverlays()：
+            // 有权限但 addView 被拒绝时必须允许通知兜底（复审 N-01）。
             stopLockAlert();
             return;
         }
