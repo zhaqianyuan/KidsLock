@@ -2,6 +2,7 @@ package com.kidslock.app;
 
 import android.Manifest;
 import android.content.ComponentName;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -1318,6 +1319,18 @@ public class WebRemoteServer {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context);
     }
 
+    /** Android 14+ 的全屏通知权限；低版本没有独立开关，视为可用。 */
+    private boolean canUseFullScreenIntent() {
+        if (android.os.Build.VERSION.SDK_INT < 34) return true;
+        try {
+            NotificationManager nm = (NotificationManager)
+                    context.getSystemService(Context.NOTIFICATION_SERVICE);
+            return nm == null || nm.canUseFullScreenIntent();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private boolean areNotificationsAllowed() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
@@ -2246,6 +2259,11 @@ public class WebRemoteServer {
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(),
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        // 全屏通知权限从 Android 14 起才有独立开关，低版本不显示
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            sb.append(statusLine(context.getString(R.string.web_perm_full_screen), canUseFullScreenIntent(),
+                    context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        }
         String promptSurface = pref.getLastPromptSurface();
         if (promptSurface == null || promptSurface.isEmpty()) {
             promptSurface = context.getString(R.string.web_last_prompt_none);

@@ -400,6 +400,7 @@
     <string name="web_app_mode_current">当前模式</string>
     <string name="web_app_mode_normal">普通应用</string>
     <string name="web_app_mode_desktop">桌面应用</string>
+    <string name="web_perm_full_screen">全屏通知</string>
     <string name="web_perm_notification_access">通知使用权</string>
     <string name="web_last_prompt">最近提示拉起</string>
     <string name="web_last_prompt_none">尚未拉起</string>
