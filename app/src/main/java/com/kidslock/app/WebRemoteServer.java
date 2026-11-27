@@ -2303,15 +2303,13 @@ public class WebRemoteServer {
                     .append(esc(reason)).append("）</div>");
         }
         if (supported) {
-            sb.append("<form id=rebootForm method=post action=/reboot>")
-                    .append("<input type=hidden name=csrf value=\"").append(esc(csrfFor(session))).append("\">")
-                    .append("<input type=hidden name=confirm id=rebootConfirm value=0>")
-                    .append("<label><input type=checkbox id=rebootCheck ")
+            // 表单在浮窗内部（settings.html），这里只放勾选与入口按钮
+            sb.append("<label><input type=checkbox id=rebootCheck ")
                     .append("onchange=\"document.getElementById('rebootBtn').disabled=!this.checked\"> ")
                     .append(esc(context.getString(R.string.web_reboot_confirm))).append("</label>")
                     .append("<button type=button id=rebootBtn disabled onclick=\"openRebootModal()\">")
                     .append(esc(context.getString(R.string.web_reboot_button)))
-                    .append("</button></form>");
+                    .append("</button>");
         }
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_reboot_hint)))
                 .append("</p>");
