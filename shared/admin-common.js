@@ -116,7 +116,7 @@
     form: '/admin-question-form.js?v=7',
     subjects: '/admin-subject-panel.js?v=7',
     import: '/admin-import-panel.js?v=7',
-    mastery: '/admin-mastery.js?v=7'
+    mastery: '/admin-mastery.js?v=8'
   };
   var moduleLoads = {};
 

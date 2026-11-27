@@ -1750,7 +1750,8 @@ def render_admin_page(mode, title):
             .replace("{{TITLE}}", title)
             .replace("{{MODE}}", mode)
             .replace("{{ACCOUNT_ROW}}", account_row)
-            .replace("{{BODY_CLASS}}", "admin-" + mode))
+            .replace("{{BODY_CLASS}}", "admin-" + mode)
+        .replace("{{CSRF_META}}", ""))
 
 
 ADMIN_HTML = render_admin_page("online", admin_msg("status", "PAGE_TITLE"))
@@ -2130,6 +2131,35 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         """处理管理页面、静态资源、题库查询和导出。"""
+        try:
+            self._do_get()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except BodyError as e:
+            self.close_connection = True
+            try:
+                self._send_json(e.status, {"ok": False, "code": e.code, "error": e.message})
+            except Exception:
+                pass
+        except Exception as e:
+            # 未捕获异常也要给客户端一个可读的中文 500，不能只断连（复审 N-07）
+            self.close_connection = True
+            try:
+                self._send_json(500, {"ok": False, "code": "INTERNAL_ERROR",
+                                      "error": admin_msg("errors", "GENERIC_ERROR")})
+            except Exception:
+                pass
+            self._log_internal_error(e)
+
+    def _log_internal_error(self, exc):
+        import traceback
+        try:
+            sys.stderr.write("[INTERNAL_ERROR] %s\n" % self.path)
+            traceback.print_exception(type(exc), exc, exc.__traceback__, file=sys.stderr)
+        except Exception:
+            pass
+
+    def _do_get(self):
         u = urlparse(self.path); p = u.path
         if self._auth_gate_get(p):
             return
@@ -2191,14 +2221,17 @@ class H(BaseHTTPRequestHandler):
 
         if p == "/api/questions":
             with BANK_LOCK:
-                return self._send_json(200, {"ok": True, "path": os.path.basename(BANK), "data": BANK_DATA})
+                snapshot = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
+            return self._send_json(200, {"ok": True, "path": os.path.basename(BANK),
+                                         "data": snapshot})
         if p == "/api/subjects":
             with BANK_LOCK:
                 subjects = json.loads(json.dumps(BANK_DATA.get("subjects", []), ensure_ascii=False))
                 counts = {}
                 for q in QUESTIONS:
                     s = q.get("subject", ""); counts[s] = counts.get(s, 0) + 1
-            for s in subjects: s["count"] = counts.get(s["name"], 0)
+            for s in subjects:
+                s["count"] = counts.get(s.get("name", ""), 0)
             return self._send_json(200, {"ok": True, "subjects": subjects})
         if p == "/api/mastery":
             with MASTERY_LOCK:
@@ -2481,6 +2514,14 @@ class H(BaseHTTPRequestHandler):
                 pass
         except (BrokenPipeError, ConnectionResetError):
             pass
+        except Exception as e:
+            self.close_connection = True
+            try:
+                self._send_json(500, {"ok": False, "code": "INTERNAL_ERROR",
+                                      "error": admin_msg("errors", "GENERIC_ERROR")})
+            except Exception:
+                pass
+            self._log_internal_error(e)
 
     def _do_post(self):
         """处理单题保存/删除、导入、学科和掌握度写入。"""
@@ -2579,7 +2620,7 @@ class H(BaseHTTPRequestHandler):
             qid = str(q.get("id", "") or "").strip()
             if not qid:
                 qid = old_id or _next_question_id(_snapshot(), str(q.get("subject", "") or ""),
-                                                  int(q.get("grade", 0) or 0))
+                                                  _safe_int(q.get("grade")) or 0)
                 q["id"] = qid
             issues = _question_issues(q)
             if issues:
@@ -2588,6 +2629,7 @@ class H(BaseHTTPRequestHandler):
                                              "error": admin_msg("errors", code, **params)})
             q["type"] = normalize_question_type(q.get("type"))
             qid = str(q.get("id", "") or "").strip()
+            failure = None
             with BANK_LOCK:
                 current = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
                 questions = current.get("questions") or []
@@ -2595,23 +2637,33 @@ class H(BaseHTTPRequestHandler):
                 if old_id:
                     idx = next((i for i, x in enumerate(questions) if str(x.get("id", "")) == old_id), -1)
                     if idx < 0:
-                        return self._send_json(404, {"ok": False, "code": "ID_NOT_FOUND", "field": "id", "error": admin_msg("errors", "ID_NOT_FOUND")})
-                if qid and any(str(x.get("id", "")) == qid for i, x in enumerate(questions) if i != idx):
-                    return self._send_json(409, {"ok": False, "code": "ID_EXISTS", "field": "id", "error": admin_msg("errors", "ID_EXISTS")})
-                key = _import_dup_key(q)
-                for i, x in enumerate(questions):
-                    if i != idx and _import_dup_key(x) == key:
-                        return self._send_json(409, {"ok": False, "code": "DUPLICATE_QUESTION", "field": "stem",
-                                                     "error": admin_msg("errors", "DUPLICATE_QUESTION", id=x.get("id", ""))})
-                if idx >= 0:
-                    questions[idx] = q
-                else:
-                    questions.append(q)
-                current["questions"] = questions
-                try:
-                    _save_bank_unlocked(current)
-                except Exception as e:
-                    return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": admin_msg("errors", "SAVE_FAILED", detail=e)})
+                        failure = (404, {"ok": False, "code": "ID_NOT_FOUND", "field": "id",
+                                         "error": admin_msg("errors", "ID_NOT_FOUND")})
+                if failure is None and qid and any(
+                        str(x.get("id", "")) == qid for i, x in enumerate(questions) if i != idx):
+                    failure = (409, {"ok": False, "code": "ID_EXISTS", "field": "id",
+                                     "error": admin_msg("errors", "ID_EXISTS")})
+                if failure is None:
+                    key = _import_dup_key(q)
+                    for i, x in enumerate(questions):
+                        if i != idx and _import_dup_key(x) == key:
+                            failure = (409, {"ok": False, "code": "DUPLICATE_QUESTION", "field": "stem",
+                                             "error": admin_msg("errors", "DUPLICATE_QUESTION",
+                                                                id=x.get("id", ""))})
+                            break
+                if failure is None:
+                    if idx >= 0:
+                        questions[idx] = q
+                    else:
+                        questions.append(q)
+                    current["questions"] = questions
+                    try:
+                        _save_bank_unlocked(current)
+                    except Exception as e:
+                        failure = (500, {"ok": False, "code": "SAVE_FAILED",
+                                         "error": admin_msg("errors", "SAVE_FAILED", detail=e)})
+            if failure is not None:
+                return self._send_json(failure[0], failure[1])
             return self._send_json(200, {"ok": True, "question": q})
 
         if p == "/api/questions/delete":
@@ -2622,16 +2674,23 @@ class H(BaseHTTPRequestHandler):
                 return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": admin_msg("errors", "BAD_JSON", detail=e)})
             ids = payload.get("ids") if isinstance(payload.get("ids"), list) else []
             ids = {str(x) for x in ids}
+            failure = None
+            removed = 0
             with BANK_LOCK:
                 current = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
                 before = len(current.get("questions") or [])
-                current["questions"] = [q for q in (current.get("questions") or []) if str(q.get("id", "")) not in ids]
+                current["questions"] = [q for q in (current.get("questions") or [])
+                                        if str(q.get("id", "")) not in ids]
                 removed = before - len(current["questions"])
                 if removed:
                     try:
                         _save_bank_unlocked(current)
                     except Exception as e:
-                        return self._send_json(500, {"ok": False, "code": "SAVE_FAILED", "error": admin_msg("errors", "SAVE_FAILED", detail=e)})
+                        failure = (500, {"ok": False, "code": "SAVE_FAILED",
+                                         "error": admin_msg("errors", "SAVE_FAILED", detail=e)})
+                        removed = 0
+            if failure is not None:
+                return self._send_json(failure[0], failure[1])
             return self._send_json(200, {"ok": True, "deleted": removed})
 
         if p == "/api/subjects":
@@ -2729,14 +2788,20 @@ class H(BaseHTTPRequestHandler):
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except Exception as e:
                 return self._send_json(400, {"ok": False, "error": admin_msg("errors", "BAD_JSON", detail=e)})
+            reset_all = bool(payload.get("all"))
+            cid = payload.get("child_id")
+            if not reset_all and not cid:
+                return self._send_json(400, {"ok": False, "code": "MASTERY_CHILD_REQUIRED",
+                                             "field": "child_id",
+                                             "error": admin_msg("errors", "MASTERY_CHILD_REQUIRED")})
+            failure = None
+            removed = None
+            count = 0
             try:
                 with MASTERY_LOCK:
-                    if payload.get("all"):
+                    if reset_all:
                         mastery.clear(); removed = "all"
                     else:
-                        cid = payload.get("child_id")
-                        if not cid:
-                            return self._send_json(400, {"ok": False, "code": "MASTERY_CHILD_REQUIRED", "field": "child_id", "error": admin_msg("errors", "MASTERY_CHILD_REQUIRED")})
                         removed = cid if cid in mastery else None
                         mastery.pop(cid, None)
                         stats_all = mastery.get("_stats", {})
@@ -2746,11 +2811,15 @@ class H(BaseHTTPRequestHandler):
                     count = len([k for k in mastery if k != "_stats"])
                     _save_mastery_unlocked()
             except Exception as e:
-                return self._send_json(500, {"ok": False, "code": "MASTERY_WRITE_FAILED", "field": "", "error": admin_msg("errors", "MASTERY_WRITE_FAILED", detail=e)})
+                failure = (500, {"ok": False, "code": "MASTERY_WRITE_FAILED", "field": "",
+                                 "error": admin_msg("errors", "MASTERY_WRITE_FAILED", detail=e)})
+            if failure is not None:
+                return self._send_json(failure[0], failure[1])
             return self._send_json(200, {"ok": True, "removed": removed, "count": count})
 
         if p == "/api/submit":
-            form = {k: v[0] for k, v in parse_qs(self._read_body(MAX_BODY_SUBJECT).decode("utf-8")).items()}
+            form = {k: v[0] for k, v in parse_qs(
+                self._read_body(MAX_BODY_SUBJECT).decode("utf-8", "replace")).items()}
             child_id = str(form.get("child_id", "") or "").strip()
             try:
                 touch_fetch_device(child_id, self.client_address[0])

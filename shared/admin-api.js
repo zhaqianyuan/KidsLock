@@ -2,7 +2,12 @@
   'use strict';
 
   async function call(url, options) {
-    var r = await fetch(url, options || {});
+    var opts = options || {};
+    var token = global.Common && global.Common.csrfToken ? global.Common.csrfToken() : '';
+    if (token && opts.method && String(opts.method).toUpperCase() !== 'GET') {
+      opts.headers = Object.assign({'X-CSRF-Token': token}, opts.headers || {});
+    }
+    var r = await fetch(url, opts);
     var j = await r.json().catch(function () { return {}; });
     if (!r.ok || !j.ok) {
       var message = j.error || ('HTTP ' + r.status);

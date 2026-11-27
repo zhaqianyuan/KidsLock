@@ -1,6 +1,13 @@
 (function (global) {
   'use strict';
 
+  function csrfHeaders() {
+    var headers = {'Content-Type': 'application/json'};
+    var token = global.Common && global.Common.csrfToken ? global.Common.csrfToken() : '';
+    if (token) headers['X-CSRF-Token'] = token;
+    return headers;
+  }
+
   var masteryModal = null, masteryBody = null, masteryPath = null, masteryBtn = null;
 
   function masteryColor(v){ if(v>=0.8) return '#4caf7d'; if(v>=0.6) return '#8fbe4a'; if(v>=0.4) return '#e6b23c'; return '#e07a5f'; }
@@ -88,7 +95,7 @@
   async function resetMasteryChild(cid){
     if(!confirm(`确定清空孩子「${cid}」的全部掌握度吗？此操作不可撤销。`)) return;
     try{
-      const r = await fetch('/api/mastery/reset', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({child_id: cid})});
+      const r = await fetch('/api/mastery/reset', {method:'POST', headers: csrfHeaders(), body: JSON.stringify({child_id: cid})});
       const j = await r.json().catch(()=>({}));
       if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
       AdminShell.toast('已清空该孩子掌握度'); await loadMastery();
@@ -98,7 +105,7 @@
     if(!confirm('确定清空所有孩子的掌握度数据吗？此操作不可撤销！')) return;
     if(!confirm('再次确认：清空后所有答题记录将丢失。继续？')) return;
     try{
-      const r = await fetch('/api/mastery/reset', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({all: true})});
+      const r = await fetch('/api/mastery/reset', {method:'POST', headers: csrfHeaders(), body: JSON.stringify({all: true})});
       const j = await r.json().catch(()=>({}));
       if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
       AdminShell.toast('已清空全部掌握度'); await loadMastery();

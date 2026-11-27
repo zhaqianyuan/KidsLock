@@ -505,16 +505,39 @@ public final class LogStore {
             ensureBlockedColumns(db);
         }
 
-        /** 老库补 blocked 列；重复添加会抛异常，忽略即可。 */
+        /**
+         * 老库补 blocked 列：先用 PRAGMA 判断列是否存在，只跳过「已存在」，
+         * 其它失败（磁盘满、库损坏）必须记日志，不能静默让拦截结果退化为 0（复审 N-15）。
+         */
         private void ensureBlockedColumns(SQLiteDatabase db) {
+            addColumnIfMissing(db, "app_usage_log", "blocked");
+            addColumnIfMissing(db, "app_usage_title", "blocked");
+        }
+
+        private void addColumnIfMissing(SQLiteDatabase db, String table, String column) {
+            if (hasColumn(db, table, column)) return;
             try {
-                db.execSQL("ALTER TABLE app_usage_log ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0");
-            } catch (Exception ignore) {
+                db.execSQL("ALTER TABLE " + table + " ADD COLUMN " + column
+                        + " INTEGER NOT NULL DEFAULT 0");
+            } catch (Exception e) {
+                Log.e(TAG, "add column " + table + "." + column + " failed", e);
             }
+        }
+
+        private boolean hasColumn(SQLiteDatabase db, String table, String column) {
+            Cursor c = null;
             try {
-                db.execSQL("ALTER TABLE app_usage_title ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0");
-            } catch (Exception ignore) {
+                c = db.rawQuery("PRAGMA table_info(" + table + ")", null);
+                int nameIndex = c.getColumnIndex("name");
+                while (c.moveToNext()) {
+                    if (nameIndex >= 0 && column.equals(c.getString(nameIndex))) return true;
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "PRAGMA table_info failed: " + table, e);
+            } finally {
+                if (c != null) c.close();
             }
+            return false;
         }
 
         @Override
@@ -526,7 +549,8 @@ public final class LogStore {
                     "title TEXT NOT NULL," +
                     "started_at INTEGER NOT NULL," +
                     "ended_at INTEGER," +
-                    "duration_seconds INTEGER NOT NULL DEFAULT 0)");
+                    "duration_seconds INTEGER NOT NULL DEFAULT 0," +
+                    "blocked INTEGER NOT NULL DEFAULT 0)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_title_log ON app_usage_title(log_id)");
             ensureBlockedColumns(db);
         }

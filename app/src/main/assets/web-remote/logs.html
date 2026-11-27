@@ -32,13 +32,15 @@
 <div class=card><b>{{log_settings}}</b>
 {{disabled_warning}}
 <form method=post action=/logs/settings>
+<input type=hidden name=csrf value="{{csrf}}">
 <label><input type=checkbox name=log_enabled value=1{{log_checked}}> {{enable_logs}}</label>
 <label>{{retention_days}}<input type=number name=retention_days min=1 max=365 value={{retention_value}}></label>
 <p class=hint>{{filter_hint}}</p>
 <input type=text placeholder="{{app_search}}" oninput="filterAppList('logApps',this.value)" style="width:100%;box-sizing:border-box;padding:8px;margin:8px 0;border:1px solid #415a77;border-radius:8px">
 <div id=logApps style="max-height:300px;overflow:auto;border:1px solid #415a77;border-radius:8px;padding:8px">{{log_apps}}</div>
 <button type=submit>{{save_log_settings}}</button></form>
-<form method=post action=/logs/clear style="margin-top:8px"><button type=submit class=btn-refresh>{{clean_old_logs}}</button></form>
+<form method=post action=/logs/clear style="margin-top:8px">
+<input type=hidden name=csrf value="{{csrf}}"><button type=submit class=btn-refresh>{{clean_old_logs}}</button></form>
 </div>
 <p class=hint>{{retention_current}}</p>
 <script src="/web.js?v=3"></script>

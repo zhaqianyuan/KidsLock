@@ -31,7 +31,27 @@ public class WebRemoteService extends Service {
         return service != null && service.server != null;
     }
 
-    /** Web 端口是否真的处于监听状态。 */
+    /**
+     * 让所有 Web 会话立即失效（App 内改 PIN 时调用）。
+     * 服务没在跑时也要清掉持久化会话，否则重启服务会回灌旧 token（复审 N-09）。
+     */
+    public static void invalidateSessions(Context context) {
+        WebRemoteService service = sInstance;
+        if (service != null && service.server != null) {
+            service.server.invalidateAllSessions();
+            return;
+        }
+        if (context == null) return;
+        try {
+            context.getApplicationContext()
+                    .getSharedPreferences("kidslock_web_sessions", Context.MODE_PRIVATE)
+                    .edit().clear().apply();
+        } catch (Exception e) {
+            Log.w(TAG, "clear persisted sessions failed", e);
+        }
+    }
+
+        /** Web 端口是否真的处于监听状态。 */
     public static boolean isHttpListening() {
         WebRemoteService service = sInstance;
         return service != null && service.server != null && service.server.isRunning();
