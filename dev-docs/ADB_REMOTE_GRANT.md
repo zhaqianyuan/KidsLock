@@ -267,5 +267,4 @@ ADB：未安装（跳过远程权限功能）
 ## 13. 参考
 
 - `../docs/ADB.md`：设备实测命令和版本差异；
-- `FIX_PLAN.md`：App 内 ADB 提示文案优化；
 - `DEVELOPMENT_RULES.md`：构建、消息、临时文件、发布规则。
