@@ -790,23 +790,11 @@
             android:layout_height="wrap_content"
             android:text="@string/restricted_settings_entry"
             android:textColor="@color/highlight"
-            android:textSize="@dimen/text_body"
+            android:textSize="@dimen/text_small"
             android:padding="@dimen/spacing_small"
             android:focusable="true"
             android:clickable="true"
             android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/tvOverlayStatus"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/overlay_hint_off"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_small"
-            android:gravity="center"
-            android:visibility="gone"
-            android:layout_marginTop="@dimen/spacing_medium"
-            android:layout_marginBottom="@dimen/spacing_small" />
 
         <Button
             android:id="@+id/btnOverlaySettings"
@@ -821,7 +809,32 @@
             android:focusable="true"
             android:clickable="true" />
 
+        <TextView
+            android:id="@+id/tvOverlayStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/overlay_hint_off"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_small"
+            android:gravity="center"
+            android:visibility="gone"
+            android:layout_marginBottom="@dimen/spacing_small" />
+
         <!-- 全屏通知（Android 14+ 才有独立授权入口） -->
+        <Button
+            android:id="@+id/btnFullScreenIntent"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="300dp"
+            android:text="@string/full_screen_intent_add"
+            android:textSize="@dimen/text_button"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/tvFullScreenHint"
             android:layout_width="wrap_content"
@@ -833,21 +846,20 @@
             android:visibility="gone"
             android:layout_marginBottom="@dimen/spacing_small" />
 
+        <!-- 允许通知（前台服务通知 / 全屏通知兜底） -->
         <Button
-            android:id="@+id/btnFullScreenIntent"
+            android:id="@+id/btnNotificationPermission"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/btn_height"
             android:layout_margin="@dimen/btn_margin"
-            android:minWidth="260dp"
-            android:text="@string/full_screen_intent_add"
-            android:textSize="@dimen/text_body"
+            android:minWidth="300dp"
+            android:text="@string/permission_notifications"
+            android:textSize="@dimen/text_button"
             android:background="@drawable/btn_settings_bg"
             android:textColor="@color/btn_text"
             android:focusable="true"
-            android:clickable="true"
-            android:visibility="gone" />
+            android:clickable="true" />
 
-        <!-- 允许通知（前台服务通知 / 全屏通知兜底） -->
         <TextView
             android:id="@+id/tvNotifyStatus"
             android:layout_width="wrap_content"
@@ -858,19 +870,6 @@
             android:gravity="center"
             android:visibility="gone"
             android:layout_marginBottom="@dimen/spacing_small" />
-
-        <Button
-            android:id="@+id/btnNotificationPermission"
-            android:layout_width="wrap_content"
-            android:layout_height="@dimen/btn_height"
-            android:layout_margin="@dimen/btn_margin"
-            android:minWidth="180dp"
-            android:text="@string/permission_notifications"
-            android:textSize="@dimen/text_body"
-            android:background="@drawable/btn_settings_bg"
-            android:textColor="@color/btn_text"
-            android:focusable="true"
-            android:clickable="true" />
 
         <!-- ===== 自启动与后台（诊断） ===== -->
         <TextView

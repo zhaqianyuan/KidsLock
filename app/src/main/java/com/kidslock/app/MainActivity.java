@@ -18,6 +18,7 @@ import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
@@ -227,18 +228,14 @@ public class MainActivity extends AppCompatActivity {
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP
                 | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         // 前台启动最可靠，这里保留直接拉起；D-17 统一入口负责后台场景
-        boolean started = true;
         try {
             startActivity(lockIntent);
         } catch (Exception e) {
-            started = false;
+            Log.w("MainActivity", "start lock screen failed", e);
         }
-        // D-16：只在锁屏页确实起来后才关闭当前页；起不来就留在设置页，避免落到桌面
-        if (started) {
-            finish();
-        } else {
-            toast(getString(R.string.settings_toast_36));
-        }
+        // 拉起失败也关页：后台启动被系统拦截时 startActivity 不会抛异常，
+        // 保留设置页反而降低防护（D-16 已定位为系统杀进程，与本处无关）。
+        finishAndRemoveTask();
         return false;
     }
 
