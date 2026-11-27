@@ -72,7 +72,8 @@
     "MASTERY_ERROR": "掌握度操作失败：{detail}",
     "STATIC_ERROR": "静态资源读取失败",
     "IMPORT_FAILED": "导入失败：{detail}",
-    "EXPORT_FAILED": "导出失败：{detail}"
+    "EXPORT_FAILED": "导出失败：{detail}",
+    "TYPE_UNSUPPORTED": "题型不支持：{type}（仅支持选择题、判断题）"
   },
   "logs": {
     "OPENPYXL_INSTALLED": "openpyxl：已安装",

@@ -6,7 +6,7 @@
     accessibility: '无障碍',
     notification_access: '通知使用权',
     overlay: '悬浮窗',
-    notifications: '通知权限',
+    notifications: '通知栏',
     full_screen_intent: '全屏通知',
     device_owner: '设备所有者',
     profile_owner: '配置文件所有者',

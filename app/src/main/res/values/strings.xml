@@ -141,6 +141,8 @@
     <string name="web_log_result">结果</string>
     <string name="web_log_blocked">受限</string>
     <string name="web_log_blocked_pending">命中未弹出</string>
+    <string name="web_log_blocked_sum">含受限</string>
+    <string name="web_log_blocked_pending_sum">含命中未弹出</string>
     <string name="web_log_apps_hint">应用日志需要无障碍服务；未选中任何应用时不会产生记录。</string>
     <string name="web_log_opened">打开</string>
     <string name="web_log_closed">关闭</string>

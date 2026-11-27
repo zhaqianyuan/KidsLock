@@ -1571,6 +1571,20 @@ def export_questions_to_xlsx(data: dict) -> bytes:
     buf = io.BytesIO(); wb.save(buf); return buf.getvalue()
 
 
+# 题型别名：只支持选择题与判断题，其余一律视为不支持
+TYPE_ALIASES = {
+    "choice": "choice", "选择题": "choice", "选择": "choice",
+    "单选": "choice", "单选题": "choice",
+    "bool": "bool", "judge": "bool", "判断题": "bool",
+    "判断": "bool", "对错": "bool",
+}
+
+
+def normalize_question_type(value):
+    """把题型别名归一到 choice/bool；无法识别返回空串（导入时跳过）。"""
+    return TYPE_ALIASES.get(str(value or "").strip().lower(), "")
+
+
 def parse_xlsx_to_questions(raw: bytes):
     """解析 xlsx，返回题目、meta、跳过空行数。"""
     if not HAS_OPENPYXL: raise RuntimeError(admin_msg("errors", "OPENPYXL_MISSING"))
@@ -1583,7 +1597,7 @@ def parse_xlsx_to_questions(raw: bytes):
     for i, h in enumerate(header):
         if h in HEADER_TO_FIELD: col_map[i] = HEADER_TO_FIELD[h]
     if "id" not in col_map.values(): raise ValueError(admin_msg("errors", "IMPORT_XLSX_NO_ID"))
-    questions = []; skipped_blank = 0
+    questions = []; skipped_blank = 0; skipped_type = 0
     for row in rows[1:]:
         if row is None or all(c is None or str(c).strip() == "" for c in row):
             skipped_blank += 1; continue
@@ -1604,13 +1618,13 @@ def parse_xlsx_to_questions(raw: bytes):
         rec.setdefault("difficulty",1); rec.setdefault("stem","")
         rec.setdefault("options",[]); rec.setdefault("answer","")
         rec.setdefault("explanation","")
-        _type = str(rec.get("type", "") or "").strip()
-        if _type in ("选择题", "选择"):
-            rec["type"] = "choice"
-        elif _type in ("判断题", "判断"):
-            rec["type"] = "bool"
-        else:
-            rec["type"] = _type or "choice"
+        _type = normalize_question_type(rec.get("type"))
+        if not _type:
+            skipped_type += 1
+            continue
+        rec["type"] = _type
+        if _type == "bool" and not rec.get("options"):
+            rec["options"] = ["正确", "错误"]
         questions.append(rec)
     meta = None
     if "meta" in wb.sheetnames:
@@ -1628,7 +1642,7 @@ def parse_xlsx_to_questions(raw: bytes):
                                 except Exception: pass
                         meta[k] = v
         except Exception: meta = None
-    return questions, meta, skipped_blank
+    return questions, meta, skipped_blank, skipped_type
 
 
 def normalize_imported_question(q: dict) -> dict:
@@ -1640,7 +1654,7 @@ def normalize_imported_question(q: dict) -> dict:
         "edition": str(q.get("edition", "") or "").strip(),
         "unit": str(q.get("unit", "") or "").strip(),
         "knowledge": str(q.get("knowledge", "") or "").strip(),
-        "type": str(q.get("type", "choice") or "choice").strip() or "choice",
+        "type": normalize_question_type(q.get("type")),
         "difficulty": 1,
         "stem": str(q.get("stem", "") or "").strip(),
         "options": [],
@@ -1656,6 +1670,8 @@ def normalize_imported_question(q: dict) -> dict:
         rec["options"] = [str(o).strip() for o in opts if str(o).strip()]
     elif isinstance(opts, str):
         rec["options"] = [p.strip() for p in opts.split("|") if p.strip()]
+    if rec["type"] == "bool" and not rec["options"]:
+        rec["options"] = ["正确", "错误"]
     return rec
 
 
@@ -1676,12 +1692,15 @@ def parse_json_to_questions(raw: bytes):
     else:
         raise AdminError("IMPORT_JSON_FORMAT", "")
     if not isinstance(raw_questions, list): raise AdminError("IMPORT_JSON_ARRAY", "")
-    questions = []; skipped_blank = 0
+    questions = []; skipped_blank = 0; skipped_type = 0
     for q in raw_questions:
         if not isinstance(q, dict): skipped_blank += 1; continue
         rec = normalize_imported_question(q)
+        if not rec["type"]:
+            skipped_type += 1
+            continue
         questions.append(rec)
-    return questions, meta, subjects_hint, skipped_blank
+    return questions, meta, subjects_hint, skipped_blank, skipped_type
 
 # ---------------- HTML（前半：CSS + 弹窗结构） ----------------
 ADMIN_ACCOUNT_ROW = (
@@ -1766,7 +1785,11 @@ def _question_issues(q: dict) -> list:
         grade = 0
     if grade < 1 or grade > 9:
         issues.append(("GRADE_INVALID", "grade", {}))
-    qtype = str(q.get("type") or "choice").strip()
+    qtype = normalize_question_type(q.get("type"))
+    if not qtype:
+        issues.append(("TYPE_UNSUPPORTED", "type",
+                       {"type": str(q.get("type") or "").strip()}))
+        return issues
     ans = str(q.get("answer", "") or "").strip()
     opts = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()]
     if len(opts) > MAX_OPTIONS:
@@ -2524,6 +2547,7 @@ class H(BaseHTTPRequestHandler):
                 code, field, params = issues[0]
                 return self._send_json(400, {"ok": False, "code": code, "field": field,
                                              "error": admin_msg("errors", code, **params)})
+            q["type"] = normalize_question_type(q.get("type"))
             qid = str(q.get("id", "") or "").strip()
             with BANK_LOCK:
                 current = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
@@ -2615,7 +2639,7 @@ class H(BaseHTTPRequestHandler):
                 if not HAS_OPENPYXL:
                     return self._send_json(500, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": admin_msg("errors", "OPENPYXL_MISSING")})
                 try:
-                    imported, meta, skipped_blank = parse_xlsx_to_questions(raw)
+                    imported, meta, skipped_blank, skipped_type = parse_xlsx_to_questions(raw)
                 except Exception as e:
                     return self._send_json(400, {"ok": False, "code": "IMPORT_XLSX_PARSE_FAILED", "field": "", "error": admin_msg("errors", "IMPORT_XLSX_PARSE_FAILED", detail=e)})
                 if not imported:
@@ -2623,11 +2647,12 @@ class H(BaseHTTPRequestHandler):
                 try:
                     result = self._merge_imported(imported, meta, None, update_existing)
                     result["skipped_blank_rows"] = skipped_blank
+                    result["skipped_type"] = skipped_type
                     return self._send_json(200, result)
                 except Exception as e:
                     return self._send_json(500, {"ok": False, "code": "IMPORT_WRITE_FAILED", "field": "", "error": admin_msg("errors", "IMPORT_WRITE_FAILED", detail=e)})
             try:
-                imported, meta, subjects_hint, skipped_blank = parse_json_to_questions(raw)
+                imported, meta, subjects_hint, skipped_blank, skipped_type = parse_json_to_questions(raw)
             except AdminError as e:
                 return self._send_json(400, {"ok": False, "code": e.code, "field": e.field, "error": str(e)})
             except Exception as e:
@@ -2637,6 +2662,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 result = self._merge_imported(imported, meta, subjects_hint, update_existing)
                 result["skipped_blank_rows"] = skipped_blank
+                result["skipped_type"] = skipped_type
                 return self._send_json(200, result)
             except Exception as e:
                 return self._send_json(500, {"ok": False, "code": "IMPORT_WRITE_FAILED", "field": "", "error": admin_msg("errors", "IMPORT_WRITE_FAILED", detail=e)})
