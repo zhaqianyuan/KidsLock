@@ -1756,8 +1756,17 @@ public class MainActivity extends AppCompatActivity {
         toast(getString(R.string.settings_toast_35));
         new Thread(() -> {
             List<QuestionBank.Question> r = QuestionBank.fetchRoundFromServer(url, child, grade, edition, 1);
-            runOnUiThread(() -> toast(getString(r != null && !r.isEmpty()
-                    ? R.string.server_test_ok : R.string.server_test_failed)));
+            runOnUiThread(() -> {
+                if (r == null) {
+                    // 请求本身失败：地址不通 / 后台没起 / 返回非 200
+                    toast(getString(R.string.server_test_failed));
+                } else if (r.isEmpty()) {
+                    // 服务端可达，但当前年级没有题目（NAS 题库只有初一）
+                    toast(getString(R.string.server_test_no_questions, gradeLabel(grade)));
+                } else {
+                    toast(getString(R.string.server_test_ok));
+                }
+            });
         }).start();
     }
 

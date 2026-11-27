@@ -540,6 +540,7 @@
     <string name="server_config_save_test">保存并测试</string>
     <string name="server_test_ok">连接成功，已能拉取题目</string>
     <string name="server_test_failed">连接失败，请检查地址/后台是否启动</string>
+    <string name="server_test_no_questions">连接成功，但%1</string>
 
     <string name="web_port_title">Web 远程管理端口（1024–65535）</string>
     <string name="web_port_busy">端口 %1$d 已被占用</string>
