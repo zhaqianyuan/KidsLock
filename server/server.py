@@ -1052,11 +1052,12 @@ def merge_devices(source_key, target_key):
                 for field in ("battery_state", "service_state", "service_heartbeat_at",
                               "android_version", "android_sdk", "adb_state", "adb_port_5555",
                               "device_owner", "profile_owner", "uninstall_blocked",
-                              "home_mode", "mode_reported"):
+                              "home_mode", "mode_reported", "full_screen_intent_allowed"):
                     dst[field] = src.get(field)
         if not dst.get("permissions_reported") and src.get("permissions_reported"):
             for field in ("accessibility_enabled", "notification_access_enabled",
-                          "overlay_allowed", "notifications_allowed", "permissions_reported"):
+                          "overlay_allowed", "notifications_allowed",
+                          "full_screen_intent_allowed", "permissions_reported"):
                 dst[field] = src.get(field)
         final_key = target_key
         if dst.get("has_heartbeat") and dst.get("device_id"):
@@ -1145,6 +1146,9 @@ def _device_view(rec, now):
         "notification_access": _as_bool(rec.get("notification_access_enabled")),
         "overlay": _as_bool(rec.get("overlay_allowed")),
         "notifications": _as_bool(rec.get("notifications_allowed")),
+        # 老客户端没有这个字段：保持 None（未知），不要当成关闭
+        "full_screen_intent": (None if rec.get("full_screen_intent_allowed") is None
+                               else _as_bool(rec.get("full_screen_intent_allowed"))),
         "device_owner": rec.get("device_owner"),
         "profile_owner": rec.get("profile_owner"),
         "uninstall_blocked": rec.get("uninstall_blocked"),

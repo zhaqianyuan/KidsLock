@@ -42,16 +42,26 @@ public final class PromptManager {
         public final String title;
         public final String text;
         public final String sourcePackage;
+        /** 应用受限时对应的使用记录 id；标题受限时对应的标题段 id（用于日志标记）。 */
+        public final long appLogId;
+        public final long titleSegmentId;
 
         public Prompt(int type, String title, String text) {
-            this(type, title, text, null);
+            this(type, title, text, null, 0, 0);
         }
 
         public Prompt(int type, String title, String text, String sourcePackage) {
+            this(type, title, text, sourcePackage, 0, 0);
+        }
+
+        public Prompt(int type, String title, String text, String sourcePackage,
+                      long appLogId, long titleSegmentId) {
             this.type = type;
             this.title = title;
             this.text = text;
             this.sourcePackage = sourcePackage;
+            this.appLogId = appLogId;
+            this.titleSegmentId = titleSegmentId;
         }
     }
 
@@ -85,6 +95,12 @@ public final class PromptManager {
 
     public static void showBlocked(Context context, String title, String text, int type, String sourcePackage) {
         enqueue(context, new Prompt(type, title, text, sourcePackage));
+    }
+
+    /** 带日志标记的受限提示：弹出后由 LockScreenActivity 标记日志为“已拦截”。 */
+    public static void showBlocked(Context context, String title, String text, int type,
+                                   String sourcePackage, long appLogId, long titleSegmentId) {
+        enqueue(context, new Prompt(type, title, text, sourcePackage, appLogId, titleSegmentId));
     }
 
     private static synchronized void enqueue(Context context, Prompt prompt) {

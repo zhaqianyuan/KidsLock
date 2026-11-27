@@ -1511,7 +1511,9 @@ public class WebRemoteServer {
             sb.append("<tr><td>").append(esc(formatLogTimeShort(r.openedAt))).append("</td><td>")
                     .append(r.closedAt == null ? context.getString(R.string.web_log_in_progress)
                             : esc(formatLogTimeShort(r.closedAt)))
-                    .append("</td><td>").append(esc(r.label == null || r.label.isEmpty() ? r.pkg : r.label))
+                    .append("</td><td>")
+                    .append(esc(r.label == null || r.label.isEmpty() ? r.pkg : r.label))
+                    .append(blockedTag(r.blocked))
                     .append("</td><td>").append(appTitleCell(r))
                     .append("</td><td>").append(esc(formatLogDuration(r.durationSeconds))).append("</td></tr>");
         }
@@ -1618,12 +1620,26 @@ public class WebRemoteServer {
     }
 
     /** 标题单元格：单标题直接显示，多标题折叠展示分段。 */
+    /** 1=拦截已弹出（红色标签）；2=命中但未弹出（灰色标签）；0=无。 */
+    private String blockedTag(int blocked) {
+        if (blocked == 1) {
+            return "<span class=\"tag-blocked\">"
+                    + esc(context.getString(R.string.web_log_blocked)) + "</span>";
+        }
+        if (blocked == 2) {
+            return "<span class=\"tag-blocked tag-blocked-pending\">"
+                    + esc(context.getString(R.string.web_log_blocked_pending)) + "</span>";
+        }
+        return "";
+    }
+
     private String appTitleCell(LogStore.AppLog r) {
         if (r.titles == null || r.titles.isEmpty()) {
             return esc(r.title == null ? "" : r.title);
         }
         if (r.titles.size() == 1) {
-            return esc(r.titles.get(0).title == null ? "" : r.titles.get(0).title);
+            LogStore.AppTitle only = r.titles.get(0);
+            return esc(only.title == null ? "" : only.title) + blockedTag(only.blocked);
         }
         StringBuilder sb = new StringBuilder();
         sb.append("<details><summary>")
@@ -1638,6 +1654,7 @@ public class WebRemoteServer {
                     .append(esc(context.getString(R.string.web_log_title_segment,
                             start, end, t.title == null ? "" : t.title,
                             formatLogDuration(t.durationSeconds))))
+                    .append(blockedTag(t.blocked))
                     .append("</div>");
         }
         sb.append("</div></details>");

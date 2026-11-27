@@ -216,7 +216,22 @@ public class LockScreenActivity extends AppCompatActivity {
         renderPrompt(promptLayer, prompt);
     }
 
+    /** 提示真正渲染出来，才把日志标记为“已拦截”（1）。 */
+    private void markPromptShown(PromptManager.Prompt prompt) {
+        if (prompt == null) return;
+        try {
+            LogStore store = LogStore.get(this);
+            if (prompt.type == PromptManager.TYPE_APP_BLOCK) {
+                store.markAppBlocked(prompt.appLogId, 1);
+            } else if (prompt.type == PromptManager.TYPE_TITLE_BLOCK) {
+                store.markTitleBlocked(prompt.titleSegmentId, 1);
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
     private void renderPrompt(View root, PromptManager.Prompt prompt) {
+        markPromptShown(prompt);
         if (root == null || prompt == null) return;
         TextView title = root.findViewById(R.id.tvMessageTitle);
         TextView text = root.findViewById(R.id.tvMessageText);

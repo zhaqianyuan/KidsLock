@@ -7,10 +7,18 @@
     notification_access: '通知使用权',
     overlay: '悬浮窗',
     notifications: '通知权限',
+    full_screen_intent: '全屏通知',
     device_owner: '设备所有者',
     profile_owner: '配置文件所有者',
     uninstall_blocked: '禁止卸载'
   };
+
+  // 三排展示：第一排能力权限、第二排所有权、第三排辅助状态
+  var PERM_ROWS = [
+    ['overlay', 'accessibility', 'full_screen_intent', 'notifications'],
+    ['device_owner', 'profile_owner', 'uninstall_blocked'],
+    ['notification_access']
+  ];
   var currentDevices = [];
   var mergeSource = '';
 
@@ -110,15 +118,22 @@
         + '权限无法获取，请更新客户端版本</div>';
     }
     var html = '<div class="permissions' + (d.permissions_stale ? ' stale' : '') + '">';
-    Object.keys(PERM_LABELS).forEach(function (key) {
-      var value = d.permissions ? d.permissions[key] : null;
-      var cls = value === true ? 'ok' : (value === false ? 'bad' : 'unknown');
-      var mark = value === true ? '✔ ' : (value === false ? '✘ ' : '');
-      html += '<span class="perm ' + cls + '">'
-        + mark + Common.esc(PERM_LABELS[key]) + '</span>';
+    PERM_ROWS.forEach(function (row, index) {
+      html += '<div class="perm-row">';
+      row.forEach(function (key) {
+        var value = d.permissions ? d.permissions[key] : null;
+        var cls = value === true ? 'ok' : (value === false ? 'bad' : 'unknown');
+        var mark = value === true ? '✔ ' : (value === false ? '✘ ' : '');
+        html += '<span class="perm ' + cls + '">'
+          + mark + Common.esc(PERM_LABELS[key]) + '</span>';
+      });
+      // 第三排追加电池与 ADB
+      if (index === PERM_ROWS.length - 1) {
+        html += batteryChip(d);
+        html += adbChip(d);
+      }
+      html += '</div>';
     });
-    html += batteryChip(d);
-    html += adbChip(d);
     html += '</div>';
     if (d.permissions_stale) {
       html += '<div class="permissions-hint">客户端离线，显示最后一次上报的权限状态</div>';

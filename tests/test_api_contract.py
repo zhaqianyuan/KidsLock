@@ -296,6 +296,21 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["version"], bootstrap["version"])
 
+    def test_device_view_exposes_full_screen_intent(self):
+        """②：心跳里的全屏通知权限要透出到权限字典，缺字段时为 None（未知）。"""
+        module = self.server_module
+        now = module._now_ms()
+        base = {"has_heartbeat": True, "last_seen": now - 1000, "permissions_reported": True}
+
+        view = module._device_view(dict(base, full_screen_intent_allowed=True), now)
+        self.assertIs(view["permissions"]["full_screen_intent"], True)
+
+        view = module._device_view(dict(base, full_screen_intent_allowed=False), now)
+        self.assertIs(view["permissions"]["full_screen_intent"], False)
+
+        view = module._device_view(dict(base), now)
+        self.assertIsNone(view["permissions"]["full_screen_intent"])
+
     def test_offline_device_reports_stale_service(self):
         """⑤：App 心跳过期时，后台服务状态必须降级为 STALE，不能继续显示运行中。"""
         module = self.server_module

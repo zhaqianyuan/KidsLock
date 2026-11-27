@@ -20,7 +20,9 @@
 .device-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; margin:12px 0; font-size:13px; }
 .device-field label { display:block; color:#7f9eb3; font-size:11.5px; margin-bottom:2px; }
 .device-field span { color:#1a3c4e; word-break:break-all; }
-.permissions { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 4px; }
+.permissions { margin:10px 0 4px; }
+.perm-row { display:block; margin:0 0 6px; line-height:2; }
+.perm-row .perm { margin:0 6px 0 0; }
 .perm { display:inline-block; padding:3px 9px; border-radius:16px; font-size:12px; border:1px solid #d8e4ed; background:#fbfdff; color:#54738a; }
 .perm.ok { background:#e7f6ec; color:#1d6b3a; border-color:#a9d9b8; }
 .perm.bad { background:#fdecea; color:#b13e3e; border-color:#f1b5b0; }

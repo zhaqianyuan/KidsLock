@@ -527,6 +527,8 @@ public class GuardAccessibilityService extends AccessibilityService {
                 : getString(R.string.guard_app_blocked, label);
 
         if (titleBlock) {
+            // 命中即记“未弹出”（2），真正渲染后会升级为 1
+            markBlockedLogged(titleBlock, 2);
             // 关键词命中时，先让原 App 返回上一页，再显示提示。
             // 如果先显示 LockScreenActivity，Back 会作用在提示页上。
             lastTitleBlockPkg = pkg;
@@ -544,16 +546,30 @@ public class GuardAccessibilityService extends AccessibilityService {
                         getString(R.string.lock_prompt_title_block),
                         finalMessage,
                         PromptManager.TYPE_TITLE_BLOCK,
-                        pkg);
+                        pkg, activeAppLogId, activeTitleSegmentId);
             }, 250);
             return;
         }
 
+        markBlockedLogged(false, 2);
         PromptManager.showBlocked(this,
                 getString(R.string.lock_prompt_app_block),
                 message,
                 PromptManager.TYPE_APP_BLOCK,
-                pkg);
+                pkg, activeAppLogId, 0);
+    }
+
+    /** 记录命中（state=2）；真正弹出后会由 LockScreenActivity 升级为 1。 */
+    private void markBlockedLogged(boolean titleBlock, int state) {
+        try {
+            LogStore store = LogStore.get(this);
+            if (titleBlock) {
+                store.markTitleBlocked(activeTitleSegmentId, state);
+            } else {
+                store.markAppBlocked(activeAppLogId, state);
+            }
+        } catch (Exception ignore) {
+        }
     }
 
     private void pullLockScreen() {
