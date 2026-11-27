@@ -14,7 +14,7 @@
 .device-badge.web-ok { background:#d4edda; color:#0d5e2e; }
 .device-badge.web-bad { background:#fff3cd; color:#8a5b00; }
 .device-badge.web-unknown { background:#f1f2f3; color:#607d8b; }
-.device-badge.service-stale { background:#fdecea; color:#b3261e; }
+.device-badge.service-stale { background:#eceff1; color:#607d8b; }
 .device-badge.service-stopped { background:#f1f2f3; color:#78909c; }
 .device-meta { color:#54738a; font-size:12.5px; line-height:1.7; margin-top:8px; word-break:break-all; }
 .device-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; margin:12px 0; font-size:13px; }
