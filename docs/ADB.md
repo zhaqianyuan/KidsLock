@@ -408,8 +408,11 @@ adb shell dpm list-owners
 
 ### 禁止卸载
 
-- owner 身份本身通常会阻止卸载；实际以 `adb uninstall` 结果为准；
-- 「禁止卸载」开关额外调用 `DevicePolicyManager.setUninstallBlocked`；
+- **owner 身份本身就会阻止卸载**：只要当前是 Device Owner 或 Profile Owner，系统不允许卸载本应用，必须先 `clearDeviceOwnerApp` / `clearProfileOwner`。所以对自家应用来说，开关开着或关着，结果都是「卸不掉」；
+- 「禁止卸载」开关额外调用 `DevicePolicyManager.setUninstallBlocked`，属于第二层保险：
+  - owner 被异常清除（OEM 清理、系统异常）时，标记仍在，还能拦住一次；
+  - 实测错误码不同：开关开启时 `adb uninstall` 返回 `DELETE_FAILED_OWNER_BLOCKED`；
+- **清除顺序有硬性要求**：必须先 `setUninstallBlocked(false)` 再清 owner，否则清完 owner 就再也清不掉这个标记（App 的「释放管理员」就是按这个顺序实现的）；
 - adb 没有设置或查询这个标记的子命令；`isUninstallBlocked` 只能由 App 在 API 24+ 查询；
 - Device Owner 和 Profile Owner 都可以调用 `setUninstallBlocked`。
 
@@ -580,6 +583,82 @@ Active admin set to component {com.kidslock.app/com.kidslock.app.KidsDeviceAdmin
 - App 设置页显示「设备所有者：已设置」；
 - 再次通过 App「释放管理员」解除；
 - 最终 `dumpsys device_policy` 无 `com.kidslock.app` admin，App 保留安装。
+
+### TCL 电视
+
+```text
+model：ak30a5
+Android：9 / SDK 28
+```
+
+#### 自启动（重要）
+
+TCL 有一套自定义自启动管控，底层是 appop `APP_AUTO_START`，**默认 deny**：
+
+```bash
+adb shell cmd appops get com.kidslock.app APP_AUTO_START
+# APP_AUTO_START: ignore; rejectTime=...
+```
+
+被拦截时表现为：
+
+- 覆盖安装后进程不恢复、Web 服务不起（`MY_PACKAGE_REPLACED` 被拒）；
+- 开机不自动启动（`BOOT_COMPLETED` 被拒）；
+- 电视里的「应用 → 管理 → 应用自启动」「电视卫士 → 应用自启动」是**显示层**：
+  「自动管理」开着，把单个应用设成「已开启」无效，退出或重启后会被改回「已关闭」。
+
+修复（一次性，重启后仍生效）：
+
+```bash
+adb shell cmd appops set com.kidslock.app APP_AUTO_START allow
+```
+
+验证要点：
+
+- 设为 `allow` 后，普通 `adb install -r` 会**自动**拉起进程、恢复服务与 Web；
+- 重启后 `APP_AUTO_START` 仍是 `allow`，且开机自启生效；
+- 对照：同机其它第三方应用（如视频类）开机时仍被拒，`rejectTime` 正好是开机时刻。
+
+注意：**TCL 重启后 ADB 开关会自动关闭**，需要先重新打开 ADB 才能连接排查。
+
+#### 配置文件所有者：成功
+
+前置检查全部满足：有 `android.software.device_admin`、`Accounts: 0`、仅 User 0、无既有 owner。
+系统里另有 `com.tcl.ttvs/com.tcl.multimodemanager.DeviceAdminModeReceiver`（TCL 多模式管理的普通 admin），不影响第三方设置 owner。
+
+```bash
+adb shell dpm set-profile-owner --user 0 com.kidslock.app/.KidsDeviceAdminReceiver
+```
+
+```text
+Success: Active admin and profile owner set to {com.kidslock.app/com.kidslock.app.KidsDeviceAdminReceiver} for user 0
+```
+
+- App 设置页与 NAS 设备页均显示「配置文件所有者：已设置」；
+- 打开「禁止卸载」后执行 `adb uninstall com.kidslock.app`：
+
+```text
+Failure [DELETE_FAILED_OWNER_BLOCKED]
+```
+
+  App 与数据均保留（`firstInstallTime` 不变）。
+
+#### 设备所有者：成功
+
+释放 Profile Owner（App 内「释放管理员」）后：
+
+```bash
+adb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver
+```
+
+```text
+Success: Device owner set to package ComponentInfo{com.kidslock.app/com.kidslock.app.KidsDeviceAdminReceiver}
+Active admin set to component {com.kidslock.app/com.kidslock.app.KidsDeviceAdminReceiver}
+```
+
+- `dumpsys device_policy` 显示 `Device Owner: package=com.kidslock.app, User ID: 0`；
+- **远程重启实测有效**，且重启后 owner 身份保留、自启仍然生效；
+- 注意：`dpm remove-active-admin` 对非 testOnly admin 会抛 `SecurityException: Attempt to remove non-test admin`，**DO 只能靠 App 内「释放管理员」解除**，否则需恢复出厂。
 
 ## 5. App 内提示对照
 
