@@ -42,7 +42,12 @@ public class WebRemoteService extends Service {
         super.onCreate();
         sInstance = this;
         createNotificationChannel();
-        startForeground(NOTIFICATION_ID, buildNotification());
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification());
+        } catch (Exception e) {
+            // 通知被关闭或 ROM 限制时不要让服务创建直接抛异常
+            Log.w(TAG, "startForeground failed", e);
+        }
     }
 
     @Override

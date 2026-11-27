@@ -19,6 +19,15 @@ import java.util.ArrayDeque;
 
 /**
  * 统一提示队列：家长消息、应用限制、标题关键词限制共用 LockScreenActivity。
+ *
+ * <p>投递阶梯（DECISIONS D-17）：
+ * <ol>
+ *   <li>宿主已在显示 → 内嵌图层，绝不重开答题</li>
+ *   <li>直接启动 Activity（静默）</li>
+ *   <li>无障碍服务拉起（第 3 次重试起）</li>
+ *   <li>全屏 Intent 通知（静默尝试失败 1.5 秒后，系统自动弹页）</li>
+ *   <li>普通通知（全屏通知未授权时系统自动降级，需要用户点击）</li>
+ * </ol>
  */
 public final class PromptManager {
     public static final int TYPE_MESSAGE = 0;
@@ -47,18 +56,23 @@ public final class PromptManager {
     }
 
     private static final ArrayDeque<Prompt> queue = new ArrayDeque<>();
-    private static Prompt current;
+    private static volatile Prompt current;
     private static WeakReference<LockScreenActivity> hostRef;
     private static final Handler main = new Handler(Looper.getMainLooper());
 
-    /** 无悬浮窗且后台启动被系统拦截时的通知兜底（D-15）。 */
     private static final String CHANNEL_PROMPT_ID = "kids_lock_prompt";
     private static final int PROMPT_NOTIFICATION_ID = 0x4B52;
-    /** 拉起重试：5 秒一次，最多 6 次（与锁屏类的重试节奏对齐）。 */
+    /** 静默尝试多久仍没起来，就升级到全屏 Intent 通知。 */
+    private static final long ESCALATE_MS = 1500L;
+    /** 拉起重试节奏：5 秒一次，最多 6 次。 */
     private static final long LAUNCH_RETRY_MS = 5000L;
     private static final int MAX_LAUNCH_ATTEMPTS = 6;
-    /** 第 3 次仍失败才动用无障碍兜底。 */
+    /** 第 3 次重试起动用无障碍兜底。 */
     private static final int ACCESSIBILITY_ATTEMPT = 2;
+    /** 投递代际：消费/清空后自增，让旧的重试定时器全部失效。 */
+    private static volatile int deliverGeneration;
+    /** 当前是否已经发过通知，避免每次重试都重复提醒。 */
+    private static volatile boolean notificationPosted;
 
     private PromptManager() {
     }
@@ -80,29 +94,57 @@ public final class PromptManager {
         queue.addLast(prompt);
         if (current == null) current = queue.pollFirst();
         final Context app = context.getApplicationContext();
-        main.post(() -> deliver(app, prompt, 0));
+        final int generation = ++deliverGeneration;
+        notificationPosted = false;
+        main.post(() -> startDelivery(app, prompt, generation));
     }
 
-    /**
-     * 投递一次提示：宿主可用就内嵌（绝不重开答题），否则拉起页面并重试，
-     * 同时发通知兜底，必要时用无障碍服务拉起（与锁屏类对齐，D-17）。
-     */
-    private static void deliver(Context app, Prompt prompt, int attempt) {
-        LockScreenActivity host = hostRef == null ? null : hostRef.get();
-        if (host != null && host.isPromptHostUsable()) {
-            host.onPromptsChanged();
-            cancelNotification(app);
-            return;
-        }
-        if (host != null) unregisterHost(host);
+    /** 静默尝试一次：宿主在就直接内嵌，否则启动页面，并安排升级与重试。 */
+    private static void startDelivery(Context app, Prompt prompt, int generation) {
+        if (!isActive(prompt, generation)) return;
+        if (deliverInline(prompt)) return;
         launch(app);
-        if (attempt >= ACCESSIBILITY_ATTEMPT) {
-            requestPromptViaAccessibility(app);
-        }
-        notifyIfNotShown(app, prompt);
+        main.postDelayed(() -> escalate(app, prompt, generation), ESCALATE_MS);
+        main.postDelayed(() -> retryLaunch(app, prompt, generation, 1), LAUNCH_RETRY_MS);
+    }
+
+    /** 静默尝试失败后升级到全屏 Intent 通知（未授权时由系统降级为普通通知）。 */
+    private static void escalate(Context app, Prompt prompt, int generation) {
+        if (!isActive(prompt, generation)) return;
+        if (deliverInline(prompt)) return;
+        postPromptNotification(app, prompt);
+    }
+
+    /** 继续尝试启动页面；宿主起来后立刻停手。 */
+    private static void retryLaunch(Context app, Prompt prompt, int generation, int attempt) {
+        if (!isActive(prompt, generation)) return;
+        if (deliverInline(prompt)) return;
+        launch(app);
+        if (attempt >= ACCESSIBILITY_ATTEMPT) requestPromptViaAccessibility(app);
         if (attempt + 1 < MAX_LAUNCH_ATTEMPTS) {
-            main.postDelayed(() -> deliver(app, prompt, attempt + 1), LAUNCH_RETRY_MS);
+            main.postDelayed(
+                    () -> retryLaunch(app, prompt, generation, attempt + 1),
+                    LAUNCH_RETRY_MS);
         }
+    }
+
+    /** 宿主可用时直接内嵌，并清掉可能已经发出的通知。 */
+    private static boolean deliverInline(Prompt prompt) {
+        LockScreenActivity host = hostRef == null ? null : hostRef.get();
+        if (host == null) return false;
+        if (!host.isPromptHostUsable()) {
+            unregisterHost(host);
+            return false;
+        }
+        host.onPromptsChanged();
+        notificationPosted = false;
+        cancelNotification(host);
+        return true;
+    }
+
+    /** 提示是否仍然是"当前要显示的那条"（防止消费后旧定时器把页面又拉起来）。 */
+    private static boolean isActive(Prompt prompt, int generation) {
+        return generation == deliverGeneration && prompt != null && prompt == current;
     }
 
     private static void requestPromptViaAccessibility(Context app) {
@@ -116,14 +158,16 @@ public final class PromptManager {
 
     static void registerHost(LockScreenActivity host) {
         hostRef = new WeakReference<>(host);
+        notificationPosted = false;
         cancelNotification(host);
     }
 
     /**
-     * Android 10+ 后台启动 Activity 会被静默丢弃，家长消息原先没有任何兜底。
-     * 这里额外发一条通知：即使界面没拉起来，用户点通知也能进来。
+     * 升级兜底：全屏 Intent 让系统直接弹页（无需用户操作）；
+     * 没有全屏通知授权时 Android 14 会把它降级成横幅，此时才需要用户点击。
      */
-    private static void notifyIfNotShown(Context app, Prompt prompt) {
+    private static void postPromptNotification(Context app, Prompt prompt) {
+        if (notificationPosted) return;
         try {
             NotificationManager nm = (NotificationManager)
                     app.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -156,12 +200,20 @@ public final class PromptManager {
                     .setContentText(prompt.text)
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(prompt.text))
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setCategory(categoryFor(prompt))
                     .setAutoCancel(true)
-                    .setContentIntent(pending);
+                    .setContentIntent(pending)
+                    .setFullScreenIntent(pending, true);
             nm.notify(PROMPT_NOTIFICATION_ID, builder.build());
+            notificationPosted = true;
         } catch (Exception ignore) {
         }
+    }
+
+    private static String categoryFor(Prompt prompt) {
+        return prompt.type == TYPE_MESSAGE
+                ? NotificationCompat.CATEGORY_MESSAGE
+                : NotificationCompat.CATEGORY_REMINDER;
     }
 
     private static void cancelNotification(Context context) {
@@ -217,8 +269,11 @@ public final class PromptManager {
         return current != null;
     }
 
+    /** 清空队列：同时让所有挂起的重试/通知升级失效（避免按返回后又把页面拉回来）。 */
     public static synchronized void clear() {
         current = null;
         queue.clear();
+        deliverGeneration++;
+        notificationPosted = false;
     }
 }

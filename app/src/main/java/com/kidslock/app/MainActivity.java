@@ -227,13 +227,18 @@ public class MainActivity extends AppCompatActivity {
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP
                 | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         // 前台启动最可靠，这里保留直接拉起；D-17 统一入口负责后台场景
+        boolean started = true;
         try {
             startActivity(lockIntent);
-        } catch (Exception ignore) {
+        } catch (Exception e) {
+            started = false;
         }
-        // D-16：只关闭当前页面，不用 finishAndRemoveTask——否则会把任务连同锁屏页一起移除，
-        // 用户从系统设置返回时会直接落到桌面。
-        finish();
+        // D-16：只在锁屏页确实起来后才关闭当前页；起不来就留在设置页，避免落到桌面
+        if (started) {
+            finish();
+        } else {
+            toast(getString(R.string.settings_toast_36));
+        }
         return false;
     }
 

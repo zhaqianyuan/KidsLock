@@ -254,7 +254,8 @@ public class LockScreenActivity extends AppCompatActivity {
         if (promptOnlyMode) {
             boolean block = closed != null && closed.type != PromptManager.TYPE_MESSAGE;
             if (block) {
-                finishAndRemoveTask();
+                // D-16/D-17：只关页面，不移除任务；随后回到桌面而不是被限制的应用
+                finish();
                 final Context app = getApplicationContext();
                 handler.postDelayed(() -> HomeUtils.returnHome(app), 150);
             } else {
