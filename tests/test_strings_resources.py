@@ -89,6 +89,23 @@ class StringsResourcesTest(unittest.TestCase):
             found.append("%s => %r" % ("/".join(names), value))
         self.assertEqual(found, [])
 
+    def test_format_placeholders_are_complete(self):
+        """含 % 的字符串必须是完整占位符（%n$s / %n$d / %n$02d 或 %%）。
+
+        背景：曾出现 ``连接成功，但%1$s没有题目`` 被脚本截断成 ``...但%1``，
+        运行时 getString(res, arg) 抛 UnknownFormatConversionException 导致闪退。
+        """
+        bad_placeholder = re.compile(r"%(?!\d+\$(?:\d+)?[sd])")
+        offenders = []
+        for name, value in self.entries:
+            if "%" not in value:
+                continue
+            # %% 是转义的百分号，先剔除再检查
+            probe = value.replace("%%", "")
+            if bad_placeholder.search(probe):
+                offenders.append("%s => %r" % (name, value))
+        self.assertEqual(offenders, [])
+
     def test_no_ui_messages_references(self):
         offenders = []
         for path in iter_source_files():
