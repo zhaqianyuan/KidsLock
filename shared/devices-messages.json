@@ -16,7 +16,9 @@
     "REFRESH_UNSUPPORTED": "设备版本不支持强制刷新",
     "REFRESH_WEB_OFF": "设备 Web 远程管理未开启",
     "REFRESH_WEB_NOT_LISTENING": "设备 Web 端口未监听",
-    "REFRESH_IP_DENIED": "设备 IP 不在允许的网段内"
+    "REFRESH_IP_DENIED": "设备 IP 不在允许的网段内",
+    "DEVICE_NAME_INVALID": "设备名无效：{detail}",
+    "DEVICE_NAME_TOO_LONG": "设备名过长，最多 {detail} 个字符"
   },
   "logs": {
     "IPUTILS_INSTALLED": "iputils-ping：已安装",

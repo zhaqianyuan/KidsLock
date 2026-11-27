@@ -141,6 +141,13 @@
     return html;
   }
 
+  /** 标题旁的重命名按钮（留空即恢复原始命名）。 */
+  function renameButton(key, currentName) {
+    return ' <button type="button" class="device-rename" data-action="rename" data-key="'
+      + key + '" data-name="' + Common.esc(currentName)
+      + '" title="重命名（留空恢复原始命名）"><i class="fas fa-pen"></i></button>';
+  }
+
   function card(d) {
     var key = Common.esc(d.key);
     var html = '<div class="device-card" data-key="' + key + '">';
@@ -148,7 +155,8 @@
       ? '<span class="device-os"> · Android ' + Common.esc(d.android_version) + '</span>'
       : '<span class="device-os"> · Android 未知</span>';
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
-      + Common.esc(d.model || '未知设备') + osText + '</div><div class="device-id">'
+      + Common.esc(d.display_name || d.model || '未知设备')
+      + renameButton(key, d.display_name || '') + osText + '</div><div class="device-id">'
       + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
       + '<span class="device-badges"><span class="device-badge ' + appClass(d) + '">'
       + Common.esc(d.device_label || d.app_label) + '</span></span></div>';
@@ -221,6 +229,21 @@
       currentDevices = [];
       status.textContent = '读取失败：' + (e.message || e);
       list.innerHTML = '';
+    }
+  }
+
+  async function renameDevice(key, current) {
+    var value = global.prompt('设备名称（留空或纯空格恢复原始命名）', current || '');
+    if (value == null) return;
+    try {
+      await Common.fetchJson('/api/devices/rename', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({key: key, name: value})
+      });
+      toast(value.trim() ? '名称已保存' : '已恢复原始命名');
+      load();
+    } catch (e) {
+      toast('保存失败：' + (e.message || e), true);
     }
   }
 
@@ -317,7 +340,8 @@
     }
   }
 
-  global.DevicesPage = {load: load, editPort: editPort, permissionHtml: permissionHtml};
+  global.DevicesPage = {load: load, editPort: editPort, renameDevice: renameDevice,
+    permissionHtml: permissionHtml, card: card};
 
   document.addEventListener('DOMContentLoaded', function () {
     var refresh = document.getElementById('devicesRefreshBtn');
@@ -333,6 +357,8 @@
       var key = btn.getAttribute('data-key');
       if (btn.getAttribute('data-action') === 'port') {
         editPort(key, btn.getAttribute('data-port'));
+      } else if (btn.getAttribute('data-action') === 'rename') {
+        renameDevice(key, btn.getAttribute('data-name'));
       } else if (btn.getAttribute('data-action') === 'delete') {
         removeDevice(key);
       } else if (btn.getAttribute('data-action') === 'merge') {

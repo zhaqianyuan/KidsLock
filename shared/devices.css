@@ -130,3 +130,8 @@
     flex: 1 1 30%;
   }
 }
+
+/* 设备重命名按钮 */
+.device-rename { border:0; background:transparent; color:#7f9eb3; cursor:pointer;
+  padding:0 4px; font-size:13px; vertical-align:middle; }
+.device-rename:hover { color:#1d6f9c; }

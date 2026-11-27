@@ -39,6 +39,12 @@ global.clearTimeout = () => {};
 
 // Common 工具（与 shared/common.js 行为一致的最小实现）
 global.Common = {
+  formatTime(value) {
+    return String(value == null ? '' : value);
+  },
+  fetchJson() {
+    return Promise.resolve({});
+  },
   esc(value) {
     return String(value == null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -99,6 +105,24 @@ const unknown = Object.assign({}, device, {
 });
 const unknownHtml = Devices.permissionHtml(unknown);
 check('未知全屏通知为 unknown 样式', /perm unknown[^>]*>[^<]*全屏通知/.test(unknownHtml));
+
+// ---------- 重命名：卡片标题展示自定义名 + ✎ ----------
+const renamed = Object.assign({}, device, {
+  model: 'ross', display_name: '客厅电视', key: 'k1', device_id: 'abc',
+  app_label: '在线', device_label: '在线', web_state: 'WEB_ON', web_status: 'Web 正常',
+  web_port: 8081, can_edit_port: false, app_version: '2.0.4',
+});
+const cardHtml = Devices.card(renamed);
+const titleMatch = cardHtml.match(/class="device-name"[\s\S]*?<\/div>/);
+check('卡片标题用自定义名',
+  cardHtml.includes('客厅电视') && (!titleMatch || titleMatch[0].indexOf('ross') < 0),
+  titleMatch ? titleMatch[0].slice(0, 120) : 'no title');
+check('含重命名按钮', cardHtml.includes('data-action="rename"'));
+check('重命名按钮带当前自定义名', cardHtml.includes('data-name="客厅电视"'));
+
+const plain = Object.assign({}, renamed, { display_name: '' });
+const plainHtml = Devices.card(plain);
+check('未重命名时显示 model', plainHtml.includes('ross'));
 
 if (failures.length) {
   console.log('\nFAILED: ' + failures.join(', '));

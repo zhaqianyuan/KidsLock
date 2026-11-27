@@ -1061,6 +1061,8 @@ def merge_devices(source_key, target_key):
                           "overlay_allowed", "notifications_allowed",
                           "full_screen_intent_allowed", "permissions_reported"):
                 dst[field] = src.get(field)
+        if not dst.get("display_name") and src.get("display_name"):
+            dst["display_name"] = src.get("display_name")
         final_key = target_key
         if dst.get("has_heartbeat") and dst.get("device_id"):
             final_key = str(dst.get("device_id"))
@@ -1160,6 +1162,7 @@ def _device_view(rec, now):
         "device_id": rec.get("device_id") or "",
         "child_id": rec.get("child_id") or "",
         "model": rec.get("model") or devices_msg("status", "UNKNOWN_DEVICE"),
+        "display_name": rec.get("display_name") or "",
         "app_version": rec.get("app_version") or "",
         "ip": rec.get("ip") or "",
         "web_port": int(rec.get("web_port") or 0) or int(rec.get("manual_port") or 0) or 8080,
@@ -1211,6 +1214,25 @@ def clear_devices():
     with DEVICES_LOCK:
         DEVICES.clear()
         _save_devices_unlocked()
+
+
+DEVICE_NAME_MAX = 40
+
+
+def set_display_name(key, name):
+    """自定义设备名；空串或纯空白表示恢复原始命名（model）。"""
+    text = str(name or "")
+    # 去掉控制字符与首尾空白，纯空白等于留空
+    text = "".join(ch for ch in text if ch >= " " and ch != "\x7f").strip()
+    if len(text) > DEVICE_NAME_MAX:
+        raise DeviceError("DEVICE_NAME_TOO_LONG", detail=DEVICE_NAME_MAX)
+    with DEVICES_LOCK:
+        rec = DEVICES.get(key)
+        if not rec:
+            raise DeviceError("DEVICE_NOT_FOUND")
+        rec["display_name"] = text
+        _save_devices_unlocked()
+    return text
 
 
 def set_manual_port(key, port):
@@ -2526,6 +2548,18 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send_devices_error(e, "PORT_INVALID")
             return self._send_json(200, {"ok": True})
+
+        if p == "/api/devices/rename":
+            raw = self._read_body(MAX_BODY_DEVICE)
+            if not raw:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON",
+                                             "error": devices_msg("errors", "BAD_JSON", detail="empty")})
+            try:
+                payload = json.loads(raw.decode("utf-8") or "{}")
+                name = set_display_name(str(payload.get("key") or ""), payload.get("name"))
+            except Exception as e:
+                return self._send_devices_error(e, "DEVICE_NAME_INVALID")
+            return self._send_json(200, {"ok": True, "display_name": name})
 
         if p == "/api/questions/save":
             raw = self._read_body(MAX_BODY_QUESTION)

@@ -296,6 +296,43 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["version"], bootstrap["version"])
 
+    def test_device_rename_and_clear(self):
+        """设备重命名：自定义名 / 留空恢复 / 超长拒绝。"""
+        module = self.server_module
+        module.record_heartbeat({
+            "device_id": "rename-test-device",
+            "key": "rename-test-device",
+            "model": "RENAME-BOX",
+            "has_heartbeat": True,
+        }, "10.0.0.9")
+
+        status, body = self.request(
+            "POST", "/api/devices/rename",
+            {"key": "rename-test-device", "name": "  客厅电视  "})
+        self.assertEqual(status, 200)
+        self.assertEqual(body.get("display_name"), "客厅电视")
+
+        with module.DEVICES_LOCK:
+            rec = module.DEVICES["rename-test-device"]
+            self.assertEqual(rec.get("display_name"), "客厅电视")
+        view = module._device_view(rec, module._now_ms())
+        self.assertEqual(view["display_name"], "客厅电视")
+        self.assertEqual(view["model"], "RENAME-BOX")
+
+        # 纯空格 = 留空 = 恢复原始命名
+        status, body = self.request(
+            "POST", "/api/devices/rename",
+            {"key": "rename-test-device", "name": "   "})
+        self.assertEqual(status, 200)
+        self.assertEqual(body.get("display_name"), "")
+
+        # 超长拒绝
+        status, body = self.request(
+            "POST", "/api/devices/rename",
+            {"key": "rename-test-device", "name": "x" * 41})
+        self.assertEqual(status, 400)
+        self.assertEqual(body.get("code"), "DEVICE_NAME_TOO_LONG")
+
     def test_question_type_aliases(self):
         """题型别名归一：只认选择题与判断题。"""
         module = self.server_module
