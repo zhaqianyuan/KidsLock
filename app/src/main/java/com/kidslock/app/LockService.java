@@ -525,6 +525,26 @@ public class LockService extends Service {
      * 显示全屏悬浮窗覆盖层。锁屏状态下只要权限已开就一直显示，
      * 拦截孩子的所有触摸/按键操作，引导回到锁屏界面。
      */
+    /**
+     * 提示页最终没拉起来时，让锁屏覆盖层立刻恢复，
+     * 避免「覆盖层被收起、锁屏页又没出现」的空窗（D-17 第二阶段 A 档）。
+     */
+    public static void restoreLockUiIfLocked(Context context) {
+        try {
+            LockService svc = sInstance;
+            if (svc == null || svc.handler == null) {
+                if (context != null) KeepAlive.startService(context.getApplicationContext(), null);
+                return;
+            }
+            svc.handler.post(() -> {
+                if (svc.pref != null && svc.pref.isLocked() && !lockScreenVisible) {
+                    svc.showOverlayIfPermitted();
+                }
+            });
+        } catch (Exception ignore) {
+        }
+    }
+
     private void showOverlayIfPermitted() {
         if (lockScreenVisible || lockStartAttemptPending) {
             // 答题界面在前台，不要用覆盖层盖住它

@@ -22,6 +22,22 @@ public final class UiLauncher {
     public static final int TARGET_LOCK = 0;
     public static final int TARGET_PROMPT = 1;
 
+    // ---- 拉起阶梯的统一参数（锁屏类与消息类共用，D-17 第二阶段） ----
+    /** 静默尝试多久仍没显示，才升级到全屏 Intent 通知。 */
+    public static final long ESCALATE_MS = 1500L;
+    /** 拉起重试节奏与次数。 */
+    public static final long RETRY_MS = 5000L;
+    public static final int MAX_ATTEMPTS = 6;
+    /** 提示类通知的渠道与 id。 */
+    public static final String PROMPT_CHANNEL_ID = "kids_lock_prompt";
+    public static final int PROMPT_NOTIFICATION_ID = 0x4B52;
+    /** 提示的呈现方式记录值。 */
+    public static final String SURFACE_INLINE = "inline";
+    public static final String SURFACE_ACTIVITY = "activity";
+    public static final String SURFACE_NOTIFICATION = "notification";
+    public static final String SURFACE_NONE = "none";
+    public static final String ERROR_ACTIVITY_UNAVAILABLE = "activity_unavailable";
+
     private UiLauncher() {
     }
 

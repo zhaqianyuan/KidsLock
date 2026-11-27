@@ -309,7 +309,7 @@
     <string name="settings_text_46">选择桌面显示应用 (0)</string>
     <string name="action_select_all">全选</string>
     <string name="action_select_none">全不选</string>
-    <string name="notification_access_enable">开启通知使用权（读取界面标题）</string>
+    <string name="notification_access_enable">开启通知使用权</string>
     <string name="app_block_btn_off">应用使用限制：关</string>
     <string name="settings_text_51">选择受限应用 (0)</string>
     <string name="title_block_btn_off">标题关键词限制：关</string>
@@ -390,6 +390,8 @@
     <string name="web_app_mode_normal">普通应用</string>
     <string name="web_app_mode_desktop">桌面应用</string>
     <string name="web_perm_notification_access">通知使用权</string>
+    <string name="web_last_prompt">最近提示拉起</string>
+    <string name="web_last_prompt_none">尚未拉起</string>
     <string name="status_off">未开启</string>
     <string name="web_battery_unsupported">系统不支持（Android 6 以下）</string>
     <string name="web_battery_ignored">已忽略（后台更稳）</string>

@@ -125,6 +125,9 @@ public class PrefManager {
     private static final String KEY_DAILY_REWARD_SECONDS = "daily_reward_seconds";
     /** 旧版奖励累计值的一次性迁移标记（P-38）。 */
     private static final String KEY_REWARD_TOTAL_MIGRATED = "daily_reward_migrated";
+    /** 最近一次提示的呈现方式与失败原因（与锁屏类的 lastLockSurface 对齐）。 */
+    private static final String KEY_LAST_PROMPT_SURFACE = "last_prompt_surface";
+    private static final String KEY_LAST_PROMPT_ERROR = "last_prompt_error";
     private static final String KEY_DAILY_DATE = "daily_date";
     /** 用于每日限制判断的已用秒数；家长解锁会清零。 */
     private static final String KEY_DAILY_WATCH_SECONDS = "daily_watch_seconds";
@@ -933,6 +936,21 @@ public class PrefManager {
     public int getDailyChallengeRounds() {
         ensureDailyReset();
         return prefs.getInt(KEY_DAILY_CHALLENGE_ROUNDS, 0);
+    }
+
+    public void setLastPromptResult(String surface, String error) {
+        prefs.edit()
+                .putString(KEY_LAST_PROMPT_SURFACE, surface == null ? "" : surface)
+                .putString(KEY_LAST_PROMPT_ERROR, error == null ? "" : error)
+                .apply();
+    }
+
+    public String getLastPromptSurface() {
+        return prefs.getString(KEY_LAST_PROMPT_SURFACE, "");
+    }
+
+    public String getLastPromptError() {
+        return prefs.getString(KEY_LAST_PROMPT_ERROR, "");
     }
 
     /** 家长解锁：只清零限制用量，保留今日已观看总时长。 */

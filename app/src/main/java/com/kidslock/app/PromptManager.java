@@ -60,13 +60,11 @@ public final class PromptManager {
     private static WeakReference<LockScreenActivity> hostRef;
     private static final Handler main = new Handler(Looper.getMainLooper());
 
-    private static final String CHANNEL_PROMPT_ID = "kids_lock_prompt";
-    private static final int PROMPT_NOTIFICATION_ID = 0x4B52;
-    /** 静默尝试多久仍没起来，就升级到全屏 Intent 通知。 */
-    private static final long ESCALATE_MS = 1500L;
-    /** 拉起重试节奏：5 秒一次，最多 6 次。 */
-    private static final long LAUNCH_RETRY_MS = 5000L;
-    private static final int MAX_LAUNCH_ATTEMPTS = 6;
+    // 阶梯参数集中在 UiLauncher（D-17 第二阶段）
+    private static final String CHANNEL_PROMPT_ID = UiLauncher.PROMPT_CHANNEL_ID;
+    private static final int PROMPT_NOTIFICATION_ID = UiLauncher.PROMPT_NOTIFICATION_ID;
+    private static final long LAUNCH_RETRY_MS = UiLauncher.RETRY_MS;
+    private static final int MAX_LAUNCH_ATTEMPTS = UiLauncher.MAX_ATTEMPTS;
     /** 第 3 次重试起动用无障碍兜底。 */
     private static final int ACCESSIBILITY_ATTEMPT = 2;
     /** 投递代际：消费/清空后自增，让旧的重试定时器全部失效。 */
@@ -102,29 +100,44 @@ public final class PromptManager {
     /** 静默尝试一次：宿主在就直接内嵌，否则启动页面，并安排升级与重试。 */
     private static void startDelivery(Context app, Prompt prompt, int generation) {
         if (!isActive(prompt, generation)) return;
-        if (deliverInline(prompt)) return;
+        if (deliverInline(prompt)) {
+            record(app, UiLauncher.SURFACE_INLINE, "");
+            return;
+        }
         launch(app);
-        main.postDelayed(() -> escalate(app, prompt, generation), ESCALATE_MS);
+        main.postDelayed(() -> escalate(app, prompt, generation), UiLauncher.ESCALATE_MS);
         main.postDelayed(() -> retryLaunch(app, prompt, generation, 1), LAUNCH_RETRY_MS);
     }
 
     /** 静默尝试失败后升级到全屏 Intent 通知（未授权时由系统降级为普通通知）。 */
     private static void escalate(Context app, Prompt prompt, int generation) {
         if (!isActive(prompt, generation)) return;
-        if (deliverInline(prompt)) return;
+        if (deliverInline(prompt)) {
+            record(app, UiLauncher.SURFACE_ACTIVITY, "");
+            return;
+        }
         postPromptNotification(app, prompt);
+        record(app, UiLauncher.SURFACE_NOTIFICATION, "");
     }
 
     /** 继续尝试启动页面；宿主起来后立刻停手。 */
     private static void retryLaunch(Context app, Prompt prompt, int generation, int attempt) {
         if (!isActive(prompt, generation)) return;
-        if (deliverInline(prompt)) return;
+        if (deliverInline(prompt)) {
+            record(app, UiLauncher.SURFACE_ACTIVITY, "");
+            return;
+        }
         launch(app);
         if (attempt >= ACCESSIBILITY_ATTEMPT) requestPromptViaAccessibility(app);
         if (attempt + 1 < MAX_LAUNCH_ATTEMPTS) {
             main.postDelayed(
                     () -> retryLaunch(app, prompt, generation, attempt + 1),
                     LAUNCH_RETRY_MS);
+        } else {
+            // 全部尝试失败：记录原因，并让锁屏覆盖层立刻恢复（F 档隐患）
+            record(app, UiLauncher.SURFACE_NOTIFICATION,
+                    UiLauncher.ERROR_ACTIVITY_UNAVAILABLE);
+            LockService.restoreLockUiIfLocked(app);
         }
     }
 
@@ -214,6 +227,13 @@ public final class PromptManager {
         return prompt.type == TYPE_MESSAGE
                 ? NotificationCompat.CATEGORY_MESSAGE
                 : NotificationCompat.CATEGORY_REMINDER;
+    }
+
+    private static void record(Context app, String surface, String error) {
+        try {
+            new PrefManager(app).setLastPromptResult(surface, error);
+        } catch (Exception ignore) {
+        }
     }
 
     private static void cancelNotification(Context context) {

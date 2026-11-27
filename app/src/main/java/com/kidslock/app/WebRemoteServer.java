@@ -2094,6 +2094,15 @@ public class WebRemoteServer {
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(),
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        String promptSurface = pref.getLastPromptSurface();
+        if (promptSurface == null || promptSurface.isEmpty()) {
+            promptSurface = context.getString(R.string.web_last_prompt_none);
+        }
+        if (pref.getLastPromptError() != null && !pref.getLastPromptError().isEmpty()) {
+            promptSurface = promptSurface + " / " + pref.getLastPromptError();
+        }
+        sb.append("<div>").append(esc(context.getString(R.string.web_last_prompt))).append("：")
+                .append(esc(promptSurface)).append("</div>");
         boolean deviceOwner = isDeviceOwner();
         boolean profileOwner = isProfileOwner();
         boolean owner = deviceOwner || profileOwner;
