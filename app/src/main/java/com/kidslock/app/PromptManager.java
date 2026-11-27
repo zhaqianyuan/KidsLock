@@ -51,7 +51,7 @@ public final class PromptManager {
     private static final Handler main = new Handler(Looper.getMainLooper());
 
     /** 无悬浮窗且后台启动被系统拦截时的通知兜底（D-15）。 */
-    private static final String CHANNEL_PROMPT_ID = kids_lock_prompt;
+    private static final String CHANNEL_PROMPT_ID = "kids_lock_prompt";
     private static final int PROMPT_NOTIFICATION_ID = 0x4B52;
 
     private PromptManager() {
