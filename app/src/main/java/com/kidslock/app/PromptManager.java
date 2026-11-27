@@ -45,6 +45,8 @@ public final class PromptManager {
         /** 应用受限时对应的使用记录 id；标题受限时对应的标题段 id（用于日志标记）。 */
         public final long appLogId;
         public final long titleSegmentId;
+        /** 本条提示自己的投递令牌：旧定时器只失效自己，不影响别人。 */
+        volatile int deliveryToken;
 
         public Prompt(int type, String title, String text) {
             this(type, title, text, null, 0, 0);
@@ -77,8 +79,10 @@ public final class PromptManager {
     private static final int MAX_LAUNCH_ATTEMPTS = UiLauncher.MAX_ATTEMPTS;
     /** 第 3 次重试起动用无障碍兜底。 */
     private static final int ACCESSIBILITY_ATTEMPT = 2;
-    /** 投递代际：消费/清空后自增，让旧的重试定时器全部失效。 */
-    private static volatile int deliverGeneration;
+    /** 投递令牌序号：每条提示各拿一个，旧定时器只对不上自己的令牌。 */
+    private static volatile int deliveryTokenSeq;
+    /** 记下应用上下文，宿主消费后推进队列时还要继续投递下一条。 */
+    private static volatile Context appContext;
     /** 当前是否已经发过通知，避免每次重试都重复提醒。 */
     private static volatile boolean notificationPosted;
 
@@ -105,12 +109,23 @@ public final class PromptManager {
 
     private static synchronized void enqueue(Context context, Prompt prompt) {
         if (prompt == null || prompt.text == null || prompt.text.trim().isEmpty()) return;
+        appContext = context.getApplicationContext();
+        prompt.deliveryToken = ++deliveryTokenSeq;
         queue.addLast(prompt);
-        if (current == null) current = queue.pollFirst();
-        final Context app = context.getApplicationContext();
-        final int generation = ++deliverGeneration;
+        if (current == null) {
+            current = queue.pollFirst();
+            postDelivery(current);
+        }
+    }
+
+    /** 为「当前这条」安排一次投递；排队中的提示等成为 current 时再安排。 */
+    private static void postDelivery(Prompt prompt) {
+        if (prompt == null) return;
+        final Context app = appContext;
+        if (app == null) return;
         notificationPosted = false;
-        main.post(() -> startDelivery(app, prompt, generation));
+        final int token = prompt.deliveryToken;
+        main.post(() -> startDelivery(app, prompt, token));
     }
 
     /** 静默尝试一次：宿主在就直接内嵌，否则启动页面，并安排升级与重试。 */
@@ -154,6 +169,12 @@ public final class PromptManager {
             record(app, UiLauncher.SURFACE_NOTIFICATION,
                     UiLauncher.ERROR_ACTIVITY_UNAVAILABLE);
             LockService.restoreLockUiIfLocked(app);
+            if (!notificationPosted) {
+                // 通知也没发出去：这条提示不可能再被看到，清空避免 isShowing() 永久为真，
+                // 否则应用/标题拦截与锁屏覆盖自愈都会一直早退（复审 N-03）。
+                Log.w("PromptManager", "prompt dropped: no host and no notification");
+                clear();
+            }
         }
     }
 
@@ -172,8 +193,8 @@ public final class PromptManager {
     }
 
     /** 提示是否仍然是"当前要显示的那条"（防止消费后旧定时器把页面又拉起来）。 */
-    private static boolean isActive(Prompt prompt, int generation) {
-        return generation == deliverGeneration && prompt != null && prompt == current;
+    private static boolean isActive(Prompt prompt, int token) {
+        return prompt != null && prompt == current && token == prompt.deliveryToken;
     }
 
     private static void requestPromptViaAccessibility(Context app) {
@@ -288,7 +309,10 @@ public final class PromptManager {
     }
 
     public static synchronized Prompt current() {
-        if (current == null) current = queue.pollFirst();
+        if (current == null) {
+            current = queue.pollFirst();
+            if (current != null) postDelivery(current);
+        }
         return current;
     }
 
@@ -298,6 +322,7 @@ public final class PromptManager {
 
     public static synchronized Prompt next() {
         current = queue.pollFirst();
+        if (current != null) postDelivery(current);
         return current;
     }
 
@@ -309,7 +334,6 @@ public final class PromptManager {
     public static synchronized void clear() {
         current = null;
         queue.clear();
-        deliverGeneration++;
         notificationPosted = false;
     }
 }
