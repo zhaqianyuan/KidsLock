@@ -123,6 +123,8 @@ public class PrefManager {
     private static final String KEY_DAILY_LIMIT_ROUNDS = "daily_limit_rounds";
     private static final String KEY_DAILY_CHALLENGE_ROUNDS = "daily_challenge_rounds";
     private static final String KEY_DAILY_REWARD_SECONDS = "daily_reward_seconds";
+    /** 旧版奖励累计值的一次性迁移标记（P-38）。 */
+    private static final String KEY_REWARD_TOTAL_MIGRATED = "daily_reward_migrated";
     private static final String KEY_DAILY_DATE = "daily_date";
     /** 用于每日限制判断的已用秒数；家长解锁会清零。 */
     private static final String KEY_DAILY_WATCH_SECONDS = "daily_watch_seconds";
@@ -853,7 +855,25 @@ public class PrefManager {
     /** 今日累计发放的奖励时长（秒）。 */
     public long getDailyRewardSeconds() {
         ensureDailyReset();
+        ensureDailyRewardMigrated();
         return Math.max(0L, prefs.getLong(KEY_DAILY_REWARD_SECONDS, 0L));
+    }
+
+    /**
+     * 一次性迁移：旧版本跨天不清零，daily_reward_seconds 会无限累加。
+     * 升级后首次读取时按「当前剩余奖励」重建，避免用户继续看到历史累计值。
+     */
+    private void ensureDailyRewardMigrated() {
+        if (prefs.getBoolean(KEY_REWARD_TOTAL_MIGRATED, false)) return;
+        synchronized (DAILY_LOCK) {
+            if (prefs.getBoolean(KEY_REWARD_TOTAL_MIGRATED, false)) return;
+            long remaining = getRewardRemainingMillis();
+            long seconds = remaining > 0 ? (remaining + 999L) / 1000L : 0L;
+            prefs.edit()
+                    .putLong(KEY_DAILY_REWARD_SECONDS, seconds)
+                    .putBoolean(KEY_REWARD_TOTAL_MIGRATED, true)
+                    .apply();
+        }
     }
 
     public boolean isRewardActive() {

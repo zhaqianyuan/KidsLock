@@ -71,6 +71,13 @@ class DailyResetGuardTest(unittest.TestCase):
         self.assertIn("KEY_DAILY_REWARD_SECONDS", body)
         self.assertIn("carrySeconds", body, "缺少跨天结转逻辑")
 
+    def test_legacy_reward_total_is_migrated(self):
+        """旧版无限累加的历史值要一次性迁移掉，否则用户升级后仍看到脏数据。"""
+        self.assertIn("KEY_REWARD_TOTAL_MIGRATED", self.source, "缺少一次性迁移标记")
+        body = method_body(self.source, "private void ensureDailyRewardMigrated()")
+        self.assertIn("KEY_DAILY_REWARD_SECONDS", body)
+        self.assertIn("getRewardRemainingMillis", body, "迁移应基于当前剩余奖励重建")
+
     def test_daily_mutators_hold_lock(self):
         """读-改-写必须互斥，否则多实例并发会丢计数。"""
         self.assertIn("private static final Object DAILY_LOCK", self.source,
