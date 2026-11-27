@@ -296,6 +296,26 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["version"], bootstrap["version"])
 
+    def test_offline_device_reports_stale_service(self):
+        """⑤：App 心跳过期时，后台服务状态必须降级为 STALE，不能继续显示运行中。"""
+        module = self.server_module
+        now = module._now_ms()
+        stale_rec = {
+            "has_heartbeat": True,
+            "last_seen": now - module.HEARTBEAT_TIMEOUT_MS - 60_000,
+            "last_fetch": 0,
+            "service_state": "RUNNING",
+            "service_heartbeat_at": now - module.HEARTBEAT_TIMEOUT_MS - 60_000,
+            "last_ping_ok": False,
+        }
+        view = module._device_view(stale_rec, now)
+        self.assertEqual(view["service_state"], "STALE")
+        self.assertEqual(view["service_state_raw"], "RUNNING")
+
+        fresh_rec = dict(stale_rec, last_seen=now - 1000)
+        fresh_view = module._device_view(fresh_rec, now)
+        self.assertEqual(fresh_view["service_state"], "RUNNING")
+
     def test_admin_page_texts_are_localized(self):
         status, body = self.request("GET", "/api/admin/bootstrap")
         self.assertEqual(status, 200)

@@ -429,6 +429,8 @@ public class LockScreenActivity extends AppCompatActivity {
     private void loadRound() {
         waitingAdvance = false;
         if (challengeMode) challengeWrong = 0;
+        // 重新抽题前先清干净上一题的题干/学科/解析，避免加载期间残留
+        clearQuestionUi();
         recordRoundStart();
         submitPendingRoundResults();
         final int generation = ++roundGeneration;
@@ -684,7 +686,26 @@ public class LockScreenActivity extends AppCompatActivity {
         }
     }
 
+    /** 清空当前题目相关 UI：题干、学科行、解析、进度与选项（避免加载下一题时残留）。 */
+    private void clearQuestionUi() {
+        try {
+            tvStem.setText("");
+            tvSubject.setText("");
+            tvProgress.setText("");
+            tvFeedback.setText("");
+            tvFeedback.setVisibility(View.GONE);
+            for (Button b : optionButtons) {
+                b.setText("");
+                b.setBackgroundResource(R.drawable.btn_option_bg);
+                b.setEnabled(false);
+                b.setVisibility(View.GONE);
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
     private void loadCurrent() {
+        clearQuestionUi();
         if (round == null || roundIndex < 0 || roundIndex >= round.size()) {
             tvStem.setText(R.string.lock_loading);
             return;

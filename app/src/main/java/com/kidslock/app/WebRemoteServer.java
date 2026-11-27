@@ -159,6 +159,7 @@ public class WebRemoteServer {
         this.loginPrefs = this.context.getSharedPreferences("kidslock_web_login", Context.MODE_PRIVATE);
         loadSessions();
         loadLoginState();
+        loadRebootPinState();
         this.bank = QuestionBank.loadFromAssets(this.context);
         AdminMessages.init(this.context);
     }
@@ -640,6 +641,19 @@ public class WebRemoteServer {
                     redirect(out, "/settings");
                     return;
                 }
+                String rebootIp = clientIp == null || clientIp.isEmpty() ? "unknown" : clientIp;
+                if (rebootPinLocked(rebootIp)) {
+                    setFlash(session, context.getString(R.string.web_flash_reboot_pin_locked));
+                    redirect(out, "/settings");
+                    return;
+                }
+                if (!value(params, "pin").trim().equals(pref.getParentPin())) {
+                    recordRebootPinFailure(rebootIp);
+                    setFlash(session, context.getString(R.string.web_flash_reboot_pin_wrong));
+                    redirect(out, "/settings");
+                    return;
+                }
+                resetRebootPinFailures(rebootIp);
                 if (!canRestartDevice()) {
                     setFlash(session, context.getString(R.string.web_flash_reboot_unsupported));
                     redirect(out, "/settings");
@@ -810,6 +824,79 @@ public class WebRemoteServer {
             webLoginAttempts.remove(ip);
             webLoginGlobal = new WebLoginAttempt();
             persistLoginState();
+        }
+    }
+
+    // ==================== 重启二次验证 PIN 限速（独立于 Web 登录） ====================
+
+    /** 重启 PIN 失败计数：5 分钟内错 5 次锁 1 分钟，独立 key，不影响 Web 登录。 */
+    private final Map<String, WebLoginAttempt> rebootPinAttempts = new HashMap<>();
+
+    private boolean rebootPinLocked(String ip) {
+        long now = System.currentTimeMillis();
+        synchronized (rebootPinAttempts) {
+            WebLoginAttempt a = rebootPinAttempts.get(ip);
+            if (a == null) return false;
+            if (a.lockedUntil > now) return true;
+            if (now - a.windowStart > WEB_PIN_FAIL_WINDOW_MS) {
+                rebootPinAttempts.remove(ip);
+            }
+            return false;
+        }
+    }
+
+    private void recordRebootPinFailure(String ip) {
+        long now = System.currentTimeMillis();
+        synchronized (rebootPinAttempts) {
+            WebLoginAttempt a = rebootPinAttempts.get(ip);
+            if (a == null || now - a.windowStart > WEB_PIN_FAIL_WINDOW_MS) {
+                a = new WebLoginAttempt();
+                a.windowStart = now;
+                rebootPinAttempts.put(ip, a);
+            }
+            a.failures++;
+            if (a.failures >= WEB_MAX_PIN_FAILS) {
+                a.lockedUntil = now + 60 * 1000L; // 固定锁 1 分钟
+                a.failures = 0;
+                a.windowStart = now;
+            }
+            persistRebootPinState();
+        }
+    }
+
+    private void resetRebootPinFailures(String ip) {
+        synchronized (rebootPinAttempts) {
+            rebootPinAttempts.remove(ip);
+            persistRebootPinState();
+        }
+    }
+
+    private void persistRebootPinState() {
+        try {
+            JSONObject root = new JSONObject();
+            for (Map.Entry<String, WebLoginAttempt> e : rebootPinAttempts.entrySet()) {
+                root.put(e.getKey(), attemptJson(e.getValue()));
+            }
+            loginPrefs.edit().putString("reboot_state", root.toString()).apply();
+        } catch (Exception ignore) {
+        }
+    }
+
+    private void loadRebootPinState() {
+        try {
+            String raw = loginPrefs.getString("reboot_state", "");
+            if (raw == null || raw.isEmpty()) return;
+            JSONObject root = new JSONObject(raw);
+            long now = System.currentTimeMillis();
+            for (Iterator<String> it = root.keys(); it.hasNext(); ) {
+                String key = it.next();
+                WebLoginAttempt a = attemptFrom(root.optJSONObject(key));
+                if (a == null) continue;
+                if (a.lockedUntil > now || now - a.windowStart <= WEB_PIN_FAIL_WINDOW_MS) {
+                    rebootPinAttempts.put(key, a);
+                }
+            }
+        } catch (Exception ignore) {
         }
     }
 
@@ -1763,6 +1850,12 @@ public class WebRemoteServer {
         token(tokens, "logs", R.string.web_logs);
 
         token(tokens, "pin_title", R.string.web_pin_title);
+        token(tokens, "pin_open", R.string.web_pin_open);
+        token(tokens, "pin_modal_hint", R.string.web_pin_modal_hint);
+        token(tokens, "modal_cancel", R.string.action_cancel);
+        token(tokens, "reboot_pin_title", R.string.web_reboot_pin_title);
+        token(tokens, "reboot_pin_hint", R.string.web_reboot_pin_hint);
+        token(tokens, "reboot_pin_ok", R.string.web_reboot_pin_ok);
         token(tokens, "pin_current", R.string.web_pin_current);
         token(tokens, "pin_new", R.string.web_pin_new);
         token(tokens, "pin_confirm", R.string.web_pin_confirm);
@@ -2197,8 +2290,6 @@ public class WebRemoteServer {
                 .append("</b>");
         sb.append("<div>").append(esc(context.getString(R.string.web_reboot_android)))
                 .append("：").append(esc(Build.VERSION.RELEASE)).append("</div>");
-        sb.append(statusLine(context.getString(R.string.web_perm_device_owner), owner,
-                context.getString(R.string.status_on), context.getString(R.string.status_off)));
         String rebootLabel = context.getString(R.string.web_reboot_supported);
         if (supported) {
             sb.append("<div>").append(esc(rebootLabel)).append("：<span style=\"color:#2a9d5c\">")
@@ -2212,12 +2303,13 @@ public class WebRemoteServer {
                     .append(esc(reason)).append("）</div>");
         }
         if (supported) {
-            sb.append("<form method=post action=/reboot>")
-                    .append("<input type=hidden name=csrf value=\"").append(esc(csrfFor(session))).append("\">")
-                    .append("<label><input type=checkbox name=confirm value=1> ")
+            // 表单在浮窗内部（settings.html），这里只放勾选与入口按钮
+            sb.append("<label><input type=checkbox id=rebootCheck ")
+                    .append("onchange=\"document.getElementById('rebootBtn').disabled=!this.checked\"> ")
                     .append(esc(context.getString(R.string.web_reboot_confirm))).append("</label>")
-                    .append("<button type=submit>").append(esc(context.getString(R.string.web_reboot_button)))
-                    .append("</button></form>");
+                    .append("<button type=button id=rebootBtn disabled onclick=\"openRebootModal()\">")
+                    .append(esc(context.getString(R.string.web_reboot_button)))
+                    .append("</button>");
         }
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_reboot_hint)))
                 .append("</p>");

@@ -80,7 +80,7 @@
     <!-- Web Logs -->
     <string name="web_logs_title">儿童锁屏 · 日志</string>
     <string name="web_answer_logs">答题日志</string>
-    <string name="web_app_logs">应用使用日志</string>
+    <string name="web_app_logs">应用日志</string>
     <string name="web_manage">概览</string>
     <string name="web_start_label">开始：</string>
     <string name="web_end_label">结束：</string>
@@ -192,6 +192,13 @@
     <string name="web_reboot_confirm">我确认要重启设备</string>
     <string name="web_reboot_button">重启盒子/电视</string>
     <string name="web_reboot_hint">重启会中断当前观看、答题和 Web 连接。</string>
+    <string name="web_reboot_pin_title">重启需要二次验证</string>
+    <string name="web_reboot_pin_hint">请输入家长 PIN 确认重启，输错 5 次将锁定 1 分钟。</string>
+    <string name="web_reboot_pin_ok">确认重启</string>
+    <string name="web_flash_reboot_pin_wrong">家长 PIN 错误，已取消重启</string>
+    <string name="web_flash_reboot_pin_locked">PIN 尝试次数过多，请稍后再试</string>
+    <string name="web_pin_modal_hint">修改后已登录的 Web 会话会失效，需要重新登录。</string>
+    <string name="web_pin_open">设置新 PIN</string>
     <string name="web_reboot_started">设备正在重启，请稍后重新连接。</string>
     <string name="web_device_ops_title">设备操作</string>
     <string name="web_reboot_last">上次重启：%1$s</string>

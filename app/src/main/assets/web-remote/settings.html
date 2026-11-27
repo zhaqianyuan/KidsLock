@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/web.css?v=1">
+<link rel="stylesheet" href="/web.css?v=3">
 </head>
 <body>
 <h1>{{title}}</h1>
@@ -76,13 +76,61 @@
 </form>
 {{reboot_card}}
 <div class=card><b>{{pin_title}}</b>
-<form method=post action=/settings/pin>
-<input type=hidden name=csrf value="{{csrf}}">
-<label>{{pin_current}}<input type=password name=current_pin inputmode=numeric maxlength=4 autocomplete=off></label>
-<label>{{pin_new}}<input type=password name=new_pin inputmode=numeric maxlength=4 autocomplete=off></label>
-<label>{{pin_confirm}}<input type=password name=confirm_pin inputmode=numeric maxlength=4 autocomplete=off></label>
-<button type=submit>{{pin_save}}</button>
-</form></div>
+<p class=hint>{{pin_modal_hint}}</p>
+<button type=button onclick="openPinModal()">{{pin_open}}</button>
+</div>
+
+<!-- 修改 PIN 浮窗（表单在浮窗内部，兼容旧内核） -->
+<div class="modal-mask" id="pinModal">
+  <div class="modal-box">
+    <b>{{pin_title}}</b>
+    <form method=post action=/settings/pin>
+      <input type=hidden name=csrf value="{{csrf}}">
+      <label>{{pin_current}}<input type=password name=current_pin inputmode=numeric maxlength=4 autocomplete=off required></label>
+      <label>{{pin_new}}<input type=password name=new_pin inputmode=numeric maxlength=4 autocomplete=off required></label>
+      <label>{{pin_confirm}}<input type=password name=confirm_pin inputmode=numeric maxlength=4 autocomplete=off required></label>
+      <div class=modal-actions>
+        <button type=button class=modal-cancel onclick="closePinModal()">{{modal_cancel}}</button>
+        <button type=submit class=modal-ok>{{pin_save}}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 重启二次验证浮窗 -->
+<div class="modal-mask" id="rebootModal">
+  <div class="modal-box">
+    <b>{{reboot_pin_title}}</b>
+    <p class=modal-hint>{{reboot_pin_hint}}</p>
+    <form method=post action=/reboot>
+      <input type=hidden name=csrf value="{{csrf}}">
+      <input type=hidden name=confirm value=1>
+      <label>{{pin_current}}<input type=password name=pin inputmode=numeric maxlength=4 autocomplete=off required></label>
+      <div class=modal-actions>
+        <button type=button class=modal-cancel onclick="closeRebootModal()">{{modal_cancel}}</button>
+        <button type=submit class=modal-ok>{{reboot_pin_ok}}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openPinModal() {
+  document.getElementById('pinModal').classList.add('open');
+  var first = document.querySelector('#pinModal input[name=current_pin]');
+  if (first) first.focus();
+}
+function closePinModal() { document.getElementById('pinModal').classList.remove('open'); }
+function openRebootModal() {
+  document.getElementById('rebootModal').classList.add('open');
+  var first = document.querySelector('#rebootModal input[name=pin]');
+  if (first) first.focus();
+}
+function closeRebootModal() { document.getElementById('rebootModal').classList.remove('open'); }
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') { closePinModal(); closeRebootModal(); }
+});
+</script>
 {{logout_form}}
-<script src="/web.js?v=1"></script>
+<script src="/web.js?v=3"></script>
 </body></html>

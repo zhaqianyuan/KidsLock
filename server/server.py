@@ -1181,7 +1181,9 @@ def _device_view(rec, now):
         "home_mode": rec.get("home_mode") if rec.get("mode_reported") else None,
         "child_mode": rec.get("child_mode") if rec.get("mode_reported") else None,
         "battery_state": rec.get("battery_state") or "",
-        "service_state": rec.get("service_state") or "",
+        # 设备离线时后台服务的心跳已过期，不能再显示“运行中”
+        "service_state": ("STALE" if not app_online else (rec.get("service_state") or "")),
+        "service_state_raw": rec.get("service_state") or "",
         "android_version": rec.get("android_version") or "",
         "android_sdk": _safe_int(rec.get("android_sdk")),
         "adb_state": rec.get("adb_state") or "",
