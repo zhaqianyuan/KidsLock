@@ -391,8 +391,8 @@
     <string name="web_last_fetch_builtin_empty">上次取题：内置题库该范围无题</string>
     <string name="web_last_fetch_builtin">上次取题：使用内置题库</string>
     <string name="web_limit_reached">（已达上限）</string>
-    <string name="web_perm_accessibility">无障碍权限</string>
-    <string name="web_perm_overlay">悬浮窗权限</string>
+    <string name="web_perm_accessibility">无障碍</string>
+    <string name="web_perm_overlay">悬浮窗</string>
     <string name="web_perm_device_owner">设备所有者</string>
     <string name="web_perm_profile_owner">配置文件所有者</string>
     <string name="web_perm_uninstall_block">禁止卸载</string>
@@ -404,6 +404,10 @@
     <string name="web_perm_notification_access">通知使用权</string>
     <string name="web_last_prompt">最近提示拉起</string>
     <string name="web_last_prompt_none">尚未拉起</string>
+    <string name="web_prompt_surface_inline">内嵌提示</string>
+    <string name="web_prompt_surface_activity">锁屏页拉起</string>
+    <string name="web_prompt_surface_notification">通知兜底</string>
+    <string name="web_prompt_surface_failed">拉起失败</string>
     <string name="status_off">未开启</string>
     <string name="web_battery_unsupported">系统不支持（Android 6 以下）</string>
     <string name="web_battery_ignored">已忽略（后台更稳）</string>
@@ -439,7 +443,7 @@
     <string name="default_pin_warning">⚠ 默认PIN码：1234，请尽快修改</string>
     <string name="child_mode_now">立即锁屏</string>
     <string name="reset_reward">重置剩余奖励时长</string>
-    <string name="permission_notifications">允许通知</string>
+    <string name="permission_notifications">允许通知栏</string>
     <string name="status_on">已开启</string>
 
     <!-- Web 远程管理：日志/状态/诊断补充 -->

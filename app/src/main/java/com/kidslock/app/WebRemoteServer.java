@@ -2255,24 +2255,17 @@ public class WebRemoteServer {
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append(statusLine(context.getString(R.string.web_perm_overlay), canDrawOverlays(),
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append(statusLine(context.getString(R.string.permission_notifications), areNotificationsAllowed(),
-                context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(),
-                context.getString(R.string.status_on), context.getString(R.string.status_off)));
         // 全屏通知权限从 Android 14 起才有独立开关，低版本不显示
         if (android.os.Build.VERSION.SDK_INT >= 34) {
             sb.append(statusLine(context.getString(R.string.web_perm_full_screen), canUseFullScreenIntent(),
                     context.getString(R.string.status_on), context.getString(R.string.status_off)));
         }
-        String promptSurface = pref.getLastPromptSurface();
-        if (promptSurface == null || promptSurface.isEmpty()) {
-            promptSurface = context.getString(R.string.web_last_prompt_none);
-        }
-        if (pref.getLastPromptError() != null && !pref.getLastPromptError().isEmpty()) {
-            promptSurface = promptSurface + " / " + pref.getLastPromptError();
-        }
+        sb.append(statusLine(context.getString(R.string.permission_notifications), areNotificationsAllowed(),
+                context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append("<div>").append(esc(context.getString(R.string.web_last_prompt))).append("：")
-                .append(esc(promptSurface)).append("</div>");
+                .append(esc(promptSurfaceLabel())).append("</div>");
+        sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(),
+                context.getString(R.string.status_on), context.getString(R.string.status_off)));
         boolean deviceOwner = isDeviceOwner();
         boolean profileOwner = isProfileOwner();
         boolean owner = deviceOwner || profileOwner;
@@ -2285,6 +2278,22 @@ public class WebRemoteServer {
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append("</div>");
         return sb.toString();
+    }
+
+    /** 最近一次提示用什么方式弹出来的（与「上次锁屏」是两个独立指标）。 */
+    private String promptSurfaceLabel() {
+        String surface = pref.getLastPromptSurface();
+        if (surface == null || surface.isEmpty()) {
+            return context.getString(R.string.web_last_prompt_none);
+        }
+        String error = pref.getLastPromptError();
+        if (error != null && !error.isEmpty()) {
+            return context.getString(R.string.web_prompt_surface_failed);
+        }
+        if ("inline".equals(surface)) return context.getString(R.string.web_prompt_surface_inline);
+        if ("activity".equals(surface)) return context.getString(R.string.web_prompt_surface_activity);
+        if ("notification".equals(surface)) return context.getString(R.string.web_prompt_surface_notification);
+        return surface;
     }
 
     private String diagnosticsCard() {
