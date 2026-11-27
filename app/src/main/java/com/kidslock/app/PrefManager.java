@@ -3,6 +3,7 @@ package com.kidslock.app;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.Log;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.SystemClock;
@@ -41,6 +42,9 @@ public class PrefManager {
      * （Activity / 各 Service / Web 服务各 new 一个），因此用静态锁。
      */
     private static final Object DAILY_LOCK = new Object();
+    /** 计时状态（开始/停止/暂停/恢复）读改写必须原子（复审 N-12）。 */
+    private static final Object TIMER_LOCK = new Object();
+    private static final String TAG = "PrefManager";
 
     // Keys
     private static final String KEY_AUTO_START = "auto_start";
@@ -653,7 +657,13 @@ public class PrefManager {
     private void ensureDailyReset() {
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         synchronized (DAILY_LOCK) {
-            if (today.equals(prefs.getString(KEY_DAILY_DATE, ""))) return;
+            String stored = prefs.getString(KEY_DAILY_DATE, "");
+            if (today.equals(stored)) return;
+            // 日期回拨保护：把日期调早时不清零，否则改一次日期就能重获整份时长（复审 N-11）
+            if (!stored.isEmpty() && today.compareTo(stored) < 0) {
+                Log.w(TAG, "daily date moved backwards, keep usage: " + stored + " -> " + today);
+                return;
+            }
             // 跨天时仍在生效的奖励按剩余时长计入新的一天，
             // 避免出现「今日奖励 0 分钟、剩余奖励 15 分钟」的矛盾显示。
             long carrySeconds = 0;
@@ -672,6 +682,8 @@ public class PrefManager {
                     .putLong(KEY_DAILY_TOTAL_SECONDS, 0)
                     .putInt(KEY_DAILY_LOCK_ROUNDS, 0)
                     .putInt(KEY_DAILY_PRACTICE_ROUNDS, 0)
+                    .putInt(KEY_DAILY_LIMIT_ROUNDS, 0)
+                    .putInt(KEY_DAILY_CHALLENGE_ROUNDS, 0)
                     .putInt(KEY_DAILY_ANSWERED, 0)
                     .putInt(KEY_DAILY_CORRECT, 0)
                     .putInt(KEY_DAILY_WRONG, 0)
@@ -894,10 +906,12 @@ public class PrefManager {
     }
 
     public void clearReward() {
-        prefs.edit()
-                .remove(KEY_REWARD_END_TIME)
-                .remove(KEY_REWARD_END_ELAPSED)
-                .apply();
+        synchronized (DAILY_LOCK) {
+            prefs.edit()
+                    .remove(KEY_REWARD_END_TIME)
+                    .remove(KEY_REWARD_END_ELAPSED)
+                    .apply();
+        }
     }
 
     /** 重置剩余奖励，并从今日奖励总时长中扣掉尚未使用的奖励。 */
@@ -1223,6 +1237,12 @@ public class PrefManager {
      * 计时未激活或已暂停时无副作用。
      */
     public void pauseTimer() {
+        synchronized (TIMER_LOCK) {
+            pauseTimerLocked();
+        }
+    }
+
+    private void pauseTimerLocked() {
         if (!isTimerActive() || isTimerPaused()) return;
         prefs.edit()
                 .putLong(KEY_TIMER_PAUSE_AT, System.currentTimeMillis())
@@ -1238,6 +1258,12 @@ public class PrefManager {
      * 恢复计时：把暂停的时长补回结束时间，剩余时长与暂停前一致。
      */
     public void resumeTimer() {
+        synchronized (TIMER_LOCK) {
+            resumeTimerLocked();
+        }
+    }
+
+    private void resumeTimerLocked() {
         long pauseAt = prefs.getLong(KEY_TIMER_PAUSE_AT, 0);
         if (pauseAt <= 0) return;
         long deltaWall = Math.max(0, System.currentTimeMillis() - pauseAt);
@@ -1430,6 +1456,12 @@ public class PrefManager {
 
     // --- 自由窗口计时：复用原计时机制（wall clock + 单调时钟双基准） ---
     public void startTimer(int minutes) {
+        synchronized (TIMER_LOCK) {
+            startTimerLocked(minutes);
+        }
+    }
+
+    private void startTimerLocked(int minutes) {
         long now = System.currentTimeMillis();
         long duration = (long) minutes * 60 * 1000;
         prefs.edit()
@@ -1443,6 +1475,12 @@ public class PrefManager {
     }
 
     public void stopTimer() {
+        synchronized (TIMER_LOCK) {
+            stopTimerLocked();
+        }
+    }
+
+    private void stopTimerLocked() {
         prefs.edit()
                 .putBoolean(KEY_TIMER_ACTIVE, false)
                 .putLong(KEY_TIMER_END_TIME, 0)

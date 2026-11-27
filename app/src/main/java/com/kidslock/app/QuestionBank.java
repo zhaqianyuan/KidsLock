@@ -115,6 +115,8 @@ public class QuestionBank {
             }
         } catch (Exception e) {
             Log.e(TAG, "load builtin failed", e);
+            // 半解析的题目先清掉，避免回退 asset 后同一道题在池子里出现两次
+            bank.all.clear();
         }
         try {
             InputStream is = context.getAssets().open("questions.json");
@@ -133,9 +135,17 @@ public class QuestionBank {
     private void parse(String json) throws Exception {
         JSONObject root = new JSONObject(json);
         JSONArray arr = root.getJSONArray("questions");
+        int skipped = 0;
         for (int i = 0; i < arr.length(); i++) {
-            all.add(parseQuestion(arr.getJSONObject(i)));
+            // 单条坏题只跳过它，不要把整份自定义题库判死（复审 N-14）
+            try {
+                all.add(parseQuestion(arr.getJSONObject(i)));
+            } catch (Exception e) {
+                skipped++;
+                Log.w(TAG, "skip bad question #" + i + ": " + e.getMessage());
+            }
         }
+        if (skipped > 0) Log.w(TAG, "parsed with " + skipped + " skipped question(s)");
     }
 
     private static Question parseQuestion(JSONObject o) throws Exception {
@@ -195,8 +205,14 @@ public class QuestionBank {
             JSONObject root = new JSONObject(body);
             JSONArray arr = root.getJSONArray("questions");
             List<Question> out = new ArrayList<>();
-            for (int i = 0; i < arr.length(); i++) out.add(parseQuestion(arr.getJSONObject(i)));
-            return out;
+            for (int i = 0; i < arr.length(); i++) {
+                try {
+                    out.add(parseQuestion(arr.getJSONObject(i)));
+                } catch (Exception e) {
+                    Log.w(TAG, "skip bad online question #" + i + ": " + e.getMessage());
+                }
+            }
+            return out.isEmpty() ? null : out;
         } catch (Exception e) {
             Log.w(TAG, "fetchRoundFromServer failed: " + e.getMessage());
             return null;

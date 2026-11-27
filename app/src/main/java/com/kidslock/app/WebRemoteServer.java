@@ -390,6 +390,14 @@ public class WebRemoteServer {
 
             String session = sessionToken(headers);
 
+            // 所有会改状态的 POST 都要带 CSRF（登录与设备令牌接口除外，复审 N-08）
+            if ("POST".equals(method) && session != null && csrfRequired(path)
+                    && !csrfOffered(path, params, headers).equals(csrfFor(session))) {
+                writeJson(out, 403, errorJson("CSRF_INVALID", "",
+                        AdminMessages.get("errors", "CSRF_INVALID")));
+                return;
+            }
+
             if ("/".equals(path) && "GET".equals(method)) {
                 if (session != null) redirect(out, "/dashboard");
                 else writeHtml(out, 200, "OK", loginPage("",
@@ -575,7 +583,7 @@ public class WebRemoteServer {
                     redirect(out, "/");
                     return;
                 }
-                writeHtml(out, 200, "OK", dashboardPage(takeFlash(session)));
+                writeHtml(out, 200, "OK", dashboardPage(session, takeFlash(session)));
                 return;
             }
             if ("/settings".equals(path) && "GET".equals(method)) {
@@ -1073,6 +1081,17 @@ public class WebRemoteServer {
     }
 
     /** 为会话生成/复用 CSRF token。 */
+    /** 哪些 POST 需要 CSRF：登录、设备令牌刷新不需要，其余都要。 */
+    private boolean csrfRequired(String path) {
+        return !"/login".equals(path) && !"/api/device/refresh".equals(path);
+    }
+
+    /** 表单走 csrf 字段，内置题库 JSON API 走 X-CSRF-Token 头。 */
+    private String csrfOffered(String path, Map<String, String> params, Map<String, String> headers) {
+        if (path.startsWith("/api/")) return value(headers, "x-csrf-token");
+        return value(params, "csrf");
+    }
+
     private String csrfFor(String session) {
         if (session == null) return "";
         synchronized (csrfTokens) {
@@ -1085,7 +1104,12 @@ public class WebRemoteServer {
         }
     }
 
-    private void clearAllWebSessions() {
+    /** 供外部（App 内改 PIN）立即让所有 Web 会话失效（复审 N-09）。 */
+    public void invalidateAllSessions() {
+        clearAllWebSessions();
+    }
+
+        private void clearAllWebSessions() {
         synchronized (sessions) {
             sessions.clear();
         }
@@ -1416,6 +1440,7 @@ public class WebRemoteServer {
         String pkg = value(params, "pkg").trim();
 
         Map<String, String> tokens = new HashMap<>();
+        tokens.put("csrf", esc(csrfFor(session)));
         token(tokens, "title", R.string.web_logs_title);
         tokens.put("warning", defaultPinWarning());
         String flash = takeFlash(session);
@@ -1830,8 +1855,9 @@ public class WebRemoteServer {
                 : "";
     }
 
-    private String dashboardPage(String msg) {
+    private String dashboardPage(String session, String msg) {
         Map<String, String> tokens = new HashMap<>();
+        tokens.put("csrf", esc(csrfFor(session)));
         token(tokens, "title", R.string.web_title);
         tokens.put("warning", defaultPinWarning());
         tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
@@ -1849,8 +1875,9 @@ public class WebRemoteServer {
         token(tokens, "builtin_admin", R.string.web_builtin_admin);
         token(tokens, "settings", R.string.web_settings);
         token(tokens, "logs", R.string.web_logs);
+        String csrfField = "<input type=hidden name=csrf value=\"" + esc(csrfFor(session)) + "\">";
         tokens.put("unlock_form", pref.isLocked()
-                ? "<form method=post action=/unlock style=\"margin:10px 0\">"
+                ? "<form method=post action=/unlock style=\"margin:10px 0\">" + csrfField
                 + "<button type=submit class=btn-unlock>"
                 + esc(context.getString(R.string.web_remote_unlock)) + "</button></form>"
                 : "");
@@ -1860,6 +1887,7 @@ public class WebRemoteServer {
         token(tokens, "message_hint", R.string.web_message_hint);
         tokens.put("mode_toggle_form",
                 "<form method=post action=/toggle-mode style=\"margin:0;flex:1 1 160px\">"
+                        + "<input type=hidden name=csrf value=\"" + esc(csrfFor(session)) + "\">"
                         + "<button type=submit class=btn-unlock style=\"width:100%\">"
                         + esc(context.getString(pref.isChildMode()
                         ? R.string.web_mode_toggle_parent : R.string.mode_toggle_child))
@@ -2773,7 +2801,8 @@ public class WebRemoteServer {
     private void handleBuiltinPage(OutputStream out) throws IOException {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
-            writeHtml(out, 200, "OK", BuiltinAdminPage.html(readAssetText("admin-page.html"), "", context.getString(R.string.web_builtin_editor_title)));
+            writeHtml(out, 200, "OK", BuiltinAdminPage.html(readAssetText("admin-page.html"),
+                    "", context.getString(R.string.web_builtin_editor_title), csrfFor(session)));
         } catch (Exception e) {
             writeHtml(out, 500, "Error", "<html><body>" + esc(AdminMessages.get("errors", "BUILTIN_PAGE_LOAD_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage())) + "</body></html>");
         }

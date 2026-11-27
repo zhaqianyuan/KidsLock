@@ -1696,6 +1696,8 @@ public class MainActivity extends AppCompatActivity {
             }
             if (pin.length() == 4) {
                 pref.setParentPin(pin);
+            // 改 PIN 后已登录的 Web 会话必须立刻失效（复审 N-09）
+            WebRemoteService.invalidateSessions(this);
                 updateStatus();
                 toast(getString(R.string.settings_toast_32));
             } else {

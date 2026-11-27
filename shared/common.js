@@ -22,8 +22,18 @@
       + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
   }
 
+  function csrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? (meta.getAttribute('content') || '') : '';
+  }
+
   async function fetchJson(url, options) {
-    var res = await fetch(url, Object.assign({cache: 'no-store'}, options || {}));
+    var opts = Object.assign({cache: 'no-store'}, options || {});
+    var token = csrfToken();
+    if (token && opts.method && String(opts.method).toUpperCase() !== 'GET') {
+      opts.headers = Object.assign({'X-CSRF-Token': token}, opts.headers || {});
+    }
+    var res = await fetch(url, opts);
     var text = await res.text();
     var data;
     try { data = text ? JSON.parse(text) : {}; } catch (e) { data = {error: text}; }
@@ -40,5 +50,6 @@
     return data;
   }
 
-  global.Common = {esc: esc, escapeAttr: escapeAttr, formatTime: formatTime, fetchJson: fetchJson};
+  global.Common = {esc: esc, escapeAttr: escapeAttr, formatTime: formatTime,
+    fetchJson: fetchJson, csrfToken: csrfToken};
 })(window);
