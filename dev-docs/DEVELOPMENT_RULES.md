@@ -7,7 +7,7 @@ NAS 服务端 API 边界、通用约定、接口和错误码见 [`docs/SERVER_AP
 ## 0. 文档边界
 
 - `docs/` 放面向使用者的文档、接口说明和 OpenAPI 契约。
-- `dev-docs/` 放内部开发规则、远程授权记录等开发文档。
+- `dev-docs/` 只放内部开发规则（`DEVELOPMENT_RULES.md`）；修复计划与远程授权记录属于本地文档，放工作区 `local-docs/`。
 - README 只描述当前功能、安装和使用方式；不展示内部修复计划，也不链接任何修复计划文档。
 - 修复计划属于**本地文档**，只放在工作区 `local-docs/`，不进入仓库。
 - OpenAPI 契约固定放在 `docs/server-api.yaml`，不移动到 `tests/`。
