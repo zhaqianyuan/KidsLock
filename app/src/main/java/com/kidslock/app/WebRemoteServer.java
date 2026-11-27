@@ -567,7 +567,7 @@ public class WebRemoteServer {
                     redirect(out, "/");
                     return;
                 }
-                handleBuiltinPage(out);
+                handleBuiltinPage(out, session);
                 return;
             }
             if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path) || "/api/mastery/reset".equals(path)) {
@@ -2798,11 +2798,12 @@ public class WebRemoteServer {
 
     // ==================== 内置题库编辑器 ====================
 
-    private void handleBuiltinPage(OutputStream out) throws IOException {
+    private void handleBuiltinPage(OutputStream out, String session) throws IOException {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
             writeHtml(out, 200, "OK", BuiltinAdminPage.html(readAssetText("admin-page.html"),
-                    "", context.getString(R.string.web_builtin_editor_title), csrfFor(session)));
+                    "", context.getString(R.string.web_builtin_editor_title),
+                    session == null ? "" : csrfFor(session)));
         } catch (Exception e) {
             writeHtml(out, 500, "Error", "<html><body>" + esc(AdminMessages.get("errors", "BUILTIN_PAGE_LOAD_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage())) + "</body></html>");
         }
