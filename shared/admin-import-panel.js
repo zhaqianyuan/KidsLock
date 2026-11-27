@@ -81,6 +81,7 @@
     var parts = ['新增 ' + (j.added || 0) + ' 道'];
     if (update) parts.push('更新 ' + (j.updated || 0) + ' 道');
     if (j.skipped_dup) parts.push('跳过重复 ' + j.skipped_dup + ' 道');
+      if (j.skipped_type) parts.push('跳过题型不支持 ' + j.skipped_type + ' 道');
     return '导入完成：' + parts.join('，');
   }
 

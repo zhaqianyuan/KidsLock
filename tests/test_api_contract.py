@@ -296,6 +296,102 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["version"], bootstrap["version"])
 
+    def test_device_rename_and_clear(self):
+        """设备重命名：自定义名 / 留空恢复 / 超长拒绝。"""
+        module = self.server_module
+        module.record_heartbeat({
+            "device_id": "rename-test-device",
+            "key": "rename-test-device",
+            "model": "RENAME-BOX",
+            "has_heartbeat": True,
+        }, "10.0.0.9")
+
+        status, body = self.request(
+            "POST", "/api/devices/rename",
+            {"key": "rename-test-device", "name": "  客厅电视  "})
+        self.assertEqual(status, 200)
+        self.assertEqual(body.get("display_name"), "客厅电视")
+
+        with module.DEVICES_LOCK:
+            rec = module.DEVICES["rename-test-device"]
+            self.assertEqual(rec.get("display_name"), "客厅电视")
+        view = module._device_view(rec, module._now_ms())
+        self.assertEqual(view["display_name"], "客厅电视")
+        self.assertEqual(view["model"], "RENAME-BOX")
+
+        # 纯空格 = 留空 = 恢复原始命名
+        status, body = self.request(
+            "POST", "/api/devices/rename",
+            {"key": "rename-test-device", "name": "   "})
+        self.assertEqual(status, 200)
+        self.assertEqual(body.get("display_name"), "")
+
+        # 超长拒绝
+        status, body = self.request(
+            "POST", "/api/devices/rename",
+            {"key": "rename-test-device", "name": "x" * 41})
+        self.assertEqual(status, 400)
+        self.assertEqual(body.get("code"), "DEVICE_NAME_TOO_LONG")
+
+    def test_question_type_aliases(self):
+        """题型别名归一：只认选择题与判断题。"""
+        module = self.server_module
+        for value in ("choice", "选择题", "选择", "单选", "单选题", " Choice "):
+            self.assertEqual(module.normalize_question_type(value), "choice", value)
+        for value in ("bool", "judge", "判断题", "判断", "对错", " BOOL "):
+            self.assertEqual(module.normalize_question_type(value), "bool", value)
+        for value in ("填空", "多选", "essay", "", None):
+            self.assertEqual(module.normalize_question_type(value), "", repr(value))
+
+    def test_import_skips_unsupported_type(self):
+        """导入时跳过不支持题型，并在结果里回报数量。"""
+        module = self.server_module
+        raw = (
+            '{"questions": ['
+            '{"subject": "数学", "grade": 5, "type": "选择题", "stem": "A",'
+            ' "options": ["1", "2"], "answer": "2"},'
+            '{"subject": "数学", "grade": 5, "type": "判断", "stem": "B",'
+            ' "options": ["正确", "错误"], "answer": "正确"},'
+            '{"subject": "数学", "grade": 5, "type": "填空", "stem": "C",'
+            ' "answer": "x"},'
+            '{"subject": "数学", "grade": 5, "stem": "无题型 D",'
+            ' "options": ["1", "2"], "answer": "2"}'
+            ']}'
+        ).encode("utf-8")
+        questions, _meta, _subjects, _blank, skipped_type = module.parse_json_to_questions(raw)
+        self.assertEqual(len(questions), 2)
+        self.assertEqual(skipped_type, 2)
+        self.assertEqual([q["type"] for q in questions], ["choice", "bool"])
+
+    def test_save_rejects_unsupported_type(self):
+        """单题保存必须拒绝白名单外的题型。"""
+        status, body = self.request(
+            "POST", "/api/questions/save",
+            {
+                "question": {
+                    "subject": "数学", "grade": 5, "type": "填空",
+                    "stem": "契约测试题型拒绝", "answer": "x",
+                },
+                "old_id": "",
+            })
+        self.assertEqual(status, 400)
+        self.assertEqual(body.get("code"), "TYPE_UNSUPPORTED")
+
+    def test_device_view_exposes_full_screen_intent(self):
+        """②：心跳里的全屏通知权限要透出到权限字典，缺字段时为 None（未知）。"""
+        module = self.server_module
+        now = module._now_ms()
+        base = {"has_heartbeat": True, "last_seen": now - 1000, "permissions_reported": True}
+
+        view = module._device_view(dict(base, full_screen_intent_allowed=True), now)
+        self.assertIs(view["permissions"]["full_screen_intent"], True)
+
+        view = module._device_view(dict(base, full_screen_intent_allowed=False), now)
+        self.assertIs(view["permissions"]["full_screen_intent"], False)
+
+        view = module._device_view(dict(base), now)
+        self.assertIsNone(view["permissions"]["full_screen_intent"])
+
     def test_offline_device_reports_stale_service(self):
         """⑤：App 心跳过期时，后台服务状态必须降级为 STALE，不能继续显示运行中。"""
         module = self.server_module

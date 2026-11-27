@@ -18,7 +18,7 @@ import java.util.Map;
 public final class LogStore {
     private static final String TAG = "LogStore";
     private static final String DB_NAME = "kidslock_logs.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 3;
     private static final Object LOCK = new Object();
     private static volatile LogStore instance;
 
@@ -39,6 +39,8 @@ public final class LogStore {
         public long id;
         public long logId;
         public String title;
+        /** 0=无 1=拦截已弹出 2=命中但未弹出 */
+        public int blocked;
         public long startedAt;
         public Long endedAt;
         public int durationSeconds;
@@ -48,6 +50,8 @@ public final class LogStore {
         public long id;
         public String pkg;
         public String label;
+        /** 0=无 1=拦截已弹出 2=命中但未弹出 */
+        public int blocked;
         public String title;
         public long openedAt;
         public Long closedAt;
@@ -156,6 +160,34 @@ public final class LogStore {
             } catch (Exception e) {
                 Log.w(TAG, "startTitleSegment failed", e);
                 return 0;
+            }
+        }
+    }
+
+    /** 标记应用使用记录的拦截状态：1=已弹出，2=命中但未弹出。 */
+    public void markAppBlocked(long logId, int state) {
+        if (logId <= 0) return;
+        synchronized (LOCK) {
+            try {
+                helper.getWritableDatabase().execSQL(
+                        "UPDATE app_usage_log SET blocked=? WHERE id=?",
+                        new Object[]{state, logId});
+            } catch (Exception e) {
+                Log.w(TAG, "markAppBlocked failed", e);
+            }
+        }
+    }
+
+    /** 标记标题段的拦截状态：1=已弹出，2=命中但未弹出。 */
+    public void markTitleBlocked(long segmentId, int state) {
+        if (segmentId <= 0) return;
+        synchronized (LOCK) {
+            try {
+                helper.getWritableDatabase().execSQL(
+                        "UPDATE app_usage_title SET blocked=? WHERE id=?",
+                        new Object[]{state, segmentId});
+            } catch (Exception e) {
+                Log.w(TAG, "markTitleBlocked failed", e);
             }
         }
     }
@@ -344,6 +376,8 @@ public final class LogStore {
                     int closedIndex = c.getColumnIndexOrThrow("closed_at");
                     row.closedAt = c.isNull(closedIndex) ? null : c.getLong(closedIndex);
                     row.durationSeconds = c.getInt(c.getColumnIndexOrThrow("duration_seconds"));
+                    int blockedIndex = c.getColumnIndex("blocked");
+                    row.blocked = blockedIndex < 0 ? 0 : c.getInt(blockedIndex);
                     out.add(row);
                 }
             } catch (Exception e) {
@@ -368,7 +402,7 @@ public final class LogStore {
         Cursor c = null;
         try {
             c = helper.getReadableDatabase().rawQuery(
-                    "SELECT id, log_id, title, started_at, ended_at, duration_seconds " +
+                    "SELECT id, log_id, title, started_at, ended_at, duration_seconds, blocked " +
                             "FROM app_usage_title WHERE log_id IN (" + ids + ") " +
                             "ORDER BY started_at ASC",
                     args.toArray(new String[0]));
@@ -382,6 +416,8 @@ public final class LogStore {
                 int endedIndex = c.getColumnIndexOrThrow("ended_at");
                 title.endedAt = c.isNull(endedIndex) ? null : c.getLong(endedIndex);
                 title.durationSeconds = c.getInt(c.getColumnIndexOrThrow("duration_seconds"));
+                int blockedIndex = c.getColumnIndex("blocked");
+                title.blocked = blockedIndex < 0 ? 0 : c.getInt(blockedIndex);
                 for (AppLog row : rows) {
                     if (row.id == logId) {
                         row.titles.add(title);
@@ -454,7 +490,8 @@ public final class LogStore {
                     "title TEXT," +
                     "opened_at INTEGER NOT NULL," +
                     "closed_at INTEGER," +
-                    "duration_seconds INTEGER)");
+                    "duration_seconds INTEGER," +
+                    "blocked INTEGER NOT NULL DEFAULT 0)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_opened ON app_usage_log(opened_at)");
             db.execSQL("CREATE TABLE IF NOT EXISTS app_usage_title (" +
                     "id INTEGER PRIMARY KEY AUTOINCREMENT," +
@@ -462,8 +499,22 @@ public final class LogStore {
                     "title TEXT NOT NULL," +
                     "started_at INTEGER NOT NULL," +
                     "ended_at INTEGER," +
-                    "duration_seconds INTEGER NOT NULL DEFAULT 0)");
+                    "duration_seconds INTEGER NOT NULL DEFAULT 0," +
+                    "blocked INTEGER NOT NULL DEFAULT 0)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_title_log ON app_usage_title(log_id)");
+            ensureBlockedColumns(db);
+        }
+
+        /** 老库补 blocked 列；重复添加会抛异常，忽略即可。 */
+        private void ensureBlockedColumns(SQLiteDatabase db) {
+            try {
+                db.execSQL("ALTER TABLE app_usage_log ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0");
+            } catch (Exception ignore) {
+            }
+            try {
+                db.execSQL("ALTER TABLE app_usage_title ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0");
+            } catch (Exception ignore) {
+            }
         }
 
         @Override
@@ -477,6 +528,7 @@ public final class LogStore {
                     "ended_at INTEGER," +
                     "duration_seconds INTEGER NOT NULL DEFAULT 0)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_title_log ON app_usage_title(log_id)");
+            ensureBlockedColumns(db);
         }
     }
 }

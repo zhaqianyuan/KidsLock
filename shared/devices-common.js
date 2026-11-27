@@ -6,11 +6,19 @@
     accessibility: '无障碍',
     notification_access: '通知使用权',
     overlay: '悬浮窗',
-    notifications: '通知权限',
+    notifications: '通知栏',
+    full_screen_intent: '全屏通知',
     device_owner: '设备所有者',
     profile_owner: '配置文件所有者',
     uninstall_blocked: '禁止卸载'
   };
+
+  // 三排展示：第一排能力权限、第二排所有权、第三排辅助状态
+  var PERM_ROWS = [
+    ['overlay', 'accessibility', 'full_screen_intent', 'notifications'],
+    ['device_owner', 'profile_owner', 'uninstall_blocked'],
+    ['notification_access']
+  ];
   var currentDevices = [];
   var mergeSource = '';
 
@@ -110,20 +118,34 @@
         + '权限无法获取，请更新客户端版本</div>';
     }
     var html = '<div class="permissions' + (d.permissions_stale ? ' stale' : '') + '">';
-    Object.keys(PERM_LABELS).forEach(function (key) {
-      var value = d.permissions ? d.permissions[key] : null;
-      var cls = value === true ? 'ok' : (value === false ? 'bad' : 'unknown');
-      var mark = value === true ? '✔ ' : (value === false ? '✘ ' : '');
-      html += '<span class="perm ' + cls + '">'
-        + mark + Common.esc(PERM_LABELS[key]) + '</span>';
+    PERM_ROWS.forEach(function (row, index) {
+      html += '<div class="perm-row">';
+      row.forEach(function (key) {
+        var value = d.permissions ? d.permissions[key] : null;
+        var cls = value === true ? 'ok' : (value === false ? 'bad' : 'unknown');
+        var mark = value === true ? '✔ ' : (value === false ? '✘ ' : '');
+        html += '<span class="perm ' + cls + '">'
+          + mark + Common.esc(PERM_LABELS[key]) + '</span>';
+      });
+      // 第三排追加电池与 ADB
+      if (index === PERM_ROWS.length - 1) {
+        html += batteryChip(d);
+        html += adbChip(d);
+      }
+      html += '</div>';
     });
-    html += batteryChip(d);
-    html += adbChip(d);
     html += '</div>';
     if (d.permissions_stale) {
       html += '<div class="permissions-hint">客户端离线，显示最后一次上报的权限状态</div>';
     }
     return html;
+  }
+
+  /** 标题旁的重命名按钮（留空即恢复原始命名）。 */
+  function renameButton(key, currentName) {
+    return ' <button type="button" class="device-rename" data-action="rename" data-key="'
+      + key + '" data-name="' + Common.esc(currentName)
+      + '" title="重命名（留空恢复原始命名）"><i class="fas fa-pen"></i></button>';
   }
 
   function card(d) {
@@ -133,7 +155,8 @@
       ? '<span class="device-os"> · Android ' + Common.esc(d.android_version) + '</span>'
       : '<span class="device-os"> · Android 未知</span>';
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
-      + Common.esc(d.model || '未知设备') + osText + '</div><div class="device-id">'
+      + Common.esc(d.display_name || d.model || '未知设备')
+      + renameButton(key, d.display_name || '') + osText + '</div><div class="device-id">'
       + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
       + '<span class="device-badges"><span class="device-badge ' + appClass(d) + '">'
       + Common.esc(d.device_label || d.app_label) + '</span></span></div>';
@@ -206,6 +229,21 @@
       currentDevices = [];
       status.textContent = '读取失败：' + (e.message || e);
       list.innerHTML = '';
+    }
+  }
+
+  async function renameDevice(key, current) {
+    var value = global.prompt('设备名称（留空或纯空格恢复原始命名）', current || '');
+    if (value == null) return;
+    try {
+      await Common.fetchJson('/api/devices/rename', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({key: key, name: value})
+      });
+      toast(value.trim() ? '名称已保存' : '已恢复原始命名');
+      load();
+    } catch (e) {
+      toast('保存失败：' + (e.message || e), true);
     }
   }
 
@@ -302,7 +340,8 @@
     }
   }
 
-  global.DevicesPage = {load: load, editPort: editPort};
+  global.DevicesPage = {load: load, editPort: editPort, renameDevice: renameDevice,
+    permissionHtml: permissionHtml, card: card};
 
   document.addEventListener('DOMContentLoaded', function () {
     var refresh = document.getElementById('devicesRefreshBtn');
@@ -318,6 +357,8 @@
       var key = btn.getAttribute('data-key');
       if (btn.getAttribute('data-action') === 'port') {
         editPort(key, btn.getAttribute('data-port'));
+      } else if (btn.getAttribute('data-action') === 'rename') {
+        renameDevice(key, btn.getAttribute('data-name'));
       } else if (btn.getAttribute('data-action') === 'delete') {
         removeDevice(key);
       } else if (btn.getAttribute('data-action') === 'merge') {

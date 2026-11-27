@@ -852,7 +852,7 @@ def record_heartbeat(payload, client_ip):
             DEVICES.pop(old_key, None)
         permissions_reported = any(k in payload for k in (
             "accessibility_enabled", "notification_access_enabled",
-            "overlay_allowed", "notifications_allowed"))
+            "overlay_allowed", "notifications_allowed", "full_screen_intent_allowed"))
         old_ip = _norm_ip(old.get("ip"))
         old_port = int(old.get("web_port") or 0)
         old_web = _as_bool(old.get("web_enabled"))
@@ -897,6 +897,8 @@ def record_heartbeat(payload, client_ip):
             "notification_access_enabled": _as_bool(payload.get("notification_access_enabled")),
             "overlay_allowed": _as_bool(payload.get("overlay_allowed")),
             "notifications_allowed": _as_bool(payload.get("notifications_allowed")),
+            # 全屏通知权限：老客户端没有该字段时保持 None（未知）
+            "full_screen_intent_allowed": _optional_bool(payload, "full_screen_intent_allowed"),
             "battery_state": _battery_state(payload),
             "service_state": _service_state(payload),
             "service_heartbeat_at": _safe_int(payload.get("service_heartbeat_at")),
@@ -1052,12 +1054,15 @@ def merge_devices(source_key, target_key):
                 for field in ("battery_state", "service_state", "service_heartbeat_at",
                               "android_version", "android_sdk", "adb_state", "adb_port_5555",
                               "device_owner", "profile_owner", "uninstall_blocked",
-                              "home_mode", "mode_reported"):
+                              "home_mode", "mode_reported", "full_screen_intent_allowed"):
                     dst[field] = src.get(field)
         if not dst.get("permissions_reported") and src.get("permissions_reported"):
             for field in ("accessibility_enabled", "notification_access_enabled",
-                          "overlay_allowed", "notifications_allowed", "permissions_reported"):
+                          "overlay_allowed", "notifications_allowed",
+                          "full_screen_intent_allowed", "permissions_reported"):
                 dst[field] = src.get(field)
+        if not dst.get("display_name") and src.get("display_name"):
+            dst["display_name"] = src.get("display_name")
         final_key = target_key
         if dst.get("has_heartbeat") and dst.get("device_id"):
             final_key = str(dst.get("device_id"))
@@ -1145,6 +1150,9 @@ def _device_view(rec, now):
         "notification_access": _as_bool(rec.get("notification_access_enabled")),
         "overlay": _as_bool(rec.get("overlay_allowed")),
         "notifications": _as_bool(rec.get("notifications_allowed")),
+        # 老客户端没有这个字段：保持 None（未知），不要当成关闭
+        "full_screen_intent": (None if rec.get("full_screen_intent_allowed") is None
+                               else _as_bool(rec.get("full_screen_intent_allowed"))),
         "device_owner": rec.get("device_owner"),
         "profile_owner": rec.get("profile_owner"),
         "uninstall_blocked": rec.get("uninstall_blocked"),
@@ -1154,6 +1162,7 @@ def _device_view(rec, now):
         "device_id": rec.get("device_id") or "",
         "child_id": rec.get("child_id") or "",
         "model": rec.get("model") or devices_msg("status", "UNKNOWN_DEVICE"),
+        "display_name": rec.get("display_name") or "",
         "app_version": rec.get("app_version") or "",
         "ip": rec.get("ip") or "",
         "web_port": int(rec.get("web_port") or 0) or int(rec.get("manual_port") or 0) or 8080,
@@ -1205,6 +1214,25 @@ def clear_devices():
     with DEVICES_LOCK:
         DEVICES.clear()
         _save_devices_unlocked()
+
+
+DEVICE_NAME_MAX = 40
+
+
+def set_display_name(key, name):
+    """自定义设备名；空串或纯空白表示恢复原始命名（model）。"""
+    text = str(name or "")
+    # 去掉控制字符与首尾空白，纯空白等于留空
+    text = "".join(ch for ch in text if ch >= " " and ch != "\x7f").strip()
+    if len(text) > DEVICE_NAME_MAX:
+        raise DeviceError("DEVICE_NAME_TOO_LONG", detail=DEVICE_NAME_MAX)
+    with DEVICES_LOCK:
+        rec = DEVICES.get(key)
+        if not rec:
+            raise DeviceError("DEVICE_NOT_FOUND")
+        rec["display_name"] = text
+        _save_devices_unlocked()
+    return text
 
 
 def set_manual_port(key, port):
@@ -1565,6 +1593,20 @@ def export_questions_to_xlsx(data: dict) -> bytes:
     buf = io.BytesIO(); wb.save(buf); return buf.getvalue()
 
 
+# 题型别名：只支持选择题与判断题，其余一律视为不支持
+TYPE_ALIASES = {
+    "choice": "choice", "选择题": "choice", "选择": "choice",
+    "单选": "choice", "单选题": "choice",
+    "bool": "bool", "judge": "bool", "判断题": "bool",
+    "判断": "bool", "对错": "bool",
+}
+
+
+def normalize_question_type(value):
+    """把题型别名归一到 choice/bool；无法识别返回空串（导入时跳过）。"""
+    return TYPE_ALIASES.get(str(value or "").strip().lower(), "")
+
+
 def parse_xlsx_to_questions(raw: bytes):
     """解析 xlsx，返回题目、meta、跳过空行数。"""
     if not HAS_OPENPYXL: raise RuntimeError(admin_msg("errors", "OPENPYXL_MISSING"))
@@ -1577,7 +1619,7 @@ def parse_xlsx_to_questions(raw: bytes):
     for i, h in enumerate(header):
         if h in HEADER_TO_FIELD: col_map[i] = HEADER_TO_FIELD[h]
     if "id" not in col_map.values(): raise ValueError(admin_msg("errors", "IMPORT_XLSX_NO_ID"))
-    questions = []; skipped_blank = 0
+    questions = []; skipped_blank = 0; skipped_type = 0
     for row in rows[1:]:
         if row is None or all(c is None or str(c).strip() == "" for c in row):
             skipped_blank += 1; continue
@@ -1598,13 +1640,13 @@ def parse_xlsx_to_questions(raw: bytes):
         rec.setdefault("difficulty",1); rec.setdefault("stem","")
         rec.setdefault("options",[]); rec.setdefault("answer","")
         rec.setdefault("explanation","")
-        _type = str(rec.get("type", "") or "").strip()
-        if _type in ("选择题", "选择"):
-            rec["type"] = "choice"
-        elif _type in ("判断题", "判断"):
-            rec["type"] = "bool"
-        else:
-            rec["type"] = _type or "choice"
+        _type = normalize_question_type(rec.get("type"))
+        if not _type:
+            skipped_type += 1
+            continue
+        rec["type"] = _type
+        if _type == "bool" and not rec.get("options"):
+            rec["options"] = ["正确", "错误"]
         questions.append(rec)
     meta = None
     if "meta" in wb.sheetnames:
@@ -1622,7 +1664,7 @@ def parse_xlsx_to_questions(raw: bytes):
                                 except Exception: pass
                         meta[k] = v
         except Exception: meta = None
-    return questions, meta, skipped_blank
+    return questions, meta, skipped_blank, skipped_type
 
 
 def normalize_imported_question(q: dict) -> dict:
@@ -1634,7 +1676,7 @@ def normalize_imported_question(q: dict) -> dict:
         "edition": str(q.get("edition", "") or "").strip(),
         "unit": str(q.get("unit", "") or "").strip(),
         "knowledge": str(q.get("knowledge", "") or "").strip(),
-        "type": str(q.get("type", "choice") or "choice").strip() or "choice",
+        "type": normalize_question_type(q.get("type")),
         "difficulty": 1,
         "stem": str(q.get("stem", "") or "").strip(),
         "options": [],
@@ -1650,6 +1692,8 @@ def normalize_imported_question(q: dict) -> dict:
         rec["options"] = [str(o).strip() for o in opts if str(o).strip()]
     elif isinstance(opts, str):
         rec["options"] = [p.strip() for p in opts.split("|") if p.strip()]
+    if rec["type"] == "bool" and not rec["options"]:
+        rec["options"] = ["正确", "错误"]
     return rec
 
 
@@ -1670,12 +1714,15 @@ def parse_json_to_questions(raw: bytes):
     else:
         raise AdminError("IMPORT_JSON_FORMAT", "")
     if not isinstance(raw_questions, list): raise AdminError("IMPORT_JSON_ARRAY", "")
-    questions = []; skipped_blank = 0
+    questions = []; skipped_blank = 0; skipped_type = 0
     for q in raw_questions:
         if not isinstance(q, dict): skipped_blank += 1; continue
         rec = normalize_imported_question(q)
+        if not rec["type"]:
+            skipped_type += 1
+            continue
         questions.append(rec)
-    return questions, meta, subjects_hint, skipped_blank
+    return questions, meta, subjects_hint, skipped_blank, skipped_type
 
 # ---------------- HTML（前半：CSS + 弹窗结构） ----------------
 ADMIN_ACCOUNT_ROW = (
@@ -1760,7 +1807,11 @@ def _question_issues(q: dict) -> list:
         grade = 0
     if grade < 1 or grade > 9:
         issues.append(("GRADE_INVALID", "grade", {}))
-    qtype = str(q.get("type") or "choice").strip()
+    qtype = normalize_question_type(q.get("type"))
+    if not qtype:
+        issues.append(("TYPE_UNSUPPORTED", "type",
+                       {"type": str(q.get("type") or "").strip()}))
+        return issues
     ans = str(q.get("answer", "") or "").strip()
     opts = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()]
     if len(opts) > MAX_OPTIONS:
@@ -2498,6 +2549,18 @@ class H(BaseHTTPRequestHandler):
                 return self._send_devices_error(e, "PORT_INVALID")
             return self._send_json(200, {"ok": True})
 
+        if p == "/api/devices/rename":
+            raw = self._read_body(MAX_BODY_DEVICE)
+            if not raw:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON",
+                                             "error": devices_msg("errors", "BAD_JSON", detail="empty")})
+            try:
+                payload = json.loads(raw.decode("utf-8") or "{}")
+                name = set_display_name(str(payload.get("key") or ""), payload.get("name"))
+            except Exception as e:
+                return self._send_devices_error(e, "DEVICE_NAME_INVALID")
+            return self._send_json(200, {"ok": True, "display_name": name})
+
         if p == "/api/questions/save":
             raw = self._read_body(MAX_BODY_QUESTION)
             try:
@@ -2518,6 +2581,7 @@ class H(BaseHTTPRequestHandler):
                 code, field, params = issues[0]
                 return self._send_json(400, {"ok": False, "code": code, "field": field,
                                              "error": admin_msg("errors", code, **params)})
+            q["type"] = normalize_question_type(q.get("type"))
             qid = str(q.get("id", "") or "").strip()
             with BANK_LOCK:
                 current = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
@@ -2609,7 +2673,7 @@ class H(BaseHTTPRequestHandler):
                 if not HAS_OPENPYXL:
                     return self._send_json(500, {"ok": False, "code": "FEATURE_UNAVAILABLE", "error": admin_msg("errors", "OPENPYXL_MISSING")})
                 try:
-                    imported, meta, skipped_blank = parse_xlsx_to_questions(raw)
+                    imported, meta, skipped_blank, skipped_type = parse_xlsx_to_questions(raw)
                 except Exception as e:
                     return self._send_json(400, {"ok": False, "code": "IMPORT_XLSX_PARSE_FAILED", "field": "", "error": admin_msg("errors", "IMPORT_XLSX_PARSE_FAILED", detail=e)})
                 if not imported:
@@ -2617,11 +2681,12 @@ class H(BaseHTTPRequestHandler):
                 try:
                     result = self._merge_imported(imported, meta, None, update_existing)
                     result["skipped_blank_rows"] = skipped_blank
+                    result["skipped_type"] = skipped_type
                     return self._send_json(200, result)
                 except Exception as e:
                     return self._send_json(500, {"ok": False, "code": "IMPORT_WRITE_FAILED", "field": "", "error": admin_msg("errors", "IMPORT_WRITE_FAILED", detail=e)})
             try:
-                imported, meta, subjects_hint, skipped_blank = parse_json_to_questions(raw)
+                imported, meta, subjects_hint, skipped_blank, skipped_type = parse_json_to_questions(raw)
             except AdminError as e:
                 return self._send_json(400, {"ok": False, "code": e.code, "field": e.field, "error": str(e)})
             except Exception as e:
@@ -2631,6 +2696,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 result = self._merge_imported(imported, meta, subjects_hint, update_existing)
                 result["skipped_blank_rows"] = skipped_blank
+                result["skipped_type"] = skipped_type
                 return self._send_json(200, result)
             except Exception as e:
                 return self._send_json(500, {"ok": False, "code": "IMPORT_WRITE_FAILED", "field": "", "error": admin_msg("errors", "IMPORT_WRITE_FAILED", detail=e)})

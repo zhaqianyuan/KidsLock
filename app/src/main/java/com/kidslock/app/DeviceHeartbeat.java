@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.PowerManager;
+import android.app.NotificationManager;
 import android.app.admin.DevicePolicyManager;
 import android.os.HandlerThread;
 import android.provider.Settings;
@@ -89,6 +90,7 @@ public final class DeviceHeartbeat {
             body.put("notification_access_enabled", notificationAccessEnabled());
             body.put("overlay_allowed", overlayAllowed());
             body.put("notifications_allowed", notificationsAllowed());
+        body.put("full_screen_intent_allowed", fullScreenIntentAllowed());
             body.put("battery_state", batteryState());
             body.put("service_state", serviceState(pref));
             body.put("service_heartbeat_at", pref.getServiceHeartbeatAt());
@@ -154,6 +156,20 @@ public final class DeviceHeartbeat {
             if (enabled == null) return false;
             return enabled.contains(cn.flattenToString())
                     || enabled.contains(cn.flattenToShortString());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * 全屏通知权限：Android 14 起需要单独授权；更低版本安装即授权，视为可用。
+     */
+    private boolean fullScreenIntentAllowed() {
+        if (Build.VERSION.SDK_INT < 34) return true;
+        try {
+            NotificationManager nm = (NotificationManager)
+                    context.getSystemService(Context.NOTIFICATION_SERVICE);
+            return nm == null || nm.canUseFullScreenIntent();
         } catch (Exception e) {
             return false;
         }

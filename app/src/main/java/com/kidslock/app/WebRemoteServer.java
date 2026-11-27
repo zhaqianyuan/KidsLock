@@ -2,6 +2,7 @@ package com.kidslock.app;
 
 import android.Manifest;
 import android.content.ComponentName;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -1318,6 +1319,18 @@ public class WebRemoteServer {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context);
     }
 
+    /** Android 14+ 的全屏通知权限；低版本没有独立开关，视为可用。 */
+    private boolean canUseFullScreenIntent() {
+        if (android.os.Build.VERSION.SDK_INT < 34) return true;
+        try {
+            NotificationManager nm = (NotificationManager)
+                    context.getSystemService(Context.NOTIFICATION_SERVICE);
+            return nm == null || nm.canUseFullScreenIntent();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private boolean areNotificationsAllowed() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
@@ -1511,7 +1524,9 @@ public class WebRemoteServer {
             sb.append("<tr><td>").append(esc(formatLogTimeShort(r.openedAt))).append("</td><td>")
                     .append(r.closedAt == null ? context.getString(R.string.web_log_in_progress)
                             : esc(formatLogTimeShort(r.closedAt)))
-                    .append("</td><td>").append(esc(r.label == null || r.label.isEmpty() ? r.pkg : r.label))
+                    .append("</td><td>")
+                    .append(esc(r.label == null || r.label.isEmpty() ? r.pkg : r.label))
+                    .append(blockedTag(r.blocked))
                     .append("</td><td>").append(appTitleCell(r))
                     .append("</td><td>").append(esc(formatLogDuration(r.durationSeconds))).append("</td></tr>");
         }
@@ -1618,16 +1633,64 @@ public class WebRemoteServer {
     }
 
     /** 标题单元格：单标题直接显示，多标题折叠展示分段。 */
+    /** 题型别名：只支持选择题与判断题，无法识别返回空串。 */
+    private static String normalizeQuestionType(String value) {
+        String t = value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
+        if (t.equals("choice") || t.equals("选择题") || t.equals("选择")
+                || t.equals("单选") || t.equals("单选题")) {
+            return "choice";
+        }
+        if (t.equals("bool") || t.equals("judge") || t.equals("判断题")
+                || t.equals("判断") || t.equals("对错")) {
+            return "bool";
+        }
+        return "";
+    }
+
+    /** 1=拦截已弹出（红色标签）；2=命中但未弹出（灰色标签）；0=无。 */
+    private String blockedTag(int blocked) {
+        if (blocked == 1) {
+            return "<span class=\"tag-blocked\">"
+                    + esc(context.getString(R.string.web_log_blocked)) + "</span>";
+        }
+        if (blocked == 2) {
+            return "<span class=\"tag-blocked tag-blocked-pending\">"
+                    + esc(context.getString(R.string.web_log_blocked_pending)) + "</span>";
+        }
+        return "";
+    }
+
+    /** 折叠标题的汇总标签：有已拦截优先显示「含受限」，否则「含命中未弹出」。 */
+    private String blockedSummaryTag(int blockedCount, int pendingCount) {
+        if (blockedCount > 0) {
+            return "<span class=\"tag-blocked\">"
+                    + esc(context.getString(R.string.web_log_blocked_sum)) + "</span>";
+        }
+        if (pendingCount > 0) {
+            return "<span class=\"tag-blocked tag-blocked-pending\">"
+                    + esc(context.getString(R.string.web_log_blocked_pending_sum)) + "</span>";
+        }
+        return "";
+    }
+
     private String appTitleCell(LogStore.AppLog r) {
         if (r.titles == null || r.titles.isEmpty()) {
             return esc(r.title == null ? "" : r.title);
         }
         if (r.titles.size() == 1) {
-            return esc(r.titles.get(0).title == null ? "" : r.titles.get(0).title);
+            LogStore.AppTitle only = r.titles.get(0);
+            return esc(only.title == null ? "" : only.title) + blockedTag(only.blocked);
+        }
+        int blockedCount = 0;
+        int pendingCount = 0;
+        for (LogStore.AppTitle t : r.titles) {
+            if (t.blocked == 1) blockedCount++;
+            else if (t.blocked == 2) pendingCount++;
         }
         StringBuilder sb = new StringBuilder();
         sb.append("<details><summary>")
                 .append(esc(context.getString(R.string.web_log_title_count, r.titles.size())))
+                .append(blockedSummaryTag(blockedCount, pendingCount))
                 .append("</summary><div style=\"font-size:12px;line-height:1.7;white-space:normal;word-break:break-word\">");
         for (LogStore.AppTitle t : r.titles) {
             String start = formatLogClock(t.startedAt);
@@ -1638,6 +1701,7 @@ public class WebRemoteServer {
                     .append(esc(context.getString(R.string.web_log_title_segment,
                             start, end, t.title == null ? "" : t.title,
                             formatLogDuration(t.durationSeconds))))
+                    .append(blockedTag(t.blocked))
                     .append("</div>");
         }
         sb.append("</div></details>");
@@ -2191,19 +2255,17 @@ public class WebRemoteServer {
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append(statusLine(context.getString(R.string.web_perm_overlay), canDrawOverlays(),
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        // 全屏通知权限从 Android 14 起才有独立开关，低版本不显示
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            sb.append(statusLine(context.getString(R.string.web_perm_full_screen), canUseFullScreenIntent(),
+                    context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        }
         sb.append(statusLine(context.getString(R.string.permission_notifications), areNotificationsAllowed(),
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        sb.append("<div>").append(esc(context.getString(R.string.web_last_prompt))).append("：")
+                .append(esc(promptSurfaceLabel())).append("</div>");
         sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(),
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        String promptSurface = pref.getLastPromptSurface();
-        if (promptSurface == null || promptSurface.isEmpty()) {
-            promptSurface = context.getString(R.string.web_last_prompt_none);
-        }
-        if (pref.getLastPromptError() != null && !pref.getLastPromptError().isEmpty()) {
-            promptSurface = promptSurface + " / " + pref.getLastPromptError();
-        }
-        sb.append("<div>").append(esc(context.getString(R.string.web_last_prompt))).append("：")
-                .append(esc(promptSurface)).append("</div>");
         boolean deviceOwner = isDeviceOwner();
         boolean profileOwner = isProfileOwner();
         boolean owner = deviceOwner || profileOwner;
@@ -2216,6 +2278,22 @@ public class WebRemoteServer {
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append("</div>");
         return sb.toString();
+    }
+
+    /** 最近一次提示用什么方式弹出来的（与「上次锁屏」是两个独立指标）。 */
+    private String promptSurfaceLabel() {
+        String surface = pref.getLastPromptSurface();
+        if (surface == null || surface.isEmpty()) {
+            return context.getString(R.string.web_last_prompt_none);
+        }
+        String error = pref.getLastPromptError();
+        if (error != null && !error.isEmpty()) {
+            return context.getString(R.string.web_prompt_surface_failed);
+        }
+        if ("inline".equals(surface)) return context.getString(R.string.web_prompt_surface_inline);
+        if ("activity".equals(surface)) return context.getString(R.string.web_prompt_surface_activity);
+        if ("notification".equals(surface)) return context.getString(R.string.web_prompt_surface_notification);
+        return surface;
     }
 
     private String diagnosticsCard() {
@@ -2806,8 +2884,13 @@ public class WebRemoteServer {
                     }
                 }
 
-                String type = q.optString("type", "choice").trim();
-                if (type.isEmpty()) type = "choice";
+                String type = normalizeQuestionType(q.optString("type", ""));
+                if (type.isEmpty()) {
+                    throw new ApiException(400, "TYPE_UNSUPPORTED", "type",
+                            AdminMessages.get("errors", "TYPE_UNSUPPORTED",
+                                    "type", q.optString("type", "")));
+                }
+                q.put("type", type);
                 String answer = q.optString("answer", "").trim();
                 JSONArray options = q.optJSONArray("options");
                 if ("bool".equals(type)) {
@@ -3030,7 +3113,7 @@ public class WebRemoteServer {
                 if (imported == null) throw new ApiException(400, "IMPORT_JSON_MISSING", "");
                 if (imported.length() == 0) throw new ApiException(400, "IMPORT_JSON_EMPTY", "");
                 boolean updateExisting = "1".equals(params.get("update"));
-                int added = 0, updated = 0, skippedDup = 0, skippedBlankRows = 0;
+                int added = 0, updated = 0, skippedDup = 0, skippedBlankRows = 0, skippedType = 0;
                 JSONArray questions = root.getJSONArray("questions");
                 Map<String, Integer> index = new HashMap<>();
                 Set<String> contentKeys = new HashSet<>();
@@ -3047,6 +3130,16 @@ public class WebRemoteServer {
                     if (subject.isEmpty() || stem.isEmpty()) { skippedBlankRows++; continue; }
                     int grade = q.optInt("grade", 0);
                     if (grade < 1 || grade > 9) { skippedBlankRows++; continue; }
+                    String qType = normalizeQuestionType(q.optString("type", ""));
+                    if (qType.isEmpty()) { skippedType++; continue; }
+                    q.put("type", qType);
+                    if ("bool".equals(qType) && (q.optJSONArray("options") == null
+                            || q.optJSONArray("options").length() == 0)) {
+                        JSONArray boolOptions = new JSONArray();
+                        boolOptions.put("正确");
+                        boolOptions.put("错误");
+                        q.put("options", boolOptions);
+                    }
                     ensureSubject(root, subject);
                     String qid = q.optString("id").trim();
                     String key = questionContentKey(q);
@@ -3085,7 +3178,7 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true,\"added\":" + added
                         + ",\"updated\":" + updated + ",\"skipped_dup\":" + skippedDup
                         + ",\"count\":" + root.getJSONArray("questions").length()
-                        + ",\"skipped_blank_rows\":" + skippedBlankRows + "}");
+                        + ",\"skipped_blank_rows\":" + skippedBlankRows + ",\"skipped_type\":" + skippedType + "}");
                 return;
             }
             writeJson(out, 404, "{\"ok\":false,\"error\":" + JSONObject.quote(AdminMessages.get("errors", "NOT_FOUND")) + "}");
