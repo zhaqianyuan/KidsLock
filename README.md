@@ -280,7 +280,7 @@ kidslock/
 ├─ shared/                         # NAS 服务端共享页面：登录/密码/设备/题库
 ├─ server/                         # NAS 服务端（Python + shared 页面；单文件版由 Releases 提供）
 ├─ docs/                           # 用户文档：ADB、服务端 API、OpenAPI
-├─ dev-docs/                       # 内部开发文档：规则、修复计划、远程授权
+├─ dev-docs/                       # 内部开发规则（修复计划与授权记录在本地 local-docs/）
 ├─ scripts/                        # 图标生成、单文件服务端构建
 ├─ tests/                          # 服务端契约与字符串资源测试
 ├─ build.gradle / settings.gradle  # Android 构建配置
