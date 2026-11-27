@@ -94,6 +94,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvSubjectCoverageHint;
     private final Map<String, int[]> onlineAvailability = new HashMap<>();
     private String availabilityKey = "";
+    /** 每次发请求 +1，用于丢弃过期回调（P-33）。 */
+    private int availabilityGeneration = 0;
     private boolean availabilityChecked = false;
     private TextView tvVersion;
     private TextView tvOnline;
@@ -2674,7 +2676,7 @@ public class MainActivity extends AppCompatActivity {
                         offlineLocal = true;
                     }
                     total += count;
-                    if (i > 0) local.append(" · ");
+                    if (i > 0) local.append(getString(R.string.join_separator_middle));
                     local.append(getString(R.string.subject_question_count, subject, count));
                     if (fallback) {
                         local.append(getString(anyEdition
@@ -2796,14 +2798,25 @@ public class MainActivity extends AppCompatActivity {
         if (key.equals(availabilityKey)) return;
         availabilityKey = key;
         availabilityChecked = false;
+        final int generation = ++availabilityGeneration;
         final String server = pref.getServerUrl();
         final String editionParam = editionParameter(subjects, editions);
         new Thread(() -> {
             Map<String, int[]> av = QuestionBank.fetchAvailability(
                     server, grade, subjects, editionParam);
             runOnUiThread(() -> {
+                // 生命周期：Activity 已销毁就丢弃
+                if (isFinishing() || isDestroyed()) return;
+                // 代际：已有更新的请求，丢弃这次结果
+                if (generation != availabilityGeneration) return;
+                if (av == null) {
+                    // 失败不占用 key，下次进入设置页可重试
+                    availabilityKey = "";
+                    availabilityChecked = false;
+                    return;
+                }
                 onlineAvailability.clear();
-                if (av != null) onlineAvailability.putAll(av);
+                onlineAvailability.putAll(av);
                 availabilityChecked = true;
                 updateStatus();
             });
@@ -2910,7 +2923,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void bindSubjectButton(Button b, String subject) {
         boolean on = pref.isSubjectSelected(subject);
-        b.setText((on ? "✓ " : "○ ") + subject);
+        b.setText((on ? getString(R.string.mark_selected) : getString(R.string.mark_unselected))
+                + subject);
         b.setAlpha(on ? 1f : 0.45f);
     }
 
@@ -2982,7 +2996,7 @@ public class MainActivity extends AppCompatActivity {
         if (selected == null || selected.isEmpty()) return getString(R.string.scope_unselected);
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < selected.size(); i++) {
-            if (i > 0) sb.append("、");
+            if (i > 0) sb.append(getString(R.string.join_separator_list));
             String edition = pref.getEditionForSubject(selected.get(i));
             sb.append(getString(R.string.edition_paren, edition.isEmpty()
                     ? getString(R.string.web_any_edition) : edition));

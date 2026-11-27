@@ -62,13 +62,20 @@ public class GuardAccessibilityService extends AccessibilityService {
     };
     private final Handler guardHandler = new Handler(Looper.getMainLooper());
     private static final long FALLBACK_MS = 30_000L;
+    /** 锁屏态下连续几次发现覆盖丢失才恢复，避免切换动画误判。 */
+    private static final int LOCK_COVER_MISS_LIMIT = 2;
+    private int lockCoverMisses = 0;
     private final Runnable fallbackTick = new Runnable() {
         @Override
         public void run() {
-            checkCurrentForeground();
-            if (isRestrictionActive()) {
-                guardHandler.postDelayed(this, FALLBACK_MS);
+            if (!shouldTick()) return;
+            // 锁屏态：周期复核覆盖层是否还在最前，防止事件丢失后孩子继续观看
+            if (pref != null && pref.isLocked()) {
+                verifyLockedCover();
+            } else {
+                checkCurrentForeground();
             }
+            guardHandler.postDelayed(this, FALLBACK_MS);
         }
     };
     private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener =
@@ -439,14 +446,49 @@ public class GuardAccessibilityService extends AccessibilityService {
         return desc == null ? "" : desc.toString().trim();
     }
 
-    private boolean isRestrictionActive() {
-        return pref != null && pref.isChildMode() && !pref.isLocked()
-                && (pref.isAppBlockEnabled() || pref.isTitleBlockEnabled());
+    /** 周期任务是否该跑：受限（未锁屏）或已锁屏都需要复核。 */
+    private boolean shouldTick() {
+        if (pref == null || !pref.isChildMode()) return false;
+        return pref.isLocked() || pref.isAppBlockEnabled() || pref.isTitleBlockEnabled();
+    }
+
+    /** 锁屏态复核：顶层不是本应用就恢复锁屏覆盖层。 */
+    private void verifyLockedCover() {
+        if (PromptManager.isShowing()) {
+            lockCoverMisses = 0;
+            return;
+        }
+        String top = topWindowPackage();
+        if (top == null || top.isEmpty() || getPackageName().equals(top)) {
+            lockCoverMisses = 0;
+            return;
+        }
+        if (++lockCoverMisses < LOCK_COVER_MISS_LIMIT) return;
+        lockCoverMisses = 0;
+        Log.w(TAG, "lock cover lost, restoring, top=" + top);
+        try {
+            LockService.restoreLockUiIfLocked(this);
+        } catch (Exception e) {
+            Log.w(TAG, "restore lock ui failed", e);
+        }
+    }
+
+    /** 顶层窗口包名；拿不到时退回最近一次事件记录的包名。 */
+    private String topWindowPackage() {
+        try {
+            android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null) {
+                CharSequence pkg = root.getPackageName();
+                if (pkg != null && pkg.length() > 0) return pkg.toString();
+            }
+        } catch (Exception ignore) {
+        }
+        return pref == null ? "" : pref.getForegroundPackage();
     }
 
     private void updateFallback() {
         guardHandler.removeCallbacks(fallbackTick);
-        if (isRestrictionActive()) {
+        if (shouldTick()) {
             guardHandler.postDelayed(fallbackTick, FALLBACK_MS);
         }
     }

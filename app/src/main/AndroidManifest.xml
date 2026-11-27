@@ -36,7 +36,7 @@
         <activity
             android:name=".AppPickerActivity"
             android:exported="false"
-            android:label="选择受限应用"
+            android:label="@string/picker_title_blocked"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.KidsLock" />
 

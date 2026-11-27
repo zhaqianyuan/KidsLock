@@ -333,6 +333,19 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(body.get("code"), "DEVICE_NAME_TOO_LONG")
 
+    def test_error_fallback_is_localized(self):
+        """P-29：错误响应缺 error 时，回退文案必须是中文，不能露出英文 code。"""
+        module = self.server_module
+        codes = ("UNAUTHORIZED", "NOT_FOUND", "FEATURE_UNAVAILABLE", "SUBJECT_ERROR",
+                 "MASTERY_ERROR", "IMPORT_FAILED", "STATIC_ERROR", "API_ERROR",
+                 "METHOD_NOT_ALLOWED", "GENERIC_ERROR")
+        for code in codes:
+            text = module.localized_error(code)
+            self.assertTrue(text, code)
+            self.assertNotIn("{", text, code)
+            self.assertRegex(text, r"[\u4e00-\u9fff]", code)
+            self.assertNotEqual(text, code, code)
+
     def test_question_type_aliases(self):
         """题型别名归一：只认选择题与判断题。"""
         module = self.server_module
