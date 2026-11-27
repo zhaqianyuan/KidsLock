@@ -2,6 +2,7 @@ package com.kidslock.app;
 
 import android.Manifest;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
 import android.app.admin.DevicePolicyManager;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -17,6 +18,7 @@ import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
@@ -104,10 +106,10 @@ public class MainActivity extends AppCompatActivity {
     private Button btnUninstallBlock;
     private TextView tvUninstallStatus;
     private Button btnAccessibilitySettings, btnOverlaySettings;
-    private TextView tvAccessibilityStatus, tvOverlayStatus, tvRestrictedSettingsHelp;
+    private TextView tvAccessibilityStatus, tvOverlayStatus, tvRestrictedSettingsHelp, tvFullScreenHint;
     private TextView tvBootStatus, tvHeartbeatStatus, tvBatteryStatus, tvNotifyStatus, tvSafetyWarning;
     private TextView tvLockStatus, tvBootHint;
-    private Button btnBatteryOptimization, btnNotificationPermission, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
+    private Button btnBatteryOptimization, btnNotificationPermission, btnFullScreenIntent, btnAppDetails, btnAutoStartToggle, btnBootTest, btnSetHome;
     private TextView tvHomeStatus;
     private TextView tvDailyLimitStatus, tvDailyHours, tvDailyMinutes, tvDailyStats, tvDailyWatch;
     private Button btnDailyLimitToggle, btnDailyHourMinus, btnDailyHourPlus, btnDailyMinMinus, btnDailyMinPlus;
@@ -142,6 +144,8 @@ public class MainActivity extends AppCompatActivity {
     private boolean editMode;
     private long editModeDeadline;
     private boolean pendingAccessibilityCheck;
+    /** 刚从系统电池优化弹窗返回，等待复检（D-14）。 */
+    private boolean pendingBatteryCheck;
     private boolean openingAppPicker;
     private static final int REQ_APP_PICKER = 0x51;
     private static final int REQ_DESKTOP_PICKER = 0x52;
@@ -223,7 +227,14 @@ public class MainActivity extends AppCompatActivity {
         lockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP
                 | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        startActivity(lockIntent);
+        // 前台启动最可靠，这里保留直接拉起；D-17 统一入口负责后台场景
+        try {
+            startActivity(lockIntent);
+        } catch (Exception e) {
+            Log.w("MainActivity", "start lock screen failed", e);
+        }
+        // 拉起失败也关页：后台启动被系统拦截时 startActivity 不会抛异常，
+        // 保留设置页反而降低防护（D-16 已定位为系统杀进程，与本处无关）。
         finishAndRemoveTask();
         return false;
     }
@@ -268,12 +279,18 @@ public class MainActivity extends AppCompatActivity {
         if (pref.isWebRemoteEnabled()) {
             startWebService();
         }
+        if (pendingBatteryCheck) {
+            // 系统弹窗可能不触发 onResume 的时机差异，这里再兜一次
+            handler.post(this::checkBatteryOptimizationApplied);
+        }
         if (pendingAccessibilityCheck) {
             pendingAccessibilityCheck = false;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isAccessibilityEnabled()) {
                 showRestrictedSettingsHelp();
             }
         }
+        // 从系统设置返回时立即刷新权限按钮状态（原来要等 10 秒的完整刷新）
+        updateStatus();
         handler.post(updateRunnable);
     }
 
@@ -334,6 +351,7 @@ public class MainActivity extends AppCompatActivity {
         tvAccessibilityStatus = findViewById(R.id.tvAccessibilityStatus);
         tvRestrictedSettingsHelp = findViewById(R.id.tvRestrictedSettingsHelp);
         tvOverlayStatus = findViewById(R.id.tvOverlayStatus);
+        tvFullScreenHint = findViewById(R.id.tvFullScreenHint);
 
         // 自启动与后台（诊断）
         tvBootStatus = findViewById(R.id.tvBootStatus);
@@ -344,6 +362,7 @@ public class MainActivity extends AppCompatActivity {
         tvLockStatus = findViewById(R.id.tvLockStatus);
         tvBootHint = findViewById(R.id.tvBootHint);
         btnBatteryOptimization = findViewById(R.id.btnBatteryOptimization);
+        btnFullScreenIntent = findViewById(R.id.btnFullScreenIntent);
         btnNotificationPermission = findViewById(R.id.btnNotificationPermission);
         btnAppDetails = findViewById(R.id.btnAppDetails);
         btnAutoStartToggle = findViewById(R.id.btnAutoStartToggle);
@@ -710,6 +729,10 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         btnNotificationPermission.setOnClickListener(v -> onNotificationPermissionClicked());
+        btnFullScreenIntent.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            openFullScreenIntentSettings();
+        });
         btnAppDetails.setOnClickListener(v -> {
             if (!requireEditMode()) return;
             openAppDetails();
@@ -1050,13 +1073,13 @@ public class MainActivity extends AppCompatActivity {
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? View.VISIBLE : View.GONE);
         }
 
-        tvOverlayStatus.setText(getString(R.string.overlay_state,
-                getString(overlay ? R.string.status_on : R.string.status_off)));
-        tvOverlayStatus.setTextColor(getResources().getColor(
-                overlay ? R.color.correct_green : R.color.warning_orange));
+        // 悬浮窗：状态直接写在按钮上（绿=开，橙=关）；关闭时补一行灰色说明
         btnOverlaySettings.setText(overlay ? R.string.overlay_btn_on : R.string.overlay_btn_off);
+        btnOverlaySettings.setTextColor(getResources().getColor(
+                overlay ? R.color.correct_green : R.color.warning_orange));
         btnOverlaySettings.setEnabled(true);
         btnOverlaySettings.setAlpha(editable ? 1f : 0.4f);
+        tvOverlayStatus.setVisibility(overlay ? View.GONE : View.VISIBLE);
     }
 
     /** 电视设置没有无障碍入口时，用 adb 开启。 */
@@ -1185,16 +1208,35 @@ public class MainActivity extends AppCompatActivity {
         btnBatteryOptimization.setEnabled(true);
         btnBatteryOptimization.setAlpha(editable ? 1f : 0.4f);
 
-        // 允许通知：Android 5~12 也有系统通知开关，统一展示
+        // 全屏通知（Android 14+ 才有独立授权入口）：缓存未授权时红色提示
+        if (btnFullScreenIntent != null) {
+            if (Build.VERSION.SDK_INT >= 34) {
+                boolean fullScreen = canUseFullScreenIntent();
+                btnFullScreenIntent.setVisibility(View.VISIBLE);
+                btnFullScreenIntent.setText(fullScreen
+                        ? R.string.full_screen_intent_ok : R.string.full_screen_intent_add);
+                btnFullScreenIntent.setTextColor(getResources().getColor(
+                        fullScreen ? R.color.correct_green : R.color.warning_orange));
+                btnFullScreenIntent.setEnabled(true);
+                btnFullScreenIntent.setAlpha(editable ? 1f : 0.4f);
+                if (tvFullScreenHint != null) {
+                    tvFullScreenHint.setVisibility(fullScreen ? View.GONE : View.VISIBLE);
+                }
+            } else {
+                btnFullScreenIntent.setVisibility(View.GONE);
+                if (tvFullScreenHint != null) tvFullScreenHint.setVisibility(View.GONE);
+            }
+        }
+
+        // 允许通知栏：Android 5~12 也有系统通知开关，统一展示
         boolean notify = areNotificationsAllowed();
-        tvNotifyStatus.setVisibility(View.VISIBLE);
         btnNotificationPermission.setVisibility(View.VISIBLE);
-        tvNotifyStatus.setText(notify ? R.string.notify_enabled : R.string.notify_disabled);
-        tvNotifyStatus.setTextColor(getResources().getColor(
+        btnNotificationPermission.setText(notify ? R.string.notify_btn_on : R.string.notify_btn_off);
+        btnNotificationPermission.setTextColor(getResources().getColor(
                 notify ? R.color.correct_green : R.color.warning_orange));
-        btnNotificationPermission.setText(notify ? R.string.notify_enabled : R.string.permission_notifications);
         btnNotificationPermission.setEnabled(true);
         btnNotificationPermission.setAlpha(editable ? 1f : 0.4f);
+        tvNotifyStatus.setVisibility(notify ? View.GONE : View.VISIBLE);
 
         // 防绕过能力提示：两项都没开时红色警告
         boolean accessibility = isAccessibilityEnabled();
@@ -1379,9 +1421,62 @@ public class MainActivity extends AppCompatActivity {
         }
         Intent direct = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                 Uri.parse("package:" + getPackageName()));
-        if (tryStart(direct)) return;
+        if (tryStart(direct)) {
+            // D-14：部分系统（Flyme/MIUI）弹窗能同意却不写白名单，回来要复检并引导
+            pendingBatteryCheck = true;
+            handler.postDelayed(this::checkBatteryOptimizationApplied, 2500L);
+            return;
+        }
         if (tryStart(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) return;
         showBatteryAdbHelp(false);
+    }
+
+    /** 从系统弹窗返回后复检白名单；没生效就引导用户去系统列表手动关闭。 */
+    private void checkBatteryOptimizationApplied() {
+        if (!pendingBatteryCheck) return;
+        pendingBatteryCheck = false;
+        updateStatus();
+        if (isIgnoringBatteryOptimizations()) return;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.battery_not_applied_title)
+                .setMessage(R.string.battery_not_applied_message)
+                .setPositiveButton(R.string.battery_open_list, (dialog, which) -> {
+                    if (!tryStart(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) {
+                        showBatteryAdbHelp(false);
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    /** Android 14 起全屏通知需要单独授权；低于该版本恒为可用。 */
+    private boolean canUseFullScreenIntent() {
+        if (Build.VERSION.SDK_INT < 34) return true;
+        try {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            return nm == null || nm.canUseFullScreenIntent();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void openFullScreenIntentSettings() {
+        if (Build.VERSION.SDK_INT < 34) return;
+        Intent intent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                Uri.parse("package:" + getPackageName()));
+        if (tryStart(intent)) return;
+        if (tryStart(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))) return;
+        showFullScreenAdbHelp();
+    }
+
+    /** 系统没有全屏通知入口时的兜底说明（与无障碍/电池一致）。 */
+    private void showFullScreenAdbHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.adb_full_screen_title)
+                .setMessage(R.string.adb_full_screen_message)
+                .setPositiveButton(R.string.action_got_it, null)
+                .show();
     }
 
     /**
@@ -1661,8 +1756,17 @@ public class MainActivity extends AppCompatActivity {
         toast(getString(R.string.settings_toast_35));
         new Thread(() -> {
             List<QuestionBank.Question> r = QuestionBank.fetchRoundFromServer(url, child, grade, edition, 1);
-            runOnUiThread(() -> toast(getString(r != null && !r.isEmpty()
-                    ? R.string.server_test_ok : R.string.server_test_failed)));
+            runOnUiThread(() -> {
+                if (r == null) {
+                    // 请求本身失败：地址不通 / 后台没起 / 返回非 200
+                    toast(getString(R.string.server_test_failed));
+                } else if (r.isEmpty()) {
+                    // 服务端可达，但当前年级没有题目（NAS 题库只有初一）
+                    toast(getString(R.string.server_test_no_questions, gradeLabel(grade)));
+                } else {
+                    toast(getString(R.string.server_test_ok));
+                }
+            });
         }).start();
     }
 

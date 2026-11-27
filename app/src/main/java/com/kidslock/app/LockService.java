@@ -70,7 +70,11 @@ public class LockService extends Service {
     /** 锁屏界面重试：开机/到点时若系统拦截后台启动，持续重试一段时间。 */
     private int lockUiAttempts;
     private static final int MAX_LOCK_UI_ATTEMPTS = 24;
+    /** 上次常驻通知文案，用于去重。 */
+    private String lastNotificationText;
     private boolean overlayOnlyMode;
+    /** 静默尝试的截止时间；到点仍没显示才升级到通知兜底（D-17）。 */
+    private long lockEscalateAt;
     private boolean lockStartAttemptPending;
     private static final long LOCK_START_VERIFY_MS = 2000L;
 
@@ -85,6 +89,8 @@ public class LockService extends Service {
     private static final long OVERLAY_RETRY_MS = 15_000L;
     private static final long ACCESSIBILITY_FALLBACK_COOLDOWN_MS = 1_500L;
     private static final int MAX_ACCESSIBILITY_FALLBACKS = 4;
+    /** 静默尝试多久仍没显示，才升级到通知兜底（D-17）。 */
+    private static final long LOCK_ESCALATE_MS = 1500L;
 
     /** 当前服务实例（同进程），用于锁屏界面主动收起覆盖层。 */
     private static LockService sInstance;
@@ -134,7 +140,12 @@ public class LockService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        startForeground(NOTIFICATION_ID, buildNotification());
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification());
+        } catch (Exception e) {
+            // 通知被关闭或 ROM 限制时不要让服务启动直接抛异常
+            Log.w(TAG, "startForeground failed", e);
+        }
 
         String action = intent == null ? null : intent.getAction();
 
@@ -247,7 +258,7 @@ public class LockService extends Service {
                     // 已被锁屏接管，切换为守护模式
                     startWatchdog();
                     showOverlayIfPermitted();
-                    showLockAlertIfNeeded();
+                    scheduleEscalation();
                     return;
                 }
                 if (pref.isTimerExpired()) {
@@ -415,7 +426,10 @@ public class LockService extends Service {
                             fallbackToAccessibility();
                         }
                     }
-                    showLockAlertIfNeeded();
+                    // D-17：只有静默尝试超过等待时间后，才升级到通知兜底
+                    if (System.currentTimeMillis() >= lockEscalateAt) {
+                        showLockAlertIfNeeded();
+                    }
                 }
 
                 showOverlayIfPermitted();
@@ -442,6 +456,7 @@ public class LockService extends Service {
         accessibilityFallbackAt = 0;
         accessibilityFallbackAttempts = 0;
         pref.setLastLockAt(System.currentTimeMillis());
+        lockEscalateAt = System.currentTimeMillis() + LOCK_ESCALATE_MS;
         pref.setLastLockSurface("");
         pref.setLastLockShown(false);
         pref.setLastLockError("");
@@ -465,7 +480,7 @@ public class LockService extends Service {
         // 无悬浮窗：无障碍/设备所有者可后台启动 Activity；否则会被系统拦截，
         // 同时发一条常驻通知兜底，提示点开答题界面。
         startLockScreenActivity();
-        showLockAlertIfNeeded();
+        scheduleEscalation();
 
         if (lockUiAttempts < MAX_LOCK_UI_ATTEMPTS) {
             lockUiAttempts++;
@@ -510,6 +525,26 @@ public class LockService extends Service {
      * 显示全屏悬浮窗覆盖层。锁屏状态下只要权限已开就一直显示，
      * 拦截孩子的所有触摸/按键操作，引导回到锁屏界面。
      */
+    /**
+     * 提示页最终没拉起来时，让锁屏覆盖层立刻恢复，
+     * 避免「覆盖层被收起、锁屏页又没出现」的空窗（D-17 第二阶段 A 档）。
+     */
+    public static void restoreLockUiIfLocked(Context context) {
+        try {
+            LockService svc = sInstance;
+            if (svc == null || svc.handler == null) {
+                if (context != null) KeepAlive.startService(context.getApplicationContext(), null);
+                return;
+            }
+            svc.handler.post(() -> {
+                if (svc.pref != null && svc.pref.isLocked() && !lockScreenVisible) {
+                    svc.showOverlayIfPermitted();
+                }
+            });
+        } catch (Exception ignore) {
+        }
+    }
+
     private void showOverlayIfPermitted() {
         if (lockScreenVisible || lockStartAttemptPending) {
             // 答题界面在前台，不要用覆盖层盖住它
@@ -747,17 +782,7 @@ public class LockService extends Service {
     }
 
     private Notification buildNotification() {
-        String contentText;
-        if (pref.isLocked()) {
-            contentText = getString(R.string.notif_locked);
-        } else if (pref.isTimerPaused()) {
-            contentText = getString(R.string.notif_practice);
-        } else if (pref.isTimerActive()) {
-            long remaining = pref.getRemainingMillis();
-            contentText = getString(R.string.notif_free, formatTime(remaining));
-        } else {
-            contentText = getString(R.string.notif_idle);
-        }
+        String contentText = notificationText();
 
         Intent openIntent = new Intent(this, LaunchGateActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -776,12 +801,44 @@ public class LockService extends Service {
                 .build();
     }
 
+    /** 常驻通知的文案；内容不变时不重复 notify，避免每秒打扰系统。 */
+    private String notificationText() {
+        if (pref.isLocked()) return getString(R.string.notif_locked);
+        if (pref.isTimerPaused()) return getString(R.string.notif_practice);
+        if (pref.isTimerActive()) {
+            return getString(R.string.notif_free, formatTime(pref.getRemainingMillis()));
+        }
+        return getString(R.string.notif_idle);
+    }
+
     private void updateNotification() {
+        // 倒计时按 5 秒分桶：状态不变时不每秒打扰系统
+        String key = pref.isLocked() ? "locked"
+                : pref.isTimerPaused() ? "paused"
+                : pref.isTimerActive() ? ("free:" + (pref.getRemainingMillis() / 5000L))
+                : "idle";
+        if (key.equals(lastNotificationText)) return;
+        lastNotificationText = key;
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             nm.notify(NOTIFICATION_ID, buildNotification());
         }
     }
+
+    /** 安排一次「静默失败 -> 通知升级」，重复调用不会叠加。 */
+    private void scheduleEscalation() {
+        handler.removeCallbacks(escalateRunnable);
+        handler.postDelayed(escalateRunnable, LOCK_ESCALATE_MS);
+    }
+
+    private final Runnable escalateRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!pref.isLocked() || lockScreenVisible) return;
+            Log.i(TAG, "silent attempts failed, escalating to notification");
+            showLockAlertIfNeeded();
+        }
+    };
 
     /**
      * 无法后台拉起界面（无悬浮窗、无障碍也未开启）时的兜底：
@@ -800,6 +857,15 @@ public class LockService extends Service {
         long now = System.currentTimeMillis();
         if (now - lastAlertAt < 20_000L) return; // 最多每 20 秒刷新一次，避免刷屏
         lastAlertAt = now;
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                NotificationManager check = getSystemService(NotificationManager.class);
+                if (check != null && !check.canUseFullScreenIntent()) {
+                    Log.w(TAG, "full-screen intent not permitted, alert falls back to heads-up");
+                }
+            } catch (Exception ignore) {
+            }
+        }
         try {
             Intent openIntent = new Intent(this, LockScreenActivity.class);
             openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

@@ -287,6 +287,19 @@
     <string name="settings_text_37">⚠ 未开启「锁屏守护」和「悬浮窗」：电视 HOME 键可能绕过锁屏，建议先到上方开启</string>
     <string name="settings_text_38">收不到开机广播？① 用遥控器「重启」或拔电源重启，不要只按待机；② 首次安装后先打开一次本应用再重启；③ 在电视「安全中心 / 应用管理」里允许本应用自启动</string>
     <string name="battery_whitelist_add">加入电池优化白名单</string>
+    <string name="battery_not_applied_title">系统没有写入白名单</string>
+    <string name="battery_not_applied_message">刚才的系统弹窗只代表允许请求；部分系统（如 Flyme、MIUI）不会真正把应用加入白名单。请在接下来打开的列表里找到本应用，选择「不优化」。</string>
+    <string name="battery_open_list">打开系统列表</string>
+    <string name="full_screen_intent_add">全屏通知：已关闭</string>
+    <string name="full_screen_intent_ok">全屏通知：已开启</string>
+    <string name="prompt_channel_name">家长消息与限制提示</string>
+    <string name="notify_btn_on">允许通知栏：已开启</string>
+    <string name="notify_btn_off">允许通知栏：已关闭</string>
+    <string name="overlay_hint_off">未开启时，后台的家长消息、远程锁屏可能无法直接弹出</string>
+    <string name="notify_hint_off">前台服务的常驻通知不可见，锁屏与计时仍会运行</string>
+    <string name="full_screen_hint_off">Android 14 起，关闭后远程锁屏会退化为横幅通知</string>
+    <string name="adb_full_screen_title">没有找到全屏通知入口</string>
+    <string name="adb_full_screen_message">可在「设置 → 应用 → 特殊权限 → 全屏通知」中允许本应用；部分系统没有该入口时，可在通知设置里把「允许通知」打开后再试。</string>
     <string name="app_info_entry">应用信息 / 自启动管理</string>
     <string name="settings_text_41">开机自动锁屏：开</string>
     <string name="settings_text_42">开机自启测试（标记后重启）</string>
@@ -296,7 +309,7 @@
     <string name="settings_text_46">选择桌面显示应用 (0)</string>
     <string name="action_select_all">全选</string>
     <string name="action_select_none">全不选</string>
-    <string name="notification_access_enable">开启通知使用权（读取界面标题）</string>
+    <string name="notification_access_enable">开启通知使用权</string>
     <string name="app_block_btn_off">应用使用限制：关</string>
     <string name="settings_text_51">选择受限应用 (0)</string>
     <string name="title_block_btn_off">标题关键词限制：关</string>
@@ -377,6 +390,8 @@
     <string name="web_app_mode_normal">普通应用</string>
     <string name="web_app_mode_desktop">桌面应用</string>
     <string name="web_perm_notification_access">通知使用权</string>
+    <string name="web_last_prompt">最近提示拉起</string>
+    <string name="web_last_prompt_none">尚未拉起</string>
     <string name="status_off">未开启</string>
     <string name="web_battery_unsupported">系统不支持（Android 6 以下）</string>
     <string name="web_battery_ignored">已忽略（后台更稳）</string>
@@ -525,6 +540,7 @@
     <string name="server_config_save_test">保存并测试</string>
     <string name="server_test_ok">连接成功，已能拉取题目</string>
     <string name="server_test_failed">连接失败，请检查地址/后台是否启动</string>
+    <string name="server_test_no_questions">连接成功，但%1$s没有题目</string>
 
     <string name="web_port_title">Web 远程管理端口（1024–65535）</string>
     <string name="web_port_busy">端口 %1$d 已被占用</string>
@@ -558,9 +574,8 @@
     <string name="accessibility_state">锁屏守护（无障碍）：%1$s</string>
     <string name="accessibility_btn_on">锁屏守护：已开启</string>
     <string name="accessibility_btn_off">锁屏守护：未开启</string>
-    <string name="overlay_state">悬浮窗权限：%1$s</string>
-    <string name="overlay_btn_on">悬浮窗权限：已开启</string>
-    <string name="overlay_btn_off">悬浮窗权限：未开启</string>
+    <string name="overlay_btn_on">悬浮窗：已开启</string>
+    <string name="overlay_btn_off">悬浮窗：已关闭</string>
 
     <string name="boot_received">开机广播：已收到 %1$d 次 · 最近 %2$s</string>
     <string name="boot_not_received">开机广播：尚未收到</string>
@@ -572,7 +587,6 @@
 
     <string name="battery_state">电池优化：%1$s</string>
     <string name="battery_btn_ignored">电池优化：已忽略</string>
-    <string name="notify_disabled">允许通知：未开启（前台服务通知不可见）</string>
 
     <string name="home_mode_on">桌面模式：开（默认桌面：本应用）</string>
     <string name="home_mode_on_nodefault">桌面模式：开（未设为默认，请先设置）</string>

@@ -70,3 +70,6 @@ jobs:
 
       - name: Run admin page JS smoke test
         run: python3 tests/test_admin_js_smoke.py
+
+      - name: Check daily stats reset and locking
+        run: python3 tests/test_daily_stats_guard.py

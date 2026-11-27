@@ -568,6 +568,27 @@ public class GuardAccessibilityService extends AccessibilityService {
     }
 
     /**
+     * 供 PromptManager 调用：用无障碍服务进程拉起提示页（D-17 统一兜底）。
+     * locked=true 时带完整锁屏布局，false 时只显示提示。
+     */
+    public static boolean requestPrompt(boolean locked) {
+        GuardAccessibilityService svc = instance;
+        if (svc == null) return false;
+        try {
+            Intent intent = new Intent(svc, LockScreenActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            intent.putExtra(PromptManager.EXTRA_PROMPT, true);
+            intent.putExtra(PromptManager.EXTRA_PROMPT_ONLY, !locked);
+            svc.startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
      * 供 LockService 调用：用无障碍服务进程拉起锁屏 Activity。
      * 普通后台 Service 的 startActivity 可能被 ROM 拦截；无障碍服务通常更稳。
      */
@@ -615,8 +636,29 @@ public class GuardAccessibilityService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
+        // P-11：被系统中断后必须彻底回到未初始化状态，
+        // 否则静态 instance 仍指向死服务、pref 仍是旧对象，再连回来会半初始化。
+        Log.w(TAG, "accessibility interrupted, reset service state");
+        if (instance == this) instance = null;
+        closeActiveAppLog(System.currentTimeMillis());
+        try {
+            unregisterReceiver(screenReceiver);
+        } catch (Exception ignore) {
+        }
         guardHandler.removeCallbacks(fallbackTick);
         guardHandler.removeCallbacks(deferredInitRunnable);
-        if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
+        if (pref != null) {
+            try {
+                pref.unregisterPreferenceChangeListener(preferenceListener);
+            } catch (Exception ignore) {
+            }
+            pref = null;
+        }
+        suppressedPackage = null;
+        suppressUntil = 0;
+        lastTitleBlockPkg = null;
+        lastTitleBlockTitle = null;
+        titleBackPending = false;
+        matchedTitle = null;
     }
 }

@@ -36,10 +36,14 @@ public class PrefManager {
     private static final String DIRECT_BOOT_PREF = "kids_lock_directboot";
     private final SharedPreferences prefs;
     private final Context appContext;
+    /**
+     * 每日统计的读改写必须互斥（P-21）：PrefManager 有多个实例
+     * （Activity / 各 Service / Web 服务各 new 一个），因此用静态锁。
+     */
+    private static final Object DAILY_LOCK = new Object();
 
     // Keys
     private static final String KEY_AUTO_START = "auto_start";
-    private static final String KEY_WATCH_LIMIT_MIN = "watch_limit_min"; // 兼容保留
     private static final String KEY_INTERVAL_MIN = "interval_min";
     private static final String KEY_UNLOCK_COUNT = "unlock_count";
     private static final String KEY_QUIZ_ORIENTATION = "quiz_orientation";
@@ -81,7 +85,6 @@ public class PrefManager {
     private static final String KEY_MODE = "mode";
     private static final String KEY_UNINSTALL_BLOCK = "uninstall_block";
     private static final String KEY_GRADE = "grade";
-    private static final String KEY_EDITION = "edition";
     private static final String KEY_MASTERY = "mastery_json";
     private static final String KEY_ONLINE = "online_enabled";
     private static final String KEY_SERVER_URL = "server_url";
@@ -120,6 +123,11 @@ public class PrefManager {
     private static final String KEY_DAILY_LIMIT_ROUNDS = "daily_limit_rounds";
     private static final String KEY_DAILY_CHALLENGE_ROUNDS = "daily_challenge_rounds";
     private static final String KEY_DAILY_REWARD_SECONDS = "daily_reward_seconds";
+    /** 旧版奖励累计值的一次性迁移标记（P-38）。 */
+    private static final String KEY_REWARD_TOTAL_MIGRATED = "daily_reward_migrated";
+    /** 最近一次提示的呈现方式与失败原因（与锁屏类的 lastLockSurface 对齐）。 */
+    private static final String KEY_LAST_PROMPT_SURFACE = "last_prompt_surface";
+    private static final String KEY_LAST_PROMPT_ERROR = "last_prompt_error";
     private static final String KEY_DAILY_DATE = "daily_date";
     /** 用于每日限制判断的已用秒数；家长解锁会清零。 */
     private static final String KEY_DAILY_WATCH_SECONDS = "daily_watch_seconds";
@@ -159,7 +167,6 @@ public class PrefManager {
     private static final int DEFAULT_WRONG_DELAY_SEC = 3;
     private static final String DEFAULT_PARENT_PIN = "1234";
     private static final int DEFAULT_GRADE = 5;
-    private static final String DEFAULT_EDITION = "人教版";
     private static final int MAX_PIN_FAILS = 5;
     private static final long PIN_LOCKOUT_MS = 30_000;
 
@@ -210,14 +217,6 @@ public class PrefManager {
 
     public void setGrade(int grade) {
         prefs.edit().putInt(KEY_GRADE, grade).apply();
-    }
-
-    public String getEdition() {
-        return prefs.getString(KEY_EDITION, DEFAULT_EDITION);
-    }
-
-    public void setEdition(String edition) {
-        prefs.edit().putString(KEY_EDITION, edition).apply();
     }
 
     // --- 出题范围（学科多选 + 每学科版本）---
@@ -650,10 +649,23 @@ public class PrefManager {
 
     // --- 每日自由观看限制与统计 ---
 
-    /** 日期变化时清零当天观看时长、轮数与答题统计。 */
+    /** 日期变化时清零当天观看时长、轮数与答题统计（含今日奖励时长）。 */
     private void ensureDailyReset() {
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
-        if (!today.equals(prefs.getString(KEY_DAILY_DATE, ""))) {
+        synchronized (DAILY_LOCK) {
+            if (today.equals(prefs.getString(KEY_DAILY_DATE, ""))) return;
+            // 跨天时仍在生效的奖励按剩余时长计入新的一天，
+            // 避免出现「今日奖励 0 分钟、剩余奖励 15 分钟」的矛盾显示。
+            long carrySeconds = 0;
+            long endElapsed = prefs.getLong(KEY_REWARD_END_ELAPSED, 0);
+            if (endElapsed > 0) {
+                long remaining = endElapsed - SystemClock.elapsedRealtime();
+                long endWall = prefs.getLong(KEY_REWARD_END_TIME, 0);
+                if (endWall > 0) {
+                    remaining = Math.min(remaining, endWall - System.currentTimeMillis());
+                }
+                if (remaining > 0) carrySeconds = (remaining + 999L) / 1000L;
+            }
             prefs.edit()
                     .putString(KEY_DAILY_DATE, today)
                     .putLong(KEY_DAILY_WATCH_SECONDS, 0)
@@ -663,6 +675,7 @@ public class PrefManager {
                     .putInt(KEY_DAILY_ANSWERED, 0)
                     .putInt(KEY_DAILY_CORRECT, 0)
                     .putInt(KEY_DAILY_WRONG, 0)
+                    .putLong(KEY_DAILY_REWARD_SECONDS, carrySeconds)
                     .apply();
         }
     }
@@ -735,15 +748,17 @@ public class PrefManager {
 
     public void addDailyWatchSeconds(long seconds) {
         if (seconds <= 0) return;
-        ensureDailyReset();
-        ensureDailyTotalInitialized();
-        SharedPreferences.Editor editor = prefs.edit()
-                .putLong(KEY_DAILY_TOTAL_SECONDS, getDailyTotalSeconds() + seconds);
-        // 奖励期间只累计真实观看总时长，不再增加每日限制已用量。
-        if (!isRewardActive()) {
-            editor.putLong(KEY_DAILY_WATCH_SECONDS, getDailyUsedSeconds() + seconds);
+        synchronized (DAILY_LOCK) {
+            ensureDailyReset();
+            ensureDailyTotalInitialized();
+            SharedPreferences.Editor editor = prefs.edit()
+                    .putLong(KEY_DAILY_TOTAL_SECONDS, getDailyTotalSeconds() + seconds);
+            // 奖励期间只累计真实观看总时长，不再增加每日限制已用量。
+            if (!isRewardActive()) {
+                editor.putLong(KEY_DAILY_WATCH_SECONDS, getDailyUsedSeconds() + seconds);
+            }
+            editor.apply();
         }
-        editor.apply();
     }
 
     // --- 日志设置 ---
@@ -830,18 +845,38 @@ public class PrefManager {
     public void startReward(int minutes) {
         int safeMinutes = Math.min(1439, Math.max(1, minutes));
         long duration = (long) safeMinutes * 60 * 1000L;
-        ensureDailyReset();
-        prefs.edit()
-                .putLong(KEY_REWARD_END_TIME, System.currentTimeMillis() + duration)
-                .putLong(KEY_REWARD_END_ELAPSED, SystemClock.elapsedRealtime() + duration)
-                .putLong(KEY_DAILY_REWARD_SECONDS, getDailyRewardSeconds() + safeMinutes * 60L)
-                .apply();
+        synchronized (DAILY_LOCK) {
+            ensureDailyReset();
+            prefs.edit()
+                    .putLong(KEY_REWARD_END_TIME, System.currentTimeMillis() + duration)
+                    .putLong(KEY_REWARD_END_ELAPSED, SystemClock.elapsedRealtime() + duration)
+                    .putLong(KEY_DAILY_REWARD_SECONDS, getDailyRewardSeconds() + safeMinutes * 60L)
+                    .apply();
+        }
     }
 
     /** 今日累计发放的奖励时长（秒）。 */
     public long getDailyRewardSeconds() {
         ensureDailyReset();
+        ensureDailyRewardMigrated();
         return Math.max(0L, prefs.getLong(KEY_DAILY_REWARD_SECONDS, 0L));
+    }
+
+    /**
+     * 一次性迁移：旧版本跨天不清零，daily_reward_seconds 会无限累加。
+     * 升级后首次读取时按「当前剩余奖励」重建，避免用户继续看到历史累计值。
+     */
+    private void ensureDailyRewardMigrated() {
+        if (prefs.getBoolean(KEY_REWARD_TOTAL_MIGRATED, false)) return;
+        synchronized (DAILY_LOCK) {
+            if (prefs.getBoolean(KEY_REWARD_TOTAL_MIGRATED, false)) return;
+            long remaining = getRewardRemainingMillis();
+            long seconds = remaining > 0 ? (remaining + 999L) / 1000L : 0L;
+            prefs.edit()
+                    .putLong(KEY_DAILY_REWARD_SECONDS, seconds)
+                    .putBoolean(KEY_REWARD_TOTAL_MIGRATED, true)
+                    .apply();
+        }
     }
 
     public boolean isRewardActive() {
@@ -867,19 +902,23 @@ public class PrefManager {
 
     /** 重置剩余奖励，并从今日奖励总时长中扣掉尚未使用的奖励。 */
     public void resetRewardRemaining() {
-        long remaining = getRewardRemainingMillis();
-        if (remaining > 0) {
-            long usedSeconds = (remaining + 999L) / 1000L;
-            long totalSeconds = getDailyRewardSeconds();
-            prefs.edit().putLong(KEY_DAILY_REWARD_SECONDS,
-                    Math.max(0L, totalSeconds - usedSeconds)).apply();
+        synchronized (DAILY_LOCK) {
+            long remaining = getRewardRemainingMillis();
+            if (remaining > 0) {
+                long usedSeconds = (remaining + 999L) / 1000L;
+                long totalSeconds = getDailyRewardSeconds();
+                prefs.edit().putLong(KEY_DAILY_REWARD_SECONDS,
+                        Math.max(0L, totalSeconds - usedSeconds)).apply();
+            }
+            clearReward();
         }
-        clearReward();
     }
 
     public void recordLimitRound() {
-        ensureDailyReset();
-        prefs.edit().putInt(KEY_DAILY_LIMIT_ROUNDS, getDailyLimitRounds() + 1).apply();
+        synchronized (DAILY_LOCK) {
+            ensureDailyReset();
+            prefs.edit().putInt(KEY_DAILY_LIMIT_ROUNDS, getDailyLimitRounds() + 1).apply();
+        }
     }
 
     public int getDailyLimitRounds() {
@@ -888,8 +927,10 @@ public class PrefManager {
     }
 
     public void recordChallengeRound() {
-        ensureDailyReset();
-        prefs.edit().putInt(KEY_DAILY_CHALLENGE_ROUNDS, getDailyChallengeRounds() + 1).apply();
+        synchronized (DAILY_LOCK) {
+            ensureDailyReset();
+            prefs.edit().putInt(KEY_DAILY_CHALLENGE_ROUNDS, getDailyChallengeRounds() + 1).apply();
+        }
     }
 
     public int getDailyChallengeRounds() {
@@ -897,10 +938,27 @@ public class PrefManager {
         return prefs.getInt(KEY_DAILY_CHALLENGE_ROUNDS, 0);
     }
 
+    public void setLastPromptResult(String surface, String error) {
+        prefs.edit()
+                .putString(KEY_LAST_PROMPT_SURFACE, surface == null ? "" : surface)
+                .putString(KEY_LAST_PROMPT_ERROR, error == null ? "" : error)
+                .apply();
+    }
+
+    public String getLastPromptSurface() {
+        return prefs.getString(KEY_LAST_PROMPT_SURFACE, "");
+    }
+
+    public String getLastPromptError() {
+        return prefs.getString(KEY_LAST_PROMPT_ERROR, "");
+    }
+
     /** 家长解锁：只清零限制用量，保留今日已观看总时长。 */
     public void resetDailyWatch() {
-        ensureDailyReset();
-        prefs.edit().putLong(KEY_DAILY_WATCH_SECONDS, 0L).apply();
+        synchronized (DAILY_LOCK) {
+            ensureDailyReset();
+            prefs.edit().putLong(KEY_DAILY_WATCH_SECONDS, 0L).apply();
+        }
     }
 
     /** 今日是否已达自由观看上限。 */
@@ -912,11 +970,13 @@ public class PrefManager {
 
     /** 答题轮数：active/practice 分开统计；答错重开也算一轮（方案 A）。 */
     public void recordRound(boolean practice) {
-        ensureDailyReset();
-        if (practice) {
-            prefs.edit().putInt(KEY_DAILY_PRACTICE_ROUNDS, getDailyPracticeRounds() + 1).apply();
-        } else {
-            prefs.edit().putInt(KEY_DAILY_LOCK_ROUNDS, getDailyLockRounds() + 1).apply();
+        synchronized (DAILY_LOCK) {
+            ensureDailyReset();
+            if (practice) {
+                prefs.edit().putInt(KEY_DAILY_PRACTICE_ROUNDS, getDailyPracticeRounds() + 1).apply();
+            } else {
+                prefs.edit().putInt(KEY_DAILY_LOCK_ROUNDS, getDailyLockRounds() + 1).apply();
+            }
         }
     }
 
@@ -931,15 +991,17 @@ public class PrefManager {
     }
 
     public void recordAnswer(boolean correct) {
-        ensureDailyReset();
-        SharedPreferences.Editor editor = prefs.edit();
-        editor.putInt(KEY_DAILY_ANSWERED, getDailyAnswered() + 1);
-        if (correct) {
-            editor.putInt(KEY_DAILY_CORRECT, getDailyCorrectCount() + 1);
-        } else {
-            editor.putInt(KEY_DAILY_WRONG, getDailyWrongCount() + 1);
+        synchronized (DAILY_LOCK) {
+            ensureDailyReset();
+            SharedPreferences.Editor editor = prefs.edit();
+            editor.putInt(KEY_DAILY_ANSWERED, getDailyAnswered() + 1);
+            if (correct) {
+                editor.putInt(KEY_DAILY_CORRECT, getDailyCorrectCount() + 1);
+            } else {
+                editor.putInt(KEY_DAILY_WRONG, getDailyWrongCount() + 1);
+            }
+            editor.apply();
         }
-        editor.apply();
     }
 
     public int getDailyAnswered() {

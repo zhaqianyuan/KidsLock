@@ -1044,16 +1044,8 @@ public class WebRemoteServer {
         pref.setLocked(true);
         pref.setHomeAliasEnabled(context, true);
         pref.stopTimer();
-        try {
-            KeepAlive.startService(context, null);
-        } catch (Exception ignore) {
-        }
-        try {
-            Intent intent = new Intent(context, LockScreenActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            context.startActivity(intent);
-        } catch (Exception ignore) {
-        }
+        // D-17：不再自己 startActivity，统一交给 LockService 的锁屏链路
+        UiLauncher.requestLock(context, "web_child_lock");
     }
 
     private static String scopeEditionParameter(List<String> subjects,
@@ -2102,6 +2094,15 @@ public class WebRemoteServer {
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
         sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(),
                 context.getString(R.string.status_on), context.getString(R.string.status_off)));
+        String promptSurface = pref.getLastPromptSurface();
+        if (promptSurface == null || promptSurface.isEmpty()) {
+            promptSurface = context.getString(R.string.web_last_prompt_none);
+        }
+        if (pref.getLastPromptError() != null && !pref.getLastPromptError().isEmpty()) {
+            promptSurface = promptSurface + " / " + pref.getLastPromptError();
+        }
+        sb.append("<div>").append(esc(context.getString(R.string.web_last_prompt))).append("：")
+                .append(esc(promptSurface)).append("</div>");
         boolean deviceOwner = isDeviceOwner();
         boolean profileOwner = isProfileOwner();
         boolean owner = deviceOwner || profileOwner;
