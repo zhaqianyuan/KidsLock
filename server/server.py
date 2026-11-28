@@ -106,6 +106,44 @@ for item in DEVICE_ALLOWED_CIDRS:
         pass
 
 
+def _split_host_port(raw_host, server_port):
+    """拆分 Host 头为 (host, port)；端口缺省取本次请求端口。
+
+    支持 [::1]:8089 / [::1] / host:port / host 四种写法（复审 R-09）。
+    解析失败返回 (None, None)。
+    """
+    raw_host = (raw_host or "").strip()
+    if not raw_host:
+        return None, None
+    port_text = ""
+    if raw_host.startswith("["):
+        end = raw_host.find("]")
+        if end < 0:
+            return None, None
+        host = raw_host[1:end]
+        rest = raw_host[end + 1:]
+        if rest.startswith(":"):
+            port_text = rest[1:]
+        elif rest:
+            return None, None
+    else:
+        host, _, port_text = raw_host.partition(":")
+    host = host.lower()
+    if not host:
+        return None, None
+    if port_text:
+        try:
+            port = int(port_text)
+        except ValueError:
+            return None, None
+    else:
+        try:
+            port = int(server_port or 80)
+        except (TypeError, ValueError):
+            port = 80
+    return host, port
+
+
 def _is_allowed_device_ip(ip):
     try:
         addr = ipaddress.ip_address(str(ip or "").strip())
@@ -2194,34 +2232,10 @@ class H(BaseHTTPRequestHandler):
         if not host:
             return False
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
-        raw_host = (self.headers.get("Host", "") or "").strip()
-        if not raw_host:
-            return False
-        # 方括号形式 [::1]:8089 与普通 host:port 都能正确拆分（复审 R-09）
-        header_host, header_port = "", ""
-        if raw_host.startswith("["):
-            end = raw_host.find("]")
-            if end < 0:
-                return False
-            header_host = raw_host[1:end]
-            rest = raw_host[end + 1:]
-            if rest.startswith(":"):
-                header_port = rest[1:]
-            elif rest:
-                return False
-        else:
-            header_host, _, header_port = raw_host.partition(":")
-        header_host = header_host.lower()
+        header_host, expected_port = _split_host_port(
+            self.headers.get("Host", "") or "", getattr(self.server, "server_port", 80))
         if not header_host:
             return False
-        if header_port:
-            try:
-                expected_port = int(header_port)
-            except ValueError:
-                return False
-        else:
-            # 反向代理可能去掉端口：与本次请求实际端口比较，而不是固定 80
-            expected_port = int(getattr(self.server, "server_port", 80) or 80)
         return host == header_host and port == expected_port
 
     def _send_login_page(self, error=""):

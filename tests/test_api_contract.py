@@ -425,6 +425,21 @@ class AdminApiContractTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_host_header_split_supports_ipv6(self):
+        """R-09：Host 解析支持 IPv6 方括号；无端口时回退到本机端口。"""
+        module = self.server_module
+        cases = [
+            ("[::1]:8089", 8000, ("::1", 8089)),
+            ("[::1]", 8000, ("::1", 8000)),
+            ("Example.COM:8089", 80, ("example.com", 8089)),
+            ("example.com", 8089, ("example.com", 8089)),
+            ("[::1", 8000, (None, None)),
+            ("", 8000, (None, None)),
+            ("host:abc", 8000, (None, None)),
+        ]
+        for raw, server_port, expected in cases:
+            self.assertEqual(module._split_host_port(raw, server_port), expected, raw)
+
     def test_server_supports_head_without_body(self):
         """R-08：HEAD 返回与 GET 相同的头，但不带响应体。"""
         status, headers, body = self.raw_request("HEAD", "/login")
