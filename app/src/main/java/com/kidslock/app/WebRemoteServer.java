@@ -2226,6 +2226,7 @@ public class WebRemoteServer {
         token(tokens, "challenge_reward_limit_toggle", R.string.web_challenge_reward_limit_toggle);
         token(tokens, "challenge_reward_limit_label", R.string.web_challenge_reward_limit);
         token(tokens, "challenge_reward_limit_hint", R.string.web_challenge_reward_limit_hint);
+        token(tokens, "challenge_apply_hint", R.string.web_challenge_apply_hint);
         tokens.put("challenge_reward_limit_checked",
                 pref.isChallengeRewardLimitEnabled() ? " checked" : "");
         tokens.put("challenge_reward_limit_value",

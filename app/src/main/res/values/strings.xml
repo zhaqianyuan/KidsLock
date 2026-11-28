@@ -201,6 +201,7 @@
     <string name="web_challenge_reward_limit_toggle">限制每日奖励次数</string>
     <string name="web_challenge_reward_limit">每日奖励次数（1~20）</string>
     <string name="web_challenge_reward_limit_hint">关闭时不限制奖励次数；开启后超出次数的成功挑战仍会记录徽章，但不再发放奖励、也不会解锁。</string>
+    <string name="web_challenge_apply_hint">锁屏答题进行中时，修改题数、错题数或奖励上限不会影响当前轮次，下一轮开始时生效。</string>
     <string name="web_wrong_delay">延时自动跳转</string>
     <string name="web_wrong_manual">任意操作跳转</string>
     <string name="web_wrong_seconds">延时秒数（1~60）</string>
