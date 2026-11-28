@@ -433,12 +433,25 @@ public final class LogStore {
     }
 
     public int countAnswers(long from, long to) {
+        return countAnswers(from, to, "");
+    }
+
+    /** 带题型筛选的统计：与 queryAnswers 使用同一条件，避免分页数对不上（复审 N-21）。 */
+    public int countAnswers(long from, long to, String type) {
         synchronized (LOCK) {
             Cursor c = null;
             try {
+                StringBuilder where = new StringBuilder("started_at >= ? AND started_at <= ?");
+                List<String> args = new ArrayList<>();
+                args.add(String.valueOf(from));
+                args.add(String.valueOf(to));
+                if (type != null && !type.trim().isEmpty()) {
+                    where.append(" AND type=?");
+                    args.add(type.trim());
+                }
                 c = helper.getReadableDatabase().rawQuery(
-                        "SELECT COUNT(*) FROM answer_log WHERE started_at >= ? AND started_at <= ?",
-                        new String[]{String.valueOf(from), String.valueOf(to)});
+                        "SELECT COUNT(*) FROM answer_log WHERE " + where,
+                        args.toArray(new String[0]));
                 return c.moveToFirst() ? c.getInt(0) : 0;
             } catch (Exception e) {
                 return 0;
@@ -449,12 +462,25 @@ public final class LogStore {
     }
 
     public int countApps(long from, long to) {
+        return countApps(from, to, "");
+    }
+
+    /** 带应用筛选的统计（复审 N-21）。 */
+    public int countApps(long from, long to, String pkg) {
         synchronized (LOCK) {
             Cursor c = null;
             try {
+                StringBuilder where = new StringBuilder("opened_at >= ? AND opened_at <= ?");
+                List<String> args = new ArrayList<>();
+                args.add(String.valueOf(from));
+                args.add(String.valueOf(to));
+                if (pkg != null && !pkg.trim().isEmpty()) {
+                    where.append(" AND pkg=?");
+                    args.add(pkg.trim());
+                }
                 c = helper.getReadableDatabase().rawQuery(
-                        "SELECT COUNT(*) FROM app_usage_log WHERE opened_at >= ? AND opened_at <= ?",
-                        new String[]{String.valueOf(from), String.valueOf(to)});
+                        "SELECT COUNT(*) FROM app_usage_log WHERE " + where,
+                        args.toArray(new String[0]));
                 return c.moveToFirst() ? c.getInt(0) : 0;
             } catch (Exception e) {
                 return 0;

@@ -356,6 +356,27 @@ class AdminApiContractTest(unittest.TestCase):
         for value in ("填空", "多选", "essay", "", None):
             self.assertEqual(module.normalize_question_type(value), "", repr(value))
 
+    def test_import_skips_invalid_rows(self):
+        """N-16：导入要逐条校验，不合规的跳过并计数，不能造假学科。"""
+        module = self.server_module
+        raw = (
+            '{"questions": ['
+            '{"subject": "数学", "grade": 5, "type": "choice", "stem": "合法题",'
+            ' "options": ["1", "2"], "answer": "2"},'
+            '{"subject": "", "grade": 5, "type": "choice", "stem": "空学科",'
+            ' "options": ["1", "2"], "answer": "2"},'
+            '{"subject": "数学", "grade": 5, "type": "choice", "stem": "答案不在选项",'
+            ' "options": ["1", "2"], "answer": "9"},'
+            '{"subject": "数学", "grade": 0, "type": "choice", "stem": "年级非法",'
+            ' "options": ["1", "2"], "answer": "2"}'
+            ']}'
+        ).encode("utf-8")
+        questions, _meta, _subjects, _blank, skipped_type = module.parse_json_to_questions(raw)
+        self.assertEqual(skipped_type, 0)
+        self.assertEqual(len(questions), 4)  # 解析层不校验，合并层才校验
+        invalid = [q for q in questions if module._question_issues(q)]
+        self.assertEqual(len(invalid), 3, [q["stem"] for q in invalid])
+
     def test_import_skips_unsupported_type(self):
         """导入时跳过不支持题型，并在结果里回报数量。"""
         module = self.server_module
@@ -605,6 +626,34 @@ class AdminApiContractTest(unittest.TestCase):
         names = {s["name"] for s in body["subjects"]}
         for i in range(3):
             self.assertIn("导入前学科%d" % i, names)
+
+    def test_import_reports_invalid_rows(self):
+        """N-16：导入逐条校验，不合规计入 skipped_invalid 且不写入题库。"""
+        status, body = self.request("GET", "/api/questions")
+        self.assertEqual(status, 200)
+        before = len(body["data"]["questions"])
+        status, body = self.request(
+            "POST", "/api/import?type=json",
+            {"questions": [
+                {"subject": "导入校验学科", "grade": 5, "type": "choice",
+                 "stem": "合法导入题", "options": ["1", "2"], "answer": "1"},
+                {"subject": "", "grade": 5, "type": "choice",
+                 "stem": "空学科应跳过", "options": ["1", "2"], "answer": "1"},
+                {"subject": "导入校验学科", "grade": 5, "type": "choice",
+                 "stem": "答案不在选项", "options": ["1", "2"], "answer": "9"},
+                {"subject": "导入校验学科", "grade": 0, "type": "choice",
+                 "stem": "年级非法", "options": ["1", "2"], "answer": "1"},
+            ]},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["added"], 1)
+        self.assertEqual(body["skipped_invalid"], 3)
+        status, body = self.request("GET", "/api/questions")
+        self.assertEqual(len(body["data"]["questions"]), before + 1)
+        stems = {q["stem"] for q in body["data"]["questions"]}
+        self.assertIn("合法导入题", stems)
+        for bad in ("空学科应跳过", "答案不在选项", "年级非法"):
+            self.assertNotIn(bad, stems)
 
     # ---------- 第四批：P-13 字段/请求体上限、P-22 登录限速 ----------
 

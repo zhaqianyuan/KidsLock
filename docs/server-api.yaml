@@ -479,6 +479,40 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/PasswordChangeRequired"
+  /api/devices/rename:
+    post:
+      tags: [devices]
+      summary: Set a custom display name for a device (empty clears it)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, name]
+              properties:
+                key: { type: string }
+                name:
+                  type: string
+                  description: Empty or whitespace-only clears the custom name
+                  maxLength: 40
+      responses:
+        "200":
+          description: Name saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, display_name]
+                properties:
+                  ok: { type: boolean }
+                  display_name: { type: string }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PasswordChangeRequired"
   /api/devices/refresh:
     post:
       tags: [devices]

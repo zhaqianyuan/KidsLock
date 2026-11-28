@@ -65,6 +65,17 @@ class StringsResourcesTest(unittest.TestCase):
                     missing.add("%s (%s)" % (name, path.relative_to(ROOT)))
         self.assertEqual(missing, set())
 
+    def test_no_unquoted_edge_spaces(self):
+        """字符串值不能用裸空格/制表符开头或结尾：Android 会裁剪（N-27）。"""
+        offenders = []
+        for e in self.tree.getroot().findall("string"):
+            raw = e.text or ""
+            if raw.startswith('"') and raw.endswith('"'):
+                continue
+            if raw != raw.strip(" \t"):
+                offenders.append(e.get("name"))
+        self.assertEqual(offenders, [], "以下字符串首尾有裸空格：%s" % offenders)
+
     def test_no_dead_strings(self):
         pattern = re.compile(r'(?:R\.string\.|@string/)([A-Za-z0-9_]+)')
         used = set()

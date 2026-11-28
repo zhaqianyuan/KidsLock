@@ -477,18 +477,23 @@ def _drop_session(token):
 
 def _login_locked(ip):
     """返回还需等待的毫秒数；0 表示可以尝试登录。"""
+    with LOGIN_LOCK:
+        return _login_locked_unlocked(ip)
+
+
+def _login_locked_unlocked(ip):
+    """调用方必须已持有 LOGIN_LOCK。"""
     now = _now_ms()
     remain = 0
-    with LOGIN_LOCK:
-        for key in (ip, LOGIN_GLOBAL_KEY):
-            item = LOGIN_FAILS.get(key)
-            if not item:
-                continue
-            locked_until = int(item.get("locked_until") or 0)
-            if locked_until > now:
-                remain = max(remain, locked_until - now)
-            elif now - int(item.get("first") or 0) > LOGIN_WINDOW_MS:
-                LOGIN_FAILS.pop(key, None)
+    for key in (ip, LOGIN_GLOBAL_KEY):
+        item = LOGIN_FAILS.get(key)
+        if not item:
+            continue
+        locked_until = int(item.get("locked_until") or 0)
+        if locked_until > now:
+            remain = max(remain, locked_until - now)
+        elif now - int(item.get("first") or 0) > LOGIN_WINDOW_MS:
+            LOGIN_FAILS.pop(key, None)
     return remain
 
 
@@ -516,18 +521,28 @@ def _save_login_fails_locked():
 
 
 def _record_login_failure(ip):
-    now = _now_ms()
     with LOGIN_LOCK:
-        _bump_login_entry(ip, now, LOGIN_MAX_FAILS)
-        _bump_login_entry(LOGIN_GLOBAL_KEY, now, LOGIN_GLOBAL_MAX_FAILS)
-        _save_login_fails_locked()
+        _record_login_failure_unlocked(ip)
+
+
+def _record_login_failure_unlocked(ip):
+    """调用方必须已持有 LOGIN_LOCK。"""
+    now = _now_ms()
+    _bump_login_entry(ip, now, LOGIN_MAX_FAILS)
+    _bump_login_entry(LOGIN_GLOBAL_KEY, now, LOGIN_GLOBAL_MAX_FAILS)
+    _save_login_fails_locked()
 
 
 def _reset_login_failures(ip):
     with LOGIN_LOCK:
-        LOGIN_FAILS.pop(ip, None)
-        LOGIN_FAILS.pop(LOGIN_GLOBAL_KEY, None)
-        _save_login_fails_locked()
+        _reset_login_failures_unlocked(ip)
+
+
+def _reset_login_failures_unlocked(ip):
+    """调用方必须已持有 LOGIN_LOCK。"""
+    LOGIN_FAILS.pop(ip, None)
+    LOGIN_FAILS.pop(LOGIN_GLOBAL_KEY, None)
+    _save_login_fails_locked()
 
 
 def _load_login_fails():
@@ -677,7 +692,28 @@ BANK_DATA = load_bank()
 QUESTIONS = BANK_DATA["questions"]
 
 MASTERY_FILE = os.path.join(DIR, "mastery.json")
-mastery = json.load(open(MASTERY_FILE, encoding="utf-8")) if os.path.exists(MASTERY_FILE) else {}
+
+
+def _load_mastery():
+    """加载掌握度；文件损坏时不要拦住服务启动（复审 N-18）。"""
+    if not os.path.exists(MASTERY_FILE):
+        return {}
+    try:
+        with open(MASTERY_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception as e:
+        try:
+            broken = MASTERY_FILE + ".corrupt-%d" % int(time.time())
+            shutil.copyfile(MASTERY_FILE, broken)
+            print("mastery.json corrupted, kept copy at %s: %s" % (broken, e),
+                  file=sys.stderr, flush=True)
+        except Exception:
+            pass
+        return {}
+
+
+mastery = _load_mastery()
 MASTERY_LOCK = threading.Lock()
 
 # ==================== 设备心跳、取题记录与探测 ====================
@@ -761,7 +797,15 @@ def _load_devices():
         with open(DEVICES_FILE, encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, dict) else {}
-    except Exception:
+    except Exception as e:
+        # 损坏时保留原文件，避免下一次心跳把它彻底覆盖掉（复审 N-18）
+        try:
+            broken = DEVICES_FILE + ".corrupt-%d" % int(time.time())
+            shutil.copyfile(DEVICES_FILE, broken)
+            print("devices.json corrupted, kept copy at %s: %s" % (broken, e),
+                  file=sys.stderr, flush=True)
+        except Exception:
+            pass
         return {}
 
 
@@ -2016,15 +2060,25 @@ class H(BaseHTTPRequestHandler):
             raw.decode("utf-8", "replace")).items()}
         password = str(form.get("password") or "")
         ip = self.client_address[0] if self.client_address else "unknown"
-        locked = _login_locked(ip)
-        if locked > 0:
+        # 查锁 → 校验 → 计数放进同一个临界区，避免并发放大尝试次数（复审 N-19）
+        with LOGIN_LOCK:
+            locked = _login_locked_unlocked(ip)
+            if locked > 0:
+                remaining = locked
+                ok = None
+            else:
+                remaining = 0
+                ok = _verify_admin_password(password)
+                if not ok:
+                    _record_login_failure_unlocked(ip)
+                else:
+                    _reset_login_failures_unlocked(ip)
+        if remaining > 0:
             return self._send_login_page(
                 admin_msg("errors", "LOGIN_LOCKED",
-                          sec=max(1, (locked + 999) // 1000)))
-        if not _verify_admin_password(password):
-            _record_login_failure(ip)
+                          sec=max(1, (remaining + 999) // 1000)))
+        if not ok:
             return self._send_login_page(admin_msg("errors", "PASSWORD_WRONG"))
-        _reset_login_failures(ip)
         token = _create_session()
         cookie = ("KIDLOCK_ADMIN=%s; Path=/; HttpOnly; "
                   "SameSite=Strict; Max-Age=43200") % token
@@ -2429,7 +2483,18 @@ class H(BaseHTTPRequestHandler):
                     else:
                         used_prefixes.add(pfx)
                     new_data["subjects"].append({"name": name, "prefix": pfx})
+            # 先逐条校验：学科/题干必填、题型与答案必须自洽，不合规的直接跳过并计数（复审 N-16）
+            valid = []
+            skipped_invalid = 0
             for q in imported:
+                subj = str(q.get("subject", "") or "").strip()
+                stem = str(q.get("stem", "") or "").strip()
+                if not subj or not stem or _question_issues(q):
+                    skipped_invalid += 1
+                    continue
+                valid.append(q)
+            imported_valid = valid
+            for q in imported_valid:
                 subj = q.get("subject", "")
                 if subj and not any(s.get("name") == subj for s in new_data["subjects"]):
                     pfx = _normalize_subject_prefix(subj, used_prefixes)
@@ -2451,7 +2516,7 @@ class H(BaseHTTPRequestHandler):
 
             added = 0; updated = 0; skipped_dup = 0
 
-            for q in imported:
+            for q in imported_valid:
                 qid = q.get("id", "")
                 if update_existing and qid and qid in existing_map:
                     k = _import_dup_key(q)
@@ -2494,7 +2559,8 @@ class H(BaseHTTPRequestHandler):
                 new_data["meta"] = {}
 
             result = {"ok": True, "added": added, "updated": updated,
-                      "skipped_dup": skipped_dup, "count": len(new_data["questions"])}
+                      "skipped_dup": skipped_dup, "skipped_invalid": skipped_invalid,
+                      "count": len(new_data["questions"])}
             # 没有实际改动就不写盘，避免无谓的备份与 fsync
             return result, (added > 0 or updated > 0)
 
@@ -2770,6 +2836,12 @@ class H(BaseHTTPRequestHandler):
                 if not os.path.exists(BANK_BAK):
                     return self._send_json(404, {"ok": False, "code": "BACKUP_NOT_FOUND", "error": admin_msg("errors", "BACKUP_NOT_FOUND")})
                 try:
+                    # 恢复前先把当前题库另存一份，误点“恢复”后还能回退（复审 N-17）
+                    if os.path.exists(BANK):
+                        try:
+                            shutil.copyfile(BANK, BANK + ".pre-restore")
+                        except Exception as copy_err:
+                            print("pre-restore backup failed: %s" % copy_err, file=sys.stderr)
                     with open(BANK_BAK, encoding="utf-8") as f:
                         restored = json.load(f)
                     if not isinstance(restored, dict) or not isinstance(restored.get("questions"), list):

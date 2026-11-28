@@ -142,10 +142,10 @@
     <string name="keepalive_channel_name">锁屏守护提醒</string>
     <string name="keepalive_failed_title">锁屏守护未在运行</string>
     <string name="keepalive_failed_text">系统限制了后台启动，点此通知恢复锁屏守护。</string>
-    <string name="join_separator_middle"> · </string>
+    <string name="join_separator_middle">\u0020·\u0020</string>
     <string name="join_separator_list">、</string>
-    <string name="mark_selected">✓ </string>
-    <string name="mark_unselected">○ </string>
+    <string name="mark_selected">✓\u0020</string>
+    <string name="mark_unselected">○\u0020</string>
     <string name="web_log_blocked">受限</string>
     <string name="web_log_blocked_pending">命中未弹出</string>
     <string name="web_log_blocked_sum">含受限</string>
