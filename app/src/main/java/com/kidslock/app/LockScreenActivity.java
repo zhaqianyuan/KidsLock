@@ -820,6 +820,8 @@ public class LockScreenActivity extends AppCompatActivity {
         recordResult(current.knowledge, correct);
 
         if (challengeMode) {
+            // 挑战模式也要更新本地知识点掌握度（复审 R-23）
+            pref.recordAnswer(current.knowledge, correct);
             handleChallengeAnswer(correct, index);
             return;
         }

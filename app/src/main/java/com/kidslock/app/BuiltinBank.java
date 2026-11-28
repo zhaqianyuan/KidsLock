@@ -57,9 +57,22 @@ public final class BuiltinBank {
             }
             String text = readFile(f);
             if (text != null && isValid(text)) return text;
+            // 主文件损坏：先隔离，避免下一次 save() 的 backupLocked 把好备份覆盖掉（复审 R-17）
+            quarantineCorrupt(context, f);
             String bak = readFile(backupFile(context));
-            if (bak != null && isValid(bak)) return bak;
-            return readAsset(context);
+            if (bak != null && isValid(bak)) {
+                try {
+                    writeRawLocked(context, bak, false);
+                } catch (Exception e) {
+                    Log.w(TAG, "restore from bak failed", e);
+                }
+                return bak;
+            }
+            String asset = readAsset(context);
+            if (asset != null) {
+                try { writeRawLocked(context, asset, false); } catch (Exception ignore) { }
+            }
+            return asset;
         }
     }
 
@@ -93,6 +106,24 @@ public final class BuiltinBank {
     public static void backup(Context context) {
         synchronized (LOCK) {
             backupLocked(context);
+        }
+    }
+
+    /** 把损坏的主文件改名留档；改名失败就删掉，绝不能让坏文件继续当备份源。 */
+    private static void quarantineCorrupt(Context context, File f) {
+        if (f == null || !f.exists()) return;
+        File bad = new File(context.getFilesDir(),
+                FILE + ".corrupt." + System.currentTimeMillis());
+        try {
+            if (f.renameTo(bad)) {
+                Log.w(TAG, "corrupt bank quarantined: " + bad.getName());
+                return;
+            }
+        } catch (Exception ignore) {
+        }
+        try {
+            if (f.delete()) Log.w(TAG, "corrupt bank deleted");
+        } catch (Exception ignore) {
         }
     }
 

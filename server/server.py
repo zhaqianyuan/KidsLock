@@ -2037,7 +2037,14 @@ class H(BaseHTTPRequestHandler):
     """题库后台 HTTP 处理器。"""
     timeout = 20
 
-    def log_message(self, fmt, *args): pass
+    def log_message(self, fmt, *args):
+        # 访问日志：路径里的 query 可能带 token，统一打码；401/403/413/500 也能留下痕迹（复审 R-25）
+        try:
+            line = fmt % args
+            line = re.sub(r"(\S+?)\?[^\s\"]+", r"\1?…", line)
+            sys.stderr.write("[ACCESS] %s %s\n" % (self.address_string(), line))
+        except Exception:
+            pass
 
     def handle(self):
         """连接数超过上限时直接回 503，不再创建线程/占用 fd（复审 N-42）。"""

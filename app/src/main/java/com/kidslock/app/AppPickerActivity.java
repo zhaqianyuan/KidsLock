@@ -78,7 +78,23 @@ public class AppPickerActivity extends AppCompatActivity {
                     ? getString(R.string.picker_title_desktop) : getString(R.string.picker_title_blocked));
         }
         grid = findViewById(R.id.gridApps);
-        loadApps();
+        // 应用列表在主线程查两次 queryIntentActivities + 取图标会卡首帧：放后台加载（复审 R-19）
+        loadAppsAsync();
+    }
+
+    private void loadAppsAsync() {
+        new Thread(() -> {
+            final List<AppEntry> loaded = queryApps();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                initGrid(loaded);
+            });
+        }, "app-picker-load").start();
+    }
+
+    private void initGrid(List<AppEntry> loaded) {
+        apps.clear();
+        apps.addAll(loaded);
         if (MODE_DESKTOP.equals(mode)) {
             if (pref.isAppFilterConfigured()) selected = new HashSet<>(pref.getAppFilter());
             else for (AppEntry entry : apps) selected.add(entry.pkg);
@@ -178,8 +194,8 @@ public class AppPickerActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    private void loadApps() {
-        apps.clear();
+    private List<AppEntry> queryApps() {
+        List<AppEntry> result = new ArrayList<>();
         Map<String, ResolveInfo> unique = new LinkedHashMap<>();
         String[] categories = new String[]{
                 Intent.CATEGORY_LEANBACK_LAUNCHER,
@@ -206,14 +222,15 @@ public class AppPickerActivity extends AppCompatActivity {
             } catch (Exception e) {
                 label = pkg;
             }
-            apps.add(new AppEntry(pkg, label));
+            result.add(new AppEntry(pkg, label));
         }
-        Collections.sort(apps, new Comparator<AppEntry>() {
+        Collections.sort(result, new Comparator<AppEntry>() {
             @Override
             public int compare(AppEntry a, AppEntry b) {
                 return a.label.compareToIgnoreCase(b.label);
             }
         });
+        return result;
     }
 
     private void applyColumns() {

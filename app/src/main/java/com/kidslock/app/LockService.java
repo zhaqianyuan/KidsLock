@@ -72,7 +72,6 @@ public class LockService extends Service {
     private static final int MAX_LOCK_UI_ATTEMPTS = 24;
     /** 上次常驻通知文案，用于去重。 */
     private String lastNotificationText;
-    private boolean overlayOnlyMode;
     /** 静默尝试的截止时间；到点仍没显示才升级到通知兜底（D-17）。 */
     private long lockEscalateAt;
     private boolean lockStartAttemptPending;
@@ -112,8 +111,7 @@ public class LockService extends Service {
         if (visible) {
             if (service != null) {
                 service.lockStartAttemptPending = false;
-                service.overlayOnlyMode = false;
-                service.hideOverlay();
+                        service.hideOverlay();
                 service.overlayRetryAt = 0;
                 service.accessibilityFallbackAt = 0;
                 service.accessibilityFallbackAttempts = 0;
@@ -154,9 +152,8 @@ public class LockService extends Service {
                 triggerLock();
                 return START_STICKY;
             }
-            // 家长模式不需要锁屏服务：不留僵尸前台服务与常驻通知
-            stopForeground(true);
-            stopSelf();
+            // 家长模式不需要锁屏服务：和下面的通用分支共用同一套清理（复审 R-14）
+            stopEverything();
             return START_NOT_STICKY;
         }
 
@@ -178,13 +175,7 @@ public class LockService extends Service {
             Log.i(TAG, "Parent mode, service stopping");
             pref.setLocked(false);
             pref.stopTimer();
-            stopLockAlert();
-            cancelLockUiRetries();
-            releaseWakeLock();
-            KeepAlive.cancelTimerExpiry(this);
-            KeepAlive.cancelWatchdog(this);
-            stopForeground(true);
-            stopSelf();
+            stopEverything();
             return START_NOT_STICKY;
         }
 
@@ -236,6 +227,18 @@ public class LockService extends Service {
         // 开始计时循环
         startTicking();
         return START_STICKY;
+    }
+
+    /** 家长模式的统一收尾：闹钟、唤醒锁、覆盖层、通知、服务本身一次清干净。 */
+    private void stopEverything() {
+        hideOverlay();
+        stopLockAlert();
+        cancelLockUiRetries();
+        releaseWakeLock();
+        KeepAlive.cancelTimerExpiry(this);
+        KeepAlive.cancelWatchdog(this);
+        stopForeground(true);
+        stopSelf();
     }
 
     // ==================== 计时模式 ====================
@@ -459,7 +462,6 @@ public class LockService extends Service {
      */
     private void beginLockUi() {
         cancelLockUiRetries();
-        overlayOnlyMode = false;
         lockStartAttemptPending = false;
         overlayAttached = false;
         overlayRetryAt = 0;
@@ -476,14 +478,6 @@ public class LockService extends Service {
     private void attemptLockUi() {
         if (!pref.isLocked() || !pref.isChildMode()) return;
         if (lockScreenVisible || lockStartAttemptPending) return;
-        if (overlayOnlyMode && canDrawOverlays()) {
-            showOverlayIfPermitted();
-            if (overlayView != null || overlayAttached) return;
-            // 覆盖层建不起来（被 ROM 拒绝）：至少让通知兜底能生效
-            scheduleEscalation();
-            return;
-        }
-
         if (canDrawOverlays()) {
             // 有悬浮窗：覆盖层会在 400ms 后自动拉起答题界面，不需要反复 startActivity
             showOverlayIfPermitted();
@@ -638,7 +632,7 @@ public class LockService extends Service {
         Log.i(TAG, "Overlay shown and attached");
 
         // 覆盖层只作兜底：短暂显示后自动打开答题界面，避免停在"电视已锁定"无法操作
-        if (!overlayOnlyMode && !lockScreenVisible && !lockStartAttemptPending) {
+        if (!lockScreenVisible && !lockStartAttemptPending) {
             view.postDelayed(() -> {
                 if (overlayView == view && !lockScreenVisible && !lockStartAttemptPending) {
                     startLockScreenActivity();

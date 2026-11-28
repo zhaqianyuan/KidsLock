@@ -138,15 +138,23 @@ public class WebRemoteServer {
         }
     }
     private final Map<String, Session> sessions = new HashMap<>();
+    /** 会话清理节流：避免每个请求都全表扫描（复审 R-20）。 */
+    private static final long SESSION_SWEEP_MS = 60_000L;
+    /** 会话写盘节流：lastSeen 只影响过期判断，没必要每个请求都落盘（复审 R-21）。 */
+    private static final long SESSION_PERSIST_MS = 5 * 60_000L;
+    private long lastSessionSweepAt;
 
     /** Web 会话：lastSeen 用于滑动过期，createdAt 用于绝对上限。 */
     private static final class Session {
         final long createdAt;
         long lastSeen;
+        /** 上次持久化到 SharedPreferences 的时间：每个请求都写会拖慢管理页（复审 R-21）。 */
+        long lastPersistedAt;
 
         Session(long createdAt, long lastSeen) {
             this.createdAt = createdAt;
             this.lastSeen = lastSeen;
+            this.lastPersistedAt = lastSeen;
         }
 
         boolean isExpired(long now) {
@@ -583,6 +591,14 @@ public class WebRemoteServer {
             }
             if (("/admin.css".equals(path) || "/builtin-admin.css".equals(path)) && "GET".equals(method)) {
                 writeAsset(out, "admin.css", "text/css; charset=utf-8");
+                return;
+            }
+            if ("/auth.css".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "auth.css", "text/css; charset=utf-8");
+                return;
+            }
+            if ("/auth-modal.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "auth-modal.js", "application/javascript; charset=utf-8");
                 return;
             }
             if ("/fa.css".equals(path) && "GET".equals(method)) {
@@ -1203,10 +1219,14 @@ public class WebRemoteServer {
         if (token == null) return null;
         synchronized (sessions) {
             long now = System.currentTimeMillis();
+            sweepSessionsLocked(now);
             Session current = sessions.get(token);
             if (current != null && !current.isExpired(now)) {
                 current.lastSeen = now;
-                persistSession(token, current);
+                if (now - current.lastPersistedAt > SESSION_PERSIST_MS) {
+                    current.lastPersistedAt = now;
+                    persistSession(token, current);
+                }
                 return token;
             }
             sessions.remove(token);
@@ -1216,6 +1236,26 @@ public class WebRemoteServer {
             }
         }
         return null;
+    }
+
+    /** 周期性清掉过期会话及其 CSRF/flash/持久化记录（复审 R-20）。调用方需持有 sessions 锁。 */
+    private void sweepSessionsLocked(long now) {
+        if (now - lastSessionSweepAt < SESSION_SWEEP_MS) return;
+        lastSessionSweepAt = now;
+        java.util.List<String> expired = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<String, Session> e : sessions.entrySet()) {
+            if (e.getValue().isExpired(now)) expired.add(e.getKey());
+        }
+        for (String token : expired) {
+            sessions.remove(token);
+            removePersistedSession(token);
+            synchronized (csrfTokens) {
+                csrfTokens.remove(token);
+            }
+            synchronized (flashMessages) {
+                flashMessages.remove(token);
+            }
+        }
     }
 
     /** 为会话生成/复用 CSRF token。 */
