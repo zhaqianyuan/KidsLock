@@ -17,7 +17,7 @@
 
     <!-- 按钮 -->
     <dimen name="btn_height">56dp</dimen>
-    <dimen name="challenge_badge_size">32dp</dimen>
+    <dimen name="challenge_badge_size">40dp</dimen>
     <dimen name="challenge_badge_gap">6dp</dimen>
     <dimen name="btn_min_width">120dp</dimen>
     <dimen name="btn_corner">8dp</dimen>
