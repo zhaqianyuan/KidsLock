@@ -413,6 +413,63 @@ class AdminApiContractTest(unittest.TestCase):
         status, body = self.request("GET", "/api/devices/port")
         self.assertEqual(status, 405)
 
+    def raw_request(self, method, path):
+        """直接发原始请求，用于检查 HEAD / 405 这类非 JSON 响应。"""
+        import http.client as http_client
+        conn = http_client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            conn.request(method, path)
+            resp = conn.getresponse()
+            body = resp.read()
+            return resp.status, dict(resp.getheaders()), body
+        finally:
+            conn.close()
+
+    def test_server_supports_head_without_body(self):
+        """R-08：HEAD 返回与 GET 相同的头，但不带响应体。"""
+        status, headers, body = self.raw_request("HEAD", "/login")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b"")
+        self.assertTrue(headers.get("Content-Length"))
+
+    def test_unsupported_methods_return_405(self):
+        """R-08：未实现的方法返回 405 + Allow，而不是 501。"""
+        status, headers, body = self.raw_request("DELETE", "/api/questions")
+        self.assertEqual(status, 405)
+        self.assertEqual(headers.get("Allow"), "GET, HEAD, POST, OPTIONS")
+        self.assertIn(b"METHOD_NOT_ALLOWED", body)
+
+        status, headers, body = self.raw_request("OPTIONS", "/api/questions")
+        self.assertEqual(status, 204)
+        self.assertEqual(headers.get("Allow"), "GET, HEAD, POST, OPTIONS")
+
+    def test_device_refresh_is_queued_and_maps_status(self):
+        """R-12：refresh 通过前置校验后立即 202；IP 不在白名单时 403。"""
+        module = self.server_module
+        with module.DEVICES_LOCK:
+            module.DEVICES["refresh-queued-device"] = {
+                "key": "refresh-queued-device", "ip": "10.0.0.51",
+                "has_heartbeat": True, "web_enabled": True,
+                "web_listening": True, "web_refresh_token": "token-x",
+            }
+
+        status, body = self.request(
+            "POST", "/api/devices/refresh", {"key": "refresh-queued-device"})
+        self.assertEqual(status, 202)
+        self.assertTrue(body.get("ok"))
+        self.assertTrue(body.get("queued"))
+
+        with module.DEVICES_LOCK:
+            module.DEVICES["refresh-denied-device"] = {
+                "key": "refresh-denied-device", "ip": "8.8.8.8",
+                "has_heartbeat": True, "web_enabled": True,
+                "web_listening": True, "web_refresh_token": "token-y",
+            }
+        status, body = self.request(
+            "POST", "/api/devices/refresh", {"key": "refresh-denied-device"})
+        self.assertEqual(status, 403)
+        self.assertEqual(body.get("code"), "REFRESH_IP_DENIED")
+
     def test_device_refresh_rejects_unavailable(self):
         """刷新：设备不存在 / Web 未开启时返回明确错误，不做无意义外呼。"""
         module = self.server_module

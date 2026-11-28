@@ -27,6 +27,7 @@
     <string name="web_pin_new">新 PIN（4 位数字）</string>
     <string name="web_pin_confirm">确认新 PIN</string>
     <string name="web_pin_save">修改 PIN</string>
+    <string name="web_flash_session_expired">会话已过期，请重新登录</string>
     <string name="web_flash_pin_changed">家长 PIN 已修改，请重新登录</string>
     <string name="web_flash_pin_invalid">新 PIN 必须是 4 位数字</string>
     <string name="web_flash_pin_mismatch">两次输入的新 PIN 不一致</string>

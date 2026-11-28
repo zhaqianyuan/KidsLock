@@ -123,7 +123,8 @@ def _web_refresh_port(rec):
     return int(rec.get("web_port") or 0) or int(rec.get("manual_port") or 0) or 8080
 
 
-def _request_device_refresh(rec):
+def _validate_device_refresh(rec):
+    """刷新前置校验（不联网）：把明显错误留在请求线程里同步返回（复审 R-12）。"""
     ip = str(rec.get("ip") or "").strip()
     if not _is_allowed_device_ip(ip):
         raise DeviceError("REFRESH_IP_DENIED")
@@ -134,6 +135,12 @@ def _request_device_refresh(rec):
     token = str(rec.get("web_refresh_token") or "").strip()
     if not token:
         raise DeviceError("REFRESH_UNSUPPORTED")
+
+
+def _request_device_refresh(rec):
+    _validate_device_refresh(rec)
+    ip = str(rec.get("ip") or "").strip()
+    token = str(rec.get("web_refresh_token") or "").strip()
     port = _web_refresh_port(rec)
     conn = None
     try:
@@ -159,6 +166,28 @@ def _request_device_refresh(rec):
             except Exception:
                 pass
 
+
+
+def _run_device_refresh_async(key, rec):
+    """后台刷新：3 秒外呼不占用 HTTP worker（复审 R-12）。"""
+    try:
+        _request_device_refresh(rec)
+        with DEVICES_LOCK:
+            current = DEVICES.get(key)
+            if current:
+                current["last_refresh_request_at"] = _now_ms()
+                current["last_refresh_error"] = ""
+                _save_devices_unlocked()
+    except Exception as e:
+        try:
+            with DEVICES_LOCK:
+                current = DEVICES.get(key)
+                if current:
+                    current["last_refresh_error"] = getattr(e, "code", "") or "REFRESH_FAILED"
+                    _save_devices_unlocked()
+        except Exception:
+            pass
+        sys.stderr.write("[DEVICE_REFRESH] %s: %s\n" % (key, e))
 
 
 def _human_bytes(n):
@@ -1965,6 +1994,8 @@ def _question_issues(q: dict) -> list:
     return issues
 
 class H(BaseHTTPRequestHandler):
+    # 管理页一次加载要拉十几个静态资源：HTTP/1.1 允许 keep-alive（所有响应都带 Content-Length）
+    protocol_version = "HTTP/1.1"
     """题库后台 HTTP 处理器。"""
     timeout = 20
 
@@ -2070,6 +2101,14 @@ class H(BaseHTTPRequestHandler):
         if path.endswith((".js", ".css")): return "STATIC_ERROR"
         return "API_ERROR"
 
+    def _head_only(self):
+        return bool(getattr(self, "_head_request", False))
+
+    def _write_body(self, body):
+        # HEAD 复用 GET 的响应头，但不写响应体（复审 R-08）
+        if not self._head_only():
+            self.wfile.write(body)
+
     def _send_json(self, code, obj):
         """发送 JSON 响应；错误响应统一补齐 ok/code/field/error。"""
         if isinstance(obj, dict) and (code >= 400 or obj.get("ok") is False):
@@ -2086,13 +2125,19 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.end_headers(); self.wfile.write(body)
+        self.end_headers(); self._write_body(body)
+
+    _DEVICE_ERROR_STATUS = {
+        "REFRESH_IP_DENIED": 403,
+        "REFRESH_UNSUPPORTED": 501,
+    }
 
     def _send_devices_error(self, exc, default_code):
         """设备接口错误：业务异常保留自己的 code，其余归入默认 code。"""
         code = getattr(exc, "code", "") or default_code
         text = str(exc) if getattr(exc, "code", "") else devices_msg("errors", default_code, detail=exc)
-        return self._send_json(400, {"ok": False, "code": code, "error": text})
+        status = self._DEVICE_ERROR_STATUS.get(code, 400)
+        return self._send_json(status, {"ok": False, "code": code, "error": text})
 
     def _send_tv_json(self, code, obj):
         """TV API 兼容发送：保持旧响应结构，不做 admin 错误字段补全。"""
@@ -2100,7 +2145,7 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.end_headers(); self.wfile.write(body)
+        self.end_headers(); self._write_body(body)
 
     def _send_html(self, code, html: str):
         """发送 HTML 响应。"""
@@ -2108,7 +2153,7 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.end_headers(); self.wfile.write(body)
+        self.end_headers(); self._write_body(body)
 
     def _send_binary(self, code, body: bytes, content_type: str, filename: str = None):
         """发送二进制响应，可选附件文件名。"""
@@ -2117,7 +2162,7 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
-        self.end_headers(); self.wfile.write(body)
+        self.end_headers(); self._write_body(body)
 
 
     # ==================== 管理认证 ====================
@@ -2149,15 +2194,34 @@ class H(BaseHTTPRequestHandler):
         if not host:
             return False
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
-        raw_host = self.headers.get("Host", "") or ""
-        header_host, _, header_port = raw_host.partition(":")
+        raw_host = (self.headers.get("Host", "") or "").strip()
+        if not raw_host:
+            return False
+        # 方括号形式 [::1]:8089 与普通 host:port 都能正确拆分（复审 R-09）
+        header_host, header_port = "", ""
+        if raw_host.startswith("["):
+            end = raw_host.find("]")
+            if end < 0:
+                return False
+            header_host = raw_host[1:end]
+            rest = raw_host[end + 1:]
+            if rest.startswith(":"):
+                header_port = rest[1:]
+            elif rest:
+                return False
+        else:
+            header_host, _, header_port = raw_host.partition(":")
         header_host = header_host.lower()
         if not header_host:
             return False
-        try:
-            expected_port = int(header_port) if header_port else 80
-        except ValueError:
-            return False
+        if header_port:
+            try:
+                expected_port = int(header_port)
+            except ValueError:
+                return False
+        else:
+            # 反向代理可能去掉端口：与本次请求实际端口比较，而不是固定 80
+            expected_port = int(getattr(self.server, "server_port", 80) or 80)
         return host == header_host and port == expected_port
 
     def _send_login_page(self, error=""):
@@ -2346,11 +2410,14 @@ class H(BaseHTTPRequestHandler):
             try:
                 data = read_asset(name, path)
             except Exception as e:
-                return self._send_json(500, {"ok": False, "error": admin_msg("errors", "READ_ASSET_FAILED", detail=e)})
+                # 细节只进服务端日志，浏览器只看到分类文案（复审 R-26）
+                sys.stderr.write("[READ_ASSET_FAILED] %s: %r\n" % (name, e))
+                return self._send_json(500, {"ok": False, "error": admin_msg("errors", "READ_ASSET_FAILED", detail="")})
             return self._send_binary(200, data, content_type)
         if p in ("/", ""):
             self.send_response(302)
             self.send_header("Location", "/devices")
+            self.send_header("Content-Length", "0")
             self.end_headers()
             return
         if p in ("/admin", "/admin/", "/admin.html"):
@@ -2690,6 +2757,45 @@ class H(BaseHTTPRequestHandler):
 
         return _mutate_bank(mutate)
 
+    def do_HEAD(self):
+        """HEAD：复用 GET 路由，只发响应头。"""
+        self._head_request = True
+        try:
+            self._do_get()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:
+            self._log_internal_error(e)
+            try:
+                self.send_response(500)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            except Exception:
+                pass
+        finally:
+            self._head_request = False
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Allow", "GET, HEAD, POST, OPTIONS")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _method_not_allowed(self):
+        self.send_response(405)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Allow", "GET, HEAD, POST, OPTIONS")
+        body = json.dumps({"ok": False, "code": "METHOD_NOT_ALLOWED",
+                           "error": admin_msg("errors", "METHOD_NOT_ALLOWED")},
+                          ensure_ascii=False).encode("utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self._write_body(body)
+
+    do_PUT = _method_not_allowed
+    do_DELETE = _method_not_allowed
+    do_PATCH = _method_not_allowed
+
     def do_POST(self):
         try:
             p = urlparse(self.path).path
@@ -2742,15 +2848,12 @@ class H(BaseHTTPRequestHandler):
                     rec = dict(DEVICES.get(key) or {})
                 if not rec:
                     raise DeviceError("DEVICE_NOT_FOUND")
-                _request_device_refresh(rec)
-                with DEVICES_LOCK:
-                    current = DEVICES.get(key)
-                    if current:
-                        current["last_refresh_request_at"] = _now_ms()
-                        _save_devices_unlocked()
+                _validate_device_refresh(rec)
             except Exception as e:
                 return self._send_devices_error(e, "REFRESH_FAILED")
-            return self._send_json(200, {"ok": True, "requested": True})
+            threading.Thread(target=_run_device_refresh_async, args=(key, rec),
+                             daemon=True).start()
+            return self._send_json(202, {"ok": True, "queued": True})
 
         if p == "/api/devices/delete":
             raw = self._read_body(MAX_BODY_DEVICE)
@@ -2808,10 +2911,6 @@ class H(BaseHTTPRequestHandler):
             old_id = str(payload.get("old_id") or q.pop("_old_id", "") or "")
             q.pop("_old_id", None)
             qid = str(q.get("id", "") or "").strip()
-            if not qid:
-                qid = old_id or _next_question_id(_snapshot(), str(q.get("subject", "") or ""),
-                                                  _safe_int(q.get("grade")) or 0)
-                q["id"] = qid
             issues = _question_issues(q)
             if issues:
                 code, field, params = issues[0]
@@ -2823,6 +2922,12 @@ class H(BaseHTTPRequestHandler):
             with BANK_LOCK:
                 current = json.loads(json.dumps(BANK_DATA, ensure_ascii=False))
                 questions = current.get("questions") or []
+                # id 生成必须在锁内，否则并发新增同类题会算出同一个 id（复审 R-11）
+                if not qid:
+                    qid = old_id or _next_question_id(
+                        current, str(q.get("subject", "") or ""),
+                        _safe_int(q.get("grade")) or 0)
+                    q["id"] = qid
                 idx = -1
                 if old_id:
                     idx = next((i for i, x in enumerate(questions) if str(x.get("id", "")) == old_id), -1)
@@ -2848,7 +2953,8 @@ class H(BaseHTTPRequestHandler):
                         questions.append(q)
                     current["questions"] = questions
                     try:
-                        _save_bank_unlocked(current)
+                        # 单题保存跳过全量备份：导入/恢复/删题才是结构性变更（复审 R-10）
+                        _save_bank_unlocked(current, backup=False)
                     except Exception as e:
                         failure = (500, {"ok": False, "code": "SAVE_FAILED",
                                          "error": admin_msg("errors", "SAVE_FAILED", detail=e)})
@@ -3067,7 +3173,14 @@ class H(BaseHTTPRequestHandler):
                     except Exception:
                         st = None
                     if isinstance(st, dict):
-                        day = str(st.get("date") or today_str())[:10]
+                        raw_day = str(st.get("date") or "").strip()
+                        day = today_str() if not raw_day else today_str()
+                        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_day):
+                            try:
+                                datetime.date.fromisoformat(raw_day)
+                                day = raw_day
+                            except ValueError:
+                                day = today_str()
                         if day:
                             def _int(key):
                                 try: return max(0, int(st.get(key, 0)))
