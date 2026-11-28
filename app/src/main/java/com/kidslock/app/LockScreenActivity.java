@@ -1114,7 +1114,6 @@ public class LockScreenActivity extends AppCompatActivity {
         if (tvChallengeBadges == null) return;
         if (!challengeMode) {
             tvChallengeBadges.setVisibility(View.GONE);
-            applyBadgeInset(false, 0);
             return;
         }
         // 集章期内的汇总（每天/每周/每月）；奖励上限仍按天，互不影响
@@ -1124,25 +1123,28 @@ public class LockScreenActivity extends AppCompatActivity {
         int done = Math.max(0, success - rewards);
         if (rewards <= 0 && done <= 0) {
             tvChallengeBadges.setVisibility(View.GONE);
-            applyBadgeInset(false, 0);
             return;
         }
         boolean portrait = getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_PORTRAIT;
+        boolean phone = getResources().getConfiguration().smallestScreenWidthDp < 600;
         int maxPerRow = getResources().getInteger(R.integer.challenge_badges_per_row);
-        int size = getResources().getDimensionPixelSize(R.dimen.challenge_badge_size);
-        int width = getResources().getDisplayMetrics().widthPixels
-                - getResources().getDimensionPixelSize(R.dimen.tv_margin_h) * 2;
-        int perRow = Math.max(1, Math.min(maxPerRow, width / Math.max(1, (int) (size * 1.5f))));
-        if (portrait && perRow < 10) {
-            // 竖屏优先缩到 28dp 以放下 10 个；仍放不下就按实际宽度换行
-            int small = Math.round(getResources().getDisplayMetrics().density * 28f);
-            int smallPerRow = width / Math.max(1, (int) (small * 1.5f));
-            if (smallPerRow >= 10) {
-                size = small;
-                perRow = Math.min(maxPerRow, smallPerRow);
+        float density = getResources().getDisplayMetrics().density;
+        int width = getResources().getDisplayMetrics().widthPixels - Math.round(density * 32f);
+        // 手机适当缩小；竖屏目标 10 个/行，手机横屏 12 个/行，电视最多 20 个/行
+        int target = portrait ? 10 : (phone ? 12 : maxPerRow);
+        int[] candidates = phone
+                ? new int[]{28, 24, 22, 20}
+                : new int[]{40, 32, 28, 24, 22, 20};
+        int size = Math.round(density * candidates[candidates.length - 1]);
+        for (int dp : candidates) {
+            int px = Math.round(density * dp);
+            if (width / Math.max(1, (int) (px * 1.5f)) >= target) {
+                size = px;
+                break;
             }
         }
+        int perRow = Math.max(1, Math.min(maxPerRow, width / Math.max(1, (int) (size * 1.5f))));
         SpannableStringBuilder sb = new SpannableStringBuilder();
         int count = 0;
         for (int i = 0; i < rewards; i++) {
@@ -1160,20 +1162,8 @@ public class LockScreenActivity extends AppCompatActivity {
         tvChallengeBadges.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
         tvChallengeBadges.setText(sb);
         tvChallengeBadges.setVisibility(View.VISIBLE);
-        // 徽章必须在主页面上层：竖屏时主内容会盖住左上角（复审 R-19 延伸）
+        // 徽章覆盖在内容上方：允许遮挡文字，不压缩题目尺寸
         tvChallengeBadges.bringToFront();
-        int rows = (rewards + done + perRow - 1) / perRow;
-        int strip = rows * (int) (size * 1.25f) + size / 2;
-        applyBadgeInset(portrait, strip);
-    }
-
-    /** 竖屏时给主内容留出顶部徽章区，避免遮住第一行题目。 */
-    private void applyBadgeInset(boolean reserve, int stripHeight) {
-        if (layoutMain == null) return;
-        int base = getResources().getDimensionPixelSize(R.dimen.tv_margin_h);
-        int top = reserve ? base + stripHeight : base;
-        if (layoutMain.getPaddingTop() == top) return;
-        layoutMain.setPadding(base, top, base, base);
     }
 
     private void appendChallengeBadge(SpannableStringBuilder sb, int drawableRes,

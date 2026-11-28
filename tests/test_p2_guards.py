@@ -46,6 +46,28 @@ class P2GuardsTest(unittest.TestCase):
         src = read("LockScreenActivity.java")
         self.assertIn("lock_locked_daily_challenge_noreward", src)
 
+    def test_portrait_layout_has_badges(self):
+        """竖屏使用 layout-port，必须同样有徽章 View（否则竖屏永远不显示）。"""
+        page = (ROOT / "app" / "src" / "main" / "res" / "layout-port"
+                / "activity_lock_screen.xml").read_text(encoding="utf-8")
+        self.assertIn("tvChallengeBadges", page)
+        self.assertIn('android:layout_gravity="center"', page)
+
+    def test_badges_overlay_without_inset(self):
+        """徽章改为覆盖显示，不再给主内容留白（避免题目被压缩）。"""
+        src = read("LockScreenActivity.java")
+        self.assertNotIn("applyBadgeInset", src)
+        self.assertIn("bringToFront", src)
+
+    def test_challenge_wrong_below_questions(self):
+        """允许错题数必须小于挑战题数：读取/写入/UI 三处都要夹。"""
+        pref = read("PrefManager.java")
+        self.assertIn("getChallengeQuestions() - 1", pref)
+        main = read("MainActivity.java")
+        self.assertIn("challenge_wrong_must_be_less", main)
+        web = read("WebRemoteServer.java")
+        self.assertIn("challengeQuestions - 1", web)
+
     def test_challenge_mode_updates_mastery(self):
         """R-23：挑战模式分支要先更新本地掌握度，再走挑战判定。"""
         src = read("LockScreenActivity.java")

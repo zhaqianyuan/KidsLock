@@ -1974,8 +1974,13 @@ public class MainActivity extends AppCompatActivity {
 
     private void changeChallengeWrong(int delta) {
         if (!requireEditMode()) return;
-        int value = Math.max(0, Math.min(50, pref.getChallengeMaxWrong() + delta));
-        pref.setChallengeMaxWrong(value);
+        int max = Math.max(0, pref.getChallengeQuestions() - 1);
+        int value = pref.getChallengeMaxWrong() + delta;
+        if (delta > 0 && value > max) {
+            toast(getString(R.string.challenge_wrong_must_be_less));
+            return;
+        }
+        pref.setChallengeMaxWrong(Math.max(0, Math.min(max, value)));
         updateStatus();
     }
 

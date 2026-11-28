@@ -874,16 +874,24 @@ public class PrefManager {
     }
 
     public void setChallengeQuestions(int count) {
-        prefs.edit().putInt(KEY_CHALLENGE_QUESTIONS, Math.min(100, Math.max(1, count))).apply();
+        int questions = Math.min(100, Math.max(1, count));
+        int maxWrong = Math.min(getChallengeMaxWrong(), questions - 1);
+        prefs.edit()
+                .putInt(KEY_CHALLENGE_QUESTIONS, questions)
+                .putInt(KEY_CHALLENGE_MAX_WRONG, Math.max(0, maxWrong))
+                .apply();
     }
 
     public int getChallengeMaxWrong() {
         int value = prefs.getInt(KEY_CHALLENGE_MAX_WRONG, 3);
-        return Math.min(50, Math.max(0, value));
+        // 允许错题数必须小于挑战题数：读取时也夹一次，避免历史数据非法
+        int limit = Math.max(0, getChallengeQuestions() - 1);
+        return Math.min(limit, Math.max(0, value));
     }
 
     public void setChallengeMaxWrong(int count) {
-        prefs.edit().putInt(KEY_CHALLENGE_MAX_WRONG, Math.min(50, Math.max(0, count))).apply();
+        int limit = Math.max(0, getChallengeQuestions() - 1);
+        prefs.edit().putInt(KEY_CHALLENGE_MAX_WRONG, Math.min(limit, Math.max(0, count))).apply();
     }
 
     /** 是否限制每日奖励次数；关闭时不限制（每次成功都发奖励）。 */

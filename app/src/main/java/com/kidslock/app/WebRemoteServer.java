@@ -1428,7 +1428,8 @@ public class WebRemoteServer {
         int rewardTotal = Math.max(1, Math.min(1439, rewardHour * 60 + rewardMin));
         boolean challengeOn = p.containsKey("challenge_on");
         int challengeQuestions = clamp(parseInt(value(p, "challenge_questions"), pref.getChallengeQuestions()), 1, 100);
-        int challengeMaxWrong = clamp(parseInt(value(p, "challenge_max_wrong"), pref.getChallengeMaxWrong()), 0, 50);
+        int challengeMaxWrong = clamp(parseInt(value(p, "challenge_max_wrong"), pref.getChallengeMaxWrong()),
+                0, Math.max(0, challengeQuestions - 1));
         boolean challengeRewardLimitOn = p.containsKey("challenge_reward_limit_enabled");
         int challengeRewardLimit = clamp(parseInt(value(p, "challenge_reward_limit"),
                 pref.getChallengeRewardLimit()), 1, 20);

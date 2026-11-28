@@ -667,6 +667,7 @@
     <string name="lock_challenge_no_reward">今日奖励次数已用完（%1$d/%2$d），本次挑战仅记录。</string>
     <string name="challenge_questions">挑战题数：%1$d 题</string>
     <string name="challenge_wrong">允许错题数：%1$d 题</string>
+    <string name="challenge_wrong_must_be_less">错题数必须小于挑战题数</string>
 
     <string name="daily_toggle">每日总时长限制：%1$s</string>
     <string name="daily_limit_reached">今日已达上限（%1$d小时%2$d分），锁屏答题中</string>
