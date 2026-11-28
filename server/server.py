@@ -338,16 +338,26 @@ def _now_ms():
 
 
 def _atomic_write_json(path, data):
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-        f.flush()
-        os.fsync(f.fileno())
+    # 唯一临时名：并发改密/写掌握度时不会互相覆盖同一个 .tmp（复审 N-39）
+    directory = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(path) + ".",
+                               suffix=".tmp", dir=directory)
     try:
-        os.chmod(tmp, 0o600)
-    except Exception:
-        pass
-    os.replace(tmp, path)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        try:
+            os.chmod(tmp, 0o600)
+        except Exception:
+            pass
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
 
 
 def _hash_admin_password(password, salt_hex):
@@ -724,6 +734,10 @@ HEARTBEAT_MISSED_LIMIT = 3
 HEARTBEAT_GRACE_MS = 30 * 1000
 HEARTBEAT_TIMEOUT_MS = (HEARTBEAT_INTERVAL_MS * HEARTBEAT_MISSED_LIMIT
                         + HEARTBEAT_GRACE_MS)
+# 同时在处理的连接上限：空闲连接过多会先耗尽线程与 fd（复审 N-42）
+MAX_ACTIVE_CONNECTIONS = 32
+ACTIVE_CONNECTIONS = 0
+ACTIVE_LOCK = threading.Lock()
 FETCH_TIMEOUT_MS = 30 * 60 * 1000
 PROBE_INTERVAL_SEC = 10 * 60
 PROBE_WAKE = threading.Event()
@@ -1739,6 +1753,8 @@ def normalize_imported_question(q: dict) -> dict:
     except (ValueError, TypeError): rec["grade"] = 0
     try: rec["difficulty"] = int(q.get("difficulty", 1) or 1)
     except (ValueError, TypeError): rec["difficulty"] = 1
+    if rec["difficulty"] not in (1, 2, 3, 4, 5):
+        rec["difficulty"] = 1
     opts = q.get("options") or []
     if isinstance(opts, list):
         rec["options"] = [str(o).strip() for o in opts if str(o).strip()]
@@ -1893,6 +1909,35 @@ class H(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args): pass
 
+    def handle(self):
+        """连接数超过上限时直接回 503，不再创建线程/占用 fd（复审 N-42）。"""
+        global ACTIVE_CONNECTIONS
+        with ACTIVE_LOCK:
+            if ACTIVE_CONNECTIONS >= MAX_ACTIVE_CONNECTIONS:
+                overloaded = True
+            else:
+                ACTIVE_CONNECTIONS += 1
+                overloaded = False
+        if overloaded:
+            self.close_connection = True
+            try:
+                body = ('{"ok":false,"code":"SERVER_BUSY","error":"%s"}'
+                        % admin_msg("errors", "SERVER_BUSY")).encode("utf-8")
+                self.wfile.write(
+                    ("HTTP/1.1 503 Service Unavailable\r\n"
+                     "Content-Type: application/json; charset=utf-8\r\n"
+                     "Content-Length: %d\r\nConnection: close\r\n\r\n"
+                     % len(body)).encode("latin-1") + body)
+                self.wfile.flush()
+            except Exception:
+                pass
+            return
+        try:
+            super().handle()
+        finally:
+            with ACTIVE_LOCK:
+                ACTIVE_CONNECTIONS -= 1
+
     def parse_request(self):
         if len(getattr(self, "raw_requestline", b"")) > MAX_REQUEST_LINE_BYTES:
             self._reject_header()
@@ -2029,13 +2074,30 @@ class H(BaseHTTPRequestHandler):
         return token if _session_valid(token) else None
 
     def _same_origin(self):
+        """同源校验：Origin/Referer 的主机名 **和端口** 都要和 Host 一致。
+
+        没有 Origin/Referer 时退而看 Sec-Fetch-Site：明确 cross-site 的拒绝，
+        same-origin / none（地址栏直接访问）放行（复审 N-38）。
+        """
         origin = self.headers.get("Origin", "") or self.headers.get("Referer", "")
         if not origin:
-            return True
+            site = (self.headers.get("Sec-Fetch-Site", "") or "").lower()
+            return site in ("", "same-origin", "none")
         parsed = urlparse(origin)
         host = (parsed.hostname or "").lower()
-        header_host = (self.headers.get("Host", "") or "").split(":")[0].lower()
-        return not host or not header_host or host == header_host
+        if not host:
+            return False
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        raw_host = self.headers.get("Host", "") or ""
+        header_host, _, header_port = raw_host.partition(":")
+        header_host = header_host.lower()
+        if not header_host:
+            return False
+        try:
+            expected_port = int(header_port) if header_port else 80
+        except ValueError:
+            return False
+        return host == header_host and port == expected_port
 
     def _send_login_page(self, error=""):
         html = read_asset("login.html", LOGIN_HTML).decode("utf-8")
@@ -2432,7 +2494,8 @@ class H(BaseHTTPRequestHandler):
                     pool = [x for x in pool if x.get("edition", edition_raw) == edition_raw]
             if not pool:
                 return self._send_tv_json(200, {"questions": []})
-            m = mastery.get(child, {})
+            with MASTERY_LOCK:
+                m = dict(mastery.get(child, {}) or {})
 
             def _sort_pool(items):
                 return sorted(items, key=lambda x: (
@@ -2791,9 +2854,24 @@ class H(BaseHTTPRequestHandler):
             raw = self._read_body(MAX_BODY_IMPORT)
             if typ == "xlsx":
                 try:
+                    # 逐条目真实读取，边读边累计：central directory 里的 file_size
+                    # 可以被伪造，不能作为唯一依据（复审 N-46）
+                    too_large = False
                     with zipfile.ZipFile(io.BytesIO(raw)) as zf:
-                        total_uncompressed = sum(info.file_size for info in zf.infolist())
-                    if total_uncompressed > MAX_XLSX_UNCOMPRESSED:
+                        total_uncompressed = 0
+                        for name in zf.namelist():
+                            with zf.open(name) as member:
+                                while True:
+                                    chunk = member.read(65536)
+                                    if not chunk:
+                                        break
+                                    total_uncompressed += len(chunk)
+                                    if total_uncompressed > MAX_XLSX_UNCOMPRESSED:
+                                        too_large = True
+                                        break
+                            if too_large:
+                                break
+                    if too_large:
                         return self._send_json(413, {
                             "ok": False, "code": "PAYLOAD_TOO_LARGE",
                             "error": admin_msg("errors", "IMPORT_XLSX_TOO_LARGE",
@@ -2862,6 +2940,10 @@ class H(BaseHTTPRequestHandler):
                 return self._send_json(400, {"ok": False, "error": admin_msg("errors", "BAD_JSON", detail=e)})
             reset_all = bool(payload.get("all"))
             cid = payload.get("child_id")
+            if isinstance(cid, str) and cid == "_stats":
+                return self._send_json(400, {"ok": False, "code": "MASTERY_CHILD_INVALID",
+                                             "field": "child_id",
+                                             "error": admin_msg("errors", "BAD_PARAMS")})
             if not reset_all and not cid:
                 return self._send_json(400, {"ok": False, "code": "MASTERY_CHILD_REQUIRED",
                                              "field": "child_id",
