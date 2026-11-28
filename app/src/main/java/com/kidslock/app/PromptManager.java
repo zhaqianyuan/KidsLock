@@ -189,7 +189,7 @@ public final class PromptManager {
                 // 通知也没发出去：这条提示不可能再被看到，清空避免 isShowing() 永久为真，
                 // 否则应用/标题拦截与锁屏覆盖自愈都会一直早退（复审 N-03）。
                 Log.w("PromptManager", "prompt dropped: no host and no notification");
-                clear();
+                dropCurrent(prompt);
             }
         }
     }
@@ -349,6 +349,22 @@ public final class PromptManager {
 
     public static synchronized boolean isShowing() {
         return current != null;
+    }
+
+    /**
+     * 放弃当前这条提示，但保留队列里的其它提示（复审 R-01）。
+     * 旧定时器靠 deliveryToken 失效；这里立刻把下一条接上，避免连发消息被静默吞掉。
+     */
+    private static synchronized void dropCurrent(Prompt prompt) {
+        if (current != prompt) return;
+        current = null;
+        notificationPosted = false;
+        if (!queue.isEmpty()) {
+            current = queue.pollFirst();
+            postDelivery(current);
+            return;
+        }
+        refreshHost();
     }
 
     /** 清空队列：同时让所有挂起的重试/通知升级失效（避免按返回后又把页面拉回来）。 */

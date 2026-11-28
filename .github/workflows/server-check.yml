@@ -32,12 +32,20 @@ jobs:
         with:
           python-version: '3.12'
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Install OpenAPI validator
         run: |
           python3 -m pip install --disable-pip-version-check \
             pyyaml==6.0.2 openapi-spec-validator==0.7.1
 
       - name: Validate OpenAPI contract
+        env:
+          # 拿不到 tag 时硬失败；发版前置的「版本号已抬、tag 还没建」允许通过（会有 WARN）
+          OPENAPI_REQUIRE_TAG: '1'
+          OPENAPI_ALLOW_AHEAD: '1'
         run: python3 scripts/validate_openapi.py docs/server-api.yaml
 
       - name: Validate server syntax
@@ -76,6 +84,9 @@ jobs:
 
       - name: Check static assets are self-hosted
         run: python3 tests/test_static_assets.py
+
+      - name: Check Android string resources
+        run: python3 tests/test_strings_resources.py
 
       - name: Check devices page badges
         run: python3 tests/test_devices_js_smoke.py
