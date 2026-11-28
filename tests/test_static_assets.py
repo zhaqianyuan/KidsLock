@@ -51,14 +51,30 @@ class StaticAssetsTest(unittest.TestCase):
         self.assertEqual({}, conflicts, "同一资源出现多个 ?v=：%s" % conflicts)
 
     def test_admin_page_assets_have_app_routes(self):
-        """R-06：内置题库页引用的每个本地资源，App 侧都必须有路由。"""
+        """R-06：内置题库页引用的每个本地资源，App 侧都必须有路由。
+
+        App 渲染时会剥掉 NAS 的鉴权资源（auth.css / auth-modal.js），
+        这里先模拟同样的剥离，再检查剩下的资源。
+        """
         html = (SHARED / "admin-page.html").read_text(encoding="utf-8")
+        html = html.replace('<link rel="stylesheet" href="/auth.css?v=1">', "")
+        html = html.replace('<script src="/auth-modal.js?v=1" defer></script>', "")
         refs = {name for name, _ in self.ASSET_REF.findall(html)}
         self.assertTrue(refs)
         java = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
                 / "WebRemoteServer.java").read_text(encoding="utf-8")
         missing = sorted(name for name in refs if ('"/%s"' % name) not in java)
         self.assertEqual([], missing, "App 缺少这些资源的静态路由：%s" % missing)
+
+    def test_builtin_page_strips_auth_assets(self):
+        """R-06：App 内置题库没有登录/改密，渲染时必须剥掉 NAS 的鉴权资源。"""
+        html = (SHARED / "admin-page.html").read_text(encoding="utf-8")
+        self.assertIn("/auth.css?v=1", html)
+        self.assertIn("/auth-modal.js?v=1", html)
+        java = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
+                / "BuiltinAdminPage.java").read_text(encoding="utf-8")
+        self.assertIn("auth.css", java)
+        self.assertIn("auth-modal.js", java)
 
     def test_pages_link_local_fa_css(self):
         # 断言必须在循环内，否则只校验最后一个页面（R-04）

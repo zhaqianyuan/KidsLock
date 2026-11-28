@@ -593,14 +593,6 @@ public class WebRemoteServer {
                 writeAsset(out, "admin.css", "text/css; charset=utf-8");
                 return;
             }
-            if ("/auth.css".equals(path) && "GET".equals(method)) {
-                writeAsset(out, "auth.css", "text/css; charset=utf-8");
-                return;
-            }
-            if ("/auth-modal.js".equals(path) && "GET".equals(method)) {
-                writeAsset(out, "auth-modal.js", "application/javascript; charset=utf-8");
-                return;
-            }
             if ("/fa.css".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "fa.css", "text/css; charset=utf-8");
                 return;
