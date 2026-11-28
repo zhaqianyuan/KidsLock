@@ -135,9 +135,9 @@ jobs:
           mkdir -p dist/server dist/single
           cp server/server.py dist/server/
           cp -r shared dist/server/shared
-          cp server/README.md dist/server/README.md
           printf '%s\n' "${TAG}" > dist/server/VERSION
-          (cd dist/server && zip -r "../server_${TAG}.zip" server.py shared README.md VERSION)
+          # 发版 zip 不带 server/README.md（D-21）：线上文档以仓库为准，包里只放可运行文件
+          (cd dist/server && zip -r "../server_${TAG}.zip" server.py shared VERSION)
           python scripts/build_single_server.py --server server/server.py --shared shared --out dist/single/server.py --version "${TAG}"
           (cd dist/single && zip "../server_${TAG}_single.zip" server.py)
           ls -l dist/*.zip

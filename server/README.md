@@ -4,7 +4,7 @@
 
 发布形态有两种，功能一致：
 
-- **普通包** `server_<tag>.zip`：`server.py` + `shared/` 静态资源 + `README.md` + `VERSION`，脚本从 `shared/` 读取页面；
+- **普通包** `server_<tag>.zip`：`server.py` + `shared/` 静态资源 + `VERSION`（README.md 不放入压缩包），脚本从 `shared/` 读取页面；
 - **单文件包** `server_<tag>_single.zip`：只有 `server.py`，构建时把 `shared/` 资源内嵌到 `EMBEDDED_ASSETS`。
 
 源码目录里的 `server/server.py` 是普通部署版，必须带 `shared/` 才能跑；只有 Releases 里单文件包中的 `server.py` 才是真正可独立运行的单文件服务端。
