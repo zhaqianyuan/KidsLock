@@ -454,6 +454,17 @@ public class WebRemoteServer {
 
             String session = sessionToken(headers);
 
+            // 会话过期不要静默失败：/api/* 回 401，表单 POST 跳登录页并标记（复审 R-13）
+            if (session == null && "POST".equals(method) && csrfRequired(path)) {
+                if (path.startsWith("/api/")) {
+                    writeJson(out, 401, errorJson("UNAUTHORIZED", "",
+                            AdminMessages.get("errors", "UNAUTHORIZED")));
+                } else {
+                    redirect(out, "/?expired=1");
+                }
+                return;
+            }
+
             // 所有会改状态的 POST 都要带 CSRF（登录与设备令牌接口除外，复审 N-08）
             if ("POST".equals(method) && session != null && csrfRequired(path)
                     && !csrfOffered(path, params, headers).equals(csrfFor(session))) {
@@ -463,10 +474,17 @@ public class WebRemoteServer {
             }
 
             if ("/".equals(path) && "GET".equals(method)) {
-                if (session != null) redirect(out, "/dashboard");
-                else writeHtml(out, 200, "OK", loginPage("",
-                        "1".equals(value(params, "pin_changed"))
-                                ? context.getString(R.string.web_flash_pin_changed) : ""));
+                if (session != null) {
+                    redirect(out, "/dashboard");
+                } else {
+                    String notice = "";
+                    if ("1".equals(value(params, "expired"))) {
+                        notice = context.getString(R.string.web_flash_session_expired);
+                    } else if ("1".equals(value(params, "pin_changed"))) {
+                        notice = context.getString(R.string.web_flash_pin_changed);
+                    }
+                    writeHtml(out, 200, "OK", loginPage("", notice));
+                }
                 return;
             }
             if ("/login".equals(path) && "POST".equals(method)) {
