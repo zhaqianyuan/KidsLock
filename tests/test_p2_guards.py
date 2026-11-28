@@ -59,6 +59,12 @@ class P2GuardsTest(unittest.TestCase):
         self.assertNotIn("applyBadgeInset", src)
         self.assertIn("bringToFront", src)
 
+    def test_reward_limit_steps_stay_clickable(self):
+        """只读时加减按钮也要可聚焦：不能按 limitOn/editable 直接禁用。"""
+        src = read("MainActivity.java")
+        self.assertNotIn("setEnabled(limitOn && editable)", src)
+        self.assertIn("btnChallengeRewardLimitMinus.setEnabled(true)", src)
+
     def test_challenge_wrong_below_questions(self):
         """允许错题数必须小于挑战题数：读取/写入/UI 三处都要夹。"""
         pref = read("PrefManager.java")

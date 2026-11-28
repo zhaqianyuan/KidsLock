@@ -570,6 +570,6 @@ kidslock/
 
 - 上游原始项目：[wplleo/kidslock](https://github.com/wplleo/kidslock)
 - 二次开发分支：[Siumingkm/kidslock](https://github.com/Siumingkm/kidslock)（源自 `wplleo/kidslock`）
-- 当前仓库：[zhaqianyuan/kidslock](https://github.com/zhaqianyuan/kidslock)
+- 当前仓库：[zhaqianyuan/KidsLock](https://github.com/zhaqianyuan/KidsLock)
 
 本项目改造自开源 KidsLock，并经过大量重构与代码规范化。原项目及相关第三方资源的版权归原作者所有；使用、修改和分发时请遵循原项目及其依赖的许可要求。
