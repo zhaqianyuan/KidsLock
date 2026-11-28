@@ -359,9 +359,21 @@ except Exception:
     DEVICES_MESSAGES = {"errors": {}, "logs": {}, "status": {}}
 
 
+def _server_log(where, exc):
+    """异常细节只写服务端日志，绝不回给浏览器（复审 R-26 补充说明）。"""
+    try:
+        sys.stderr.write("[SERVER_ERROR] %s: %r\n" % (where, exc))
+    except Exception:
+        pass
+
+
 def _section_message(messages, section, key, **kwargs):
     text = (messages.get(section) or {}).get(key, key)
     for name, value in kwargs.items():
+        if isinstance(value, BaseException):
+            # 统一兜底：任何把异常对象塞进 detail 的调用都在这里被脱敏
+            _server_log("%s.%s" % (section, key), value)
+            value = "详情见服务端日志"
         text = text.replace("{" + name + "}", str(value))
     return text
 
@@ -389,6 +401,9 @@ def devices_msg(section: str, key: str, **kwargs) -> str:
     if text is None:
         text = key
     for name, value in kwargs.items():
+        if isinstance(value, BaseException):
+            _server_log("devices.%s" % key, value)
+            value = "详情见服务端日志"
         text = text.replace("{" + name + "}", str(value))
     return text
 

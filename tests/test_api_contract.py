@@ -266,6 +266,26 @@ class AdminApiContractTest(unittest.TestCase):
         for code in codes:
             self.assertNotEqual(messages["status"][code], code)
 
+    def test_exception_details_are_not_leaked(self):
+        """R-26 补充说明：把异常对象塞进 detail 时，消息里不能出现原始异常/路径。"""
+        module = self.server_module
+        secret = "/srv/secret/kidslock/questions.json"
+
+        text = module.admin_msg("errors", "SAVE_FAILED", detail=ValueError(secret))
+        self.assertNotIn(secret, text)
+        self.assertNotIn("ValueError", text)
+        self.assertTrue(text)
+
+        text = module.devices_msg("errors", "REFRESH_FAILED", detail=OSError(secret))
+        self.assertNotIn(secret, text)
+        self.assertNotIn("OSError", text)
+
+        # 业务异常在构造时就会走脱敏
+        err = module.DeviceError("REFRESH_FAILED", detail=ValueError(secret))
+        self.assertNotIn(secret, str(err))
+        err = module.AdminError("IMPORT_JSON_PARSE_FAILED", "", detail=ValueError(secret))
+        self.assertNotIn(secret, str(err))
+
     def test_unknown_device_status_falls_back_to_chinese(self):
         self.assertEqual(self.server_module.devices_msg("status", "SOME_NEW_CODE"), "未知状态")
 
