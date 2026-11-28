@@ -60,6 +60,8 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** Web 远程管理解锁后广播，用于关闭锁屏页。 */
     public static final String ACTION_REMOTE_UNLOCK = "com.kidslock.app.action.REMOTE_UNLOCK";
+    /** 远程解锁时若还有未读家长消息：原地转成「未锁屏提示页」，不要销毁（复审 R2）。 */
+    private static final String EXTRA_AFTER_UNLOCK = "com.kidslock.app.extra.AFTER_UNLOCK";
 
     /** Web 端切换家长模式时，强制关闭当前锁屏或主动答题页。 */
     public static final String EXTRA_REMOTE_FORCE_FINISH = "com.kidslock.app.extra.REMOTE_FORCE_FINISH";
@@ -68,6 +70,17 @@ public class LockScreenActivity extends AppCompatActivity {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (practiceMode && !intent.getBooleanExtra(EXTRA_REMOTE_FORCE_FINISH, false)) return;
+            // 还有没读完的家长消息：不要销毁页面，原地转成「未锁屏提示页」继续显示（复审 R2）
+            if (PromptManager.isShowing()) {
+                if (promptOnlyMode) {
+                    onPromptsChanged();
+                    return;
+                }
+                getIntent().putExtra(EXTRA_AFTER_UNLOCK, true);
+                getIntent().putExtra(PromptManager.EXTRA_PROMPT_ONLY, true);
+                recreate();
+                return;
+            }
             finishAffinity();
         }
     };
@@ -126,7 +139,8 @@ public class LockScreenActivity extends AppCompatActivity {
         pref = new PrefManager(this);
         PromptManager.registerHost(this);
         applyQuizOrientation();
-        promptOnlyMode = getIntent().getBooleanExtra(EXTRA_PROMPT_ONLY, false);
+        promptOnlyMode = getIntent().getBooleanExtra(EXTRA_PROMPT_ONLY, false)
+                || (getIntent().getBooleanExtra(EXTRA_AFTER_UNLOCK, false) && !pref.isLocked());
         if (promptOnlyMode) {
             setContentView(R.layout.activity_message);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -178,8 +192,23 @@ public class LockScreenActivity extends AppCompatActivity {
         onPromptsChanged();
     }
 
-    boolean isPromptHostUsable() {
+    /** onResume/onPause 维护：后台的宿主不能当作“正在显示”（复审 N-28）。 */
+    private boolean promptHostResumed;
+
+    /** 能否在本 Activity 自己的窗口里渲染：只看是否正在销毁。 */
+    private boolean isPromptHostAttached() {
         return !isFinishing() && !isDestroyed();
+    }
+
+    /**
+     * 能否把提示内嵌进已有窗口：还要求在前台。
+     *
+     * <p>注意区分：{@link #onPromptsChanged()} 画的是本 Activity 自己的页面
+     * （prompt-only 页在 onCreate 里就要渲染），而 PromptManager 判断“宿主要不要把
+     * 提示塞进别人的窗口”时必须要求 resumed，否则后台窗口会静默吞掉提示（N-28）。
+     */
+    boolean isPromptHostUsable() {
+        return isPromptHostAttached() && promptHostResumed;
     }
 
     @Override
@@ -189,7 +218,7 @@ public class LockScreenActivity extends AppCompatActivity {
     }
 
     void onPromptsChanged() {
-        if (!isPromptHostUsable()) {
+        if (!isPromptHostAttached()) {
             PromptManager.unregisterHost(this);
             PromptManager.relaunch(this);
             return;
@@ -1184,6 +1213,10 @@ public class LockScreenActivity extends AppCompatActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (intent.getBooleanExtra(EXTRA_AFTER_UNLOCK, false)) {
+            recreate();
+            return;
+        }
         boolean nowPromptOnly = intent.getBooleanExtra(EXTRA_PROMPT_ONLY, false);
         if (nowPromptOnly != promptOnlyMode) {
             if (promptOnlyMode && !nowPromptOnly) {
@@ -1202,6 +1235,10 @@ public class LockScreenActivity extends AppCompatActivity {
             practiceMode = nowPractice;
             applyPracticeUi();
             loadRound();
+        }
+        // 锁屏模式下旧 Activity 被复用（singleTask）时，也要把待显示提示画出来
+        if (PromptManager.isShowing()) {
+            handler.post(this::onPromptsChanged);
         }
     }
 
@@ -1228,6 +1265,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        promptHostResumed = false;
         super.onPause();
         // 答题界面离开前台：允许守护服务重新显示覆盖层
         LockService.setLockScreenVisible(false);
@@ -1243,6 +1281,7 @@ public class LockScreenActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        promptHostResumed = true;
         if (promptOnlyMode) {
             LockService.setLockScreenVisible(true);
             hideSystemUI();

@@ -194,6 +194,12 @@ public class LockService extends Service {
         if (KeepAlive.ACTION_TIMER_EXPIRED.equals(action)
                 && !pref.isLocked() && pref.isTimerActive()
                 && !pref.isTimerPaused()) {
+            // 暂停/恢复后旧闹钟可能按旧时间触发：没真正到期就重排，别提前锁屏（复审 N-29）
+            if (!pref.isTimerExpired()) {
+                Log.i(TAG, "Timer alarm fired early, re-arming");
+                KeepAlive.armTimerExpiry(this, pref.getTimerEndTime());
+                return START_STICKY;
+            }
             Log.i(TAG, "Timer expired alarm fired");
             triggerLock();
             return START_STICKY;
@@ -283,12 +289,12 @@ public class LockService extends Service {
                 }
                 touchHeartbeat(false);
                 tickCount++;
-                // 每 30 秒按最新结束时间刷新一次到期闹钟（暂停/恢复后仍能准点）
-                if (tickCount % 30 == 0) {
+                // 每 30 秒按最新结束时间刷新一次到期闹钟（暂停期间不排，避免把闹钟设到过去时刻）
+                if (tickCount % 30 == 0 && !pref.isTimerPaused()) {
                     KeepAlive.armTimerExpiry(LockService.this, pref.getTimerEndTime());
                 }
-                // 每 5 分钟续一次唤醒锁，防止主动答题暂停时间过长导致锁超时
-                if (tickCount % 300 == 0) {
+                // 每 60 秒续一次唤醒锁：锁超时可能只有 120 秒，5 分钟续期会中途失效（复审 N-30）
+                if (tickCount % 60 == 0) {
                     acquireTimerWakeLock();
                 }
                 // 更新通知

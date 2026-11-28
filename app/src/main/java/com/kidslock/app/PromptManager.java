@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
@@ -85,6 +86,9 @@ public final class PromptManager {
     private static volatile Context appContext;
     /** 当前是否已经发过通知，避免每次重试都重复提醒。 */
     private static volatile boolean notificationPosted;
+    /** 重新拉起提示页的最小间隔：防止 onPromptsChanged 误判时无限拉起。 */
+    private static final long RELAUNCH_MIN_MS = 1000L;
+    private static volatile long lastRelaunchAt;
 
     private PromptManager() {
     }
@@ -115,7 +119,19 @@ public final class PromptManager {
         if (current == null) {
             current = queue.pollFirst();
             postDelivery(current);
+        } else {
+            // 已有提示正在显示：只是多了一条排队，但要立刻刷新按钮文案
+            // （「返回答题」→「下一条消息」），否则用户会以为没收到（复审 R1）。
+            refreshHost();
         }
+    }
+
+    /** 让前台宿主重绘一次当前提示（只用于按钮/文案刷新，不重排队列）。 */
+    private static void refreshHost() {
+        LockScreenActivity host = hostRef == null ? null : hostRef.get();
+        if (host == null) return;
+        if (!host.isPromptHostUsable()) return;
+        main.post(host::onPromptsChanged);
     }
 
     /** 为「当前这条」安排一次投递；排队中的提示等成为 current 时再安排。 */
@@ -282,7 +298,12 @@ public final class PromptManager {
         }
     }
 
+    /** 重新拉起提示页：节流 + 只在确实有待显示提示时执行，避免状态误判造成拉起风暴。 */
     static void relaunch(Context context) {
+        if (current == null) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastRelaunchAt < RELAUNCH_MIN_MS) return;
+        lastRelaunchAt = now;
         launch(context.getApplicationContext());
     }
 

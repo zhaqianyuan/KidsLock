@@ -20,6 +20,15 @@ public final class LogStore {
     private static final String DB_NAME = "kidslock_logs.db";
     private static final int DB_VERSION = 3;
     private static final Object LOCK = new Object();
+    /** 维护任务（清理）单线程执行，不阻塞主线程（复审 N-31）。 */
+    private static final java.util.concurrent.ExecutorService maintenance =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "kidslock-log-maintenance");
+                t.setDaemon(true);
+                return t;
+            });
+    private static final long CLEANUP_INTERVAL_MS = 60L * 60 * 1000;
+    private static volatile long lastCleanupAt;
     private static volatile LogStore instance;
 
     public static final class AnswerLog {
@@ -104,10 +113,29 @@ public final class LogStore {
             values.put("result", result == null ? "" : result);
             synchronized (LOCK) {
                 helper.getWritableDatabase().insert("answer_log", null, values);
-                cleanupLocked(new PrefManager(appContext).getLogRetentionDays());
             }
+            // 全表清理挪到后台且限频，避免主线程每次答题都做三条 DELETE（复审 N-31）
+            scheduleCleanup();
         } catch (Exception e) {
             Log.w(TAG, "recordAnswer failed", e);
+        }
+    }
+
+    /** 清理最多每小时一次，且只在后台线程执行（复审 N-31）。 */
+    private void scheduleCleanup() {
+        long now = System.currentTimeMillis();
+        if (now - lastCleanupAt < CLEANUP_INTERVAL_MS) return;
+        lastCleanupAt = now;
+        try {
+            maintenance.execute(() -> {
+                try {
+                    cleanup(new PrefManager(appContext).getLogRetentionDays());
+                } catch (Exception e) {
+                    Log.w(TAG, "background cleanup failed", e);
+                }
+            });
+        } catch (Exception e) {
+            Log.w(TAG, "schedule cleanup failed", e);
         }
     }
 

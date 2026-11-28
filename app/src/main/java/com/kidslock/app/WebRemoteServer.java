@@ -49,10 +49,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -162,6 +164,15 @@ public class WebRemoteServer {
     private final ConcurrentHashMap<String, Object> appIconLocks = new ConcurrentHashMap<>();
     private volatile File appIconDir;
 
+    /** 连接上限：8 个处理线程 + 32 个排队，超出的直接 503（复审 N-22）。 */
+    private static final int POOL_SIZE = 8;
+    private static final int QUEUE_SIZE = 32;
+    private static final int MAX_CONNECTIONS = POOL_SIZE + QUEUE_SIZE;
+    /** 生命周期锁：start/stop 互斥，但不与请求处理共享（复审 N-23）。 */
+    private final Object lifecycleLock = new Object();
+    /** 内置题库写接口互斥锁：不占用请求生命周期锁（复审 N-23）。 */
+    private final Object apiLock = new Object();
+
     private ServerSocket serverSocket;
     private Thread acceptThread;
     private volatile boolean running;
@@ -190,7 +201,13 @@ public class WebRemoteServer {
         return running && serverSocket != null && !serverSocket.isClosed();
     }
 
-    public synchronized void start() throws IOException {
+    public void start() throws IOException {
+        synchronized (lifecycleLock) {
+            startLocked();
+        }
+    }
+
+    private void startLocked() throws IOException {
         if (running) return;
         if (pref.isUsingDefaultPin()) {
             // 防御性检查：默认 PIN 不允许启用 Web 远程（DECISIONS D-02）
@@ -209,51 +226,91 @@ public class WebRemoteServer {
             throw e;
         }
         serverSocket = socket;
-        clientPool = Executors.newFixedThreadPool(8, r -> {
-            Thread thread = new Thread(r, "kidslock-web-conn");
-            thread.setDaemon(true);
-            return thread;
-        });
+        // 有界队列 + 拒绝即 503：避免空闲连接堆满后 OOM / EMFILE（复审 N-22）
+        clientPool = new ThreadPoolExecutor(
+                POOL_SIZE, POOL_SIZE, 60L, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(QUEUE_SIZE),
+                r -> {
+                    Thread thread = new Thread(r, "kidslock-web-conn");
+                    thread.setDaemon(true);
+                    return thread;
+                },
+                (r, executor) -> {
+                    throw new RejectedExecutionException("kidslock web pool saturated");
+                });
         running = true;
         acceptThread = new Thread(this::acceptLoop, "kidslock-web");
         acceptThread.start();
     }
 
-    public synchronized void stop() {
-        running = false;
-        try {
-            if (serverSocket != null) serverSocket.close();
-        } catch (Exception ignore) {
-        }
-        serverSocket = null;
-
-        for (Socket client : clients) {
+    /**
+     * 停止服务：只做同步的必要动作（关 socket），线程收敛放到后台，
+     * 避免主线程等待 4 秒（复审 N-23）。
+     */
+    public void stop() {
+        final ExecutorService pool;
+        final Thread accept;
+        synchronized (lifecycleLock) {
+            running = false;
             try {
-                client.close();
+                if (serverSocket != null) serverSocket.close();
             } catch (Exception ignore) {
             }
-        }
-        clients.clear();
+            serverSocket = null;
 
-        ExecutorService pool = clientPool;
-        clientPool = null;
-        if (pool != null) {
-            pool.shutdownNow();
-            try {
-                pool.awaitTermination(2, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+            for (Socket client : clients) {
+                try {
+                    client.close();
+                } catch (Exception ignore) {
+                }
             }
-        }
+            clients.clear();
 
-        Thread accept = acceptThread;
-        acceptThread = null;
-        if (accept != null && accept != Thread.currentThread()) {
-            try {
-                accept.join(2000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+            pool = clientPool;
+            clientPool = null;
+            accept = acceptThread;
+            acceptThread = null;
+        }
+        if (pool != null) pool.shutdownNow();
+        if ((pool != null || accept != null) && accept != Thread.currentThread()) {
+            Thread reaper = new Thread(() -> {
+                if (accept != null) {
+                    try {
+                        accept.join(2000);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                if (pool != null) {
+                    try {
+                        pool.awaitTermination(2, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+            }, "kidslock-web-stop");
+            reaper.setDaemon(true);
+            reaper.start();
+        }
+    }
+
+    /** 连接已满：回一个最小 503 再关闭，别让浏览器一直等（复审 N-22）。 */
+    private void sendBusy(Socket client) {
+        try {
+            byte[] body = "{\"ok\":false,\"code\":\"SERVER_BUSY\","
+                    .concat("\"error\":\"服务器忙，请稍后重试\"}")
+                    .getBytes(StandardCharsets.UTF_8);
+            String head = "HTTP/1.1 503 Service Unavailable\r\n"
+                    + "Content-Type: application/json; charset=utf-8\r\n"
+                    + "Content-Length: " + body.length + "\r\n"
+                    + "Connection: close\r\n\r\n";
+            OutputStream out = client.getOutputStream();
+            out.write(head.getBytes(StandardCharsets.UTF_8));
+            out.write(body);
+            out.flush();
+        } catch (Exception ignore) {
+        } finally {
+            closeQuietly(client);
         }
     }
 
@@ -267,6 +324,10 @@ public class WebRemoteServer {
                 if (!running) {
                     closeQuietly(client);
                     break;
+                }
+                if (clients.size() >= MAX_CONNECTIONS) {
+                    sendBusy(client);
+                    continue;
                 }
                 clients.add(client);
                 ExecutorService pool = clientPool;
@@ -285,7 +346,7 @@ public class WebRemoteServer {
                     });
                 } catch (RejectedExecutionException e) {
                     clients.remove(client);
-                    closeQuietly(client);
+                    sendBusy(client);
                 }
             } catch (Exception e) {
                 if (running) {
@@ -575,7 +636,9 @@ public class WebRemoteServer {
                     writeJson(out, 401, "{\"ok\":false,\"error\":" + JSONObject.quote(AdminMessages.get("errors", "UNAUTHORIZED")) + "}");
                     return;
                 }
-                handleBuiltinApi(out, path, method, params, body);
+                synchronized (apiLock) {
+                    handleBuiltinApi(out, path, method, params, body);
+                }
                 return;
             }
             if ("/dashboard".equals(path) && "GET".equals(method)) {
@@ -2830,7 +2893,7 @@ public class WebRemoteServer {
         return meta;
     }
 
-    private synchronized void handleBuiltinApi(OutputStream out, String path, String method,
+    private void handleBuiltinApi(OutputStream out, String path, String method,
                                   Map<String, String> params, byte[] body) throws IOException {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);

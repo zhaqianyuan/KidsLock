@@ -17,7 +17,8 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 .toolbar-row .btn-refresh { margin:0; }
 
 /* 浮窗（重启二次验证 / 修改 PIN）
-   注意：不使用 inset / flex / gap，兼容魅族等旧内核 WebView */
+   浮窗本体只用 top/right/bottom/left + inline-block，不依赖 inset，
+   避免旧内核或第三方 WebView 把遮罩算成 0×0；页面其它地方仍使用 flex/gap。 */
 .modal-mask{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;
   background:rgba(13,27,42,.62);display:none;z-index:50;padding:16px;
   box-sizing:border-box;overflow:auto;text-align:center}
