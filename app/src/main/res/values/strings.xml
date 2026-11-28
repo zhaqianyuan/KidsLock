@@ -118,6 +118,7 @@
     <string name="lock_exit_practice">退出答题</string>
     <string name="lock_locked_reward">屏幕已锁定（剩余奖励时间%1$s）</string>
     <string name="lock_locked_daily_challenge">屏幕已锁定（今日观看已超%1$s，可答题挑战解锁）</string>
+    <string name="lock_locked_daily_challenge_noreward">屏幕已锁定（奖励次数已达%1$d次，需家长解锁，也可继续答题挑战）</string>
     <string name="lock_locked_daily_parent">屏幕已锁定（今日观看已超%1$s，可家长解锁）</string>
     <string name="lock_locked_daily_remaining">屏幕已锁定（剩余观看时间%1$s）</string>
     <string name="lock_correct">答对啦！</string>
@@ -202,6 +203,8 @@
     <string name="web_challenge_reward_limit_toggle">限制每日奖励次数</string>
     <string name="web_challenge_reward_limit">每日奖励次数（1~20）</string>
     <string name="web_challenge_reward_limit_hint">关闭时不限制奖励次数；开启后超出次数的成功挑战仍会记录徽章，但不再发放奖励、也不会解锁。</string>
+    <string name="web_badge_period">集章期（只影响徽章统计）</string>
+    <string name="web_badge_period_hint">徽章按所选周期汇总：每周为日历周（周一至周日），每月为日历月；不影响每日奖励次数。</string>
     <string name="web_challenge_apply_hint">锁屏答题进行中时，修改题数、错题数或奖励上限不会影响当前轮次，下一轮开始时生效。</string>
     <string name="web_wrong_delay">延时自动跳转</string>
     <string name="web_wrong_manual">任意操作跳转</string>
@@ -653,6 +656,10 @@
 
     <string name="challenge_btn">答题挑战：%1$s</string>
     <string name="challenge_reward_limit_btn">每日奖励上限：%1$s</string>
+    <string name="challenge_badge_period_btn">集章期：%1$s</string>
+    <string name="badge_period_day">每天</string>
+    <string name="badge_period_week">每周</string>
+    <string name="badge_period_month">每月</string>
     <string name="challenge_reward_limit_value">每日奖励次数：%1$d 次</string>
     <string name="challenge_reward_limit_minus">− 1 次</string>
     <string name="challenge_reward_limit_plus">+ 1 次</string>

@@ -391,6 +391,8 @@ public class LockScreenActivity extends AppCompatActivity {
             promptLayer = null;
             onPromptsChanged();
         }
+        // 重建布局后必须重绘徽章：新 View 默认 gone，否则旋转后徽章消失
+        updateChallengeBadges();
     }
 
     private void initViews() {
@@ -451,7 +453,13 @@ public class LockScreenActivity extends AppCompatActivity {
             if (pref.isRewardActive()) {
                 tvLockTitle.setText(getString(R.string.lock_locked_reward, formatRemaining(pref.getRewardRemainingMillis())));
             } else if (pref.isDailyLimitReached() && challengeMode) {
-                tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge, formatExceeded(pref.getDailyLimitMinutes())));
+                if (pref.isChallengeRewardLimitEnabled() && !pref.canRewardChallenge()) {
+                    tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge_noreward,
+                            pref.getDailyChallengeRewards()));
+                } else {
+                    tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge,
+                            formatExceeded(pref.getDailyLimitMinutes())));
+                }
             } else if (pref.isDailyLimitReached()) {
                 tvLockTitle.setText(getString(R.string.lock_locked_daily_parent, formatExceeded(pref.getDailyLimitMinutes())));
             } else if (pref.isDailyLimitEnabled()) {
@@ -1087,9 +1095,8 @@ public class LockScreenActivity extends AppCompatActivity {
         }
         finishAnswerLog("success");
         // 成功次数与奖励次数分开记：奖励受「每日奖励上限」约束
-        pref.recordChallengeSuccess();
         boolean rewarded = pref.canRewardChallenge();
-        if (rewarded) pref.recordChallengeReward();
+        pref.recordChallengeBadge(rewarded);
         updateChallengeBadges();
         if (rewarded) {
             startRewardUnlock();
@@ -1107,17 +1114,35 @@ public class LockScreenActivity extends AppCompatActivity {
         if (tvChallengeBadges == null) return;
         if (!challengeMode) {
             tvChallengeBadges.setVisibility(View.GONE);
+            applyBadgeInset(false, 0);
             return;
         }
-        int rewards = pref.getDailyChallengeRewards();
-        int success = pref.getDailyChallengeSuccess();
+        // 集章期内的汇总（每天/每周/每月）；奖励上限仍按天，互不影响
+        int[] counts = pref.getBadgeCounts();
+        int rewards = counts[0];
+        int success = counts[1];
         int done = Math.max(0, success - rewards);
         if (rewards <= 0 && done <= 0) {
             tvChallengeBadges.setVisibility(View.GONE);
+            applyBadgeInset(false, 0);
             return;
         }
-        int perRow = getResources().getInteger(R.integer.challenge_badges_per_row);
+        boolean portrait = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_PORTRAIT;
+        int maxPerRow = getResources().getInteger(R.integer.challenge_badges_per_row);
         int size = getResources().getDimensionPixelSize(R.dimen.challenge_badge_size);
+        int width = getResources().getDisplayMetrics().widthPixels
+                - getResources().getDimensionPixelSize(R.dimen.tv_margin_h) * 2;
+        int perRow = Math.max(1, Math.min(maxPerRow, width / Math.max(1, (int) (size * 1.5f))));
+        if (portrait && perRow < 10) {
+            // 竖屏优先缩到 28dp 以放下 10 个；仍放不下就按实际宽度换行
+            int small = Math.round(getResources().getDisplayMetrics().density * 28f);
+            int smallPerRow = width / Math.max(1, (int) (small * 1.5f));
+            if (smallPerRow >= 10) {
+                size = small;
+                perRow = Math.min(maxPerRow, smallPerRow);
+            }
+        }
         SpannableStringBuilder sb = new SpannableStringBuilder();
         int count = 0;
         for (int i = 0; i < rewards; i++) {
@@ -1132,8 +1157,23 @@ public class LockScreenActivity extends AppCompatActivity {
             count++;
             if (count % perRow == 0) sb.append('\n');
         }
+        tvChallengeBadges.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
         tvChallengeBadges.setText(sb);
         tvChallengeBadges.setVisibility(View.VISIBLE);
+        // 徽章必须在主页面上层：竖屏时主内容会盖住左上角（复审 R-19 延伸）
+        tvChallengeBadges.bringToFront();
+        int rows = (rewards + done + perRow - 1) / perRow;
+        int strip = rows * (int) (size * 1.25f) + size / 2;
+        applyBadgeInset(portrait, strip);
+    }
+
+    /** 竖屏时给主内容留出顶部徽章区，避免遮住第一行题目。 */
+    private void applyBadgeInset(boolean reserve, int stripHeight) {
+        if (layoutMain == null) return;
+        int base = getResources().getDimensionPixelSize(R.dimen.tv_margin_h);
+        int top = reserve ? base + stripHeight : base;
+        if (layoutMain.getPaddingTop() == top) return;
+        layoutMain.setPadding(base, top, base, base);
     }
 
     private void appendChallengeBadge(SpannableStringBuilder sb, int drawableRes,

@@ -25,6 +25,27 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("idx_answer_started", body)
         self.assertIn("idx_app_opened", body)
 
+    def test_badge_refresh_after_rotation(self):
+        """旋转会重建布局，必须重新绘制徽章，否则新 View 默认 gone。"""
+        src = read("LockScreenActivity.java")
+        idx = src.index("public void onConfigurationChanged")
+        body = src[idx:src.index("\n    }", idx)]
+        self.assertIn("updateChallengeBadges()", body)
+
+    def test_badge_period_uses_calendar_history(self):
+        """集章期按日历周/月汇总，数据来自按日历史，不影响每日奖励计数。"""
+        src = read("PrefManager.java")
+        self.assertIn("badge_history", src)
+        self.assertIn("Calendar.MONDAY", src)
+        self.assertIn("getActualMaximum", src)
+        self.assertIn("recordChallengeBadge", src)
+        self.assertIn("BADGE_PERIOD_WEEK", src)
+
+    def test_reward_exhausted_title(self):
+        """奖励次数用完后，标题要改成「需家长解锁」的文案。"""
+        src = read("LockScreenActivity.java")
+        self.assertIn("lock_locked_daily_challenge_noreward", src)
+
     def test_challenge_mode_updates_mastery(self):
         """R-23：挑战模式分支要先更新本地掌握度，再走挑战判定。"""
         src = read("LockScreenActivity.java")

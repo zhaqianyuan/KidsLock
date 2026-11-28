@@ -12,6 +12,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -131,6 +132,10 @@ public class PrefManager {
     private static final String KEY_DAILY_CHALLENGE_REWARDS = "daily_challenge_rewards";
     /** 今日挑战成功总次数（皇冠 + 星星）。 */
     private static final String KEY_DAILY_CHALLENGE_SUCCESS = "daily_challenge_success";
+    /** 集章期：day / week / month（只影响徽章统计，不影响每日奖励次数）。 */
+    private static final String KEY_BADGE_PERIOD = "badge_period";
+    /** 按日历史：{"yyyy-MM-dd": [当日奖励数, 当日成功数]}，保留最近 62 天。 */
+    private static final String KEY_BADGE_HISTORY = "badge_history";
     private static final String KEY_REWARD_MINUTES = "reward_minutes";
     private static final String KEY_REWARD_END_TIME = "reward_end_time";
     private static final String KEY_REWARD_END_ELAPSED = "reward_end_elapsed";
@@ -930,6 +935,131 @@ public class PrefManager {
     public int getDailyChallengeSuccess() {
         ensureDailyReset();
         return prefs.getInt(KEY_DAILY_CHALLENGE_SUCCESS, 0);
+    }
+
+    // --- 集章期（徽章统计周期） ---
+
+    public static final String BADGE_PERIOD_DAY = "day";
+    public static final String BADGE_PERIOD_WEEK = "week";
+    public static final String BADGE_PERIOD_MONTH = "month";
+    /** 历史保留天数：覆盖「月」视图且不无限增长。 */
+    private static final int BADGE_HISTORY_DAYS = 62;
+
+    public String getBadgePeriod() {
+        String value = prefs.getString(KEY_BADGE_PERIOD, BADGE_PERIOD_DAY);
+        if (BADGE_PERIOD_WEEK.equals(value) || BADGE_PERIOD_MONTH.equals(value)) {
+            return value;
+        }
+        return BADGE_PERIOD_DAY;
+    }
+
+    public void setBadgePeriod(String period) {
+        if (!BADGE_PERIOD_WEEK.equals(period) && !BADGE_PERIOD_MONTH.equals(period)) {
+            period = BADGE_PERIOD_DAY;
+        }
+        prefs.edit().putString(KEY_BADGE_PERIOD, period).apply();
+    }
+
+    /**
+     * 记录一次挑战成功（rewarded=本次是否发了奖励）。
+     * 同时更新每日计数（奖励上限用）和按日历史（徽章用）。
+     */
+    public void recordChallengeBadge(boolean rewarded) {
+        synchronized (DAILY_LOCK) {
+            ensureDailyReset();
+            int rewards = getDailyChallengeRewards() + (rewarded ? 1 : 0);
+            int success = getDailyChallengeSuccess() + 1;
+            prefs.edit()
+                    .putInt(KEY_DAILY_CHALLENGE_REWARDS, rewards)
+                    .putInt(KEY_DAILY_CHALLENGE_SUCCESS, success)
+                    .apply();
+            JSONObject history = readBadgeHistory();
+            try {
+                JSONArray arr = new JSONArray();
+                arr.put(rewards);
+                arr.put(success);
+                history.put(badgeDayKey(System.currentTimeMillis()), arr);
+            } catch (Exception ignore) {
+            }
+            pruneBadgeHistory(history);
+            prefs.edit().putString(KEY_BADGE_HISTORY, history.toString()).apply();
+        }
+    }
+
+    /** 当前集章期内的 (奖励数, 成功数)；周期边界按日历计算。 */
+    public int[] getBadgeCounts() {
+        synchronized (DAILY_LOCK) {
+            ensureDailyReset();
+            JSONObject history = readBadgeHistory();
+            String today = badgeDayKey(System.currentTimeMillis());
+            if (!history.has(today)) {
+                int rewards = getDailyChallengeRewards();
+                int success = getDailyChallengeSuccess();
+                if (rewards > 0 || success > 0) {
+                    try {
+                        JSONArray arr = new JSONArray();
+                        arr.put(rewards);
+                        arr.put(success);
+                        history.put(today, arr);
+                    } catch (Exception ignore) {
+                    }
+                }
+            }
+            int[] sum = new int[]{0, 0};
+            Calendar calendar = Calendar.getInstance();
+            calendar.setFirstDayOfWeek(Calendar.MONDAY);
+            calendar.setMinimalDaysInFirstWeek(4);
+            String period = getBadgePeriod();
+            int days;
+            if (BADGE_PERIOD_WEEK.equals(period)) {
+                // Calendar: 周日=1 … 周六=7；换算成「周一=0」的偏移
+                int offset = (calendar.get(Calendar.DAY_OF_WEEK) + 5) % 7;
+                calendar.add(Calendar.DAY_OF_MONTH, -offset);
+                days = 7;
+            } else if (BADGE_PERIOD_MONTH.equals(period)) {
+                calendar.set(Calendar.DAY_OF_MONTH, 1);
+                days = calendar.getActualMaximum(Calendar.DAY_OF_MONTH);
+            } else {
+                days = 1;
+            }
+            for (int i = 0; i < days; i++) {
+                JSONArray arr = history.optJSONArray(badgeDayKey(calendar.getTimeInMillis()));
+                if (arr != null) {
+                    sum[0] += arr.optInt(0, 0);
+                    sum[1] += arr.optInt(1, 0);
+                }
+                calendar.add(Calendar.DAY_OF_MONTH, 1);
+            }
+            if (sum[0] > sum[1]) sum[0] = sum[1];
+            return sum;
+        }
+    }
+
+    private JSONObject readBadgeHistory() {
+        try {
+            return new JSONObject(prefs.getString(KEY_BADGE_HISTORY, "{}"));
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    private void pruneBadgeHistory(JSONObject history) {
+        try {
+            long cutoff = System.currentTimeMillis() - BADGE_HISTORY_DAYS * 24L * 60L * 60L * 1000L;
+            String cutoffKey = badgeDayKey(cutoff);
+            java.util.Iterator<String> keys = history.keys();
+            java.util.ArrayList<String> stale = new java.util.ArrayList<>();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                if (key.compareTo(cutoffKey) < 0) stale.add(key);
+            }
+            for (String key : stale) history.remove(key);
+        } catch (Exception ignore) {
+        }
+    }
+
+    private String badgeDayKey(long millis) {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(millis));
     }
 
     public int getRewardMinutes() {

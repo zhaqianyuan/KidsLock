@@ -1432,6 +1432,7 @@ public class WebRemoteServer {
         boolean challengeRewardLimitOn = p.containsKey("challenge_reward_limit_enabled");
         int challengeRewardLimit = clamp(parseInt(value(p, "challenge_reward_limit"),
                 pref.getChallengeRewardLimit()), 1, 20);
+        String badgePeriod = value(p, "badge_period");
         boolean wasDailyLocked = pref.isLocked() && pref.isDailyLimitReached();
 
         pref.setDailyLimitMinutes(dailyTotal);
@@ -1442,6 +1443,7 @@ public class WebRemoteServer {
         pref.setChallengeMaxWrong(challengeMaxWrong);
         pref.setChallengeRewardLimitEnabled(challengeRewardLimitOn);
         pref.setChallengeRewardLimit(challengeRewardLimit);
+        pref.setBadgePeriod(badgePeriod);
 
         pref.setGrade(grade);
         pref.setIntervalMinutes(interval);
@@ -2281,6 +2283,19 @@ public class WebRemoteServer {
                 pref.isChallengeRewardLimitEnabled() ? " checked" : "");
         tokens.put("challenge_reward_limit_value",
                 String.valueOf(pref.getChallengeRewardLimit()));
+        token(tokens, "badge_period_label", R.string.web_badge_period);
+        token(tokens, "badge_period_hint", R.string.web_badge_period_hint);
+        String currentPeriod = pref.getBadgePeriod();
+        StringBuilder periodOptions = new StringBuilder();
+        for (String[] option : new String[][]{
+                {PrefManager.BADGE_PERIOD_DAY, context.getString(R.string.badge_period_day)},
+                {PrefManager.BADGE_PERIOD_WEEK, context.getString(R.string.badge_period_week)},
+                {PrefManager.BADGE_PERIOD_MONTH, context.getString(R.string.badge_period_month)}}) {
+            periodOptions.append("<option value=\"").append(option[0]).append("\"")
+                    .append(option[0].equals(currentPeriod) ? " selected" : "")
+                    .append(">").append(esc(option[1])).append("</option>");
+        }
+        tokens.put("badge_period_options", periodOptions.toString());
 
         token(tokens, "wrong_title", R.string.settings_section_wrong);
         tokens.put("wrong_radios", radio("wrong", "delay", context.getString(R.string.web_wrong_delay),
