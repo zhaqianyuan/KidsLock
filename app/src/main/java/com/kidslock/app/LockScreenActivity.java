@@ -181,9 +181,20 @@ public class LockScreenActivity extends AppCompatActivity {
     /** onResume/onPause 维护：后台的宿主不能当作“正在显示”（复审 N-28）。 */
     private boolean promptHostResumed;
 
+    /** 能否在本 Activity 自己的窗口里渲染：只看是否正在销毁。 */
+    private boolean isPromptHostAttached() {
+        return !isFinishing() && !isDestroyed();
+    }
+
+    /**
+     * 能否把提示内嵌进已有窗口：还要求在前台。
+     *
+     * <p>注意区分：{@link #onPromptsChanged()} 画的是本 Activity 自己的页面
+     * （prompt-only 页在 onCreate 里就要渲染），而 PromptManager 判断“宿主要不要把
+     * 提示塞进别人的窗口”时必须要求 resumed，否则后台窗口会静默吞掉提示（N-28）。
+     */
     boolean isPromptHostUsable() {
-        // 只有真正在前台时才能内嵌提示：后台窗口里渲染等于没显示（复审 N-28）
-        return promptHostResumed && !isFinishing() && !isDestroyed();
+        return isPromptHostAttached() && promptHostResumed;
     }
 
     @Override
@@ -193,7 +204,7 @@ public class LockScreenActivity extends AppCompatActivity {
     }
 
     void onPromptsChanged() {
-        if (!isPromptHostUsable()) {
+        if (!isPromptHostAttached()) {
             PromptManager.unregisterHost(this);
             PromptManager.relaunch(this);
             return;
@@ -1206,6 +1217,10 @@ public class LockScreenActivity extends AppCompatActivity {
             practiceMode = nowPractice;
             applyPracticeUi();
             loadRound();
+        }
+        // 锁屏模式下旧 Activity 被复用（singleTask）时，也要把待显示提示画出来
+        if (PromptManager.isShowing()) {
+            handler.post(this::onPromptsChanged);
         }
     }
 

@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
@@ -85,6 +86,9 @@ public final class PromptManager {
     private static volatile Context appContext;
     /** 当前是否已经发过通知，避免每次重试都重复提醒。 */
     private static volatile boolean notificationPosted;
+    /** 重新拉起提示页的最小间隔：防止 onPromptsChanged 误判时无限拉起。 */
+    private static final long RELAUNCH_MIN_MS = 1000L;
+    private static volatile long lastRelaunchAt;
 
     private PromptManager() {
     }
@@ -282,7 +286,12 @@ public final class PromptManager {
         }
     }
 
+    /** 重新拉起提示页：节流 + 只在确实有待显示提示时执行，避免状态误判造成拉起风暴。 */
     static void relaunch(Context context) {
+        if (current == null) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastRelaunchAt < RELAUNCH_MIN_MS) return;
+        lastRelaunchAt = now;
         launch(context.getApplicationContext());
     }
 
