@@ -69,6 +69,8 @@
     <string name="web_today_remaining_off">今日可观看剩余：未启用</string>
     <string name="web_today_total">今日已观看总时长：%1$s</string>
     <string name="web_today_reward">今日奖励时长：%1$s</string>
+    <string name="web_today_run">运行记录：启动 %1$s（已用 %2$s）· 最后活动 %3$s（已用 %4$s）</string>
+    <string name="web_today_run_none">运行记录：暂无</string>
     <string name="web_reward_remaining">奖励时长剩余：%1$s</string>
     <string name="mode_child">孩子模式（答题解锁）</string>
     <string name="mode_parent">家长模式（不弹题）</string>

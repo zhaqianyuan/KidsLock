@@ -253,6 +253,8 @@ public class LockService extends Service {
         touchHeartbeat(true);
         acquireTimerWakeLock();
         lastWatchTickAt = System.currentTimeMillis();
+        // 启动快照：用于核对「这次运行开始时，今日已经用了多少」
+        pref.recordServiceStart(pref.getDailyUsedSeconds());
         KeepAlive.armTimerExpiry(this, pref.getTimerEndTime());
         KeepAlive.armWatchdog(this);
         stopLockAlert();
@@ -296,6 +298,8 @@ public class LockService extends Service {
                 // 每 60 秒续一次唤醒锁：锁超时可能只有 120 秒，5 分钟续期会中途失效（复审 N-30）
                 if (tickCount % 60 == 0) {
                     acquireTimerWakeLock();
+                    // 最后活动快照：每分钟一次，断电后也能看出关机前的大致用量
+                    pref.recordServiceLastAlive(pref.getDailyUsedSeconds());
                 }
                 // 更新通知
                 updateNotification();
@@ -979,6 +983,9 @@ public class LockService extends Service {
 
     @Override
     public void onDestroy() {
+        if (pref != null) {
+            pref.recordServiceLastAlive(pref.getDailyUsedSeconds());
+        }
         if (tickRunnable != null) {
             handler.removeCallbacks(tickRunnable);
         }
