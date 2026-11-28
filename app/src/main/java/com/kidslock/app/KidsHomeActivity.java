@@ -7,6 +7,7 @@ import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.UserManager;
@@ -42,6 +43,7 @@ import java.util.Map;
  * （不用 GridView：GridView 在子项获焦时不滚动，遥控器体验不可靠。）
  */
 public class KidsHomeActivity extends AppCompatActivity {
+    private static final String TAG = "KidsHome";
 
     private static final int COLUMNS = 6;
 
@@ -183,6 +185,7 @@ public class KidsHomeActivity extends AppCompatActivity {
                 startService(intent);
             }
         } catch (Exception ignore) {
+            Log.w(TAG, "KidsHome action failed", ignore);
         }
     }
 
@@ -334,6 +337,7 @@ public class KidsHomeActivity extends AppCompatActivity {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             startActivity(intent);
         } catch (Exception ignore) {
+            Log.w(TAG, "KidsHome action failed", ignore);
         }
     }
 
@@ -341,6 +345,7 @@ public class KidsHomeActivity extends AppCompatActivity {
         try {
             startActivity(new Intent(this, MainActivity.class));
         } catch (Exception ignore) {
+            Log.w(TAG, "KidsHome action failed", ignore);
         }
     }
 
@@ -356,6 +361,7 @@ public class KidsHomeActivity extends AppCompatActivity {
             intent.putExtra(LockScreenActivity.EXTRA_PRACTICE, true);
             startActivity(intent);
         } catch (Exception ignore) {
+            Log.w(TAG, "KidsHome action failed", ignore);
         }
     }
 
@@ -573,6 +579,7 @@ public class KidsHomeActivity extends AppCompatActivity {
                 startActivity(launch);
             }
         } catch (Exception ignore) {
+            Log.w(TAG, "KidsHome action failed", ignore);
         }
     }
 

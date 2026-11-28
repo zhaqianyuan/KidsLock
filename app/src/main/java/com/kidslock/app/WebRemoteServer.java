@@ -105,6 +105,9 @@ public class WebRemoteServer {
     private static final int MAX_LEN_OPTION = 200;
     private static final int MAX_OPTIONS = 12;
     private static final int MAX_LEN_EXPLANATION = 4000;
+    private static final int MAX_LEN_URL = 300;
+    private static final int MAX_LEN_PKG = 200;
+    private static final int MAX_LEN_KEYWORDS = 500;
 
     private static final class WebLoginAttempt {
         int failures;
@@ -470,7 +473,7 @@ public class WebRemoteServer {
                 handleLogin(out, params, clientIp);
                 return;
             }
-            if ("/logout".equals(path)) {
+            if ("/logout".equals(path) && "POST".equals(method)) {
                 if (session != null) {
                     synchronized (sessions) {
                         sessions.remove(session);
@@ -483,6 +486,11 @@ public class WebRemoteServer {
                         csrfTokens.remove(session);
                     }
                 }
+                redirect(out, "/");
+                return;
+            }
+            if ("/logout".equals(path)) {
+                // GET 不再能登出：避免被图片/预取等请求踢下线（复审 N-57）
                 redirect(out, "/");
                 return;
             }
@@ -1334,14 +1342,23 @@ public class WebRemoteServer {
         pref.setChallengeMaxWrong(challengeMaxWrong);
 
         pref.setGrade(grade);
-        normalizeScopeForGrade(grade);
         pref.setIntervalMinutes(interval);
         pref.setUnlockCount(unlock);
         pref.setWrongAdvanceMode(manual ? PrefManager.WRONG_ADVANCE_MANUAL : PrefManager.WRONG_ADVANCE_DELAY);
         pref.setWrongDelaySeconds(wrongSec);
         pref.setOnline(online);
-        pref.setServerUrl(value(p, "server_url").trim());
-        pref.setChildId(value(p, "child_id").trim());
+        String serverUrl = value(p, "server_url").trim();
+        if (serverUrl.length() > MAX_LEN_URL) {
+            serverUrl = serverUrl.substring(0, MAX_LEN_URL);
+        }
+        if (!serverUrl.isEmpty() && !serverUrl.startsWith("http://")
+                && !serverUrl.startsWith("https://")) {
+            // 只接受 http(s)，避免把 file:// 之类写进心跳目标（复审 N-51）
+            serverUrl = "";
+        }
+        pref.setServerUrl(serverUrl);
+        String childId = value(p, "child_id").trim();
+        pref.setChildId(childId.length() > MAX_LEN_ID ? childId.substring(0, MAX_LEN_ID) : childId);
 
         List<String> subjects = bank.gradeSubjects(grade);
         List<String> chosen = new ArrayList<>();
@@ -1353,8 +1370,17 @@ public class WebRemoteServer {
         for (int i = 0; i < subjects.size(); i++) {
             pref.setSubjectEdition(subjects.get(i), value(p, "ed" + i));
         }
+        // 写入之后再规范化：顺序反了会让非法版本绕过校验（复审 N-52）
+        normalizeScopeForGrade(grade);
 
         String customHome = value(p, "custom_home_pkg").trim();
+        if (customHome.length() > MAX_LEN_PKG) {
+            customHome = customHome.substring(0, MAX_LEN_PKG);
+        }
+        if (!customHome.isEmpty() && !isLauncherPackage(customHome)) {
+            // 不在可用桌面列表里就别存，否则桌面模式找不到 HOME 入口（复审 N-51）
+            customHome = "";
+        }
         pref.setCustomHomePackage(customHome);
         String warning = "";
         boolean appBlock = p.containsKey("app_block");
@@ -1377,7 +1403,11 @@ public class WebRemoteServer {
             warning = warning.isEmpty() ? missing : warning + "；" + missing;
         }
         pref.setTitleBlockEnabled(titleBlock);
-        pref.setTitleBlockKeywords(value(p, "title_keywords"));
+        String keywords = value(p, "title_keywords");
+        if (keywords.length() > MAX_LEN_KEYWORDS) {
+            keywords = keywords.substring(0, MAX_LEN_KEYWORDS);
+        }
+        pref.setTitleBlockKeywords(keywords);
         Set<String> titleApps = new HashSet<>();
         for (String key : p.keySet()) {
             if (key != null && key.startsWith("titleapp_")) {
@@ -1592,7 +1622,7 @@ public class WebRemoteServer {
         }
         tokens.put("log_apps", logApps.toString());
 
-        tokens.put("logout", logoutForm());
+        tokens.put("logout", logoutForm(session));
         return renderTemplate("web-remote/logs.html", tokens);
     }
 
@@ -1976,7 +2006,7 @@ public class WebRemoteServer {
                         ? formatRemaining(pref.getRewardRemainingMillis() / 1000L)
                         : context.getString(R.string.value_none))));
         token(tokens, "reset_reward", R.string.reset_reward);
-        tokens.put("logout", logoutForm());
+        tokens.put("logout", logoutForm(session));
         return renderTemplate("web-remote/dashboard.html", tokens);
     }
 
@@ -2203,7 +2233,7 @@ public class WebRemoteServer {
         tokens.put("diagnostics_card", diagnosticsCard());
         tokens.put("reboot_card", rebootCard(session));
         token(tokens, "save", R.string.web_save_settings);
-        tokens.put("logout_form", logoutForm());
+        tokens.put("logout_form", logoutForm(session));
         return renderTemplate("web-remote/settings.html", tokens);
     }
 
@@ -2583,8 +2613,9 @@ public class WebRemoteServer {
                 + "</body></html>";
     }
 
-    private String logoutForm() {
-        return "<form method=get action=/logout style=\"margin:12px 0\">"
+    private String logoutForm(String session) {
+        return "<form method=post action=/logout style=\"margin:12px 0\">"
+                + "<input type=hidden name=csrf value=\"" + esc(csrfFor(session)) + "\">"
                 + "<button type=submit class=btn-refresh>"
                 + esc(context.getString(R.string.web_logout)) + "</button></form>";
     }
@@ -2635,6 +2666,15 @@ public class WebRemoteServer {
                     && selected.contains(info.activityInfo.packageName)) n++;
         }
         return n;
+    }
+
+    /** 判断包名是否在可用桌面列表里（复审 N-51）。 */
+    private boolean isLauncherPackage(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        for (ResolveInfo info : webLauncherApps()) {
+            if (info.activityInfo != null && pkg.equals(info.activityInfo.packageName)) return true;
+        }
+        return false;
     }
 
     private List<ResolveInfo> webLauncherApps() {
@@ -2741,16 +2781,25 @@ public class WebRemoteServer {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
             bitmap.recycle();
             byte[] png = output.toByteArray();
-            try {
-                File tmp = new File(dir, file.getName() + ".tmp");
-                FileOutputStream fos = new FileOutputStream(tmp);
+            File tmp = new File(dir, file.getName() + ".tmp");
+            try (FileOutputStream fos = new FileOutputStream(tmp)) {
                 fos.write(png);
-                fos.close();
+                fos.getFD().sync();
+            } catch (Exception e) {
+                Log.w(TAG, "write icon failed", e);
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                tmp = null;
+            }
+            if (tmp != null && tmp.exists()) {
                 if (!tmp.renameTo(file)) {
+                    //noinspection ResultOfMethodCallIgnored
                     file.delete();
-                    tmp.renameTo(file);
+                    if (!tmp.renameTo(file)) {
+                        //noinspection ResultOfMethodCallIgnored
+                        tmp.delete();
+                    }
                 }
-            } catch (Exception ignore) {
             }
             if (appIconMemory.size() > 300) appIconMemory.clear();
             appIconMemory.put(key, png);
@@ -2998,6 +3047,7 @@ public class WebRemoteServer {
                 checkLength("unit", "单元", q.optString("unit"), MAX_LEN_UNIT);
                 checkLength("knowledge", "知识点", q.optString("knowledge"), MAX_LEN_KNOWLEDGE);
                 checkLength("explanation", "解析", q.optString("explanation"), MAX_LEN_EXPLANATION);
+                checkLength("id", "ID", q.optString("id"), MAX_LEN_ID);
                 ensureSubject(root, subject);
 
                 String id = q.optString("id").trim();
@@ -3543,6 +3593,15 @@ public class WebRemoteServer {
                 json.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** 所有响应统一加的防御头（复审 N-58）。 */
+    private static final String SECURITY_HEADERS =
+            "X-Frame-Options: DENY\r\n"
+                    + "X-Content-Type-Options: nosniff\r\n"
+                    + "Referrer-Policy: no-referrer\r\n"
+                    + "Content-Security-Policy: default-src 'self'; "
+                    + "img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                    + "script-src 'self' 'unsafe-inline'\r\n";
+
     private void writeBytes(OutputStream out, int code, String reason, String contentType,
                             String extraHeaders, byte[] body) throws IOException {
         String head = "HTTP/1.1 " + code + " " + reason + "\r\n"
@@ -3550,6 +3609,7 @@ public class WebRemoteServer {
                 + "Content-Length: " + body.length + "\r\n"
                 + "Connection: close\r\n"
                 + "Cache-Control: no-store\r\n"
+                + SECURITY_HEADERS
                 + extraHeaders
                 + "\r\n";
         out.write(head.getBytes(StandardCharsets.UTF_8));
@@ -3568,6 +3628,7 @@ public class WebRemoteServer {
                 + "Content-Length: " + body.length + "\r\n"
                 + "Connection: close\r\n"
                 + "Cache-Control: no-store\r\n"
+                + SECURITY_HEADERS
                 + extraHeaders
                 + "\r\n";
         out.write(head.getBytes(StandardCharsets.UTF_8));

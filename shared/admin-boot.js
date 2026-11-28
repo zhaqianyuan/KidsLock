@@ -105,7 +105,14 @@
     bind('exportExcelBtn', function () { global.AdminPage.exportFile('excel', c.adapter); });
 
     var search = byId('searchInput');
-    if (search) search.addEventListener('input', render);
+    if (search) {
+      // 每次按键都全库重算重复键会很卡：输入停顿 180ms 再渲染（复审 N-70）
+      var searchTimer = null;
+      search.addEventListener('input', function () {
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(render, 180);
+      });
+    }
 
     if (c.importMenu) {
       bind('importBtn', function () { global.AdminPage.toggleImportMenu(); });

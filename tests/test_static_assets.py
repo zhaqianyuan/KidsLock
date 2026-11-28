@@ -37,7 +37,8 @@ class StaticAssetsTest(unittest.TestCase):
     def test_pages_link_local_fa_css(self):
         for name in ("admin-page.html", "devices-page.html"):
             text = (SHARED / name).read_text(encoding="utf-8")
-            self.assertIn('href="fa.css"', text, name + " 未引用本地 fa.css")
+            # fa.css 可能带版本号（N-68），这里只要求引用本地 fa.css
+        self.assertRegex(text, r'href="fa\.css(\?v=\d+)?"', name + " 未引用本地 fa.css")
 
 
 if __name__ == "__main__":

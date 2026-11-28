@@ -94,6 +94,9 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvSubjectCoverageHint;
     private final Map<String, int[]> onlineAvailability = new HashMap<>();
     private String availabilityKey = "";
+    /** 在线题量检查失败后的最早重试时间，避免每 10 秒打一次网络（复审 N-55）。 */
+    private long availabilityRetryAt = 0L;
+    private static final long AVAILABILITY_RETRY_MS = 60_000L;
     /** 每次发请求 +1，用于丢弃过期回调（P-33）。 */
     private int availabilityGeneration = 0;
     private boolean availabilityChecked = false;
@@ -773,7 +776,8 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
                 int port = pref.getWebPort();
-                if (!isPortAvailable(port)) {
+                if (!isPortAvailable(port) && !WebRemoteService.isHttpListening()) {
+                    // 自己已经在监听同一端口时不算被占用（复审 N-56）
                     toast(getString(R.string.settings_port_busy, port));
                     return;
                 }
@@ -1768,6 +1772,8 @@ public class MainActivity extends AppCompatActivity {
         new Thread(() -> {
             List<QuestionBank.Question> r = QuestionBank.fetchRoundFromServer(url, child, grade, edition, 1);
             runOnUiThread(() -> {
+                // 连接测试最长 3.5 秒，期间 Activity 可能已销毁（复审 N-54）
+                if (isFinishing() || isDestroyed()) return;
                 if (r == null) {
                     // 请求本身失败：地址不通 / 后台没起 / 返回非 200
                     toast(getString(R.string.server_test_failed));
@@ -1847,7 +1853,8 @@ public class MainActivity extends AppCompatActivity {
                         toast(getString(R.string.settings_toast_38));
                         return;
                     }
-                    if (port != pref.getWebPort() && !isPortAvailable(port)) {
+                    if (port != pref.getWebPort() && !isPortAvailable(port)
+                            && !WebRemoteService.isHttpListening()) {
                         toast(getString(R.string.web_port_busy, port));
                         return;
                     }
@@ -2803,6 +2810,7 @@ public class MainActivity extends AppCompatActivity {
         if (!pref.isOnline() || pref.getServerUrl().isEmpty() || pref.getChildId().isEmpty()) {
             return;
         }
+        if (System.currentTimeMillis() < availabilityRetryAt) return;
         String key = grade + "|" + subjects + "|" + editions;
         if (key.equals(availabilityKey)) return;
         availabilityKey = key;
@@ -2819,9 +2827,10 @@ public class MainActivity extends AppCompatActivity {
                 // 代际：已有更新的请求，丢弃这次结果
                 if (generation != availabilityGeneration) return;
                 if (av == null) {
-                    // 失败不占用 key，下次进入设置页可重试
+                    // 失败不占用 key，但退避 60 秒再试（复审 N-55）
                     availabilityKey = "";
                     availabilityChecked = false;
+                    availabilityRetryAt = System.currentTimeMillis() + AVAILABILITY_RETRY_MS;
                     return;
                 }
                 onlineAvailability.clear();

@@ -1,6 +1,25 @@
 (function (global) {
   'use strict';
 
+  // 管理页弹窗：统一支持 Esc 关闭（复审 N-66）
+  function bindModalEscape() {
+    document.addEventListener('keydown', function (e) {
+      var isEsc = e.key === 'Escape' || e.keyCode === 27;
+      if (!isEsc) return;
+      var modal = document.querySelector('.modal.active, .modal.open');
+      if (!modal) return;
+      modal.classList.remove('active');
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindModalEscape);
+  } else {
+    bindModalEscape();
+  }
+
   function toolbarHtml(features) {
     var f = features || {};
     var html = [
