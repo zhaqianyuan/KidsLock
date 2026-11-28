@@ -1618,11 +1618,20 @@ public class PrefManager {
      * 只在开机时调用，避免把「系统时间被改」误当成重启。
      */
     public void rebaseTimerElapsed() {
-        if (!isTimerActive() || isTimerPaused()) return;
-        long remaining = Math.max(0, getTimerEndTime() - System.currentTimeMillis());
-        prefs.edit()
-                .putLong(KEY_TIMER_END_ELAPSED, SystemClock.elapsedRealtime() + remaining)
-                .apply();
+        if (!isTimerActive()) return;
+        long pauseAt = prefs.getLong(KEY_TIMER_PAUSE_AT, 0);
+        boolean paused = pauseAt > 0;
+        // 暂停中重启：剩余时长以「暂停时刻」冻结，而不是按当前墙钟继续扣
+        long remaining = paused
+                ? Math.max(0, getTimerEndTime() - pauseAt)
+                : Math.max(0, getTimerEndTime() - System.currentTimeMillis());
+        SharedPreferences.Editor editor = prefs.edit()
+                .putLong(KEY_TIMER_END_ELAPSED, SystemClock.elapsedRealtime() + remaining);
+        if (paused) {
+            // elapsedRealtime 归零后旧基准不可比，换成当前基准，resume 时 delta 才不为 0
+            editor.putLong(KEY_TIMER_PAUSE_ELAPSED, SystemClock.elapsedRealtime());
+        }
+        editor.apply();
     }
 
     // --- 知识点掌握度（进度模型） ---

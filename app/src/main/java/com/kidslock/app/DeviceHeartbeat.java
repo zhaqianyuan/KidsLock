@@ -66,7 +66,10 @@ public final class DeviceHeartbeat {
         instance.handler.post(instance.tick);
     }
 
+    /** 每轮只保留一条定时链：先摘掉待执行的 tick，再由 finally 重新排（复审 R-18）。 */
+
     private void send() {
+        handler.removeCallbacks(tick);
         HttpURLConnection conn = null;
         try {
             PrefManager pref = new PrefManager(context);

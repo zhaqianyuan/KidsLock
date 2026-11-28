@@ -85,6 +85,9 @@ jobs:
       - name: Check static assets are self-hosted
         run: python3 tests/test_static_assets.py
 
+      - name: Check P2 guards (dead fields / indexes / mastery)
+        run: python3 tests/test_p2_guards.py
+
       - name: Check Android string resources
         run: python3 tests/test_strings_resources.py
 

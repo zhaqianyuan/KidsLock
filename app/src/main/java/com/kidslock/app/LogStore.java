@@ -693,6 +693,9 @@ public final class LogStore {
                     "duration_seconds INTEGER NOT NULL DEFAULT 0," +
                     "blocked INTEGER NOT NULL DEFAULT 0)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_title_log ON app_usage_title(log_id)");
+            // 历史库可能缺这两个索引：升级时补齐，不能只在 onCreate 建（复审 R-16）
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_answer_started ON answer_log(started_at)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_opened ON app_usage_log(opened_at)");
             ensureBlockedColumns(db);
         }
     }

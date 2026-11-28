@@ -1,0 +1,37 @@
+"""第 3 批（P2）源码级护栏：防止已修的问题被后续改动悄悄改回去。"""
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+JAVA = ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
+
+
+def read(name):
+    return (JAVA / name).read_text(encoding="utf-8")
+
+
+class P2GuardsTest(unittest.TestCase):
+    def test_overlay_only_mode_is_removed(self):
+        """R-15：overlayOnlyMode 是死字段，已删除；不要再引回来。"""
+        self.assertNotIn("overlayOnlyMode", read("LockService.java"))
+
+    def test_logstore_upgrade_creates_indexes(self):
+        """R-16：历史库升级时必须补索引，不能只在 onCreate 建。"""
+        src = read("LogStore.java")
+        start = src.index("public void onUpgrade")
+        body = src[start:src.index("\n        }", start)]
+        self.assertIn("idx_answer_started", body)
+        self.assertIn("idx_app_opened", body)
+
+    def test_challenge_mode_updates_mastery(self):
+        """R-23：挑战模式分支要先更新本地掌握度，再走挑战判定。"""
+        src = read("LockScreenActivity.java")
+        idx = src.index("handleChallengeAnswer(correct, index)")
+        window = src[max(0, idx - 400):idx]
+        self.assertIn("recordAnswer(current.knowledge, correct)", window)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
