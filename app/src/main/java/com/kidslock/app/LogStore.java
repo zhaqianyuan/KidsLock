@@ -13,6 +13,9 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** 本地日志：答题轮次 + 选中应用的使用会话。所有数据库操作串行执行。 */
 public final class LogStore {
@@ -29,6 +32,50 @@ public final class LogStore {
             });
     private static final long CLEANUP_INTERVAL_MS = 60L * 60 * 1000;
     private static volatile long lastCleanupAt;
+    /**
+     * 所有写操作统一走这个单线程：主线程（生命周期回调）与无障碍回调只入队，
+     * 不直接碰 SQLite（复审 N-31 剩余部分）。
+     */
+    private static final ExecutorService writer =
+            Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "kidslock-log-writer");
+                t.setDaemon(true);
+                return t;
+            });
+    /** 本地生成 app_usage_log / app_usage_title 的 id，保证调用方立刻拿到 id。 */
+    private final AtomicLong nextAppLogId = new AtomicLong(0);
+    private final AtomicLong nextTitleId = new AtomicLong(0);
+
+    private long nextId(AtomicLong seq, String table) {
+        if (seq.get() == 0) {
+            synchronized (LOCK) {
+                if (seq.get() == 0) {
+                    long max = 0;
+                    Cursor c = null;
+                    try {
+                        c = helper.getReadableDatabase().rawQuery(
+                                "SELECT IFNULL(MAX(id), 0) FROM " + table, null);
+                        if (c.moveToFirst()) max = c.getLong(0);
+                    } catch (Exception e) {
+                        Log.w(TAG, "max id query failed: " + table, e);
+                    } finally {
+                        if (c != null) c.close();
+                    }
+                    seq.set(max + 1);
+                }
+            }
+        }
+        return seq.getAndIncrement();
+    }
+
+    /** 把写任务丢给单线程队列；DB 异常只记日志。 */
+    private void enqueueWrite(Runnable task) {
+        try {
+            writer.execute(task);
+        } catch (Exception e) {
+            Log.w(TAG, "enqueue write failed", e);
+        }
+    }
     private static volatile LogStore instance;
 
     public static final class AnswerLog {
@@ -101,7 +148,7 @@ public final class LogStore {
                     subjectJson.put(e.getKey(), e.getValue());
                 }
             }
-            ContentValues values = new ContentValues();
+            final ContentValues values = new ContentValues();
             values.put("started_at", startedAt);
             values.put("ended_at", endedAt);
             values.put("type", type == null ? "" : type);
@@ -111,10 +158,15 @@ public final class LogStore {
             values.put("wrong", wrong);
             values.put("duration_seconds", Math.max(0, durationSeconds));
             values.put("result", result == null ? "" : result);
-            synchronized (LOCK) {
-                helper.getWritableDatabase().insert("answer_log", null, values);
-            }
-            // 全表清理挪到后台且限频，避免主线程每次答题都做三条 DELETE（复审 N-31）
+            enqueueWrite(() -> {
+                synchronized (LOCK) {
+                    try {
+                        helper.getWritableDatabase().insert("answer_log", null, values);
+                    } catch (Exception e) {
+                        Log.w(TAG, "recordAnswer failed", e);
+                    }
+                }
+            });
             scheduleCleanup();
         } catch (Exception e) {
             Log.w(TAG, "recordAnswer failed", e);
@@ -142,122 +194,142 @@ public final class LogStore {
     public long startAppSession(String pkg, String label, String title, long openedAt) {
         if (pkg == null || pkg.trim().isEmpty()) return 0;
         if (!new PrefManager(appContext).isLogEnabled()) return 0;
-        synchronized (LOCK) {
-            try {
-                SQLiteDatabase db = helper.getWritableDatabase();
-                closeOpenLocked(db, openedAt);
-                ContentValues values = new ContentValues();
-                values.put("pkg", pkg);
-                values.put("label", label == null ? "" : label);
-                values.put("title", title == null ? "" : title);
-                values.put("opened_at", openedAt);
-                long id = db.insert("app_usage_log", null, values);
-                cleanupLocked(new PrefManager(appContext).getLogRetentionDays());
-                return id;
-            } catch (Exception e) {
-                Log.w(TAG, "startAppSession failed", e);
-                return 0;
+        final long id = nextId(nextAppLogId, "app_usage_log");
+        final ContentValues values = new ContentValues();
+        values.put("id", id);
+        values.put("pkg", pkg);
+        values.put("label", label == null ? "" : label);
+        values.put("title", title == null ? "" : title);
+        values.put("opened_at", openedAt);
+        enqueueWrite(() -> {
+            synchronized (LOCK) {
+                try {
+                    SQLiteDatabase db = helper.getWritableDatabase();
+                    closeOpenLocked(db, openedAt);
+                    db.insert("app_usage_log", null, values);
+                } catch (Exception e) {
+                    Log.w(TAG, "startAppSession failed", e);
+                }
             }
-        }
+        });
+        scheduleCleanup();
+        return id;
     }
 
     public void updateAppTitle(long id, String title, long at) {
         if (id <= 0) return;
-        synchronized (LOCK) {
-            try {
-                ContentValues values = new ContentValues();
-                values.put("title", title == null ? "" : title.trim());
-                helper.getWritableDatabase().update("app_usage_log", values,
-                        "id=? AND closed_at IS NULL", new String[]{String.valueOf(id)});
-            } catch (Exception e) {
-                Log.w(TAG, "updateAppTitle failed", e);
+        final String value = title == null ? "" : title.trim();
+        enqueueWrite(() -> {
+            synchronized (LOCK) {
+                try {
+                    ContentValues values = new ContentValues();
+                    values.put("title", value);
+                    helper.getWritableDatabase().update("app_usage_log", values,
+                            "id=? AND closed_at IS NULL", new String[]{String.valueOf(id)});
+                } catch (Exception e) {
+                    Log.w(TAG, "updateAppTitle failed", e);
+                }
             }
-        }
+        });
     }
 
     public long startTitleSegment(long logId, String title, long startedAt) {
         if (logId <= 0 || title == null || title.trim().isEmpty()) return 0;
-        synchronized (LOCK) {
-            try {
-                ContentValues values = new ContentValues();
-                values.put("log_id", logId);
-                values.put("title", title.trim());
-                values.put("started_at", startedAt);
-                values.put("duration_seconds", 0);
-                return helper.getWritableDatabase().insert("app_usage_title", null, values);
-            } catch (Exception e) {
-                Log.w(TAG, "startTitleSegment failed", e);
-                return 0;
+        final long id = nextId(nextTitleId, "app_usage_title");
+        final ContentValues values = new ContentValues();
+        values.put("id", id);
+        values.put("log_id", logId);
+        values.put("title", title.trim());
+        values.put("started_at", startedAt);
+        values.put("duration_seconds", 0);
+        enqueueWrite(() -> {
+            synchronized (LOCK) {
+                try {
+                    helper.getWritableDatabase().insert("app_usage_title", null, values);
+                } catch (Exception e) {
+                    Log.w(TAG, "startTitleSegment failed", e);
+                }
             }
-        }
+        });
+        return id;
     }
 
     /** 标记应用使用记录的拦截状态：1=已弹出，2=命中但未弹出。 */
     public void markAppBlocked(long logId, int state) {
         if (logId <= 0) return;
-        synchronized (LOCK) {
-            try {
-                helper.getWritableDatabase().execSQL(
-                        "UPDATE app_usage_log SET blocked=? WHERE id=?",
-                        new Object[]{state, logId});
-            } catch (Exception e) {
-                Log.w(TAG, "markAppBlocked failed", e);
+        enqueueWrite(() -> {
+            synchronized (LOCK) {
+                try {
+                    helper.getWritableDatabase().execSQL(
+                            "UPDATE app_usage_log SET blocked=? WHERE id=?",
+                            new Object[]{state, logId});
+                } catch (Exception e) {
+                    Log.w(TAG, "markAppBlocked failed", e);
+                }
             }
-        }
+        });
     }
 
     /** 标记标题段的拦截状态：1=已弹出，2=命中但未弹出。 */
     public void markTitleBlocked(long segmentId, int state) {
         if (segmentId <= 0) return;
-        synchronized (LOCK) {
-            try {
-                helper.getWritableDatabase().execSQL(
-                        "UPDATE app_usage_title SET blocked=? WHERE id=?",
-                        new Object[]{state, segmentId});
-            } catch (Exception e) {
-                Log.w(TAG, "markTitleBlocked failed", e);
+        enqueueWrite(() -> {
+            synchronized (LOCK) {
+                try {
+                    helper.getWritableDatabase().execSQL(
+                            "UPDATE app_usage_title SET blocked=? WHERE id=?",
+                            new Object[]{state, segmentId});
+                } catch (Exception e) {
+                    Log.w(TAG, "markTitleBlocked failed", e);
+                }
             }
-        }
+        });
     }
 
     public void closeTitleSegment(long segmentId, long at) {
         if (segmentId <= 0) return;
-        synchronized (LOCK) {
-            try {
-                helper.getWritableDatabase().execSQL(
-                        "UPDATE app_usage_title SET ended_at=?, " +
-                                "duration_seconds=MAX(0, (? - started_at) / 1000) " +
-                                "WHERE id=? AND ended_at IS NULL",
-                        new Object[]{at, at, segmentId});
-            } catch (Exception e) {
-                Log.w(TAG, "closeTitleSegment failed", e);
+        enqueueWrite(() -> {
+            synchronized (LOCK) {
+                try {
+                    helper.getWritableDatabase().execSQL(
+                            "UPDATE app_usage_title SET ended_at=?, " +
+                                    "duration_seconds=MAX(0, (? - started_at) / 1000) " +
+                                    "WHERE id=? AND ended_at IS NULL",
+                            new Object[]{at, at, segmentId});
+                } catch (Exception e) {
+                    Log.w(TAG, "closeTitleSegment failed", e);
+                }
             }
-        }
+        });
     }
 
     public void closeAppSession(long id, String title, long closedAt) {
-        synchronized (LOCK) {
-            try {
-                SQLiteDatabase db = helper.getWritableDatabase();
-                if (id > 0) {
-                    closeOneLocked(db, id, title, closedAt);
-                } else {
-                    closeOpenLocked(db, closedAt);
+        enqueueWrite(() -> {
+            synchronized (LOCK) {
+                try {
+                    SQLiteDatabase db = helper.getWritableDatabase();
+                    if (id > 0) {
+                        closeOneLocked(db, id, title, closedAt);
+                    } else {
+                        closeOpenLocked(db, closedAt);
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "closeAppSession failed", e);
                 }
-            } catch (Exception e) {
-                Log.w(TAG, "closeAppSession failed", e);
             }
-        }
+        });
     }
 
     public void closeAllOpenSessions(long at) {
-        synchronized (LOCK) {
-            try {
-                closeOpenLocked(helper.getWritableDatabase(), at);
-            } catch (Exception e) {
-                Log.w(TAG, "closeAllOpenSessions failed", e);
+        enqueueWrite(() -> {
+            synchronized (LOCK) {
+                try {
+                    closeOpenLocked(helper.getWritableDatabase(), at);
+                } catch (Exception e) {
+                    Log.w(TAG, "closeAllOpenSessions failed", e);
+                }
             }
-        }
+        });
     }
 
     private void closeOpenLocked(SQLiteDatabase db, long at) {

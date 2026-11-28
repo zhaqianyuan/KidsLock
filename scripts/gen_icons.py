@@ -63,11 +63,16 @@ def draw_lock(d, cx, cy, w, color=WHITE, bg=BG_ICON):
                cx + key_r, body_y + int(body_h * 0.3) + key_r * 2], fill=bg)
 
 
-def make_icon(size, path):
-    img = Image.new("RGBA", (size, size), BG_ICON + (255,))
+def make_icon(size, path, round_shape=False):
+    # 透明底 + 圆角/圆形背景：以前先在整张画布填底色再画同色圆角矩形，
+    # 等于什么都没画，四角依旧不透明（复审 N-49）
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    # 背景圆角
-    d.rounded_rectangle([0, 0, size, size], radius=max(2, size // 6), fill=BG_ICON)
+    box = [0, 0, size - 1, size - 1]
+    if round_shape:
+        d.ellipse(box, fill=BG_ICON)
+    else:
+        d.rounded_rectangle(box, radius=max(2, size // 6), fill=BG_ICON)
     # 锁
     draw_lock(d, size // 2, size // 2, size)
     img.save(path)
@@ -108,7 +113,7 @@ def main():
         p.mkdir(parents=True, exist_ok=True)
         make_icon(s, p / "ic_launcher.png")
         # 也生成 ic_launcher_round（部分桌面用）
-        make_icon(s, p / "ic_launcher_round.png")
+        make_icon(s, p / "ic_launcher_round.png", round_shape=True)
 
     # 2. banner PNG（电视端 Leanback 用，放 xhdpi）
     bdir = RES / "drawable-xhdpi"
