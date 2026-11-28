@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="/admin.css?v=3">
 <link rel="stylesheet" href="/auth.css?v=1">
 <script src="/common.js?v=4"></script>
-<script src="/admin-common.js?v=3"></script>
+<script src="/admin-common.js?v=4"></script>
 <script src="/admin-core.js?v=8"></script>
 <script src="/admin-api.js?v=8"></script>
 <script src="/admin-page.js?v=8"></script>
-<script src="/admin-boot.js?v=8"></script>
+<script src="/admin-boot.js?v=9"></script>
 <script src="/admin-shell.js?v=8"></script>
 </head>
 <body class="{{BODY_CLASS}}" data-mode="{{MODE}}">
@@ -37,10 +37,24 @@
 
 <div id="adminToast"></div>
 <script>
-AdminBoot.startFromBootstrap().catch(function (e) {
+function showAdminBootError(e) {
+  var msg = '页面启动失败：' + (e && e.message ? e.message : e)
+    + '（可刷新重试；仍失败请检查网络与登录状态）';
   var sub = document.getElementById('subhead');
-  if (sub) sub.textContent = '页面启动失败：' + (e && e.message ? e.message : e);
+  if (sub) { sub.textContent = msg; return; }
+  // 启动阶段 #subhead 还没挂载：直接写 body，避免白屏无提示（复审 N-36）
+  var box = document.createElement('div');
+  box.className = 'err';
+  box.style.margin = '16px';
+  box.textContent = msg;
+  document.body.insertBefore(box, document.body.firstChild);
+}
+AdminBoot.startFromBootstrap().catch(function (e) {
+  showAdminBootError(e);
   if (window.console && console.error) console.error(e);
+});
+window.addEventListener('unhandledrejection', function (ev) {
+  showAdminBootError(ev.reason);
 });
 </script>
 <script src="/auth-modal.js?v=1" defer></script>

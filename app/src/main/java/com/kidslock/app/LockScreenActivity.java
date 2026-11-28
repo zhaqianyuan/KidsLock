@@ -178,8 +178,12 @@ public class LockScreenActivity extends AppCompatActivity {
         onPromptsChanged();
     }
 
+    /** onResume/onPause 维护：后台的宿主不能当作“正在显示”（复审 N-28）。 */
+    private boolean promptHostResumed;
+
     boolean isPromptHostUsable() {
-        return !isFinishing() && !isDestroyed();
+        // 只有真正在前台时才能内嵌提示：后台窗口里渲染等于没显示（复审 N-28）
+        return promptHostResumed && !isFinishing() && !isDestroyed();
     }
 
     @Override
@@ -1228,6 +1232,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        promptHostResumed = false;
         super.onPause();
         // 答题界面离开前台：允许守护服务重新显示覆盖层
         LockService.setLockScreenVisible(false);
@@ -1243,6 +1248,7 @@ public class LockScreenActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        promptHostResumed = true;
         if (promptOnlyMode) {
             LockService.setLockScreenVisible(true);
             hideSystemUI();

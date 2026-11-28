@@ -115,10 +115,15 @@
         if (exportMenu) exportMenu.classList.toggle('show');
       });
       document.addEventListener('click', function (e) {
-        if (importMenu && !importMenu.contains(e.target) && e.target.id !== 'importBtn') {
+        // 用按钮包含判断：点在按钮里的图标 <i> 上时 e.target 不是按钮本身（复审 N-35）
+        var importBtn = byId('importBtn');
+        var exportBtn = byId('exportMenuBtn');
+        if (importMenu && !importMenu.contains(e.target)
+            && !(importBtn && importBtn.contains(e.target))) {
           global.AdminPage.toggleImportMenu(false);
         }
-        if (exportMenu && !exportMenu.contains(e.target) && e.target.id !== 'exportMenuBtn') {
+        if (exportMenu && !exportMenu.contains(e.target)
+            && !(exportBtn && exportBtn.contains(e.target))) {
           exportMenu.classList.remove('show');
         }
       });
@@ -137,10 +142,23 @@
       global.AdminMastery.init();
     }
 
-    load();
+    load().catch(function (e) {
+      if (global.console && console.error) console.error(e);
+      renderLoadError(e);
+    });
     return { load: load, render: render, getBank: getBank, selected: state.selected };
   }
 
+
+  function renderLoadError(e) {
+    var frame = document.getElementById('adminTableFrame');
+    var msg = '加载失败：' + (e && e.message ? e.message : e);
+    if (frame) {
+      frame.innerHTML = '<div class="err">' + msg.replace(/[<>&"]/g, '') + '</div>';
+    }
+    var stats = document.getElementById('adminSearchStats');
+    if (stats) stats.textContent = '';
+  }
 
   async function startFromBootstrap() {
     var b = await global.AdminApi.bootstrap();
