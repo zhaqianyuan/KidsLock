@@ -627,6 +627,34 @@ class AdminApiContractTest(unittest.TestCase):
         for i in range(3):
             self.assertIn("导入前学科%d" % i, names)
 
+    def test_import_reports_invalid_rows(self):
+        """N-16：导入逐条校验，不合规计入 skipped_invalid 且不写入题库。"""
+        status, body = self.request("GET", "/api/questions")
+        self.assertEqual(status, 200)
+        before = len(body["data"]["questions"])
+        status, body = self.request(
+            "POST", "/api/import?type=json",
+            {"questions": [
+                {"subject": "导入校验学科", "grade": 5, "type": "choice",
+                 "stem": "合法导入题", "options": ["1", "2"], "answer": "1"},
+                {"subject": "", "grade": 5, "type": "choice",
+                 "stem": "空学科应跳过", "options": ["1", "2"], "answer": "1"},
+                {"subject": "导入校验学科", "grade": 5, "type": "choice",
+                 "stem": "答案不在选项", "options": ["1", "2"], "answer": "9"},
+                {"subject": "导入校验学科", "grade": 0, "type": "choice",
+                 "stem": "年级非法", "options": ["1", "2"], "answer": "1"},
+            ]},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["added"], 1)
+        self.assertEqual(body["skipped_invalid"], 3)
+        status, body = self.request("GET", "/api/questions")
+        self.assertEqual(len(body["data"]["questions"]), before + 1)
+        stems = {q["stem"] for q in body["data"]["questions"]}
+        self.assertIn("合法导入题", stems)
+        for bad in ("空学科应跳过", "答案不在选项", "年级非法"):
+            self.assertNotIn(bad, stems)
+
     # ---------- 第四批：P-13 字段/请求体上限、P-22 登录限速 ----------
 
     def test_field_too_long_is_rejected(self):
