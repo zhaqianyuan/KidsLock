@@ -119,7 +119,19 @@ public final class PromptManager {
         if (current == null) {
             current = queue.pollFirst();
             postDelivery(current);
+        } else {
+            // 已有提示正在显示：只是多了一条排队，但要立刻刷新按钮文案
+            // （「返回答题」→「下一条消息」），否则用户会以为没收到（复审 R1）。
+            refreshHost();
         }
+    }
+
+    /** 让前台宿主重绘一次当前提示（只用于按钮/文案刷新，不重排队列）。 */
+    private static void refreshHost() {
+        LockScreenActivity host = hostRef == null ? null : hostRef.get();
+        if (host == null) return;
+        if (!host.isPromptHostUsable()) return;
+        main.post(host::onPromptsChanged);
     }
 
     /** 为「当前这条」安排一次投递；排队中的提示等成为 current 时再安排。 */

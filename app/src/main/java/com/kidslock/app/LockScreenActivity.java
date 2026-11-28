@@ -60,6 +60,8 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** Web 远程管理解锁后广播，用于关闭锁屏页。 */
     public static final String ACTION_REMOTE_UNLOCK = "com.kidslock.app.action.REMOTE_UNLOCK";
+    /** 远程解锁时若还有未读家长消息：原地转成「未锁屏提示页」，不要销毁（复审 R2）。 */
+    private static final String EXTRA_AFTER_UNLOCK = "com.kidslock.app.extra.AFTER_UNLOCK";
 
     /** Web 端切换家长模式时，强制关闭当前锁屏或主动答题页。 */
     public static final String EXTRA_REMOTE_FORCE_FINISH = "com.kidslock.app.extra.REMOTE_FORCE_FINISH";
@@ -68,6 +70,17 @@ public class LockScreenActivity extends AppCompatActivity {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (practiceMode && !intent.getBooleanExtra(EXTRA_REMOTE_FORCE_FINISH, false)) return;
+            // 还有没读完的家长消息：不要销毁页面，原地转成「未锁屏提示页」继续显示（复审 R2）
+            if (PromptManager.isShowing()) {
+                if (promptOnlyMode) {
+                    onPromptsChanged();
+                    return;
+                }
+                getIntent().putExtra(EXTRA_AFTER_UNLOCK, true);
+                getIntent().putExtra(PromptManager.EXTRA_PROMPT_ONLY, true);
+                recreate();
+                return;
+            }
             finishAffinity();
         }
     };
@@ -126,7 +139,8 @@ public class LockScreenActivity extends AppCompatActivity {
         pref = new PrefManager(this);
         PromptManager.registerHost(this);
         applyQuizOrientation();
-        promptOnlyMode = getIntent().getBooleanExtra(EXTRA_PROMPT_ONLY, false);
+        promptOnlyMode = getIntent().getBooleanExtra(EXTRA_PROMPT_ONLY, false)
+                || (getIntent().getBooleanExtra(EXTRA_AFTER_UNLOCK, false) && !pref.isLocked());
         if (promptOnlyMode) {
             setContentView(R.layout.activity_message);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -1199,6 +1213,10 @@ public class LockScreenActivity extends AppCompatActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (intent.getBooleanExtra(EXTRA_AFTER_UNLOCK, false)) {
+            recreate();
+            return;
+        }
         boolean nowPromptOnly = intent.getBooleanExtra(EXTRA_PROMPT_ONLY, false);
         if (nowPromptOnly != promptOnlyMode) {
             if (promptOnlyMode && !nowPromptOnly) {
