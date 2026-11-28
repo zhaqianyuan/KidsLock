@@ -826,18 +826,62 @@ def _load_devices():
 DEVICES = _load_devices()
 
 
+DEVICES_DIRTY = False
+DEVICES_FLUSH_INTERVAL = 5.0
+
+
 def _save_devices_unlocked():
-    """原子写入设备文件；调用方持有 DEVICES_LOCK。"""
+    """标记设备文件需要落盘；由后台线程合并写入（复审 N-41）。"""
+    global DEVICES_DIRTY
+    DEVICES_DIRTY = True
+
+
+def _write_devices_locked():
+    """真正落盘；调用方持有 DEVICES_LOCK 并已确认 DIRTY。"""
+    global DEVICES_DIRTY
     fd, tmp_path = tempfile.mkstemp(prefix="devices.", suffix=".tmp", dir=DIR)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(DEVICES, f, ensure_ascii=False, indent=1)
             f.flush(); os.fsync(f.fileno())
         os.replace(tmp_path, DEVICES_FILE)
+        DEVICES_DIRTY = False
     finally:
         if os.path.exists(tmp_path):
             try: os.remove(tmp_path)
             except OSError: pass
+
+
+def flush_devices(force=False):
+    """把待写内容落盘；force=True 时即使没脏也写（用于退出前）。"""
+    global DEVICES_DIRTY
+    with DEVICES_LOCK:
+        if not DEVICES_DIRTY and not force:
+            return
+        if not os.path.isdir(DIR):
+            # 运行目录已被删除（测试清理/卸载）：直接丢弃，不再报错
+            DEVICES_DIRTY = False
+            return
+        try:
+            _write_devices_locked()
+        except FileNotFoundError:
+            DEVICES_DIRTY = False
+        except Exception as e:
+            print("flush devices failed: %s" % e, file=sys.stderr, flush=True)
+
+
+def _devices_flusher():
+    while True:
+        time.sleep(DEVICES_FLUSH_INTERVAL)
+        try:
+            flush_devices()
+        except Exception:
+            pass
+
+
+threading.Thread(target=_devices_flusher, daemon=True, name="devices-flusher").start()
+import atexit as _atexit
+_atexit.register(lambda: flush_devices(force=True))
 
 
 def _as_bool(value):
@@ -910,7 +954,22 @@ def record_heartbeat(payload, client_ip):
     if web_port < 1024 or web_port > 65535:
         web_port = 0
     now = _now_ms()
+    android_id = _text(payload.get("android_id"), 128)
     with DEVICES_LOCK:
+        # device_id 变了（重装/重置）但 android_id 没变：继承旧记录的名字与端口（复审 N-43）
+        if device_id not in DEVICES and android_id:
+            for old_k, old_v in list(DEVICES.items()):
+                if old_k == device_id:
+                    continue
+                if _text(old_v.get("android_id"), 128) != android_id:
+                    continue
+                migrated = dict(old_v)
+                migrated["key"] = device_id
+                migrated["device_id"] = device_id
+                DEVICES[device_id] = migrated
+                DEVICES.pop(old_k, None)
+                _save_devices_unlocked()
+                break
         old_key = _find_device_key(child_id=child_id, ip=client_ip,
                                    device_id=device_id, old_fetch_only=True)
         old = dict(DEVICES.get(old_key) or {})
@@ -952,7 +1011,7 @@ def record_heartbeat(payload, client_ip):
             "child_id": child_id,
             "source": "heartbeat",
             "has_heartbeat": True,
-            "android_id": _text(payload.get("android_id"), 128),
+            "android_id": android_id,
             "model": _text(payload.get("model"), 80),
             "app_version": _text(payload.get("app_version"), 40),
             "ip": client_ip or _text(old.get("ip"), 64),
