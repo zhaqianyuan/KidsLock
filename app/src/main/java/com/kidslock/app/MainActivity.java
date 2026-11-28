@@ -2024,8 +2024,9 @@ public class MainActivity extends AppCompatActivity {
             btnChallengeBadgeVisible.setEnabled(true);
             btnChallengeBadgeVisible.setAlpha(editable ? 1f : 0.4f);
         }
-        btnChallengeRewardLimitMinus.setEnabled(limitOn && editable);
-        btnChallengeRewardLimitPlus.setEnabled(limitOn && editable);
+        // 始终可聚焦/可点击：只读时点击会先要求 PIN，进入设置模式后再改
+        btnChallengeRewardLimitMinus.setEnabled(true);
+        btnChallengeRewardLimitPlus.setEnabled(true);
         float stepAlpha = (limitOn && editable) ? 1f : 0.4f;
         btnChallengeRewardLimitMinus.setAlpha(stepAlpha);
         btnChallengeRewardLimitPlus.setAlpha(stepAlpha);
