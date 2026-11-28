@@ -35,11 +35,24 @@ jobs:
           # 需要 tag 历史，普通构建要取「最近一次发版」的版本号
           fetch-depth: 0
 
+      - name: Validate OpenAPI version matches tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          OPENAPI_REQUIRE_TAG: '1'
+        run: |
+          python3 -m pip install --disable-pip-version-check \
+            pyyaml==6.0.2 openapi-spec-validator==0.7.1
+          python3 scripts/validate_openapi.py docs/server-api.yaml
+
       - name: Run API contract tests
         run: python3 tests/test_api_contract.py
 
       - name: Check Android string resources
         run: python3 tests/test_strings_resources.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
 
       - name: Run admin page JS smoke test
         run: python3 tests/test_admin_js_smoke.py

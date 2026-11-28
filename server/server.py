@@ -81,6 +81,8 @@ MAX_REQUEST_LINE_BYTES = 2 * 1024
 MAX_HEADER_LINE_BYTES = 8 * 1024
 MAX_HEADER_BYTES = 16 * 1024
 MAX_HEADER_COUNT = 100
+# /api/next 单次最多返回的题量：客户端最大请求 400（挑战 100 题 ×4），留 500 上限
+MAX_NEXT_COUNT = 500
 MAX_BODY_DEFAULT = 256 * 1024
 MAX_BODY_IMPORT = 32 * 1024 * 1024
 MAX_BODY_DEVICE = 16 * 1024
@@ -2496,7 +2498,7 @@ class H(BaseHTTPRequestHandler):
                 return vals[0] if vals else default
             try:
                 child = _first("child_id", "")
-                count = max(1, int(_first("count", "3")))
+                count = max(1, min(MAX_NEXT_COUNT, int(_first("count", "3"))))
                 grade = int(_first("grade", "0"))
                 edition_raw = _first("edition", "")
                 edition_match = _first("edition_match", "")

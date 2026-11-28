@@ -923,6 +923,8 @@ public class LockService extends Service {
     }
 
     private boolean isAccessibilityEnabled() {
+        // 只勾选还不够：实例没连上时无障碍拉不起页面，通知兜底必须保留（复审 R-02）
+        if (!GuardAccessibilityService.isRunning()) return false;
         try {
             String enabled = Settings.Secure.getString(getContentResolver(),
                     Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);

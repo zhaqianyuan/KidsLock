@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * 设备页权限徽标冒烟测试（无浏览器）：
- * 用最小 DOM stub 加载 shared/devices-common.js，验证三排布局与全屏通知徽标。
+ * 用最小 DOM stub 加载真实的 shared/common.js + shared/devices-common.js，
+ * 验证三排布局与全屏通知徽标（不再用自写的 Common 替身）。
  * 由 tests/test_devices_js_smoke.py 在 CI 里调用。
  */
 'use strict';
@@ -37,27 +38,15 @@ global.localStorage = { getItem: () => null, setItem: () => {} };
 global.setTimeout = (fn) => 0;
 global.clearTimeout = () => {};
 
-// Common 工具（与 shared/common.js 行为一致的最小实现）
-global.Common = {
-  formatTime(value) {
-    return String(value == null ? '' : value);
-  },
-  fetchJson() {
-    return Promise.resolve({});
-  },
-  esc(value) {
-    return String(value == null ? '' : value)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  },
-};
+// 加载真实的 shared/common.js 与 shared/devices-common.js（R-04 复核：替身会掩盖真实实现问题）
+function loadScriptFile(name) {
+  const code = fs.readFileSync(path.join(SHARED, name), 'utf8');
+  // eslint-disable-next-line no-eval
+  (0, eval)(code);
+}
 
-// 加载被测脚本
-const source = fs.readFileSync(path.join(SHARED, 'devices-common.js'), 'utf8');
-// eslint-disable-next-line no-new-func
-new Function('window', 'document', 'Common', source)(global, global.document, global.Common);
+loadScriptFile('common.js');
+loadScriptFile('devices-common.js');
 
 const Devices = global.DevicesPage;
 if (!Devices || typeof Devices.permissionHtml !== 'function') {

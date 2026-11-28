@@ -49,6 +49,12 @@ PUBLIC_PATHS = {
 }
 
 
+def _semver_tuple(text):
+    """把 2.2.0 这类版本串转成可比较的元组（非数字段忽略）。"""
+    import re as _re
+    return tuple(int(p) for p in _re.findall(r"\d+", str(text))[:4])
+
+
 def latest_tag():
     """取最近的 tag；取不到时先尝试补拉 tags，再退回 tag 列表（N-48）。"""
     def _run(cmd):
@@ -104,9 +110,15 @@ def main():
         expected = tag[1:] if tag.startswith("v") else tag
         actual = str((spec.get("info") or {}).get("version") or "")
         if actual != expected:
-            raise SystemExit(
-                "OpenAPI info.version %r does not match latest tag %r" % (actual, tag)
-            )
+            allow_ahead = os.environ.get("OPENAPI_ALLOW_AHEAD") == "1"
+            if allow_ahead and _semver_tuple(actual) > _semver_tuple(expected):
+                # 发版前置：版本号已抬高、tag 还没建，正式 tag 构建会用严格模式复核
+                print("WARN: OpenAPI info.version %r 高于最新 tag %r（发版前置状态）"
+                      % (actual, tag), file=sys.stderr)
+            else:
+                raise SystemExit(
+                    "OpenAPI info.version %r does not match latest tag %r" % (actual, tag)
+                )
     else:
         # 没有 tag 时不能假装通过：明确提示，CI 里可用 OPENAPI_REQUIRE_TAG=1 变硬失败（N-48）
         warning = ("WARN: 未能获取 git tag，已跳过 OpenAPI 版本一致性校验"

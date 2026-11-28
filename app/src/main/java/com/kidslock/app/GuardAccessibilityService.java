@@ -629,6 +629,11 @@ public class GuardAccessibilityService extends AccessibilityService {
      * 供 PromptManager 调用：用无障碍服务进程拉起提示页（D-17 统一兜底）。
      * locked=true 时带完整锁屏布局，false 时只显示提示。
      */
+    /** 无障碍服务实例是否真的存活（设置里勾选但实例未连上时为 false）。 */
+    public static boolean isRunning() {
+        return instance != null;
+    }
+
     public static boolean requestPrompt(boolean locked) {
         GuardAccessibilityService svc = instance;
         if (svc == null) return false;

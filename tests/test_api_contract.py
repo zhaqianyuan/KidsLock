@@ -336,6 +336,115 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(body.get("code"), "DEVICE_NAME_TOO_LONG")
 
+    def test_device_delete_removes_record(self):
+        """删除设备：记录消失；重复删除返回 DEVICE_NOT_FOUND。"""
+        module = self.server_module
+        with module.DEVICES_LOCK:
+            module.DEVICES["delete-test-device"] = {
+                "key": "delete-test-device", "model": "DEL-BOX",
+                "has_heartbeat": True, "ip": "10.0.0.11",
+            }
+
+        status, body = self.request(
+            "POST", "/api/devices/delete", {"key": "delete-test-device"})
+        self.assertEqual(status, 200)
+        self.assertTrue(body.get("ok"))
+        with module.DEVICES_LOCK:
+            self.assertNotIn("delete-test-device", module.DEVICES)
+
+        status, body = self.request(
+            "POST", "/api/devices/delete", {"key": "delete-test-device"})
+        self.assertEqual(status, 400)
+        self.assertEqual(body.get("code"), "DEVICE_NOT_FOUND")
+
+    def test_device_merge_keeps_target(self):
+        """合并设备：来源被删除、目标保留；同 key 合并被拒绝。"""
+        module = self.server_module
+        with module.DEVICES_LOCK:
+            module.DEVICES["merge-src"] = {
+                "key": "merge-src", "model": "SRC", "has_heartbeat": True, "ip": "10.0.0.21",
+            }
+            module.DEVICES["merge-dst"] = {
+                "key": "merge-dst", "model": "DST", "has_heartbeat": True, "ip": "10.0.0.22",
+            }
+
+        status, body = self.request(
+            "POST", "/api/devices/merge",
+            {"source_key": "merge-src", "target_key": "merge-dst"})
+        self.assertEqual(status, 200)
+        self.assertTrue(body.get("ok"))
+        with module.DEVICES_LOCK:
+            self.assertNotIn("merge-src", module.DEVICES)
+            self.assertIn("merge-dst", module.DEVICES)
+            self.assertEqual(module.DEVICES["merge-dst"].get("model"), "DST")
+
+        status, body = self.request(
+            "POST", "/api/devices/merge",
+            {"source_key": "merge-dst", "target_key": "merge-dst"})
+        self.assertEqual(status, 400)
+        self.assertEqual(body.get("code"), "MERGE_KEYS_INVALID")
+
+    def test_device_port_validation(self):
+        """端口设置：合法端口写入；越界/非数字被拒；GET 返回 405。"""
+        module = self.server_module
+        with module.DEVICES_LOCK:
+            module.DEVICES["port-test-device"] = {
+                "key": "port-test-device", "ip": "10.0.0.31",
+                "has_heartbeat": False, "web_port": 0,
+            }
+
+        status, body = self.request(
+            "POST", "/api/devices/port", {"key": "port-test-device", "port": 8081})
+        self.assertEqual(status, 200)
+        with module.DEVICES_LOCK:
+            self.assertEqual(int(module.DEVICES["port-test-device"].get("manual_port") or 0), 8081)
+
+        for bad in (80, 70000, "abc"):
+            status, body = self.request(
+                "POST", "/api/devices/port", {"key": "port-test-device", "port": bad})
+            self.assertEqual(status, 400, bad)
+            self.assertEqual(body.get("code"), "PORT_INVALID", bad)
+
+        status, body = self.request(
+            "POST", "/api/devices/port", {"key": "missing-device", "port": 8081})
+        self.assertEqual(status, 400)
+        self.assertEqual(body.get("code"), "DEVICE_NOT_FOUND")
+
+        status, body = self.request("GET", "/api/devices/port")
+        self.assertEqual(status, 405)
+
+    def test_device_refresh_rejects_unavailable(self):
+        """刷新：设备不存在 / Web 未开启时返回明确错误，不做无意义外呼。"""
+        module = self.server_module
+        with module.DEVICES_LOCK:
+            module.DEVICES["refresh-test-device"] = {
+                "key": "refresh-test-device", "ip": "10.0.0.41",
+                "has_heartbeat": True, "web_enabled": False,
+            }
+
+        status, body = self.request(
+            "POST", "/api/devices/refresh", {"key": "refresh-test-device"})
+        self.assertEqual(status, 400)
+        self.assertEqual(body.get("code"), "REFRESH_WEB_OFF")
+
+        status, body = self.request(
+            "POST", "/api/devices/refresh", {"key": "missing-device"})
+        self.assertEqual(status, 400)
+        self.assertEqual(body.get("code"), "DEVICE_NOT_FOUND")
+
+    def test_next_count_is_capped(self):
+        """R-03：/api/next 的 count 不能无上限，超大值必须被 clamp 后正常返回。"""
+        module = self.server_module
+        self.assertTrue(hasattr(module, "MAX_NEXT_COUNT"))
+        self.assertGreater(module.MAX_NEXT_COUNT, 0)
+
+        status, body = self.request(
+            "GET", "/api/next?count=100000&grade=5&child_id=cap-test")
+        self.assertEqual(status, 200)
+        questions = body.get("questions")
+        self.assertIsInstance(questions, list)
+        self.assertLessEqual(len(questions), module.MAX_NEXT_COUNT)
+
     def test_error_fallback_is_localized(self):
         """P-29：错误响应缺 error 时，回退文案必须是中文，不能露出英文 code。"""
         module = self.server_module
