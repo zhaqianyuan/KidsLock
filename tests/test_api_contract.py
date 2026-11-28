@@ -356,6 +356,27 @@ class AdminApiContractTest(unittest.TestCase):
         for value in ("填空", "多选", "essay", "", None):
             self.assertEqual(module.normalize_question_type(value), "", repr(value))
 
+    def test_import_skips_invalid_rows(self):
+        """N-16：导入要逐条校验，不合规的跳过并计数，不能造假学科。"""
+        module = self.server_module
+        raw = (
+            '{"questions": ['
+            '{"subject": "数学", "grade": 5, "type": "choice", "stem": "合法题",'
+            ' "options": ["1", "2"], "answer": "2"},'
+            '{"subject": "", "grade": 5, "type": "choice", "stem": "空学科",'
+            ' "options": ["1", "2"], "answer": "2"},'
+            '{"subject": "数学", "grade": 5, "type": "choice", "stem": "答案不在选项",'
+            ' "options": ["1", "2"], "answer": "9"},'
+            '{"subject": "数学", "grade": 0, "type": "choice", "stem": "年级非法",'
+            ' "options": ["1", "2"], "answer": "2"}'
+            ']}'
+        ).encode("utf-8")
+        questions, _meta, _subjects, _blank, skipped_type = module.parse_json_to_questions(raw)
+        self.assertEqual(skipped_type, 0)
+        self.assertEqual(len(questions), 4)  # 解析层不校验，合并层才校验
+        invalid = [q for q in questions if module._question_issues(q)]
+        self.assertEqual(len(invalid), 3, [q["stem"] for q in invalid])
+
     def test_import_skips_unsupported_type(self):
         """导入时跳过不支持题型，并在结果里回报数量。"""
         module = self.server_module

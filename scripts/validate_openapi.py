@@ -30,6 +30,7 @@ REQUIRED_PATHS = {
     "/api/admin/password",
     "/api/devices",
     "/api/devices/clear",
+    "/api/devices/rename",
     "/api/devices/delete",
     "/api/devices/merge",
     "/api/devices/port",

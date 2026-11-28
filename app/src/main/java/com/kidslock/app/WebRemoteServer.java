@@ -782,9 +782,11 @@ public class WebRemoteServer {
                 sessions.put(token, fresh);
             }
             persistSession(token, fresh);
+            // Cookie 的存活时间对齐「绝对上限」：空闲过期由服务端 30 分钟滑动控制。
+            // 若这里写 30 分钟，用户连续操作也会在第 30 分钟被踢回登录页（复审 N-26）。
             String cookie = "Set-Cookie: KIDSWEB=" + token
                     + "; Path=/; HttpOnly; SameSite=Strict; Max-Age="
-                    + (SESSION_MS / 1000) + "\r\n";
+                    + (SESSION_MAX_MS / 1000) + "\r\n";
             writeHtml(out, 302, "Found", "", cookie + "Location: /dashboard\r\n");
         } else {
             recordWebFailure(ip);
@@ -1554,7 +1556,7 @@ public class WebRemoteServer {
     private void answerLogsTable(StringBuilder sb, LogStore store, long from, long to,
                                  String type, int page, int limit) {
         List<LogStore.AnswerLog> rows = store.queryAnswers(from, to, type, limit, page * limit);
-        int total = store.countAnswers(from, to);
+        int total = store.countAnswers(from, to, type);
         sb.append("<div class=card id=logList><b>").append(esc(context.getString(R.string.web_answer_logs))).append("</b>");
         sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed\">");
         sb.append("<colgroup><col style=\"width:14%\"><col style=\"width:14%\">"
@@ -1582,7 +1584,7 @@ public class WebRemoteServer {
     private void appLogsTable(StringBuilder sb, LogStore store, long from, long to,
                               String pkg, int page, int limit) {
         List<LogStore.AppLog> rows = store.queryApps(from, to, pkg, limit, page * limit);
-        int total = store.countApps(from, to);
+        int total = store.countApps(from, to, pkg);
         sb.append("<div class=card id=logList><b>").append(esc(context.getString(R.string.web_app_logs)))
                 .append("</b><div class=hint>").append(esc(context.getString(R.string.web_log_apps_hint))).append("</div>");
         sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed\">");
@@ -3008,7 +3010,8 @@ public class WebRemoteServer {
                 try {
                     BuiltinBank.save(context, root);
                 } catch (Exception e) {
-                    throw new ApiException(500, "SAVE_FAILED", "", AdminMessages.get("errors", "SAVE_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage()));
+                    Log.w(TAG, "builtin bank save failed", e);
+            throw new ApiException(500, "SAVE_FAILED", "", AdminMessages.get("errors", "SAVE_FAILED", "detail", ""));
                 }
                 reloadBank();
                 writeJson(out, 200, "{\"ok\":true,\"question\":" + q.toString() + "}");
@@ -3261,12 +3264,11 @@ public class WebRemoteServer {
                     + ",\"field\":" + JSONObject.quote(e.field == null ? "" : e.field)
                     + ",\"error\":" + JSONObject.quote(e.getMessage() == null ? AdminMessages.get("errors", "API_ERROR", "detail", "") : e.getMessage()) + "}");
         } catch (Exception e) {
-            String detail = e.getMessage() == null ? "" : e.getMessage();
-            String code = detail.contains("写") || detail.contains("save") ? "SAVE_FAILED" : "API_ERROR";
-            int status = "SAVE_FAILED".equals(code) ? 500 : 400;
-            String err = AdminMessages.get("errors", code, "detail", detail);
-            writeJson(out, status, "{\"ok\":false,\"code\":" + JSONObject.quote(code)
-                    + ",\"field\":\"\",\"error\":" + JSONObject.quote(err) + "}");
+            // 未预期的异常一律 500 + 通用文案，内部细节只进日志（复审 N-24）
+            Log.w(TAG, "unhandled error on " + path, e);
+            writeJson(out, 500, "{\"ok\":false,\"code\":\"INTERNAL_ERROR\",\"field\":\"\""
+                    + ",\"error\":" + JSONObject.quote(
+                    AdminMessages.get("errors", "GENERIC_ERROR")) + "}");
         }
     }
 
