@@ -171,7 +171,7 @@ ADB 开启、TCL/创维安装、无障碍/悬浮窗/电池/通知命令、设备
 
 服务端基于 Python（`server/server.py`），按发布形态分两种：
 
-- **普通包**（`server_<tag>.zip`）：`server.py` + `shared/` 静态资源 + `README.md` + `VERSION` 一起部署，脚本从 `shared/` 读取页面；
+- **普通包**（`server_<tag>.zip`）：`server.py` + `shared/` 静态资源 + `VERSION` 一起部署（不带 README.md，文档看仓库），脚本从 `shared/` 读取页面；
 - **单文件包**（`server_<tag>_single.zip`）：只有 `server.py`，构建时已把 `shared/` 资源内嵌到 `EMBEDDED_ASSETS`，源码目录里的 `server.py` 本身不是单文件版。
 
 两种形态功能一致，除了在线题库，还提供：
