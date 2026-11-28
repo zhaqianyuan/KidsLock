@@ -136,6 +136,8 @@ public class PrefManager {
     private static final String KEY_BADGE_PERIOD = "badge_period";
     /** 按日历史：{"yyyy-MM-dd": [当日奖励数, 当日成功数]}，保留最近 62 天。 */
     private static final String KEY_BADGE_HISTORY = "badge_history";
+    /** 是否在答题界面显示徽章（只影响显示，不影响统计）。 */
+    private static final String KEY_BADGE_VISIBLE = "challenge_badge_visible";
     private static final String KEY_REWARD_MINUTES = "reward_minutes";
     private static final String KEY_REWARD_END_TIME = "reward_end_time";
     private static final String KEY_REWARD_END_ELAPSED = "reward_end_elapsed";
@@ -959,6 +961,14 @@ public class PrefManager {
             return value;
         }
         return BADGE_PERIOD_DAY;
+    }
+
+    public boolean isChallengeBadgeVisible() {
+        return prefs.getBoolean(KEY_BADGE_VISIBLE, true);
+    }
+
+    public void setChallengeBadgeVisible(boolean visible) {
+        prefs.edit().putBoolean(KEY_BADGE_VISIBLE, visible).apply();
     }
 
     public void setBadgePeriod(String period) {

@@ -1112,6 +1112,11 @@ public class LockScreenActivity extends AppCompatActivity {
     /** 刷新左上角挑战徽章：皇冠=有奖励，金星=已成功但今日奖励用完。 */
     private void updateChallengeBadges() {
         if (tvChallengeBadges == null) return;
+        if (!pref.isChallengeBadgeVisible()) {
+            // 家长关闭「显示徽章」：只影响显示，历史与奖励照常记录
+            tvChallengeBadges.setVisibility(View.GONE);
+            return;
+        }
         if (!challengeMode) {
             tvChallengeBadges.setVisibility(View.GONE);
             return;

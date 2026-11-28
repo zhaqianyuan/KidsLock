@@ -629,6 +629,19 @@
         </LinearLayout>
 
         <Button
+            android:id="@+id/btnChallengeBadgeVisible"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="300dp"
+            android:text="@string/challenge_badge_visible_btn"
+            android:textSize="@dimen/text_body"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
+
+        <Button
             android:id="@+id/btnBadgePeriod"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/btn_height"

@@ -68,6 +68,16 @@ class P2GuardsTest(unittest.TestCase):
         web = read("WebRemoteServer.java")
         self.assertIn("challengeQuestions - 1", web)
 
+    def test_badge_visibility_switch(self):
+        """答题徽章显示开关：只影响显示，不影响统计。"""
+        pref = read("PrefManager.java")
+        self.assertIn("challenge_badge_visible", pref)
+        self.assertIn("isChallengeBadgeVisible", pref)
+        lock = read("LockScreenActivity.java")
+        self.assertIn("isChallengeBadgeVisible()", lock)
+        web = read("WebRemoteServer.java")
+        self.assertIn("setChallengeBadgeVisible", web)
+
     def test_challenge_mode_updates_mastery(self):
         """R-23：挑战模式分支要先更新本地掌握度，再走挑战判定。"""
         src = read("LockScreenActivity.java")

@@ -124,6 +124,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnChallengeWrongMinus, btnChallengeWrongPlus;
     private Button btnChallengeRewardLimitToggle, btnChallengeRewardLimitMinus, btnChallengeRewardLimitPlus;
     private Button btnBadgePeriod;
+    private Button btnChallengeBadgeVisible;
     private Button btnRewardHourMinus, btnRewardHourPlus, btnRewardMinMinus, btnRewardMinPlus;
     private Button btnResetReward;
     private Button btnReleaseOwner;
@@ -409,6 +410,7 @@ public class MainActivity extends AppCompatActivity {
         btnChallengeRewardLimitMinus = findViewById(R.id.btnChallengeRewardLimitMinus);
         btnChallengeRewardLimitPlus = findViewById(R.id.btnChallengeRewardLimitPlus);
         btnBadgePeriod = findViewById(R.id.btnBadgePeriod);
+        btnChallengeBadgeVisible = findViewById(R.id.btnChallengeBadgeVisible);
         btnRewardHourMinus = findViewById(R.id.btnRewardHourMinus);
         btnRewardHourPlus = findViewById(R.id.btnRewardHourPlus);
         btnRewardMinMinus = findViewById(R.id.btnRewardMinMinus);
@@ -535,6 +537,11 @@ public class MainActivity extends AppCompatActivity {
         btnChallengeRewardLimitMinus.setOnClickListener(v -> changeChallengeRewardLimit(-1));
         btnChallengeRewardLimitPlus.setOnClickListener(v -> changeChallengeRewardLimit(1));
         btnBadgePeriod.setOnClickListener(v -> cycleBadgePeriod());
+        btnChallengeBadgeVisible.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            pref.setChallengeBadgeVisible(!pref.isChallengeBadgeVisible());
+            updateStatus();
+        });
 
         // 桌面应用筛选：全选 / 全不选
         if (btnNotificationAccess != null) {
@@ -2004,6 +2011,12 @@ public class MainActivity extends AppCompatActivity {
         if (btnBadgePeriod != null) {
             btnBadgePeriod.setText(getString(R.string.challenge_badge_period_btn,
                     badgePeriodLabel(pref.getBadgePeriod())));
+        }
+        if (btnChallengeBadgeVisible != null) {
+            btnChallengeBadgeVisible.setText(getString(R.string.challenge_badge_visible_btn,
+                    getString(pref.isChallengeBadgeVisible()
+                            ? R.string.challenge_badge_visible_on
+                            : R.string.challenge_badge_visible_off)));
         }
         btnChallengeRewardLimitMinus.setEnabled(limitOn && editable);
         btnChallengeRewardLimitPlus.setEnabled(limitOn && editable);

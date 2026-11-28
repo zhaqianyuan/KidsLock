@@ -1445,6 +1445,7 @@ public class WebRemoteServer {
         pref.setChallengeRewardLimitEnabled(challengeRewardLimitOn);
         pref.setChallengeRewardLimit(challengeRewardLimit);
         pref.setBadgePeriod(badgePeriod);
+        pref.setChallengeBadgeVisible(p.containsKey("challenge_badge_visible"));
 
         pref.setGrade(grade);
         pref.setIntervalMinutes(interval);
@@ -2286,6 +2287,10 @@ public class WebRemoteServer {
                 String.valueOf(pref.getChallengeRewardLimit()));
         token(tokens, "badge_period_label", R.string.web_badge_period);
         token(tokens, "badge_period_hint", R.string.web_badge_period_hint);
+        token(tokens, "challenge_badge_visible_label", R.string.web_challenge_badge_visible);
+        token(tokens, "challenge_badge_visible_hint", R.string.web_challenge_badge_visible_hint);
+        tokens.put("challenge_badge_visible_checked",
+                pref.isChallengeBadgeVisible() ? "checked" : "");
         String currentPeriod = pref.getBadgePeriod();
         StringBuilder periodOptions = new StringBuilder();
         for (String[] option : new String[][]{
