@@ -2630,9 +2630,10 @@ public class WebRemoteServer {
         StringBuilder sb = new StringBuilder();
         sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_adb_title)))
                 .append("</b>");
-        sb.append("<div>").append(esc(state)).append("</div>");
+        // 端口状态更可信（TCL 上 adbd 不受 ADB_ENABLED 控制），所以放前面
         sb.append("<div>").append(esc(context.getString(
                 listening ? R.string.web_adb_port_on : R.string.web_adb_port_off))).append("</div>");
+        sb.append("<div>").append(esc(state)).append("</div>");
         if (owner) {
             sb.append("<form method=post action=/debug/adb>")
                     .append("<input type=hidden name=csrf value=\"").append(esc(csrfFor(session)))
