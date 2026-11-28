@@ -175,11 +175,12 @@ public class MainActivity extends AppCompatActivity {
                 // 连续失败：关闭开关并真正停掉服务，避免「UI 显示关闭但端口仍可访问」（复审 N-25）
                 pref.setWebRemoteEnabled(false);
                 try {
-                    stopService(new Intent(this, WebRemoteService.class));
+                    MainActivity.this.stopService(
+                            new Intent(MainActivity.this, WebRemoteService.class));
                 } catch (Exception e) {
                     android.util.Log.w("MainActivity", "stop web service failed", e);
                 }
-                WebRemoteService.invalidateSessions(this);
+                WebRemoteService.invalidateSessions(MainActivity.this);
                 toast(getString(R.string.web_start_failed_off));
             } else {
                 toast(getString(R.string.web_start_failed_port, pref.getWebPort()));
