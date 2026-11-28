@@ -1379,6 +1379,9 @@ public class WebRemoteServer {
         boolean challengeOn = p.containsKey("challenge_on");
         int challengeQuestions = clamp(parseInt(value(p, "challenge_questions"), pref.getChallengeQuestions()), 1, 100);
         int challengeMaxWrong = clamp(parseInt(value(p, "challenge_max_wrong"), pref.getChallengeMaxWrong()), 0, 50);
+        boolean challengeRewardLimitOn = p.containsKey("challenge_reward_limit_enabled");
+        int challengeRewardLimit = clamp(parseInt(value(p, "challenge_reward_limit"),
+                pref.getChallengeRewardLimit()), 1, 20);
         boolean wasDailyLocked = pref.isLocked() && pref.isDailyLimitReached();
 
         pref.setDailyLimitMinutes(dailyTotal);
@@ -1387,6 +1390,8 @@ public class WebRemoteServer {
         pref.setChallengeEnabled(challengeOn);
         pref.setChallengeQuestions(challengeQuestions);
         pref.setChallengeMaxWrong(challengeMaxWrong);
+        pref.setChallengeRewardLimitEnabled(challengeRewardLimitOn);
+        pref.setChallengeRewardLimit(challengeRewardLimit);
 
         pref.setGrade(grade);
         pref.setIntervalMinutes(interval);
@@ -2217,6 +2222,13 @@ public class WebRemoteServer {
         token(tokens, "challenge_wrong", R.string.web_challenge_max_wrong);
         tokens.put("challenge_wrong_value", String.valueOf(pref.getChallengeMaxWrong()));
         token(tokens, "challenge_hint", R.string.web_challenge_hint);
+        token(tokens, "challenge_reward_limit_toggle", R.string.web_challenge_reward_limit_toggle);
+        token(tokens, "challenge_reward_limit_label", R.string.web_challenge_reward_limit);
+        token(tokens, "challenge_reward_limit_hint", R.string.web_challenge_reward_limit_hint);
+        tokens.put("challenge_reward_limit_checked",
+                pref.isChallengeRewardLimitEnabled() ? " checked" : "");
+        tokens.put("challenge_reward_limit_value",
+                String.valueOf(pref.getChallengeRewardLimit()));
 
         token(tokens, "wrong_title", R.string.settings_section_wrong);
         tokens.put("wrong_radios", radio("wrong", "delay", context.getString(R.string.web_wrong_delay),

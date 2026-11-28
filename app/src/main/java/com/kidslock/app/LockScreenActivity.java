@@ -8,6 +8,7 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.ColorDrawable;
 import android.content.IntentFilter;
 import android.os.Build;
@@ -27,7 +28,14 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.content.ContextCompat;
+
 import androidx.appcompat.app.AppCompatActivity;
+
+import android.text.Spannable;
+import android.text.SpannableStringBuilder;
+import android.text.style.ImageSpan;
+import android.text.style.RelativeSizeSpan;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -88,6 +96,7 @@ public class LockScreenActivity extends AppCompatActivity {
     private boolean practiceMode;
     private boolean promptOnlyMode;
     private View promptLayer;
+    private TextView tvChallengeBadges;
     /** 答错后等待"任意操作"进入下一题（手动模式）。 */
     private boolean waitingAdvance;
     /** 今日时限用完且答题挑战开启时的挑战模式。 */
@@ -391,6 +400,7 @@ public class LockScreenActivity extends AppCompatActivity {
         tvStem = findViewById(R.id.tvStem);
         tvProgress = findViewById(R.id.tvProgress);
         tvFeedback = findViewById(R.id.tvFeedback);
+        tvChallengeBadges = findViewById(R.id.tvChallengeBadges);
 
         optionButtons = new Button[]{
                 findViewById(R.id.btnOption1),
@@ -473,6 +483,7 @@ public class LockScreenActivity extends AppCompatActivity {
     private void loadRound() {
         waitingAdvance = false;
         if (challengeMode) challengeWrong = 0;
+        updateChallengeBadges();
         // 重新抽题前先清干净上一题的题干/学科/解析，避免加载期间残留
         clearQuestionUi();
         recordRoundStart();
@@ -1073,7 +1084,72 @@ public class LockScreenActivity extends AppCompatActivity {
             return;
         }
         finishAnswerLog("success");
-        startRewardUnlock();
+        // 成功次数与奖励次数分开记：奖励受「每日奖励上限」约束
+        pref.recordChallengeSuccess();
+        boolean rewarded = pref.canRewardChallenge();
+        if (rewarded) pref.recordChallengeReward();
+        updateChallengeBadges();
+        if (rewarded) {
+            startRewardUnlock();
+            return;
+        }
+        // 今日奖励已用完：仍记录成功（金星），但不发放时长、不解锁
+        Toast.makeText(this, getString(R.string.lock_challenge_no_reward,
+                        pref.getDailyChallengeRewards(), pref.getChallengeRewardLimit()),
+                Toast.LENGTH_LONG).show();
+        startChallengeRound();
+    }
+
+    /** 刷新左上角挑战徽章：皇冠=有奖励，金星=已成功但今日奖励用完。 */
+    private void updateChallengeBadges() {
+        if (tvChallengeBadges == null) return;
+        if (!challengeMode) {
+            tvChallengeBadges.setVisibility(View.GONE);
+            return;
+        }
+        int rewards = pref.getDailyChallengeRewards();
+        int success = pref.getDailyChallengeSuccess();
+        int done = Math.max(0, success - rewards);
+        if (rewards <= 0 && done <= 0) {
+            tvChallengeBadges.setVisibility(View.GONE);
+            return;
+        }
+        int perRow = getResources().getInteger(R.integer.challenge_badges_per_row);
+        int size = getResources().getDimensionPixelSize(R.dimen.challenge_badge_size);
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        int count = 0;
+        for (int i = 0; i < rewards; i++) {
+            appendChallengeBadge(sb, R.drawable.ic_challenge_crown,
+                    R.color.challenge_reward_tint, size);
+            count++;
+            if (count % perRow == 0) sb.append('\n');
+        }
+        for (int i = 0; i < done; i++) {
+            appendChallengeBadge(sb, R.drawable.ic_challenge_star,
+                    R.color.challenge_done_tint, size);
+            count++;
+            if (count % perRow == 0) sb.append('\n');
+        }
+        tvChallengeBadges.setText(sb);
+        tvChallengeBadges.setVisibility(View.VISIBLE);
+    }
+
+    private void appendChallengeBadge(SpannableStringBuilder sb, int drawableRes,
+                                      int colorRes, int size) {
+        Drawable d = ContextCompat.getDrawable(this, drawableRes);
+        if (d == null) return;
+        d = d.mutate();
+        d.setBounds(0, 0, size, size);
+        d.setTint(ContextCompat.getColor(this, colorRes));
+        int start = sb.length();
+        sb.append(' ');
+        sb.setSpan(new ImageSpan(d, ImageSpan.ALIGN_BOTTOM), start, sb.length(),
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        // 徽章之间留一点空隙
+        int gapStart = sb.length();
+        sb.append(' ');
+        sb.setSpan(new RelativeSizeSpan(0.45f), gapStart, sb.length(),
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     private void startChallengeRound() {
@@ -1282,6 +1358,7 @@ public class LockScreenActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         promptHostResumed = true;
+        updateChallengeBadges();
         if (promptOnlyMode) {
             LockService.setLockScreenVisible(true);
             hideSystemUI();

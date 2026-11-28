@@ -1,7 +1,9 @@
 package com.kidslock.app;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.util.AttributeSet;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -79,9 +81,15 @@ public class FitScaleLayout extends FrameLayout {
             if (child.getVisibility() == GONE) continue;
             int cw = child.getMeasuredWidth();
             int ch = child.getMeasuredHeight();
-            int l = (width - cw) / 2;
-            int t = (height - ch) / 2;
-            child.layout(l, t, l + cw, t + ch);
+            // 默认居中；子 View 显式设置 layout_gravity 时按重力摆放（如左上角徽章）
+            FrameLayout.LayoutParams lp = child.getLayoutParams() instanceof FrameLayout.LayoutParams
+                    ? (FrameLayout.LayoutParams) child.getLayoutParams() : null;
+            int gravity = (lp == null || lp.gravity == -1) ? Gravity.CENTER : lp.gravity;
+            Rect out = new Rect();
+            Gravity.apply(gravity, cw, ch, new Rect(0, 0, width, height),
+                    lp == null ? 0 : lp.leftMargin,
+                    lp == null ? 0 : lp.topMargin, out);
+            child.layout(out.left, out.top, out.right, out.bottom);
         }
     }
 }

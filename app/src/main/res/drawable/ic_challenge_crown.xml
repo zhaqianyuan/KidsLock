@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 皇冠：内容纵向占 2~21.5，与星星对齐 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M2,17.5 L2,7 L7.6,11.8 L12,3.2 L16.4,11.8 L22,7 L22,17.5 L22,21.5 L2,21.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M2,5.4 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,2.6 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,5.4 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+</vector>
