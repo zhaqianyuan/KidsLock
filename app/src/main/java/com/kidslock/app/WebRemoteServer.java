@@ -8,8 +8,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.os.Build;
-import android.os.PowerManager;
 import android.provider.Settings;
+import android.os.PowerManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
@@ -781,6 +781,53 @@ public class WebRemoteServer {
                         Log.e(TAG, "Device reboot failed", e);
                     }
                 }, 500L);
+                return;
+            }
+            if ("/debug/adb".equals(path) && "POST".equals(method)) {
+                if (session == null) {
+                    redirect(out, "/");
+                    return;
+                }
+                if (!csrfFor(session).equals(value(params, "csrf"))) {
+                    setFlash(session, context.getString(R.string.web_flash_pin_csrf));
+                    redirect(out, "/settings");
+                    return;
+                }
+                if (!"1".equals(value(params, "confirm"))) {
+                    setFlash(session, context.getString(R.string.web_flash_adb_failed));
+                    redirect(out, "/settings");
+                    return;
+                }
+                String adbIp = clientIp == null || clientIp.isEmpty() ? "unknown" : clientIp;
+                if (rebootPinLocked(adbIp)) {
+                    setFlash(session, context.getString(R.string.web_flash_reboot_pin_locked));
+                    redirect(out, "/settings");
+                    return;
+                }
+                if (!value(params, "pin").trim().equals(pref.getParentPin())) {
+                    recordRebootPinFailure(adbIp);
+                    setFlash(session, context.getString(R.string.web_flash_reboot_pin_wrong));
+                    redirect(out, "/settings");
+                    return;
+                }
+                resetRebootPinFailures(adbIp);
+                boolean wantOn = "on".equals(value(params, "action"));
+                Boolean result = setAdbEnabled(wantOn);
+                if (result == null) {
+                    setFlash(session, context.getString(R.string.web_flash_adb_not_owner));
+                    redirect(out, "/settings");
+                    return;
+                }
+                if (!result) {
+                    setFlash(session, context.getString(R.string.web_flash_adb_failed));
+                    redirect(out, "/settings");
+                    return;
+                }
+                setFlash(session, context.getString(R.string.web_flash_adb_result,
+                        context.getString(wantOn ? R.string.web_adb_enable : R.string.web_adb_disable),
+                        context.getString(isAdbPortListening()
+                                ? R.string.web_adb_port_on : R.string.web_adb_port_off)));
+                redirect(out, "/settings");
                 return;
             }
             if ("/settings/pin".equals(path) && "POST".equals(method)) {
@@ -2232,6 +2279,7 @@ public class WebRemoteServer {
         tokens.put("permissions_card", permissionsCard());
         tokens.put("diagnostics_card", diagnosticsCard());
         tokens.put("reboot_card", rebootCard(session));
+        tokens.put("adb_card", adbCard(session));
         token(tokens, "save", R.string.web_save_settings);
         tokens.put("logout_form", logoutForm(session));
         return renderTemplate("web-remote/settings.html", tokens);
@@ -2524,6 +2572,88 @@ public class WebRemoteServer {
                     .append("</div>");
         }
         sb.append("</div>");
+        return sb.toString();
+    }
+
+    /** 当前 ADB 调试开关；-1 表示读不到。 */
+    private int adbEnabledValue() {
+        try {
+            return Settings.Global.getInt(context.getContentResolver(),
+                    Settings.Global.ADB_ENABLED, -1);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** 5555 是否真的在监听（本机回环探测）。 */
+    private boolean isAdbPortListening() {
+        Socket socket = new Socket();
+        try {
+            socket.connect(new InetSocketAddress("127.0.0.1", 5555), 300);
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            try {
+                socket.close();
+            } catch (Exception ignore) {
+            }
+        }
+    }
+
+    /**
+     * 通过设备所有者写 Settings.Global.ADB_ENABLED。
+     *
+     * @return null 表示没有设备所有者权限；false 表示写入抛异常
+     */
+    private Boolean setAdbEnabled(boolean on) {
+        if (!isDeviceOwner()) return null;
+        try {
+            android.app.admin.DevicePolicyManager dpm =
+                    (android.app.admin.DevicePolicyManager) context.getSystemService(Context.DEVICE_POLICY_SERVICE);
+            if (dpm == null) return Boolean.FALSE;
+            dpm.setGlobalSetting(new ComponentName(context, KidsDeviceAdminReceiver.class),
+                    Settings.Global.ADB_ENABLED, on ? "1" : "0");
+            return Boolean.TRUE;
+        } catch (Exception e) {
+            Log.w(TAG, "set adb_enabled failed", e);
+            return Boolean.FALSE;
+        }
+    }
+
+    private String adbCard(String session) {
+        boolean owner = isDeviceOwner();
+        int enabled = adbEnabledValue();
+        boolean listening = isAdbPortListening();
+        String state = context.getString(enabled == 1 ? R.string.web_adb_state_on
+                : enabled == 0 ? R.string.web_adb_state_off : R.string.web_adb_state_unknown);
+        StringBuilder sb = new StringBuilder();
+        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_adb_title)))
+                .append("</b>");
+        sb.append("<div>").append(esc(state)).append("</div>");
+        sb.append("<div>").append(esc(context.getString(
+                listening ? R.string.web_adb_port_on : R.string.web_adb_port_off))).append("</div>");
+        if (owner) {
+            sb.append("<form method=post action=/debug/adb>")
+                    .append("<input type=hidden name=csrf value=\"").append(esc(csrfFor(session)))
+                    .append("\">")
+                    .append("<label><input type=checkbox name=confirm value=1 required> ")
+                    .append(esc(context.getString(R.string.web_adb_confirm_label))).append("</label>")
+                    .append("<label>").append(esc(context.getString(R.string.web_pin_label)))
+                    .append("<input type=password name=pin inputmode=numeric maxlength=4 ")
+                    .append("autocomplete=off required></label>")
+                    .append("<div class=row>")
+                    .append("<button type=submit name=action value=on style=\"width:auto\">")
+                    .append(esc(context.getString(R.string.web_adb_enable))).append("</button>")
+                    .append("<button type=submit name=action value=off style=\"width:auto\">")
+                    .append(esc(context.getString(R.string.web_adb_disable))).append("</button>")
+                    .append("</div></form>");
+        } else {
+            sb.append("<p class=hint>")
+                    .append(esc(context.getString(R.string.web_adb_requires_owner))).append("</p>");
+        }
+        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_adb_hint)))
+                .append("</p></div>");
         return sb.toString();
     }
 
