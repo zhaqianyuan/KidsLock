@@ -140,6 +140,11 @@ public class PrefManager {
     /** 旧版奖励累计值的一次性迁移标记（P-38）。 */
     private static final String KEY_REWARD_TOTAL_MIGRATED = "daily_reward_migrated";
     /** 最近一次提示的呈现方式与失败原因（与锁屏类的 lastLockSurface 对齐）。 */
+    /** 服务启动/最后活动快照：用于核对「关机前后今日已用时长」。 */
+    private static final String KEY_SERVICE_START_AT = "service_start_at";
+    private static final String KEY_SERVICE_START_USED = "service_start_used_seconds";
+    private static final String KEY_SERVICE_LAST_ALIVE_AT = "service_last_alive_at";
+    private static final String KEY_SERVICE_LAST_ALIVE_USED = "service_last_alive_used_seconds";
     private static final String KEY_LAST_PROMPT_SURFACE = "last_prompt_surface";
     private static final String KEY_LAST_PROMPT_ERROR = "last_prompt_error";
     private static final String KEY_DAILY_DATE = "daily_date";
@@ -1032,6 +1037,38 @@ public class PrefManager {
     public int getDailyChallengeRounds() {
         ensureDailyReset();
         return prefs.getInt(KEY_DAILY_CHALLENGE_ROUNDS, 0);
+    }
+
+    /** 计时服务启动时记录当时的今日已用时长。 */
+    public void recordServiceStart(long usedSeconds) {
+        prefs.edit()
+                .putLong(KEY_SERVICE_START_AT, System.currentTimeMillis())
+                .putLong(KEY_SERVICE_START_USED, Math.max(0L, usedSeconds))
+                .apply();
+    }
+
+    public long getServiceStartAt() {
+        return prefs.getLong(KEY_SERVICE_START_AT, 0L);
+    }
+
+    public long getServiceStartUsedSeconds() {
+        return prefs.getLong(KEY_SERVICE_START_USED, 0L);
+    }
+
+    /** 计时过程中定期记录「最后活动」快照，异常断电也能知道关机前的大致状态。 */
+    public void recordServiceLastAlive(long usedSeconds) {
+        prefs.edit()
+                .putLong(KEY_SERVICE_LAST_ALIVE_AT, System.currentTimeMillis())
+                .putLong(KEY_SERVICE_LAST_ALIVE_USED, Math.max(0L, usedSeconds))
+                .apply();
+    }
+
+    public long getServiceLastAliveAt() {
+        return prefs.getLong(KEY_SERVICE_LAST_ALIVE_AT, 0L);
+    }
+
+    public long getServiceLastAliveUsedSeconds() {
+        return prefs.getLong(KEY_SERVICE_LAST_ALIVE_USED, 0L);
     }
 
     public void setLastPromptResult(String surface, String error) {

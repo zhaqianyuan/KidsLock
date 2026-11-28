@@ -2053,6 +2053,7 @@ public class WebRemoteServer {
                 formatDuration(pref.getDailyTotalSeconds()))));
         tokens.put("today_reward", esc(context.getString(R.string.web_today_reward,
                 formatDuration(pref.getDailyRewardSeconds()))));
+        tokens.put("today_run", esc(runSnapshotText(pref)));
         tokens.put("reward_remaining", esc(context.getString(R.string.web_reward_remaining,
                 pref.isRewardActive()
                         ? formatRemaining(pref.getRewardRemainingMillis() / 1000L)
@@ -2225,6 +2226,7 @@ public class WebRemoteServer {
         token(tokens, "challenge_reward_limit_toggle", R.string.web_challenge_reward_limit_toggle);
         token(tokens, "challenge_reward_limit_label", R.string.web_challenge_reward_limit);
         token(tokens, "challenge_reward_limit_hint", R.string.web_challenge_reward_limit_hint);
+        token(tokens, "challenge_apply_hint", R.string.web_challenge_apply_hint);
         tokens.put("challenge_reward_limit_checked",
                 pref.isChallengeRewardLimitEnabled() ? " checked" : "");
         tokens.put("challenge_reward_limit_value",
@@ -3001,6 +3003,33 @@ public class WebRemoteServer {
         int hours = safe / 60;
         int mins = safe % 60;
         return hours > 0 ? (hours + context.getString(R.string.web_unit_hours) + mins + context.getString(R.string.web_unit_minutes)) : (mins + context.getString(R.string.web_unit_minutes));
+    }
+
+    /** 运行记录：启动时与最后活动时的今日已用时长，用来核对关机前后是否连贯。 */
+    private String runSnapshotText(PrefManager pref) {
+        long startAt = pref.getServiceStartAt();
+        long aliveAt = pref.getServiceLastAliveAt();
+        if (startAt <= 0 && aliveAt <= 0) {
+            return context.getString(R.string.web_today_run_none);
+        }
+        String startText = startAt <= 0 ? "-" : formatClock(startAt);
+        String aliveText = aliveAt <= 0 ? "-" : formatClock(aliveAt);
+        long startUsed = pref.getServiceStartUsedSeconds();
+        long aliveUsed = pref.getServiceLastAliveUsedSeconds();
+        return context.getString(R.string.web_today_run, startText, formatUsedForRun(startUsed),
+                aliveText, formatUsedForRun(aliveUsed));
+    }
+
+    private String formatUsedForRun(long usedSeconds) {
+        if (usedSeconds <= 0) return formatDuration(0);
+        long limit = pref.getDailyLimitMinutes() * 60L;
+        long remaining = Math.max(0L, limit - usedSeconds);
+        return formatDuration(usedSeconds) + " / 剩 " + formatDuration(remaining);
+    }
+
+    private String formatClock(long millis) {
+        return new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+                .format(new java.util.Date(millis));
     }
 
     private String formatRemaining(long seconds) {
