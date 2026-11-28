@@ -212,13 +212,17 @@
     badge.textContent = version;
   }
 
+  var loadSeq = 0;
+
   async function load() {
+    var seq = ++loadSeq;
     var list = document.getElementById('devicesList');
     var status = document.getElementById('devicesStatus');
     if (!list) return;
     status.textContent = '正在读取设备状态...';
     try {
       var data = await Common.fetchJson('/api/devices');
+      if (seq !== loadSeq) return; // 旧响应直接丢弃（复审 N-69）
       mountVersion(data.version);
       currentDevices = data.devices || [];
       status.textContent = '共 ' + currentDevices.length + ' 台设备';
@@ -226,6 +230,7 @@
         ? '<div class="devices-list">' + currentDevices.map(card).join('') + '</div>'
         : '<div class="empty">还没有设备记录。新版 App 心跳或旧客户端取题后会自动出现。</div>';
     } catch (e) {
+      if (seq !== loadSeq) return;
       currentDevices = [];
       status.textContent = '读取失败：' + (e.message || e);
       list.innerHTML = '';
@@ -301,8 +306,13 @@
 
   function closeMerge() {
     var modal = document.getElementById('mergeModal');
-    if (modal) modal.classList.remove('open');
+    if (modal) {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+    }
     mergeSource = '';
+    var sourceBtn = document.getElementById('mergeSourceBtn');
+    if (sourceBtn && sourceBtn.focus) sourceBtn.focus();
   }
 
   function openMerge(key) {
@@ -320,7 +330,12 @@
     }).join('');
     mergeSource = key;
     var modal = document.getElementById('mergeModal');
-    if (modal) modal.classList.add('open');
+    if (modal) {
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+      var target = document.getElementById('mergeTarget');
+      if (target && target.focus) target.focus();
+    }
   }
 
   async function confirmMerge() {

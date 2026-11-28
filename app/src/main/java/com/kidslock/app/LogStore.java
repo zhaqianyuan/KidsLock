@@ -261,6 +261,7 @@ public final class LogStore {
     }
 
     private void closeOpenLocked(SQLiteDatabase db, long at) {
+        db.beginTransaction();
         try {
             db.execSQL("UPDATE app_usage_title SET ended_at=?, " +
                             "duration_seconds=MAX(0, (? - started_at) / 1000) " +
@@ -272,38 +273,45 @@ public final class LogStore {
             db.execSQL("UPDATE app_usage_log SET duration_seconds = " +
                     "MAX(0, (closed_at - opened_at) / 1000) WHERE closed_at IS NOT NULL " +
                     "AND (duration_seconds IS NULL OR duration_seconds < 0)");
+            db.setTransactionSuccessful();
         } catch (Exception e) {
             Log.w(TAG, "closeOpenLocked failed", e);
+        } finally {
+            db.endTransaction();
         }
     }
 
     private void closeOneLocked(SQLiteDatabase db, long id, String title, long at) {
+        db.beginTransaction();
+        Cursor c = null;
         try {
             db.execSQL("UPDATE app_usage_title SET ended_at=?, " +
                             "duration_seconds=MAX(0, (? - started_at) / 1000) " +
                             "WHERE log_id=? AND ended_at IS NULL",
                     new Object[]{at, at, id});
-        } catch (Exception ignore) {
-        }
-        Cursor c = null;
-        try {
             c = db.query("app_usage_log", new String[]{"opened_at", "title"},
                     "id=? AND closed_at IS NULL", new String[]{String.valueOf(id)},
                     null, null, null);
-            if (!c.moveToFirst()) return;
-            long openedAt = c.getLong(0);
-            String existingTitle = c.getString(1);
-            ContentValues values = new ContentValues();
-            values.put("closed_at", at);
-            values.put("duration_seconds", Math.max(0, (at - openedAt) / 1000));
-            if (title != null && !title.trim().isEmpty()) {
-                values.put("title", title.trim());
-            } else if (existingTitle == null) {
-                values.put("title", "");
+            if (c.moveToFirst()) {
+                long openedAt = c.getLong(0);
+                String existingTitle = c.getString(1);
+                ContentValues values = new ContentValues();
+                values.put("closed_at", at);
+                values.put("duration_seconds", Math.max(0, (at - openedAt) / 1000));
+                if (title != null && !title.trim().isEmpty()) {
+                    values.put("title", title.trim());
+                } else if (existingTitle == null) {
+                    values.put("title", "");
+                }
+                db.update("app_usage_log", values, "id=?", new String[]{String.valueOf(id)});
             }
-            db.update("app_usage_log", values, "id=?", new String[]{String.valueOf(id)});
+            db.setTransactionSuccessful();
+        } catch (Exception e) {
+            // 标题段关不掉时整体回滚，避免留下「父行已关、子段未关」的半状态（复审 N-62）
+            Log.w(TAG, "closeOneLocked failed", e);
         } finally {
             if (c != null) c.close();
+            db.endTransaction();
         }
     }
 
@@ -321,14 +329,20 @@ public final class LogStore {
     private int cleanupLocked(int days) {
         long cutoff = System.currentTimeMillis() - Math.max(1, days) * 24L * 60L * 60L * 1000L;
         SQLiteDatabase db = helper.getWritableDatabase();
-        int removed = db.delete("answer_log", "started_at < ?",
-                new String[]{String.valueOf(cutoff)});
-        removed += db.delete("app_usage_log", "opened_at < ?",
-                new String[]{String.valueOf(cutoff)});
+        int removed = 0;
+        db.beginTransaction();
         try {
+            removed = db.delete("answer_log", "started_at < ?",
+                    new String[]{String.valueOf(cutoff)});
+            removed += db.delete("app_usage_log", "opened_at < ?",
+                    new String[]{String.valueOf(cutoff)});
             db.delete("app_usage_title",
                     "log_id NOT IN (SELECT id FROM app_usage_log)", null);
-        } catch (Exception ignore) {
+            db.setTransactionSuccessful();
+        } catch (Exception e) {
+            Log.w(TAG, "cleanup failed", e);
+        } finally {
+            db.endTransaction();
         }
         return removed;
     }
@@ -413,8 +427,9 @@ public final class LogStore {
             } finally {
                 if (c != null) c.close();
             }
+            // 子表查询必须在同一把锁内完成，否则会与清理/写入交错（复审 N-61）
+            attachTitles(out);
         }
-        attachTitles(out);
         return out;
     }
 

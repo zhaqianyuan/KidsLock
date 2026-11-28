@@ -129,7 +129,7 @@ function openRebootModal() {
 }
 function closeRebootModal() { document.getElementById('rebootModal').classList.remove('open'); }
 document.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape') { closePinModal(); closeRebootModal(); }
+  if (e.key === 'Escape' || e.keyCode === 27) { closePinModal(); closeRebootModal(); }
 });
 </script>
 {{logout_form}}

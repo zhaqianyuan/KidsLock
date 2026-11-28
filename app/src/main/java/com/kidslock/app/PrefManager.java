@@ -44,6 +44,8 @@ public class PrefManager {
     private static final Object DAILY_LOCK = new Object();
     /** 计时状态（开始/停止/暂停/恢复）读改写必须原子（复审 N-12）。 */
     private static final Object TIMER_LOCK = new Object();
+    /** 学科/版本范围 JSON 的读改写必须原子，否则 TV 与网页同时保存会互相覆盖（复审 N-63）。 */
+    private static final Object SCOPE_LOCK = new Object();
     private static final String TAG = "PrefManager";
 
     // Keys
@@ -281,6 +283,12 @@ public class PrefManager {
 
     /** 一次性写入最终学科选择（Web 保存用），避免逐个修改产生中间空列表。 */
     public void setSelectedSubjects(List<String> selected, List<String> allSubjects) {
+        synchronized (SCOPE_LOCK) {
+            setSelectedSubjectsLocked(selected, allSubjects);
+        }
+    }
+
+    private void setSelectedSubjectsLocked(List<String> selected, List<String> allSubjects) {
         List<String> clean = new ArrayList<>();
         if (selected != null && allSubjects != null) {
             for (String s : selected) {
@@ -307,6 +315,12 @@ public class PrefManager {
     }
 
     public void setSubjectEdition(String subject, String edition) {
+        synchronized (SCOPE_LOCK) {
+            setSubjectEditionLocked(subject, edition);
+        }
+    }
+
+    private void setSubjectEditionLocked(String subject, String edition) {
         JSONObject scope = getSubjectScope();
         try {
             JSONObject editions = scope.optJSONObject("editions");
@@ -339,6 +353,13 @@ public class PrefManager {
      */
     public void normalizeScopeForGrade(List<String> allSubjects,
                                        Map<String, List<String>> validEditions) {
+        synchronized (SCOPE_LOCK) {
+            normalizeScopeForGradeLocked(allSubjects, validEditions);
+        }
+    }
+
+    private void normalizeScopeForGradeLocked(List<String> allSubjects,
+                                              Map<String, List<String>> validEditions) {
         if (allSubjects == null || allSubjects.isEmpty()) return;
         List<String> selected = getSelectedSubjects(allSubjects);
         if (selected.isEmpty()) selected = new ArrayList<>(allSubjects);

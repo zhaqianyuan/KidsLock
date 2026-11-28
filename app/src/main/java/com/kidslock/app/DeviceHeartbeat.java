@@ -84,8 +84,12 @@ public final class DeviceHeartbeat {
             body.put("web_port", pref.getWebPort());
             body.put("web_enabled", pref.isWebRemoteEnabled());
             body.put("web_listening", WebRemoteService.isHttpListening());
-            body.put("web_refresh_token", pref.getWebRefreshToken());
-            body.put("refresh_supported", true);
+            // 只有 https 才上报令牌：http 明文会被局域网嗅探拿走（复审 N-59）
+            boolean secure = server.startsWith("https://");
+            if (secure) {
+                body.put("web_refresh_token", pref.getWebRefreshToken());
+            }
+            body.put("refresh_supported", secure);
             body.put("accessibility_enabled", AccessibilityUtils.isEnabled(context));
             body.put("notification_access_enabled", notificationAccessEnabled());
             body.put("overlay_allowed", overlayAllowed());
