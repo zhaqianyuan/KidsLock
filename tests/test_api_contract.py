@@ -78,12 +78,15 @@ class AdminApiContractTest(unittest.TestCase):
         cls.httpd.server_close()
         shutil.rmtree(cls.dir, ignore_errors=True)
 
-    def request(self, method, path, body=None):
+    def request(self, method, path, body=None, headers=None):
         data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
+        merged = {"Content-Type": "application/json"}
+        if headers:
+            merged.update(headers)
         req = urllib.request.Request(
             f"http://127.0.0.1:{self.port}{path}",
             data=data,
-            headers={"Content-Type": "application/json"},
+            headers=merged,
             method=method,
         )
         try:
@@ -654,6 +657,40 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertIn("合法导入题", stems)
         for bad in ("空学科应跳过", "答案不在选项", "年级非法"):
             self.assertNotIn(bad, stems)
+
+    def test_mastery_reset_rejects_stats_key(self):
+        """N-45：不允许把内部 _stats 当 child_id 重置。"""
+        status, body = self.request("POST", "/api/mastery/reset",
+                                    {"child_id": "_stats"})
+        self.assertEqual(status, 400)
+        self.assertEqual(body["code"], "MASTERY_CHILD_INVALID")
+
+    def test_import_normalizes_difficulty(self):
+        """N-44：难度超出 1-5 时归一为 1，不把脏数据写进题库。"""
+        status, body = self.request(
+            "POST", "/api/import?type=json",
+            {"questions": [{"subject": "难度校验学科", "grade": 5, "type": "choice",
+                            "stem": "难度越界题", "options": ["1", "2"], "answer": "1",
+                            "difficulty": 9}]},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["added"], 1)
+        status, body = self.request("GET", "/api/questions")
+        hit = [q for q in body["data"]["questions"] if q["stem"] == "难度越界题"]
+        self.assertEqual(len(hit), 1)
+        self.assertEqual(hit[0]["difficulty"], 1)
+
+    def test_cross_origin_post_is_rejected(self):
+        """N-38：Origin 与 Host 不同源时必须 403（含端口不一致）。"""
+        for origin in ("http://evil.example.com",
+                       "http://127.0.0.1:1"):
+            status, body = self.request(
+                "POST", "/api/subjects",
+                {"action": "add", "subject": {"name": "跨域学科", "prefix": "xos"}},
+                headers={"Origin": origin},
+            )
+            self.assertEqual(status, 403, origin)
+            self.assertEqual(body["code"], "CSRF", origin)
 
     # ---------- 第四批：P-13 字段/请求体上限、P-22 登录限速 ----------
 

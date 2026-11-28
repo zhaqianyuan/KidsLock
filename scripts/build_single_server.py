@@ -40,7 +40,10 @@ def main():
 
     lines = ["EMBEDDED_ASSETS = {"]
     for name, data in assets:
-        lines.append('    "%s": base64.b64decode("%s"),' % (name, base64.b64encode(data).decode("ascii")))
+        # 用 json.dumps 生成字符串字面量：资产名里出现引号/反斜杠也不会破坏源码（N-47）
+        lines.append("    %s: base64.b64decode(%s),"
+                     % (json.dumps(name, ensure_ascii=False),
+                        json.dumps(base64.b64encode(data).decode("ascii"))))
     lines.append("}")
     source = source.replace(marker, "\n".join(lines), 1)
 

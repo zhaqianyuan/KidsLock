@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate the NAS OpenAPI contract used by the server checks."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -49,16 +50,29 @@ PUBLIC_PATHS = {
 
 
 def latest_tag():
+    """取最近的 tag；取不到时先尝试补拉 tags，再退回 tag 列表（N-48）。"""
+    def _run(cmd):
+        return subprocess.run(cmd, check=True, capture_output=True, text=True,
+                              timeout=20).stdout.strip()
+
+    for cmd in (["git", "describe", "--tags", "--abbrev=0"],
+                ["git", "tag", "--sort=-v:refname"]):
+        try:
+            out = _run(cmd)
+            if out:
+                return out.split("\n")[0].strip()
+        except Exception:
+            continue
+    # 浅克隆常见：先补拉 tags 再试一次
     try:
-        result = subprocess.run(
-            ["git", "describe", "--tags", "--abbrev=0"],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        return result.stdout.strip()
+        subprocess.run(["git", "fetch", "--tags", "--depth=1", "--quiet"],
+                       capture_output=True, timeout=60)
+        out = _run(["git", "describe", "--tags", "--abbrev=0"])
+        if out:
+            return out.split("\n")[0].strip()
     except Exception:
-        return ""
+        pass
+    return ""
 
 
 def main():
@@ -93,6 +107,13 @@ def main():
             raise SystemExit(
                 "OpenAPI info.version %r does not match latest tag %r" % (actual, tag)
             )
+    else:
+        # 没有 tag 时不能假装通过：明确提示，CI 里可用 OPENAPI_REQUIRE_TAG=1 变硬失败（N-48）
+        warning = ("WARN: 未能获取 git tag，已跳过 OpenAPI 版本一致性校验"
+                   "（设置 OPENAPI_REQUIRE_TAG=1 可让这里失败）")
+        print(warning, file=sys.stderr)
+        if os.environ.get("OPENAPI_REQUIRE_TAG") == "1":
+            raise SystemExit(warning)
 
     print("OpenAPI OK: %s (%d paths, version %s)" % (
         path, len(paths), (spec.get("info") or {}).get("version")))
