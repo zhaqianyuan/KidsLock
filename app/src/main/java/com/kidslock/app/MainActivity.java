@@ -2006,17 +2006,23 @@ public class MainActivity extends AppCompatActivity {
         boolean limitOn = pref.isChallengeRewardLimitEnabled();
         btnChallengeRewardLimitToggle.setText(getString(R.string.challenge_reward_limit_btn,
                 getString(limitOn ? R.string.switch_on : R.string.switch_off)));
+        btnChallengeRewardLimitToggle.setEnabled(true);
+        btnChallengeRewardLimitToggle.setAlpha(editable ? 1f : 0.4f);
         tvChallengeRewardLimit.setText(getString(R.string.challenge_reward_limit_value,
                 pref.getChallengeRewardLimit()));
         if (btnBadgePeriod != null) {
             btnBadgePeriod.setText(getString(R.string.challenge_badge_period_btn,
                     badgePeriodLabel(pref.getBadgePeriod())));
+            btnBadgePeriod.setEnabled(true);
+            btnBadgePeriod.setAlpha(editable ? 1f : 0.4f);
         }
         if (btnChallengeBadgeVisible != null) {
             btnChallengeBadgeVisible.setText(getString(R.string.challenge_badge_visible_btn,
                     getString(pref.isChallengeBadgeVisible()
                             ? R.string.challenge_badge_visible_on
                             : R.string.challenge_badge_visible_off)));
+            btnChallengeBadgeVisible.setEnabled(true);
+            btnChallengeBadgeVisible.setAlpha(editable ? 1f : 0.4f);
         }
         btnChallengeRewardLimitMinus.setEnabled(limitOn && editable);
         btnChallengeRewardLimitPlus.setEnabled(limitOn && editable);
