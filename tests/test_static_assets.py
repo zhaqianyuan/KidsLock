@@ -35,10 +35,12 @@ class StaticAssetsTest(unittest.TestCase):
         self.assertEqual(offenders, [], "还有页面引用外部 CDN：%s" % offenders)
 
     def test_pages_link_local_fa_css(self):
+        # 断言必须在循环内，否则只校验最后一个页面（R-04）
         for name in ("admin-page.html", "devices-page.html"):
             text = (SHARED / name).read_text(encoding="utf-8")
             # fa.css 可能带版本号（N-68），这里只要求引用本地 fa.css
-        self.assertRegex(text, r'href="fa\.css(\?v=\d+)?"', name + " 未引用本地 fa.css")
+            self.assertRegex(text, r'href="fa\.css(\?v=\d+)?"',
+                             name + " 未引用本地 fa.css")
 
 
 if __name__ == "__main__":

@@ -25,5 +25,8 @@
 
     <!-- 背景 -->
     <color name="lock_bg">#0D1B2A</color>
+    <!-- 挑战徽章：金=有奖励，星=已成功但今日奖励已用完 -->
+    <color name="challenge_reward_tint">#FFD700</color>
+    <color name="challenge_done_tint">#FFD700</color>
     <color name="settings_bg">#0D1B2A</color>
 </resources>

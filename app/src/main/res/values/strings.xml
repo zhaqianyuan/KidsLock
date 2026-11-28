@@ -196,6 +196,9 @@
     <string name="web_challenge_questions">挑战题数（1~100）</string>
     <string name="web_challenge_max_wrong">允许错题数（0~50）</string>
     <string name="web_challenge_hint">挑战期间每轮固定取题；答完固定题数且错误不超过允许值即成功，成功或家长解锁发放奖励时长。</string>
+    <string name="web_challenge_reward_limit_toggle">限制每日奖励次数</string>
+    <string name="web_challenge_reward_limit">每日奖励次数（1~20）</string>
+    <string name="web_challenge_reward_limit_hint">关闭时不限制奖励次数；开启后超出次数的成功挑战仍会记录徽章，但不再发放奖励、也不会解锁。</string>
     <string name="web_wrong_delay">延时自动跳转</string>
     <string name="web_wrong_manual">任意操作跳转</string>
     <string name="web_wrong_seconds">延时秒数（1~60）</string>
@@ -645,6 +648,12 @@
     <string name="web_start_failed_off">Web 远程管理启动失败，已自动关闭</string>
 
     <string name="challenge_btn">答题挑战：%1$s</string>
+    <string name="challenge_reward_limit_btn">每日奖励上限：%1$s</string>
+    <string name="challenge_reward_limit_value">每日奖励次数：%1$d 次</string>
+    <string name="challenge_reward_limit_minus">− 1 次</string>
+    <string name="challenge_reward_limit_plus">+ 1 次</string>
+    <string name="challenge_reward_limit_need_enable">请先开启每日奖励上限</string>
+    <string name="lock_challenge_no_reward">今日奖励次数已用完（%1$d/%2$d），本次挑战仅记录。</string>
     <string name="challenge_questions">挑战题数：%1$d 题</string>
     <string name="challenge_wrong">允许错题数：%1$d 题</string>
 

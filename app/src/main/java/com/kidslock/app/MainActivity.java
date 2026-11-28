@@ -119,8 +119,10 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvDailyLimitStatus, tvDailyHours, tvDailyMinutes, tvDailyStats, tvDailyWatch;
     private Button btnDailyLimitToggle, btnDailyHourMinus, btnDailyHourPlus, btnDailyMinMinus, btnDailyMinPlus;
     private TextView tvRewardDuration, tvRewardHours, tvRewardMinutes, tvChallengeQuestions, tvChallengeWrong;
+    private TextView tvChallengeRewardLimit;
     private Button btnChallengeToggle, btnChallengeQMinus, btnChallengeQPlus;
     private Button btnChallengeWrongMinus, btnChallengeWrongPlus;
+    private Button btnChallengeRewardLimitToggle, btnChallengeRewardLimitMinus, btnChallengeRewardLimitPlus;
     private Button btnRewardHourMinus, btnRewardHourPlus, btnRewardMinMinus, btnRewardMinPlus;
     private Button btnResetReward;
     private Button btnReleaseOwner;
@@ -401,6 +403,10 @@ public class MainActivity extends AppCompatActivity {
         btnChallengeQPlus = findViewById(R.id.btnChallengeQPlus);
         btnChallengeWrongMinus = findViewById(R.id.btnChallengeWrongMinus);
         btnChallengeWrongPlus = findViewById(R.id.btnChallengeWrongPlus);
+        tvChallengeRewardLimit = findViewById(R.id.tvChallengeRewardLimit);
+        btnChallengeRewardLimitToggle = findViewById(R.id.btnChallengeRewardLimitToggle);
+        btnChallengeRewardLimitMinus = findViewById(R.id.btnChallengeRewardLimitMinus);
+        btnChallengeRewardLimitPlus = findViewById(R.id.btnChallengeRewardLimitPlus);
         btnRewardHourMinus = findViewById(R.id.btnRewardHourMinus);
         btnRewardHourPlus = findViewById(R.id.btnRewardHourPlus);
         btnRewardMinMinus = findViewById(R.id.btnRewardMinMinus);
@@ -519,6 +525,13 @@ public class MainActivity extends AppCompatActivity {
         btnChallengeQPlus.setOnClickListener(v -> changeChallengeQuestions(5));
         btnChallengeWrongMinus.setOnClickListener(v -> changeChallengeWrong(-1));
         btnChallengeWrongPlus.setOnClickListener(v -> changeChallengeWrong(1));
+        btnChallengeRewardLimitToggle.setOnClickListener(v -> {
+            if (!requireEditMode()) return;
+            pref.setChallengeRewardLimitEnabled(!pref.isChallengeRewardLimitEnabled());
+            updateStatus();
+        });
+        btnChallengeRewardLimitMinus.setOnClickListener(v -> changeChallengeRewardLimit(-1));
+        btnChallengeRewardLimitPlus.setOnClickListener(v -> changeChallengeRewardLimit(1));
 
         // 桌面应用筛选：全选 / 全不选
         if (btnNotificationAccess != null) {
@@ -1924,6 +1937,17 @@ public class MainActivity extends AppCompatActivity {
         updateStatus();
     }
 
+    private void changeChallengeRewardLimit(int delta) {
+        if (!requireEditMode()) return;
+        if (!pref.isChallengeRewardLimitEnabled()) {
+            toast(getString(R.string.challenge_reward_limit_need_enable));
+            return;
+        }
+        int value = Math.max(1, Math.min(20, pref.getChallengeRewardLimit() + delta));
+        pref.setChallengeRewardLimit(value);
+        updateStatus();
+    }
+
     private void changeChallengeWrong(int delta) {
         if (!requireEditMode()) return;
         int value = Math.max(0, Math.min(50, pref.getChallengeMaxWrong() + delta));
@@ -1943,6 +1967,16 @@ public class MainActivity extends AppCompatActivity {
         btnChallengeToggle.setAlpha(editable ? 1f : 0.4f);
         tvChallengeQuestions.setText(getString(R.string.challenge_questions, pref.getChallengeQuestions()));
         tvChallengeWrong.setText(getString(R.string.challenge_wrong, pref.getChallengeMaxWrong()));
+        boolean limitOn = pref.isChallengeRewardLimitEnabled();
+        btnChallengeRewardLimitToggle.setText(getString(R.string.challenge_reward_limit_btn,
+                getString(limitOn ? R.string.switch_on : R.string.switch_off)));
+        tvChallengeRewardLimit.setText(getString(R.string.challenge_reward_limit_value,
+                pref.getChallengeRewardLimit()));
+        btnChallengeRewardLimitMinus.setEnabled(limitOn && editable);
+        btnChallengeRewardLimitPlus.setEnabled(limitOn && editable);
+        float stepAlpha = (limitOn && editable) ? 1f : 0.4f;
+        btnChallengeRewardLimitMinus.setAlpha(stepAlpha);
+        btnChallengeRewardLimitPlus.setAlpha(stepAlpha);
         if (btnResetReward != null) {
             btnResetReward.setEnabled(true);
             btnResetReward.setAlpha(editable ? 1f : 0.4f);

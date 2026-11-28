@@ -123,6 +123,14 @@ public class PrefManager {
     private static final String KEY_CHALLENGE_ENABLED = "challenge_enabled";
     private static final String KEY_CHALLENGE_QUESTIONS = "challenge_questions";
     private static final String KEY_CHALLENGE_MAX_WRONG = "challenge_max_wrong";
+    /** 是否限制每日发放奖励的挑战成功次数（默认关闭，关闭=不限制）。 */
+    private static final String KEY_CHALLENGE_REWARD_LIMIT_ENABLED = "challenge_reward_limit_enabled";
+    /** 每日奖励次数上限（1~20）。 */
+    private static final String KEY_CHALLENGE_REWARD_LIMIT = "challenge_reward_limit";
+    /** 今日已发放奖励的次数（= 金星/皇冠里的皇冠数）。 */
+    private static final String KEY_DAILY_CHALLENGE_REWARDS = "daily_challenge_rewards";
+    /** 今日挑战成功总次数（皇冠 + 星星）。 */
+    private static final String KEY_DAILY_CHALLENGE_SUCCESS = "daily_challenge_success";
     private static final String KEY_REWARD_MINUTES = "reward_minutes";
     private static final String KEY_REWARD_END_TIME = "reward_end_time";
     private static final String KEY_REWARD_END_ELAPSED = "reward_end_elapsed";
@@ -705,6 +713,8 @@ public class PrefManager {
                     .putInt(KEY_DAILY_PRACTICE_ROUNDS, 0)
                     .putInt(KEY_DAILY_LIMIT_ROUNDS, 0)
                     .putInt(KEY_DAILY_CHALLENGE_ROUNDS, 0)
+                    .putInt(KEY_DAILY_CHALLENGE_REWARDS, 0)
+                    .putInt(KEY_DAILY_CHALLENGE_SUCCESS, 0)
                     .putInt(KEY_DAILY_ANSWERED, 0)
                     .putInt(KEY_DAILY_CORRECT, 0)
                     .putInt(KEY_DAILY_WRONG, 0)
@@ -864,6 +874,57 @@ public class PrefManager {
 
     public void setChallengeMaxWrong(int count) {
         prefs.edit().putInt(KEY_CHALLENGE_MAX_WRONG, Math.min(50, Math.max(0, count))).apply();
+    }
+
+    /** 是否限制每日奖励次数；关闭时不限制（每次成功都发奖励）。 */
+    public boolean isChallengeRewardLimitEnabled() {
+        return prefs.getBoolean(KEY_CHALLENGE_REWARD_LIMIT_ENABLED, false);
+    }
+
+    public void setChallengeRewardLimitEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_CHALLENGE_REWARD_LIMIT_ENABLED, enabled).apply();
+    }
+
+    /** 每日奖励次数上限：1~20，默认 3。 */
+    public int getChallengeRewardLimit() {
+        int value = prefs.getInt(KEY_CHALLENGE_REWARD_LIMIT, 3);
+        return Math.min(20, Math.max(1, value));
+    }
+
+    public void setChallengeRewardLimit(int count) {
+        prefs.edit().putInt(KEY_CHALLENGE_REWARD_LIMIT, Math.min(20, Math.max(1, count))).apply();
+    }
+
+    /** 今日是否还能发放奖励：未开启限制时永远可以。 */
+    public boolean canRewardChallenge() {
+        if (!isChallengeRewardLimitEnabled()) return true;
+        return getDailyChallengeRewards() < getChallengeRewardLimit();
+    }
+
+    public void recordChallengeReward() {
+        synchronized (DAILY_LOCK) {
+            ensureDailyReset();
+            prefs.edit().putInt(KEY_DAILY_CHALLENGE_REWARDS,
+                    getDailyChallengeRewards() + 1).apply();
+        }
+    }
+
+    public int getDailyChallengeRewards() {
+        ensureDailyReset();
+        return prefs.getInt(KEY_DAILY_CHALLENGE_REWARDS, 0);
+    }
+
+    public void recordChallengeSuccess() {
+        synchronized (DAILY_LOCK) {
+            ensureDailyReset();
+            prefs.edit().putInt(KEY_DAILY_CHALLENGE_SUCCESS,
+                    getDailyChallengeSuccess() + 1).apply();
+        }
+    }
+
+    public int getDailyChallengeSuccess() {
+        ensureDailyReset();
+        return prefs.getInt(KEY_DAILY_CHALLENGE_SUCCESS, 0);
     }
 
     public int getRewardMinutes() {
