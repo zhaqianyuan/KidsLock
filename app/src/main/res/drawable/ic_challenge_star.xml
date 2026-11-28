@@ -4,7 +4,8 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- 五角星：内容纵向占 0.5~21.9，与皇冠对齐 -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M12,2.6 L14.9,8.6 L21.4,9.5 L16.7,14.1 L17.8,20.6 L12,17.5 L6.2,20.6 L7.3,14.1 L2.6,9.5 L9.1,8.6 Z" />
+        android:pathData="M12,0.5 L15.1,8 L22,9.1 L16.9,14.4 L18.2,21.9 L12,18.3 L5.9,21.9 L7,14.4 L2,9.1 L8.9,8 Z" />
 </vector>
