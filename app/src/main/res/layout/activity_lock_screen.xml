@@ -5,20 +5,6 @@
     android:layout_height="match_parent"
     android:background="@color/lock_bg">
 
-    <!-- 挑战徽章：有奖励=皇冠，无奖励=金星；仅挑战模式可见 -->
-    <TextView
-        android:id="@+id/tvChallengeBadges"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|start"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="16dp"
-        android:visibility="gone"
-        android:textSize="@dimen/challenge_badge_size"
-        android:lineSpacingExtra="4dp"
-        android:includeFontPadding="false"
-        android:gravity="start" />
-
     <!-- ===================== 答题主界面 ===================== -->
     <LinearLayout
         android:id="@+id/layoutMain"
@@ -359,5 +345,19 @@
         </LinearLayout>
 
     </LinearLayout>
+
+    <!-- 挑战徽章：有奖励=皇冠，无奖励=金星；仅挑战模式可见 -->
+    <TextView
+        android:id="@+id/tvChallengeBadges"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="24dp"
+        android:layout_marginTop="16dp"
+        android:visibility="gone"
+        android:textSize="@dimen/challenge_badge_size"
+        android:lineSpacingExtra="4dp"
+        android:includeFontPadding="false"
+        android:gravity="start" />
 
 </com.kidslock.app.FitScaleLayout>

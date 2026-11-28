@@ -25,6 +25,59 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("idx_answer_started", body)
         self.assertIn("idx_app_opened", body)
 
+    def test_badge_refresh_after_rotation(self):
+        """旋转会重建布局，必须重新绘制徽章，否则新 View 默认 gone。"""
+        src = read("LockScreenActivity.java")
+        idx = src.index("public void onConfigurationChanged")
+        body = src[idx:src.index("\n    }", idx)]
+        self.assertIn("updateChallengeBadges()", body)
+
+    def test_badge_period_uses_calendar_history(self):
+        """集章期按日历周/月汇总，数据来自按日历史，不影响每日奖励计数。"""
+        src = read("PrefManager.java")
+        self.assertIn("badge_history", src)
+        self.assertIn("Calendar.MONDAY", src)
+        self.assertIn("getActualMaximum", src)
+        self.assertIn("recordChallengeBadge", src)
+        self.assertIn("BADGE_PERIOD_WEEK", src)
+
+    def test_reward_exhausted_title(self):
+        """奖励次数用完后，标题要改成「需家长解锁」的文案。"""
+        src = read("LockScreenActivity.java")
+        self.assertIn("lock_locked_daily_challenge_noreward", src)
+
+    def test_portrait_layout_has_badges(self):
+        """竖屏使用 layout-port，必须同样有徽章 View（否则竖屏永远不显示）。"""
+        page = (ROOT / "app" / "src" / "main" / "res" / "layout-port"
+                / "activity_lock_screen.xml").read_text(encoding="utf-8")
+        self.assertIn("tvChallengeBadges", page)
+        self.assertIn('android:layout_gravity="center"', page)
+
+    def test_badges_overlay_without_inset(self):
+        """徽章改为覆盖显示，不再给主内容留白（避免题目被压缩）。"""
+        src = read("LockScreenActivity.java")
+        self.assertNotIn("applyBadgeInset", src)
+        self.assertIn("bringToFront", src)
+
+    def test_challenge_wrong_below_questions(self):
+        """允许错题数必须小于挑战题数：读取/写入/UI 三处都要夹。"""
+        pref = read("PrefManager.java")
+        self.assertIn("getChallengeQuestions() - 1", pref)
+        main = read("MainActivity.java")
+        self.assertIn("challenge_wrong_must_be_less", main)
+        web = read("WebRemoteServer.java")
+        self.assertIn("challengeQuestions - 1", web)
+
+    def test_badge_visibility_switch(self):
+        """答题徽章显示开关：只影响显示，不影响统计。"""
+        pref = read("PrefManager.java")
+        self.assertIn("challenge_badge_visible", pref)
+        self.assertIn("isChallengeBadgeVisible", pref)
+        lock = read("LockScreenActivity.java")
+        self.assertIn("isChallengeBadgeVisible()", lock)
+        web = read("WebRemoteServer.java")
+        self.assertIn("setChallengeBadgeVisible", web)
+
     def test_challenge_mode_updates_mastery(self):
         """R-23：挑战模式分支要先更新本地掌握度，再走挑战判定。"""
         src = read("LockScreenActivity.java")

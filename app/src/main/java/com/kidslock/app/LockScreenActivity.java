@@ -391,6 +391,8 @@ public class LockScreenActivity extends AppCompatActivity {
             promptLayer = null;
             onPromptsChanged();
         }
+        // 重建布局后必须重绘徽章：新 View 默认 gone，否则旋转后徽章消失
+        updateChallengeBadges();
     }
 
     private void initViews() {
@@ -451,7 +453,13 @@ public class LockScreenActivity extends AppCompatActivity {
             if (pref.isRewardActive()) {
                 tvLockTitle.setText(getString(R.string.lock_locked_reward, formatRemaining(pref.getRewardRemainingMillis())));
             } else if (pref.isDailyLimitReached() && challengeMode) {
-                tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge, formatExceeded(pref.getDailyLimitMinutes())));
+                if (pref.isChallengeRewardLimitEnabled() && !pref.canRewardChallenge()) {
+                    tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge_noreward,
+                            pref.getDailyChallengeRewards()));
+                } else {
+                    tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge,
+                            formatExceeded(pref.getDailyLimitMinutes())));
+                }
             } else if (pref.isDailyLimitReached()) {
                 tvLockTitle.setText(getString(R.string.lock_locked_daily_parent, formatExceeded(pref.getDailyLimitMinutes())));
             } else if (pref.isDailyLimitEnabled()) {
@@ -1087,9 +1095,8 @@ public class LockScreenActivity extends AppCompatActivity {
         }
         finishAnswerLog("success");
         // 成功次数与奖励次数分开记：奖励受「每日奖励上限」约束
-        pref.recordChallengeSuccess();
         boolean rewarded = pref.canRewardChallenge();
-        if (rewarded) pref.recordChallengeReward();
+        pref.recordChallengeBadge(rewarded);
         updateChallengeBadges();
         if (rewarded) {
             startRewardUnlock();
@@ -1105,19 +1112,44 @@ public class LockScreenActivity extends AppCompatActivity {
     /** 刷新左上角挑战徽章：皇冠=有奖励，金星=已成功但今日奖励用完。 */
     private void updateChallengeBadges() {
         if (tvChallengeBadges == null) return;
+        if (!pref.isChallengeBadgeVisible()) {
+            // 家长关闭「显示徽章」：只影响显示，历史与奖励照常记录
+            tvChallengeBadges.setVisibility(View.GONE);
+            return;
+        }
         if (!challengeMode) {
             tvChallengeBadges.setVisibility(View.GONE);
             return;
         }
-        int rewards = pref.getDailyChallengeRewards();
-        int success = pref.getDailyChallengeSuccess();
+        // 集章期内的汇总（每天/每周/每月）；奖励上限仍按天，互不影响
+        int[] counts = pref.getBadgeCounts();
+        int rewards = counts[0];
+        int success = counts[1];
         int done = Math.max(0, success - rewards);
         if (rewards <= 0 && done <= 0) {
             tvChallengeBadges.setVisibility(View.GONE);
             return;
         }
-        int perRow = getResources().getInteger(R.integer.challenge_badges_per_row);
-        int size = getResources().getDimensionPixelSize(R.dimen.challenge_badge_size);
+        boolean portrait = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_PORTRAIT;
+        boolean phone = getResources().getConfiguration().smallestScreenWidthDp < 600;
+        int maxPerRow = getResources().getInteger(R.integer.challenge_badges_per_row);
+        float density = getResources().getDisplayMetrics().density;
+        int width = getResources().getDisplayMetrics().widthPixels - Math.round(density * 32f);
+        // 手机适当缩小；竖屏目标 10 个/行，手机横屏 12 个/行，电视最多 20 个/行
+        int target = portrait ? 10 : (phone ? 12 : maxPerRow);
+        int[] candidates = phone
+                ? new int[]{28, 24, 22, 20}
+                : new int[]{40, 32, 28, 24, 22, 20};
+        int size = Math.round(density * candidates[candidates.length - 1]);
+        for (int dp : candidates) {
+            int px = Math.round(density * dp);
+            if (width / Math.max(1, (int) (px * 1.5f)) >= target) {
+                size = px;
+                break;
+            }
+        }
+        int perRow = Math.max(1, Math.min(maxPerRow, width / Math.max(1, (int) (size * 1.5f))));
         SpannableStringBuilder sb = new SpannableStringBuilder();
         int count = 0;
         for (int i = 0; i < rewards; i++) {
@@ -1132,8 +1164,11 @@ public class LockScreenActivity extends AppCompatActivity {
             count++;
             if (count % perRow == 0) sb.append('\n');
         }
+        tvChallengeBadges.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
         tvChallengeBadges.setText(sb);
         tvChallengeBadges.setVisibility(View.VISIBLE);
+        // 徽章覆盖在内容上方：允许遮挡文字，不压缩题目尺寸
+        tvChallengeBadges.bringToFront();
     }
 
     private void appendChallengeBadge(SpannableStringBuilder sb, int drawableRes,
