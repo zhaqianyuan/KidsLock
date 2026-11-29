@@ -2846,6 +2846,7 @@ public class WebRemoteServer {
                     .append(esc(context.getString(R.string.web_reboot_no))).append("</span>（")
                     .append(esc(reason)).append("）</div>");
         }
+        sb.append(lastRebootHtml());
         if (supported) {
             sb.append("<button type=button onclick=\"openRebootModal()\">")
                     .append(esc(context.getString(R.string.web_reboot_button)))
@@ -2853,11 +2854,7 @@ public class WebRemoteServer {
         }
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_reboot_hint)))
                 .append("</p>");
-        sb.append(lastRebootHtml());
         sb.append("<hr style=\"border:0;border-top:1px solid #2a3f55;margin:14px 0\">");
-        sb.append("<b>").append(esc(context.getString(R.string.web_adb_open))).append("</b>");
-        sb.append("<p class=hint>")
-                .append(esc(context.getString(R.string.web_adb_card_hint))).append("</p>");
         if (isDeviceOwner()) {
             sb.append("<button type=button onclick=\"openAdbModal()\">")
                     .append(esc(context.getString(R.string.web_adb_open))).append("</button>");

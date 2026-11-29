@@ -132,6 +132,24 @@ class P2GuardsTest(unittest.TestCase):
         for kind in ("blocked", "title", "interval"):
             self.assertIn("data-kind=" + kind, html)
 
+    def test_web_settings_cards(self):
+        """Web 设置页卡片化：分组顺序、提示位置、保存按钮在权限卡前。"""
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        for block in ("{{mode_title}}", "{{grade_title}}", "{{interval_title}}", "{{daily_title}}",
+                      "{{challenge_title}}", "{{wrong_title}}", "{{online_title}}",
+                      "{{app_block_title}}", "{{title_block_title}}"):
+            self.assertIn(block, html)
+        # 保存按钮在权限状态卡前
+        self.assertLess(html.index("{{save}}"), html.index("{{permissions_card}}"))
+        # 白名单提示在列表后、关键词提示在列表后
+        self.assertLess(html.index("id=intervalApps"), html.index("{{interval_whitelist_hint}}"))
+        self.assertLess(html.index("id=titleApps"), html.index("{{title_apps_hint}}"))
+        # 不再有「关键词限制应用」小标题
+        self.assertNotIn("<h3>{{title_apps_title}}", html)
+        # 设备维护卡片不再有 ADB 标题与说明
+        java = read("WebRemoteServer.java")
+        self.assertNotIn("web_adb_card_hint", java)
+
     def test_settings_grouping(self):
         """间隔锁屏模式/白名单放在出题设置最前；关键词应用入口紧跟标题拦截开关。"""
         xml = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")
