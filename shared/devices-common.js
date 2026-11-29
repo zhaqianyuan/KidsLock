@@ -251,7 +251,15 @@
                downloading: '设备下载中', installing: '设备安装中',
                success: '升级成功', failed: '升级失败'};
     var text = map[u.status] || u.status || '未知';
-    if (u.status === 'failed' && u.reason) text += '：' + u.reason;
+    var reasons = {
+      SHA_MISMATCH: 'APK 校验失败', SIGNATURE_MISMATCH: 'APK 签名不一致',
+      PACKAGE_MISMATCH: '包名不一致', BAD_APK: 'APK 无法解析',
+      SAME_VERSION: '与当前版本相同', DOWNGRADE_BLOCKED: '目标版本低于当前版本',
+      NOT_ALLOWED: '缺少安装权限', NO_SPACE: '存储空间不足',
+      TIMEOUT: '设备超时未完成', DOWNLOAD_FAILED: '下载失败',
+      SAVE_FAILED: '保存失败'
+    };
+    if (u.status === 'failed' && u.reason) text += '：' + (reasons[u.reason] || u.reason);
     if (u.status === 'success' && u.version) text += '（' + u.version + '）';
     return text;
   }

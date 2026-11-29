@@ -153,6 +153,21 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("<b class=sub-title>{{subject_title}}</b>", html)
         self.assertIn("<b class=sub-title>{{custom_home_title}}</b>", html)
 
+    def test_remote_update_client(self):
+        """远程升级：权限、安装器、心跳结果上报、启动恢复检查齐全。"""
+        manifest = (ROOT / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+        self.assertIn("REQUEST_INSTALL_PACKAGES", manifest)
+        self.assertIn("UpdateResultReceiver", manifest)
+        upd = read("UpdateManager.java")
+        self.assertIn("PackageInstaller", upd)
+        self.assertIn("SIGNATURE_MISMATCH", upd)
+        self.assertIn("checkPending", upd)
+        hb = read("DeviceHeartbeat.java")
+        self.assertIn("update_result", hb)
+        self.assertIn("onUpdateCommand", hb)
+        boot = read("BootReceiver.java")
+        self.assertIn("checkPending", boot)
+
     def test_web_css_legacy_compat(self):
         """Web CSS 不用旧内核不支持的新语法（inset / min() / max()）。"""
         css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")

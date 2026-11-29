@@ -46,6 +46,7 @@ public class BootReceiver extends BroadcastReceiver {
             if (isUserLocked(context)) return;
             PrefManager pref = new PrefManager(context);
             DeviceHeartbeat.start(context);
+        UpdateManager.checkPending(context);
             handleBoot(context, pref);
             return;
         }
