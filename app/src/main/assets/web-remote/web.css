@@ -5,6 +5,10 @@ label{display:block;margin:10px 0}
 input[type=number],input[type=text],input[type=password],select{width:100%;padding:10px;border-radius:8px;border:1px solid #415a77;background:#1b263b;color:#e0e1dd;font-size:16px;box-sizing:border-box}
 .row{display:flex;gap:12px;flex-wrap:wrap}
 .row label{margin:0}
+.row button{width:auto;margin-top:0}
+.row .app-picker-btn{width:auto;flex:1 1 240px;min-width:0;margin:0}
+.app-picker-btn{padding:8px 18px;font-size:15px;border-radius:8px;width:100%;margin:4px 0}
+.card .sub-title{display:block;margin:16px 0 6px;font-size:16px}
 .subject{display:flex;gap:8px;align-items:center;margin:8px 0}
 .subject select{flex:1}
 button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px;border:0;background:#415a77;color:#fff}
@@ -44,26 +48,27 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
   background:#e63946;color:#fff;font-size:12px;line-height:1.5;vertical-align:middle}
 .tag-blocked-pending{background:#607d8b;color:#fff}
 
-/* 应用选择浮窗（与修改 PIN 浮窗风格一致） */
-.app-picker-overlay{position:fixed;inset:0;background:rgba(3,10,20,.72);display:none;
-  align-items:center;justify-content:center;z-index:60;padding:16px}
-.app-picker-overlay.open{display:flex}
-.app-picker-dialog{width:min(560px,96vw);max-height:88vh;display:flex;flex-direction:column;
-  background:#132537;border:1px solid #2a3f55;border-radius:14px;padding:16px;color:#e0e1dd;
-  box-shadow:0 18px 50px rgba(0,0,0,.55)}
-.app-picker-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+/* 应用选择浮窗（与修改 PIN 浮窗同一套写法，兼容旧内核） */
+.app-picker-overlay{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;
+  box-sizing:border-box;background:rgba(3,10,20,.72);display:none;z-index:60;
+  padding:6vh 16px;overflow:hidden;text-align:center}
+.app-picker-overlay.open{display:block}
+.app-picker-dialog{display:inline-block;text-align:left;margin:0;width:100%;
+  max-width:560px;max-height:88vh;overflow:hidden;box-sizing:border-box;
+  background:#132537;border:1px solid #2a3f55;border-radius:14px;padding:16px;
+  color:#e0e1dd;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.app-picker-head{margin-bottom:10px}
 .app-picker-head b{font-size:17px}
-.app-picker-close{width:auto;min-width:0;padding:4px 10px;font-size:20px;line-height:1;
-  background:transparent;color:#a8b9cc;border:0;cursor:pointer}
 .app-picker-search{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:9px;
   border:1px solid #2a3f55;background:#0d1b2a;color:#e0e1dd;margin-bottom:10px}
-.app-picker-body{flex:1;overflow:auto;border:1px solid #2a3f55;border-radius:9px;padding:8px;
-  background:#0d1b2a;min-height:120px}
+.app-picker-body{max-height:45vh;overflow-y:auto;overflow-x:hidden;border:1px solid #2a3f55;
+  border-radius:9px;padding:8px;background:#0d1b2a;min-height:96px}
 .app-picker-body label{display:block;padding:5px 2px}
-.app-picker-foot{display:flex;gap:8px;align-items:center;margin-top:10px}
-.app-picker-foot span.app-picker-selected{flex:1;color:#a8b9cc;font-size:13px}
-.app-picker-foot button{width:auto;min-width:0;padding:8px 14px;font-size:15px;border-radius:9px;
-  border:1px solid #2a3f55;background:#263447;color:#e0e1dd;cursor:pointer}
+.app-picker-foot{text-align:right;margin-top:10px}
+.app-picker-foot span.app-picker-selected{float:left;color:#a8b9cc;font-size:13px;line-height:34px}
+.app-picker-foot button{display:inline-block;width:auto;min-width:0;margin-left:8px;
+  padding:8px 14px;font-size:15px;border-radius:9px;border:1px solid #2a3f55;
+  background:#263447;color:#e0e1dd;cursor:pointer}
 .app-picker-foot button.app-picker-ok{background:#415a77;border-color:#415a77;color:#fff}
 
 .app-picker-error{margin-top:8px;color:#ff9ba6;font-size:13px;line-height:1.5}

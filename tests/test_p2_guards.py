@@ -132,6 +132,53 @@ class P2GuardsTest(unittest.TestCase):
         for kind in ("blocked", "title", "interval"):
             self.assertIn("data-kind=" + kind, html)
 
+    def test_app_picker_cancel_and_scroll(self):
+        """应用选择浮窗用取消按钮关闭，遮罩/浮窗自身不出现滚动条。"""
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "app-picker.js").read_text(encoding="utf-8")
+        self.assertNotIn("app-picker-close", js)
+        self.assertIn("data-act=cancel", js)
+        css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
+        self.assertIn("padding:6vh 16px;overflow:hidden", css)
+        self.assertIn("max-height:88vh;overflow:hidden", css)
+        self.assertIn("max-height:45vh;overflow-y:auto", css)
+
+    def test_web_settings_buttons_and_subtitles(self):
+        """应用选择按钮默认占满宽度，row 内才收缩；卡片子标题显式换行。"""
+        css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
+        self.assertIn(".app-picker-btn{padding:8px 18px", css)
+        self.assertIn("width:100%", css)
+        self.assertIn(".row .app-picker-btn{width:auto", css)
+        self.assertIn(".card .sub-title{display:block", css)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("<b class=sub-title>{{subject_title}}</b>", html)
+        self.assertIn("<b class=sub-title>{{custom_home_title}}</b>", html)
+
+    def test_web_css_legacy_compat(self):
+        """Web CSS 不用旧内核不支持的新语法（inset / min() / max()）。"""
+        css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
+        self.assertNotIn("inset:", css)
+        self.assertNotIn("min(", css)
+        self.assertNotIn("max(", css)
+        self.assertIn(".app-picker-overlay.open{display:block}", css)
+
+    def test_web_settings_cards(self):
+        """Web 设置页卡片化：分组顺序、提示位置、保存按钮在权限卡前。"""
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        for block in ("{{mode_title}}", "{{grade_title}}", "{{interval_title}}", "{{daily_title}}",
+                      "{{challenge_title}}", "{{wrong_title}}", "{{online_title}}",
+                      "{{app_block_title}}", "{{title_block_title}}"):
+            self.assertIn(block, html)
+        # 保存按钮在权限状态卡前
+        self.assertLess(html.index("{{save}}"), html.index("{{permissions_card}}"))
+        # 白名单提示在列表后、关键词提示在列表后
+        self.assertLess(html.index("id=intervalApps"), html.index("{{interval_whitelist_hint}}"))
+        self.assertLess(html.index("id=titleApps"), html.index("{{title_apps_hint}}"))
+        # 不再有「关键词限制应用」小标题
+        self.assertNotIn("<h3>{{title_apps_title}}", html)
+        # 设备维护卡片不再有 ADB 标题与说明
+        java = read("WebRemoteServer.java")
+        self.assertNotIn("web_adb_card_hint", java)
+
     def test_settings_grouping(self):
         """间隔锁屏模式/白名单放在出题设置最前；关键词应用入口紧跟标题拦截开关。"""
         xml = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")
@@ -161,6 +208,16 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("interval_whitelist_a11y_off", main)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn("whitelistA11yWarning", html)
+
+    def test_interval_whitelist_add_foreground(self):
+        """Web 白名单支持加入当前前台应用（含无 launcher 入口的包）。"""
+        java = read("WebRemoteServer.java")
+        self.assertIn("/api/foreground-app", java)
+        self.assertIn("handleIntervalWhitelist", java)
+        self.assertIn("web_interval_whitelist_add_foreground", java)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("addForegroundApp", html)
+        self.assertIn("interval_add_foreground", html)
 
     def test_adb_off_restore_guard(self):
         """关闭 ADB 后仍在监听且开关为关时，自动恢复开启并提示固件不支持。"""
