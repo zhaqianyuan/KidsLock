@@ -132,6 +132,14 @@ class P2GuardsTest(unittest.TestCase):
         for kind in ("blocked", "title", "interval"):
             self.assertIn("data-kind=" + kind, html)
 
+    def test_web_css_legacy_compat(self):
+        """Web CSS 不用旧内核不支持的新语法（inset / min() / max()）。"""
+        css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
+        self.assertNotIn("inset:", css)
+        self.assertNotIn("min(", css)
+        self.assertNotIn("max(", css)
+        self.assertIn(".app-picker-overlay.open{display:block}", css)
+
     def test_web_settings_cards(self):
         """Web 设置页卡片化：分组顺序、提示位置、保存按钮在权限卡前。"""
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
