@@ -214,7 +214,7 @@ public final class UpdateManager {
         String taskId = intent.getStringExtra("task_id");
         // API 21 不会自动弹安装确认页，需要 App 自己拉起 EXTRA_INTENT
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            Intent confirm = intent.getParcelableExtra(PackageInstaller.EXTRA_INTENT);
+            Intent confirm = intent.getParcelableExtra("android.content.pm.extra.INTENT");
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
