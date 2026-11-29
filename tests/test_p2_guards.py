@@ -153,6 +153,18 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("<b class=sub-title>{{subject_title}}</b>", html)
         self.assertIn("<b class=sub-title>{{custom_home_title}}</b>", html)
 
+    def test_local_update_via_web(self):
+        """Web 设备维护卡片可上传 APK 本机升级。"""
+        java = read("WebRemoteServer.java")
+        self.assertIn("/api/update/inspect", java)
+        self.assertIn("handleUpdateInspect", java)
+        self.assertIn("web_update_open", java)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("id=\"updateModal\"", html)
+        self.assertIn("updateInspect", html)
+        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
+        self.assertIn("web_update_title", strings)
+
     def test_remote_update_client(self):
         """远程升级：权限、安装器、心跳结果上报、启动恢复检查齐全。"""
         manifest = (ROOT / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")

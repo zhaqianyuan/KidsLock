@@ -307,6 +307,52 @@ public final class UpdateManager {
         }
     }
 
+    /** Web「本机升级」：解析 APK 与当前包信息，供浮窗确认。 */
+    public static JSONObject inspectLocal(Context context, File apk) throws Exception {
+        PackageManager pm = context.getPackageManager();
+        String pkg = context.getPackageName();
+        PackageInfo current = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+        PackageInfo archive = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+        if (archive == null || archive.signatures == null || archive.signatures.length == 0) {
+            throw new IllegalArgumentException("BAD_APK");
+        }
+        JSONObject o = new JSONObject();
+        o.put("currentVersionName", String.valueOf(current.versionName));
+        o.put("currentVersionCode", current.versionCode);
+        o.put("versionName", String.valueOf(archive.versionName));
+        o.put("versionCode", archive.versionCode);
+        o.put("packageName", archive.packageName);
+        o.put("packageOk", pkg.equals(archive.packageName));
+        o.put("signatureOk", signatureHash(current).equals(signatureHash(archive)));
+        return o;
+    }
+
+    /** Web「本机升级」：校验通过后直接用 PackageInstaller 安装。 */
+    public static JSONObject installLocal(Context context, File apk, boolean force) throws Exception {
+        PackageManager pm = context.getPackageManager();
+        String pkg = context.getPackageName();
+        PackageInfo current = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+        PackageInfo archive = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+        if (archive == null || archive.signatures == null || archive.signatures.length == 0) {
+            throw new IllegalArgumentException("BAD_APK");
+        }
+        if (!pkg.equals(archive.packageName)) throw new IllegalArgumentException("PACKAGE_MISMATCH");
+        if (archive.versionCode < current.versionCode) throw new IllegalArgumentException("DOWNGRADE_BLOCKED");
+        if (archive.versionCode == current.versionCode && !force) {
+            throw new IllegalArgumentException("SAME_VERSION");
+        }
+        if (!signatureHash(current).equals(signatureHash(archive))) {
+            throw new IllegalArgumentException("SIGNATURE_MISMATCH");
+        }
+        install(context, apk, pkg, "local-" + System.currentTimeMillis());
+        JSONObject o = new JSONObject();
+        o.put("ok", true);
+        o.put("silent", Build.VERSION.SDK_INT >= 22);
+        o.put("versionCode", archive.versionCode);
+        o.put("versionName", String.valueOf(archive.versionName));
+        return o;
+    }
+
     private static String signatureHash(PackageInfo info) {
         if (info.signatures == null || info.signatures.length == 0) return "";
         try {

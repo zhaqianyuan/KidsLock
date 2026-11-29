@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/web.css?v=8">
+<link rel="stylesheet" href="/web.css?v=9">
 </head>
 <body>
 <h1>{{title}}</h1>
@@ -147,6 +147,23 @@
   </div>
 </div>
 
+<!-- 本机升级浮窗 -->
+<div class="modal-mask" id="updateModal">
+  <div class="modal-box">
+    <b>{{update_title}}</b>
+    <p class=modal-hint>{{update_current_version}}</p>
+    <p class=modal-hint>{{update_hint}}</p>
+    <input type=file id="updateFile" accept=".apk,application/vnd.android.package-archive">
+    <label><input type=checkbox id="updateForce"> {{update_force}}</label>
+    <p class=modal-hint id="updateStatus"></p>
+    <div class=modal-actions>
+      <button type=button class=modal-cancel onclick="closeUpdateModal()">{{modal_cancel}}</button>
+      <button type=button id="updateCheck" onclick="updateInspect()">{{update_check}}</button>
+      <button type=button id="updateInstall" class="modal-ok" disabled onclick="updateInstall()">{{update_install}}</button>
+    </div>
+  </div>
+</div>
+
 <!-- ADB 网络调试浮窗（异步操作，不刷新页面） -->
 <div class="modal-mask" id="adbModal">
   <div class="modal-box">
@@ -242,6 +259,89 @@ function addForegroundApp() {
       location.reload();
     }).catch(function (e) { alert('加入失败：' + e.message); });
   }).catch(function (e) { alert('读取失败：' + e.message); });
+}
+
+var updateReady = false;
+var updateTimer = null;
+
+function openUpdateModal() {
+  updateReady = false;
+  var m = document.getElementById('updateModal');
+  m.classList.add('open');
+  document.getElementById('updateFile').value = '';
+  document.getElementById('updateForce').checked = false;
+  document.getElementById('updateStatus').textContent = '';
+  document.getElementById('updateInstall').disabled = true;
+}
+
+function closeUpdateModal() {
+  var m = document.getElementById('updateModal');
+  if (m) m.classList.remove('open');
+  if (updateTimer) { clearTimeout(updateTimer); updateTimer = null; }
+}
+
+function updateCsrf() {
+  var input = document.querySelector('form[action="/save"] input[name=csrf]');
+  return input ? input.value : '';
+}
+
+function updateInspect() {
+  var file = document.getElementById('updateFile').files[0];
+  var s = document.getElementById('updateStatus');
+  if (!file) { s.textContent = '请先选择 APK 文件'; return; }
+  s.textContent = '正在上传并解析…';
+  updateReady = false;
+  document.getElementById('updateInstall').disabled = true;
+  fetch('/api/update/inspect?name=' + encodeURIComponent(file.name), {
+    method: 'POST',
+    headers: {'Content-Type': 'application/octet-stream', 'X-CSRF-Token': updateCsrf()},
+    body: file
+  }).then(function (r) { return r.json().catch(function () { return {ok: false, error: '请求失败'}; }); })
+    .then(function (j) {
+      if (!j.ok) throw new Error(j.error || '解析失败');
+      var msg = '当前：' + j.currentVersionName + '（' + j.currentVersionCode + '）\n'
+        + '目标：' + j.versionName + '（' + j.versionCode + '）';
+      if (!j.packageOk) { s.textContent = msg + '\n包名不一致，不能安装'; return; }
+      if (!j.signatureOk) { s.textContent = msg + '\n签名不一致，不能安装'; return; }
+      s.textContent = msg + (j.silent ? '\n可静默安装' : '\n需要电视上确认安装');
+      updateReady = true;
+      document.getElementById('updateInstall').disabled = false;
+    })
+    .catch(function (e) { s.textContent = '解析失败：' + e.message; });
+}
+
+function updateInstall() {
+  if (!updateReady) return;
+  var s = document.getElementById('updateStatus');
+  var force = document.getElementById('updateForce').checked;
+  s.textContent = '正在安装…';
+  fetch('/api/update/install', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': updateCsrf()},
+    body: JSON.stringify({force: force})
+  }).then(function (r) { return r.json().catch(function () { return {}; }); })
+    .then(function (j) {
+      if (j && j.ok === false) throw new Error(j.error || '安装失败');
+      s.textContent = (j && j.silent === false)
+        ? '已提交，请在电视上确认安装'
+        : '正在安装，页面稍后会自动刷新…';
+      pollUpdateHealth();
+    })
+    .catch(function (e) {
+      // 静默安装时进程会被杀，fetch 可能直接断连，按“安装中”处理
+      s.textContent = '正在安装，页面稍后会自动刷新…';
+      pollUpdateHealth();
+    });
+}
+
+function pollUpdateHealth() {
+  if (updateTimer) clearTimeout(updateTimer);
+  updateTimer = setTimeout(function () {
+    fetch('/api/web-health', {cache: 'no-store'}).then(function (r) {
+      if (r.ok) { location.reload(); return; }
+      pollUpdateHealth();
+    }).catch(function () { pollUpdateHealth(); });
+  }, 3000);
 }
 
 function adbSubmit(action) {
