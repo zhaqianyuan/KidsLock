@@ -24,7 +24,15 @@ def hasEnvKs = envKsFile != null && !envKsFile.trim().isEmpty()
 def refType = System.getenv("GITHUB_REF_TYPE") ?: ""
 def refName = System.getenv("GITHUB_REF_NAME") ?: ""
 def latestTag = System.getenv("APP_VERSION_TAG") ?: ""
-def versionTag = (refType == "tag" && !refName.isEmpty()) ? refName : latestTag
+// 手动测试构建可传 APP_VERSION_OVERRIDE（如 2.3.1）；tag 构建永远优先
+def overrideRaw = System.getenv("APP_VERSION_OVERRIDE") ?: ""
+def overrideName = overrideRaw.trim()
+if (!overrideName.isEmpty() && !(overrideName ==~ /^v?\d+\.\d+(\.\d+)?$/)) {
+    throw new GradleException("APP_VERSION_OVERRIDE 格式非法：${overrideName}（示例：2.3.1）")
+}
+def versionTag = (refType == "tag" && !refName.isEmpty())
+        ? refName
+        : (!overrideName.isEmpty() ? "v" + overrideName : latestTag)
 def tagMatcher = versionTag.isEmpty()
         ? null
         : (versionTag =~ /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:[-+].*)?$/)
@@ -36,8 +44,10 @@ if (tagMatcher != null && tagMatcher.matches()) {
     def patch = tagMatcher.group(3) != null ? (tagMatcher.group(3) as int) : 0
     appVersionName = versionTag.startsWith("v") ? versionTag.substring(1) : versionTag
     appVersionCode = major * 10000 + minor * 100 + patch
+    def versionFrom = refType == "tag" ? "tag "
+            : (!overrideName.isEmpty() ? "手动输入 " : "最近一次发版 ")
     println "==> 构建版本：${appVersionName} (versionCode ${appVersionCode})，来自 " +
-            (refType == "tag" ? "tag " : "最近一次发版 ") + versionTag
+            versionFrom + versionTag
 } else {
     println "==> 构建版本：${appVersionName} (versionCode ${appVersionCode})，未找到版本 tag，使用默认版本"
 }
