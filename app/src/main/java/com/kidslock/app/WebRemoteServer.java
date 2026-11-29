@@ -669,7 +669,15 @@ public class WebRemoteServer {
                 handleBuiltinPage(out, session);
                 return;
             }
-            if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path) || "/api/mastery/reset".equals(path)) {
+            if ("/api/settings/apps".equals(path) && "POST".equals(method)) {
+            if (session == null) {
+                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                return;
+            }
+            handleAppListSave(out, body);
+            return;
+        }
+        if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path) || "/api/mastery/reset".equals(path)) {
                 if (session == null) {
                     writeJson(out, 401, "{\"ok\":false,\"error\":" + JSONObject.quote(AdminMessages.get("errors", "UNAUTHORIZED")) + "}");
                     return;
@@ -2542,7 +2550,7 @@ public class WebRemoteServer {
         int desktopCount = countSelected(desktopList, desktopSelected);
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_desktop_hint))).append("</p>");
         sb.append("<input type=hidden name=desktop_apps_present value=1>");
-        sb.append("<button type=button class=app-picker-btn data-source=desktopApps data-title=\"")
+        sb.append("<button type=button class=app-picker-btn data-kind=desktop data-source=desktopApps data-title=\"")
                 .append(esc(context.getString(R.string.web_app_mode_title))).append("\" data-search=\"")
                 .append(esc(context.getString(R.string.web_desktop_search))).append("\">")
                 .append("<span class=ap-label>").append(esc(context.getString(R.string.web_desktop_pick_label)))
@@ -3202,6 +3210,42 @@ public class WebRemoteServer {
     // ==================== 工具 ====================
 
     // ==================== 内置题库编辑器 ====================
+
+    /** 应用选择浮窗「完成」时只保存目标列表，避免整表提交覆盖其它设置。 */
+    private void handleAppListSave(OutputStream out, byte[] body) throws IOException {
+        String kind;
+        java.util.Set<String> packages = new java.util.HashSet<>();
+        try {
+            JSONObject json = new JSONObject(new String(body, StandardCharsets.UTF_8));
+            kind = json.optString("kind", "");
+            JSONArray arr = json.optJSONArray("packages");
+            if (arr != null) {
+                for (int i = 0; i < arr.length() && packages.size() < 300; i++) {
+                    String pkg = arr.optString(i, "");
+                    if (pkg.length() > 0 && pkg.length() <= 200
+                            && pkg.matches("[A-Za-z0-9_.]+")) {
+                        packages.add(pkg);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_JSON\"}");
+            return;
+        }
+        if ("blocked".equals(kind)) {
+            pref.setBlockedApps(packages);
+        } else if ("title".equals(kind)) {
+            pref.setTitleBlockApps(packages);
+        } else if ("desktop".equals(kind)) {
+            pref.setAppFilter(packages);
+        } else if ("interval".equals(kind)) {
+            pref.setIntervalLockWhitelist(packages);
+        } else {
+            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_KIND\"}");
+            return;
+        }
+        writeJson(out, 200, "{\"ok\":true,\"count\":" + packages.size() + "}");
+    }
 
     private void handleBuiltinPage(OutputStream out, String session) throws IOException {
         try {

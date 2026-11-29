@@ -120,6 +120,25 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("发送的消息会实时显示在电视上", strings)
         self.assertNotIn("答完/家长解锁后显示", strings)
 
+    def test_app_picker_saves_immediately(self):
+        """应用选择浮窗「完成」直接保存，不再依赖整页保存。"""
+        java = read("WebRemoteServer.java")
+        self.assertIn("/api/settings/apps", java)
+        self.assertIn("handleAppListSave", java)
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "app-picker.js").read_text(encoding="utf-8")
+        self.assertIn("/api/settings/apps", js)
+        self.assertIn("X-CSRF-Token", js)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        for kind in ("blocked", "title", "interval"):
+            self.assertIn("data-kind=" + kind, html)
+
+    def test_settings_grouping(self):
+        """间隔锁屏模式/白名单放在出题设置最前；关键词应用入口紧跟标题拦截开关。"""
+        xml = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")
+        self.assertLess(xml.index("btnIntervalLockMode"), xml.index("tvInterval"))
+        self.assertLess(xml.index("btnIntervalWhitelist"), xml.index("tvInterval"))
+        self.assertGreater(xml.index("btnTitleApps"), xml.index("btnTitleBlockToggle"))
+
     def test_challenge_mode_updates_mastery(self):
         """R-23：挑战模式分支要先更新本地掌握度，再走挑战判定。"""
         src = read("LockScreenActivity.java")

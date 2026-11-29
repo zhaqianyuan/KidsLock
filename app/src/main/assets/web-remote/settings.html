@@ -31,9 +31,9 @@
 <p class=hint>{{interval_mode_hint}}</p>
 <div id=intervalWhitelistSection {{interval_whitelist_hidden}}>
 <input type=hidden name=interval_whitelist_present value=1>
-<h3>{{interval_whitelist_title}}</h3>
+<label>{{interval_whitelist_title}}</label>
 <p class=hint>{{interval_whitelist_hint}}</p>
-<button type=button class=app-picker-btn data-source=intervalApps data-title="{{interval_whitelist_title}}" data-search="{{interval_whitelist_search}}"><span class=ap-label>{{interval_whitelist_pick_label}}</span> <span class=ap-count>{{interval_whitelist_pick_count}}</span></button>
+<button type=button class=app-picker-btn data-kind=interval data-source=intervalApps data-title="{{interval_whitelist_title}}" data-search="{{interval_whitelist_search}}"><span class=ap-label>{{interval_whitelist_pick_label}}</span> <span class=ap-count>{{interval_whitelist_pick_count}}</span></button>
 <div id=intervalApps class=app-picker-source hidden>{{interval_whitelist_apps}}</div>
 </div>
 <label>{{unlock_label}}<input type=number name=unlock min=1 max=20 value={{unlock_value}}></label>
@@ -71,7 +71,7 @@
 <h2>{{app_block_title}}</h2>
 <label><input type=checkbox name=app_block value=1{{app_block_checked}}> {{app_block_enable}} <span class=hint>{{app_block_count}}</span></label>
 {{app_block_warning}}
-<button type=button class=app-picker-btn data-source=blockedApps data-title="{{app_block_title}}" data-search="{{app_block_search}}"><span class=ap-label>{{app_block_pick_label}}</span> <span class=ap-count>{{app_block_pick_count}}</span></button>
+<button type=button class=app-picker-btn data-kind=blocked data-source=blockedApps data-title="{{app_block_title}}" data-search="{{app_block_search}}"><span class=ap-label>{{app_block_pick_label}}</span> <span class=ap-count>{{app_block_pick_count}}</span></button>
 <div id=blockedApps class=app-picker-source hidden>{{app_block_apps}}</div>
 
 <h2>{{custom_home_title}}</h2>
@@ -84,7 +84,7 @@
 <label>{{title_keywords_label}}<input type=text name=title_keywords value="{{title_keywords_value}}" placeholder="{{title_keywords_placeholder}}"></label>
 <h3>{{title_apps_title}}</h3>
 <p class=hint>{{title_apps_hint}}</p>
-<button type=button class=app-picker-btn data-source=titleApps data-title="{{title_apps_title}}" data-search="{{title_apps_search}}"><span class=ap-label>{{title_apps_pick_label}}</span> <span class=ap-count>{{title_apps_pick_count}}</span></button>
+<button type=button class=app-picker-btn data-kind=title data-source=titleApps data-title="{{title_apps_title}}" data-search="{{title_apps_search}}"><span class=ap-label>{{title_apps_pick_label}}</span> <span class=ap-count>{{title_apps_pick_count}}</span></button>
 <div id=titleApps class=app-picker-source hidden>{{title_apps_list}}</div>
 
 {{app_mode_card}}
