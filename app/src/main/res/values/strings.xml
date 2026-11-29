@@ -199,6 +199,10 @@
     <string name="web_interval_mode_hint">全局关或白名单内不会间隔锁屏；每日限时、奖励时长、观看统计、应用/关键词限制和家长消息都不受影响。</string>
     <string name="web_interval_whitelist_title">间隔锁屏白名单</string>
     <string name="web_interval_whitelist_hint">仅白名单模式生效：在白名单应用内不弹间隔锁屏。</string>
+    <string name="web_interval_whitelist_add_foreground">加入当前前台应用</string>
+    <string name="web_interval_whitelist_bad_pkg">应用包名无效</string>
+    <string name="web_interval_whitelist_self">不能把儿童锁屏自己加入白名单</string>
+    <string name="web_interval_whitelist_missing">应用未安装</string>
     <string name="web_interval_whitelist_pick_label">选择白名单应用列表</string>
     <string name="web_desktop_pick_label">选择桌面应用列表</string>
     <string name="web_app_block_pick_label">选择受限应用列表</string>

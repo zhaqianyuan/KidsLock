@@ -693,6 +693,22 @@ public class WebRemoteServer {
             handleAdbAction(out, body, clientIp);
             return;
         }
+        if ("/api/foreground-app".equals(path) && "GET".equals(method)) {
+            if (session == null) {
+                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                return;
+            }
+            handleForegroundApp(out);
+            return;
+        }
+        if ("/api/settings/interval-whitelist".equals(path) && "POST".equals(method)) {
+            if (session == null) {
+                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                return;
+            }
+            handleIntervalWhitelist(out, body);
+            return;
+        }
         if ("/api/settings/apps".equals(path) && "POST".equals(method)) {
             if (session == null) {
                 writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
@@ -2386,6 +2402,23 @@ public class WebRemoteServer {
 
         Set<String> intervalApps = pref.getIntervalLockWhitelist();
         List<ResolveInfo> intervalList = sortedAppsForSettings(intervalApps, homePkg, customHome, true);
+        // 手动加入的白名单包（没有 launcher 入口，如 com.tianci.tv）也要渲染成勾选项，
+        // 否则下一次整页保存会把它丢掉。
+        Set<String> shown = new HashSet<>();
+        for (ResolveInfo info : intervalList) {
+            if (info.activityInfo != null) shown.add(info.activityInfo.packageName);
+        }
+        for (String extra : intervalApps) {
+            if (extra == null || extra.isEmpty() || shown.contains(extra)) continue;
+            if (extra.equals(context.getPackageName())) continue;
+            if (extra.equals(homePkg) || extra.equals(customHome)) continue;
+            ResolveInfo ri = new ResolveInfo();
+            android.content.pm.ActivityInfo ai = new android.content.pm.ActivityInfo();
+            ai.packageName = extra;
+            ri.activityInfo = ai;
+            intervalList.add(ri);
+            shown.add(extra);
+        }
         int intervalCount = countSelected(intervalList, intervalApps);
         token(tokens, "interval_whitelist_title", R.string.web_interval_whitelist_title);
         token(tokens, "interval_whitelist_hint", R.string.web_interval_whitelist_hint);
@@ -2395,6 +2428,7 @@ public class WebRemoteServer {
                 esc(context.getString(R.string.web_app_pick_count, intervalCount)));
         tokens.put("interval_whitelist_apps",
                 appRows(intervalList, intervalApps, "intervalapp_", 24));
+        token(tokens, "interval_add_foreground", R.string.web_interval_whitelist_add_foreground);
 
         tokens.put("permissions_card", permissionsCard());
         tokens.put("diagnostics_card", diagnosticsCard());
@@ -3296,6 +3330,75 @@ public class WebRemoteServer {
     }
 
     /** 应用选择浮窗「完成」时只保存目标列表，避免整表提交覆盖其它设置。 */
+    /** Web 白名单「加入当前前台应用」：读取无障碍服务记录的前台包名。 */
+    private void handleForegroundApp(OutputStream out) throws IOException {
+        String pkg = pref.getForegroundPackage();
+        if (pkg == null) pkg = "";
+        boolean whitelisted = !pkg.isEmpty() && pref.getIntervalLockWhitelist().contains(pkg);
+        boolean enumerable = isLauncherPackage(pkg);
+        String label = pkg.isEmpty() ? "" : appLabel(pkg);
+        writeJson(out, 200, "{\"ok\":true,\"pkg\":" + JSONObject.quote(pkg)
+                + ",\"label\":" + JSONObject.quote(label)
+                + ",\"whitelisted\":" + whitelisted
+                + ",\"enumerable\":" + enumerable
+                + ",\"a11y\":" + (isAccessibilityEnabled() ? 1 : 0) + "}");
+    }
+
+    /** 只增删间隔锁屏白名单，避免整页保存覆盖其它设置。 */
+    private void handleIntervalWhitelist(OutputStream out, byte[] body) throws IOException {
+        String action;
+        String pkg;
+        try {
+            JSONObject json = new JSONObject(new String(body, StandardCharsets.UTF_8));
+            action = json.optString("action", "");
+            pkg = json.optString("pkg", "").trim();
+        } catch (Exception e) {
+            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_JSON\"}");
+            return;
+        }
+        if (pkg.isEmpty() || pkg.length() > 200 || !pkg.matches("[A-Za-z0-9_.]+")) {
+            writeJson(out, 400, jsonError(context.getString(R.string.web_interval_whitelist_bad_pkg)));
+            return;
+        }
+        if (pkg.equals(context.getPackageName())) {
+            writeJson(out, 400, jsonError(context.getString(R.string.web_interval_whitelist_self)));
+            return;
+        }
+        Set<String> set = new HashSet<>(pref.getIntervalLockWhitelist());
+        if ("add".equals(action)) {
+            if (!isInstalledPackage(pkg)) {
+                writeJson(out, 400, jsonError(context.getString(R.string.web_interval_whitelist_missing)));
+                return;
+            }
+            set.add(pkg);
+        } else if ("remove".equals(action)) {
+            set.remove(pkg);
+        } else {
+            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_ACTION\"}");
+            return;
+        }
+        pref.setIntervalLockWhitelist(set);
+        StringBuilder list = new StringBuilder();
+        list.append("{\"ok\":true,\"count\":").append(set.size()).append(",\"list\":[");
+        boolean first = true;
+        for (String p : set) {
+            if (!first) list.append(',');
+            list.append(JSONObject.quote(p));
+            first = false;
+        }
+        list.append("]}");
+        writeJson(out, 200, list.toString());
+    }
+
+    private boolean isInstalledPackage(String pkg) {
+        try {
+            context.getPackageManager().getPackageInfo(pkg, 0);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void handleAppListSave(OutputStream out, byte[] body) throws IOException {
         String kind;
         java.util.Set<String> packages = new java.util.HashSet<>();

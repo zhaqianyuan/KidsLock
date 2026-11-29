@@ -162,6 +162,16 @@ class P2GuardsTest(unittest.TestCase):
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn("whitelistA11yWarning", html)
 
+    def test_interval_whitelist_add_foreground(self):
+        """Web 白名单支持加入当前前台应用（含无 launcher 入口的包）。"""
+        java = read("WebRemoteServer.java")
+        self.assertIn("/api/foreground-app", java)
+        self.assertIn("handleIntervalWhitelist", java)
+        self.assertIn("web_interval_whitelist_add_foreground", java)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("addForegroundApp", html)
+        self.assertIn("interval_add_foreground", html)
+
     def test_adb_off_restore_guard(self):
         """关闭 ADB 后仍在监听且开关为关时，自动恢复开启并提示固件不支持。"""
         java = read("WebRemoteServer.java")

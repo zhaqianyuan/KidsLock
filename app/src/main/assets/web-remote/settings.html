@@ -35,6 +35,7 @@
 <p class=hint id=whitelistA11yWarning style="color:#e63946" data-a11y="{{interval_a11y}}" hidden>{{whitelist_a11y_warning}}</p>
 <p class=hint>{{interval_whitelist_hint}}</p>
 <button type=button class=app-picker-btn data-kind=interval data-source=intervalApps data-title="{{interval_whitelist_title}}" data-search="{{interval_whitelist_search}}"><span class=ap-label>{{interval_whitelist_pick_label}}</span> <span class=ap-count>{{interval_whitelist_pick_count}}</span></button>
+<button type=button class=btn-refresh style="margin-top:8px" onclick="addForegroundApp()">{{interval_add_foreground}}</button>
 <div id=intervalApps class=app-picker-source hidden>{{interval_whitelist_apps}}</div>
 </div>
 <label>{{unlock_label}}<input type=number name=unlock min=1 max=20 value={{unlock_value}}></label>
@@ -202,6 +203,33 @@ function closeAdbModal() {
   m.classList.remove('open');
   document.getElementById('adbConfirm').checked = false;
   adbToggleButtons();
+}
+
+function addForegroundApp() {
+  fetch('/api/foreground-app', {cache: 'no-store'}).then(function (r) {
+    if (r.status === 401) throw new Error('登录已过期');
+    return r.json();
+  }).then(function (j) {
+    if (!j.ok) throw new Error(j.error || '读取失败');
+    if (j.a11y !== 1) { alert('请先在电视上开启无障碍服务，才能读取前台应用'); return; }
+    if (!j.pkg) { alert('当前没有检测到前台应用'); return; }
+    var msg = '当前前台应用：' + (j.label || j.pkg) + '\n包名：' + j.pkg;
+    if (j.whitelisted) { alert(msg + '\n已在白名单中'); return; }
+    if (!j.enumerable) msg += '\n该应用没有桌面入口，将作为额外白名单加入';
+    if (!confirm(msg + '\n\n加入间隔锁屏白名单？')) return;
+    var csrfInput = document.querySelector('form[action="/save"] input[name=csrf]');
+    var csrf = csrfInput ? csrfInput.value : '';
+    fetch('/api/settings/interval-whitelist', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
+      body: JSON.stringify({action: 'add', pkg: j.pkg})
+    }).then(function (r) {
+      return r.json().catch(function () { return {ok: false, error: '请求失败'}; });
+    }).then(function (k) {
+      if (!k.ok) throw new Error(k.error || '加入失败');
+      location.reload();
+    }).catch(function (e) { alert('加入失败：' + e.message); });
+  }).catch(function (e) { alert('读取失败：' + e.message); });
 }
 
 function adbSubmit(action) {
