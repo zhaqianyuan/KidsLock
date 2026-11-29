@@ -613,7 +613,11 @@ public class WebRemoteServer {
                 writeAsset(out, "web-remote/web.css", "text/css; charset=utf-8");
                 return;
             }
-            if ("/web.js".equals(path) && "GET".equals(method)) {
+            if ("/app-picker.js".equals(path) && "GET".equals(method)) {
+            writeAsset(out, "web-remote/app-picker.js", "application/javascript; charset=utf-8");
+            return;
+        }
+        if ("/web.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "web-remote/web.js", "application/javascript; charset=utf-8");
                 return;
             }
@@ -1434,6 +1438,7 @@ public class WebRemoteServer {
         int challengeRewardLimit = clamp(parseInt(value(p, "challenge_reward_limit"),
                 pref.getChallengeRewardLimit()), 1, 20);
         String badgePeriod = value(p, "badge_period");
+        String intervalLockMode = value(p, "interval_lock_mode");
         boolean wasDailyLocked = pref.isLocked() && pref.isDailyLimitReached();
 
         pref.setDailyLimitMinutes(dailyTotal);
@@ -1523,6 +1528,18 @@ public class WebRemoteServer {
         }
         if (!customHome.isEmpty()) titleApps.remove(customHome);
         pref.setTitleBlockApps(titleApps);
+        pref.setIntervalLockMode(intervalLockMode);
+        if (p.containsKey("interval_whitelist_present")) {
+            Set<String> intervalApps = new HashSet<>();
+            for (String key : p.keySet()) {
+                if (key != null && key.startsWith("intervalapp_")) {
+                    String pkg = key.substring("intervalapp_".length());
+                    if (!pkg.isEmpty()) intervalApps.add(pkg);
+                }
+            }
+            if (!customHome.isEmpty()) intervalApps.remove(customHome);
+            pref.setIntervalLockWhitelist(intervalApps);
+        }
         if (p.containsKey("desktop_apps_present")) {
             Set<String> desktopApps = new HashSet<>();
             for (String key : p.keySet()) {
@@ -2247,6 +2264,21 @@ public class WebRemoteServer {
         token(tokens, "interval_title", R.string.web_section_interval);
         token(tokens, "interval_label", R.string.web_interval_label);
         tokens.put("interval_value", String.valueOf(pref.getIntervalMinutes()));
+        String intervalMode = pref.getIntervalLockMode();
+        token(tokens, "interval_mode_label", R.string.web_interval_mode_label);
+        token(tokens, "interval_mode_hint", R.string.web_interval_mode_hint);
+        StringBuilder intervalModeOptions = new StringBuilder();
+        for (String[] option : new String[][]{
+                {PrefManager.INTERVAL_MODE_ALL, context.getString(R.string.interval_lock_mode_all)},
+                {PrefManager.INTERVAL_MODE_OFF, context.getString(R.string.interval_lock_mode_off)},
+                {PrefManager.INTERVAL_MODE_WHITELIST, context.getString(R.string.interval_lock_mode_whitelist)}}) {
+            intervalModeOptions.append("<option value=\"").append(option[0]).append("\"")
+                    .append(option[0].equals(intervalMode) ? " selected" : "")
+                    .append(">").append(esc(option[1])).append("</option>");
+        }
+        tokens.put("interval_mode_options", intervalModeOptions.toString());
+        tokens.put("interval_whitelist_hidden",
+                PrefManager.INTERVAL_MODE_WHITELIST.equals(intervalMode) ? "" : "hidden");
         token(tokens, "unlock_label", R.string.web_unlock_label);
         tokens.put("unlock_value", String.valueOf(pref.getUnlockCount()));
 
@@ -2334,6 +2366,9 @@ public class WebRemoteServer {
                 : "");
         token(tokens, "app_block_search", R.string.web_app_block_search);
         tokens.put("app_block_apps", appRows(blockedList, blockedApps, "blocked_", 24));
+        token(tokens, "app_block_pick_label", R.string.web_app_block_pick_label);
+        tokens.put("app_block_pick_count",
+                esc(context.getString(R.string.web_app_pick_count, blockedCount)));
 
         tokens.put("app_mode_card", appModeCard(homePkg, customHome));
         token(tokens, "custom_home_title", R.string.web_custom_home_title);
@@ -2360,6 +2395,21 @@ public class WebRemoteServer {
         token(tokens, "title_apps_hint", R.string.web_title_apps_hint);
         token(tokens, "title_apps_search", R.string.web_title_apps_search);
         tokens.put("title_apps_list", appRows(titleList, titleApps, "titleapp_", 20));
+        token(tokens, "title_apps_pick_label", R.string.web_title_apps_pick_label);
+        tokens.put("title_apps_pick_count",
+                esc(context.getString(R.string.web_app_pick_count, titleCount)));
+
+        Set<String> intervalApps = pref.getIntervalLockWhitelist();
+        List<ResolveInfo> intervalList = sortedAppsForSettings(intervalApps, homePkg, customHome, true);
+        int intervalCount = countSelected(intervalList, intervalApps);
+        token(tokens, "interval_whitelist_title", R.string.web_interval_whitelist_title);
+        token(tokens, "interval_whitelist_hint", R.string.web_interval_whitelist_hint);
+        token(tokens, "interval_whitelist_search", R.string.web_app_block_search);
+        token(tokens, "interval_whitelist_pick_label", R.string.web_interval_whitelist_pick_label);
+        tokens.put("interval_whitelist_pick_count",
+                esc(context.getString(R.string.web_app_pick_count, intervalCount)));
+        tokens.put("interval_whitelist_apps",
+                appRows(intervalList, intervalApps, "intervalapp_", 24));
 
         tokens.put("permissions_card", permissionsCard());
         tokens.put("diagnostics_card", diagnosticsCard());
@@ -2490,17 +2540,15 @@ public class WebRemoteServer {
         }
         List<ResolveInfo> desktopList = sortedAppsForSettings(desktopSelected, homePkg, customHome, true);
         int desktopCount = countSelected(desktopList, desktopSelected);
-        sb.append("<p class=hint>")
-                .append(esc(context.getString(R.string.web_selected_count, desktopCount)))
-                .append("</p>");
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_desktop_hint))).append("</p>");
         sb.append("<input type=hidden name=desktop_apps_present value=1>");
-        sb.append("<input type=text placeholder=\"").append(esc(context.getString(R.string.web_desktop_search)))
-                .append("\" oninput=\"filterAppList('desktopApps',this.value)\" ")
-                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
-                .append("border:1px solid #d6e4ee;border-radius:8px\">");
-        sb.append("<div id=desktopApps style=\"max-height:240px;overflow:auto;border:1px solid #d6e4ee;")
-                .append("border-radius:8px;padding:8px;margin:8px 0\">");
+        sb.append("<button type=button class=app-picker-btn data-source=desktopApps data-title=\"")
+                .append(esc(context.getString(R.string.web_app_mode_title))).append("\" data-search=\"")
+                .append(esc(context.getString(R.string.web_desktop_search))).append("\">")
+                .append("<span class=ap-label>").append(esc(context.getString(R.string.web_desktop_pick_label)))
+                .append("</span> <span class=ap-count>")
+                .append(esc(context.getString(R.string.web_app_pick_count, desktopCount))).append("</span></button>");
+        sb.append("<div id=desktopApps class=app-picker-source hidden>");
         sb.append(appRows(desktopList, desktopSelected, "deskapp_", 24));
         sb.append("</div></div>");
         return sb.toString();

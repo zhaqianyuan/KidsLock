@@ -39,6 +39,8 @@ public class AppPickerActivity extends AppCompatActivity {
     public static final String EXTRA_MODE = "mode";
     public static final String MODE_BLOCKED = "blocked";
     public static final String MODE_DESKTOP = "desktop";
+    public static final String MODE_TITLE = "title";
+    public static final String MODE_INTERVAL = "interval";
     public static final String EXTRA_IDLE_TIMEOUT = "idle_timeout";
     private static final long IDLE_TIMEOUT_MS = 30_000L;
 
@@ -70,12 +72,22 @@ public class AppPickerActivity extends AppCompatActivity {
         }
         pref = new PrefManager(this);
         mode = getIntent().getStringExtra(EXTRA_MODE);
-        if (!MODE_DESKTOP.equals(mode)) mode = MODE_BLOCKED;
+        if (!MODE_DESKTOP.equals(mode) && !MODE_TITLE.equals(mode)
+                && !MODE_INTERVAL.equals(mode)) {
+            mode = MODE_BLOCKED;
+        }
         setContentView(R.layout.activity_app_picker);
         TextView pickerTitle = findViewById(R.id.tvPickerTitle);
         if (pickerTitle != null) {
-            pickerTitle.setText(MODE_DESKTOP.equals(mode)
-                    ? getString(R.string.picker_title_desktop) : getString(R.string.picker_title_blocked));
+            if (MODE_DESKTOP.equals(mode)) {
+                pickerTitle.setText(R.string.picker_title_desktop);
+            } else if (MODE_TITLE.equals(mode)) {
+                pickerTitle.setText(R.string.picker_title_title);
+            } else if (MODE_INTERVAL.equals(mode)) {
+                pickerTitle.setText(R.string.picker_title_interval);
+            } else {
+                pickerTitle.setText(R.string.picker_title_blocked);
+            }
         }
         grid = findViewById(R.id.gridApps);
         // 应用列表在主线程查两次 queryIntentActivities + 取图标会卡首帧：放后台加载（复审 R-19）
@@ -98,6 +110,10 @@ public class AppPickerActivity extends AppCompatActivity {
         if (MODE_DESKTOP.equals(mode)) {
             if (pref.isAppFilterConfigured()) selected = new HashSet<>(pref.getAppFilter());
             else for (AppEntry entry : apps) selected.add(entry.pkg);
+        } else if (MODE_TITLE.equals(mode)) {
+            selected = new HashSet<>(pref.getTitleBlockApps());
+        } else if (MODE_INTERVAL.equals(mode)) {
+            selected = new HashSet<>(pref.getIntervalLockWhitelist());
         } else {
             selected = new HashSet<>(pref.getBlockedApps());
         }
@@ -157,6 +173,10 @@ public class AppPickerActivity extends AppCompatActivity {
         View.OnClickListener save = v -> {
             if (MODE_DESKTOP.equals(mode)) {
                 pref.setAppFilter(new HashSet<>(selected));
+            } else if (MODE_TITLE.equals(mode)) {
+                pref.setTitleBlockApps(new HashSet<>(selected));
+            } else if (MODE_INTERVAL.equals(mode)) {
+                pref.setIntervalLockWhitelist(new HashSet<>(selected));
             } else {
                 pref.setBlockedApps(new HashSet<>(selected));
             }

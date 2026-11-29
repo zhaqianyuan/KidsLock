@@ -642,6 +642,46 @@
             android:clickable="true" />
 
         <Button
+            android:id="@+id/btnIntervalLockMode"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="360dp"
+            android:text="@string/interval_lock_mode_btn"
+            android:textSize="@dimen/text_body"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
+
+        <Button
+            android:id="@+id/btnIntervalWhitelist"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="360dp"
+            android:text="@string/interval_lock_whitelist_btn"
+            android:textSize="@dimen/text_body"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btnTitleApps"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_margin="@dimen/btn_margin"
+            android:minWidth="360dp"
+            android:text="@string/title_apps_picker_btn"
+            android:textSize="@dimen/text_body"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
+
+        <Button
             android:id="@+id/btnBadgePeriod"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/btn_height"

@@ -187,6 +187,15 @@
     <string name="web_section_online">在线题库（可选）</string>
     <string name="web_section_app_block">应用使用限制</string>
     <string name="web_log_empty">暂无日志</string>
+    <string name="web_interval_mode_label">间隔锁屏模式</string>
+    <string name="web_interval_mode_hint">全局关或白名单内不会间隔锁屏；每日限时、奖励时长、观看统计、应用/关键词限制和家长消息都不受影响。</string>
+    <string name="web_interval_whitelist_title">间隔锁屏白名单</string>
+    <string name="web_interval_whitelist_hint">仅白名单模式生效：在白名单应用内不弹间隔锁屏。</string>
+    <string name="web_interval_whitelist_pick_label">选择白名单应用列表</string>
+    <string name="web_desktop_pick_label">选择桌面应用列表</string>
+    <string name="web_app_block_pick_label">选择受限应用列表</string>
+    <string name="web_title_apps_pick_label">选择关键词限制应用列表</string>
+    <string name="web_app_pick_count">（已选 %1$d）</string>
     <string name="web_interval_label">出题间隔（分钟，1~120）</string>
     <string name="web_unlock_label">解锁题数（1~20）</string>
     <string name="web_daily_enable">启用每日总时长限制（0:00 = 关闭）</string>
@@ -481,7 +490,7 @@
 
     <!-- Web 远程管理：日志/状态/诊断补充 -->
     <string name="web_log_apps_filter_hint">只记录勾选的应用；不勾选任何应用时不记录应用使用日志。</string>
-    <string name="web_message_hint">锁屏答题中发送的消息会等答完/家长解锁后显示。</string>
+    <string name="web_message_hint">发送的消息会实时显示在电视上。</string>
     <string name="web_permissions_card_title">权限状态</string>
     <string name="web_last_lock">上次锁屏：%1$s · %2$s</string>
     <string name="web_last_lock_none">上次锁屏：无</string>
@@ -493,6 +502,8 @@
 
     <!-- 应用选择 -->
     <string name="picker_title_desktop">选择桌面显示应用</string>
+    <string name="picker_title_title">选择关键词限制应用</string>
+    <string name="picker_title_interval">选择间隔锁屏白名单应用</string>
     <string name="picker_title_blocked">选择受限应用</string>
     <string name="picker_discard_title">放弃修改？</string>
     <string name="picker_discard_message">返回后本次选择不会保存。</string>
@@ -718,6 +729,12 @@
     <string name="subject_question_count">%1$s %2$d 题</string>
     <string name="edition_paren">（%1$s）</string>
     <string name="scope_unselected">未选择（请至少勾选一科）</string>
+    <string name="interval_lock_mode_btn">间隔锁屏：%1$s</string>
+    <string name="interval_lock_mode_all">全局开</string>
+    <string name="interval_lock_mode_off">全局关</string>
+    <string name="interval_lock_mode_whitelist">白名单</string>
+    <string name="interval_lock_whitelist_btn">选择白名单应用（%1$d）</string>
+    <string name="title_apps_picker_btn">选择关键词限制应用（%1$d）</string>
     <string name="interval_value">出题间隔（自由观看）：%1$d 分钟（范围 1~120）</string>
     <string name="unlock_count_value">解锁题数：%1$d 道连续答对</string>
     <string name="status_locked">已锁屏</string>
@@ -759,7 +776,7 @@
     <string name="web_countdown_done">时间到</string>
     <!-- Web 远程管理：flash / 登录提示（原 dashboard-messages.json） -->
     <string name="web_flash_message_empty">消息内容不能为空</string>
-    <string name="web_flash_message_queued">消息已排队，答完题/家长解锁后显示</string>
+    <string name="web_flash_message_queued">消息已发送，电视上会立即显示</string>
     <string name="web_flash_message_sent">消息已发送</string>
     <string name="web_flash_child_mode_on">已切换到孩子模式并立即锁屏</string>
     <string name="web_flash_remote_unlocked">已远程解锁，进入自由观看</string>

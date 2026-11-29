@@ -84,6 +84,42 @@ class P2GuardsTest(unittest.TestCase):
         web = read("WebRemoteServer.java")
         self.assertIn("setChallengeBadgeVisible", web)
 
+    def test_interval_lock_modes(self):
+        """间隔锁屏：三种模式 + 白名单，跳过后要重新计时且不影响每日限时。"""
+        pref = read("PrefManager.java")
+        self.assertIn("interval_lock_mode", pref)
+        self.assertIn("interval_lock_whitelist", pref)
+        self.assertIn("INTERVAL_MODE_WHITELIST", pref)
+        svc = read("LockService.java")
+        self.assertIn("skipIntervalLockAndRestart", svc)
+        # 每日限时锁屏不能被跳过逻辑包住
+        self.assertIn("Daily free watch limit reached", svc)
+
+    def test_app_picker_reused_for_interval_and_title(self):
+        """TV 设置页的白名单/关键词应用选择复用 AppPickerActivity。"""
+        picker = read("AppPickerActivity.java")
+        self.assertIn("MODE_INTERVAL", picker)
+        self.assertIn("MODE_TITLE", picker)
+        main = read("MainActivity.java")
+        self.assertIn("openAppPicker(", main)
+        self.assertIn("openIntervalWhitelistPicker", main)
+        self.assertIn("openTitleAppsPicker", main)
+
+    def test_web_app_picker_modal(self):
+        """Web 应用选择统一为浮窗组件，页面不再各自内联搜索框。"""
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("app-picker-btn", html)
+        self.assertIn("app-picker.js", html)
+        self.assertNotIn("filterAppList('blockedApps'", html)
+        java = read("WebRemoteServer.java")
+        self.assertIn("/app-picker.js", java)
+        self.assertIn("intervalapp_", java)
+
+    def test_message_hint_is_realtime(self):
+        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
+        self.assertIn("发送的消息会实时显示在电视上", strings)
+        self.assertNotIn("答完/家长解锁后显示", strings)
+
     def test_challenge_mode_updates_mastery(self):
         """R-23：挑战模式分支要先更新本地掌握度，再走挑战判定。"""
         src = read("LockScreenActivity.java")

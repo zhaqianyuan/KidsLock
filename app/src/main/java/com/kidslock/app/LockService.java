@@ -192,6 +192,7 @@ public class LockService extends Service {
                 return START_STICKY;
             }
             Log.i(TAG, "Timer expired alarm fired");
+            if (skipIntervalLockAndRestart()) return START_STICKY;
             triggerLock();
             return START_STICKY;
         }
@@ -220,6 +221,7 @@ public class LockService extends Service {
         // 如果已经超时，直接锁屏
         if (pref.isTimerExpired()) {
             Log.i(TAG, "Timer expired, locking now");
+            if (skipIntervalLockAndRestart()) return START_STICKY;
             triggerLock();
             return START_STICKY;
         }
@@ -227,6 +229,29 @@ public class LockService extends Service {
         // 开始计时循环
         startTicking();
         return START_STICKY;
+    }
+
+    /**
+     * 间隔锁屏模式判断：全局关或前台在白名单内时跳过本次间隔锁屏。
+     * 只影响「间隔锁屏」；每日限时、观看统计、奖励时长、应用/关键词限制都不受影响。
+     */
+    private boolean skipIntervalLockAndRestart() {
+        String mode = pref.getIntervalLockMode();
+        boolean skip;
+        if (PrefManager.INTERVAL_MODE_OFF.equals(mode)) {
+            skip = true;
+        } else if (PrefManager.INTERVAL_MODE_WHITELIST.equals(mode)) {
+            String fg = pref.getForegroundPackage();
+            Set<String> whitelist = pref.getIntervalLockWhitelist();
+            skip = fg != null && !fg.isEmpty() && !whitelist.isEmpty() && whitelist.contains(fg);
+        } else {
+            skip = false;
+        }
+        if (!skip) return false;
+        Log.i(TAG, "Interval lock skipped by mode: " + mode);
+        pref.startTimer(pref.getIntervalMinutes());
+        KeepAlive.armTimerExpiry(this, pref.getTimerEndTime());
+        return true;
     }
 
     /** 家长模式的统一收尾：闹钟、唤醒锁、覆盖层、通知、服务本身一次清干净。 */
@@ -273,6 +298,7 @@ public class LockService extends Service {
                     return;
                 }
                 if (pref.isTimerExpired()) {
+                    if (skipIntervalLockAndRestart()) return;
                     triggerLock();
                     return;
                 }

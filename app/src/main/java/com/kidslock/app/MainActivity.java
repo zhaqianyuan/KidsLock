@@ -125,6 +125,9 @@ public class MainActivity extends AppCompatActivity {
     private Button btnChallengeRewardLimitToggle, btnChallengeRewardLimitMinus, btnChallengeRewardLimitPlus;
     private Button btnBadgePeriod;
     private Button btnChallengeBadgeVisible;
+    private Button btnIntervalLockMode;
+    private Button btnIntervalWhitelist;
+    private Button btnTitleApps;
     private Button btnRewardHourMinus, btnRewardHourPlus, btnRewardMinMinus, btnRewardMinPlus;
     private Button btnResetReward;
     private Button btnReleaseOwner;
@@ -158,6 +161,8 @@ public class MainActivity extends AppCompatActivity {
     private boolean openingAppPicker;
     private static final int REQ_APP_PICKER = 0x51;
     private static final int REQ_DESKTOP_PICKER = 0x52;
+    private static final int REQ_TITLE_PICKER = 0x53;
+    private static final int REQ_INTERVAL_PICKER = 0x54;
 
     /** 设置页每秒刷新一次：只更新倒计时等廉价信息，完整刷新每 N 秒一次。 */
     private static final int FULL_REFRESH_TICKS = 10;
@@ -411,6 +416,9 @@ public class MainActivity extends AppCompatActivity {
         btnChallengeRewardLimitPlus = findViewById(R.id.btnChallengeRewardLimitPlus);
         btnBadgePeriod = findViewById(R.id.btnBadgePeriod);
         btnChallengeBadgeVisible = findViewById(R.id.btnChallengeBadgeVisible);
+        btnIntervalLockMode = findViewById(R.id.btnIntervalLockMode);
+        btnIntervalWhitelist = findViewById(R.id.btnIntervalWhitelist);
+        btnTitleApps = findViewById(R.id.btnTitleApps);
         btnRewardHourMinus = findViewById(R.id.btnRewardHourMinus);
         btnRewardHourPlus = findViewById(R.id.btnRewardHourPlus);
         btnRewardMinMinus = findViewById(R.id.btnRewardMinMinus);
@@ -542,6 +550,9 @@ public class MainActivity extends AppCompatActivity {
             pref.setChallengeBadgeVisible(!pref.isChallengeBadgeVisible());
             updateStatus();
         });
+        btnIntervalLockMode.setOnClickListener(v -> cycleIntervalLockMode());
+        btnIntervalWhitelist.setOnClickListener(v -> openIntervalWhitelistPicker());
+        btnTitleApps.setOnClickListener(v -> openTitleAppsPicker());
 
         // 桌面应用筛选：全选 / 全不选
         if (btnNotificationAccess != null) {
@@ -864,13 +875,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** 设置模式校验：验证过 PIN 且在 1 分钟有效期内（孩子/家长模式都可以）。 */
-    private void openAppBlockPicker() {
+    private void openAppPicker(String mode, int requestCode) {
         openingAppPicker = true;
         handler.removeCallbacks(editTimeoutRunnable);
         Intent intent = new Intent(this, AppPickerActivity.class);
         intent.putExtra(AppPickerActivity.EXTRA_FROM_SETTINGS, true);
+        if (mode != null) intent.putExtra(AppPickerActivity.EXTRA_MODE, mode);
         try {
-            startActivityForResult(intent, REQ_APP_PICKER);
+            startActivityForResult(intent, requestCode);
         } catch (Exception e) {
             openingAppPicker = false;
             resetEditTimeout();
@@ -878,25 +890,27 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void openAppBlockPicker() {
+        openAppPicker(null, REQ_APP_PICKER);
+    }
+
     private void openDesktopAppPicker() {
-        openingAppPicker = true;
-        handler.removeCallbacks(editTimeoutRunnable);
-        Intent intent = new Intent(this, AppPickerActivity.class);
-        intent.putExtra(AppPickerActivity.EXTRA_FROM_SETTINGS, true);
-        intent.putExtra(AppPickerActivity.EXTRA_MODE, AppPickerActivity.MODE_DESKTOP);
-        try {
-            startActivityForResult(intent, REQ_DESKTOP_PICKER);
-        } catch (Exception e) {
-            openingAppPicker = false;
-            resetEditTimeout();
-            toast(getString(R.string.settings_toast_15));
-        }
+        openAppPicker(AppPickerActivity.MODE_DESKTOP, REQ_DESKTOP_PICKER);
+    }
+
+    private void openTitleAppsPicker() {
+        openAppPicker(AppPickerActivity.MODE_TITLE, REQ_TITLE_PICKER);
+    }
+
+    private void openIntervalWhitelistPicker() {
+        openAppPicker(AppPickerActivity.MODE_INTERVAL, REQ_INTERVAL_PICKER);
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_APP_PICKER || requestCode == REQ_DESKTOP_PICKER) {
+        if (requestCode == REQ_APP_PICKER || requestCode == REQ_DESKTOP_PICKER
+                || requestCode == REQ_TITLE_PICKER || requestCode == REQ_INTERVAL_PICKER) {
             openingAppPicker = false;
             if (data != null && data.getBooleanExtra(AppPickerActivity.EXTRA_IDLE_TIMEOUT, false)) {
                 editMode = false;
@@ -1947,6 +1961,27 @@ public class MainActivity extends AppCompatActivity {
         updateStatus();
     }
 
+    private void cycleIntervalLockMode() {
+        if (!requireEditMode()) return;
+        String current = pref.getIntervalLockMode();
+        String next;
+        if (PrefManager.INTERVAL_MODE_ALL.equals(current)) {
+            next = PrefManager.INTERVAL_MODE_OFF;
+        } else if (PrefManager.INTERVAL_MODE_OFF.equals(current)) {
+            next = PrefManager.INTERVAL_MODE_WHITELIST;
+        } else {
+            next = PrefManager.INTERVAL_MODE_ALL;
+        }
+        pref.setIntervalLockMode(next);
+        updateStatus();
+    }
+
+    private String intervalLockModeLabel(String mode) {
+        if (PrefManager.INTERVAL_MODE_OFF.equals(mode)) return getString(R.string.interval_lock_mode_off);
+        if (PrefManager.INTERVAL_MODE_WHITELIST.equals(mode)) return getString(R.string.interval_lock_mode_whitelist);
+        return getString(R.string.interval_lock_mode_all);
+    }
+
     private void cycleBadgePeriod() {
         if (!requireEditMode()) return;
         String current = pref.getBadgePeriod();
@@ -2820,6 +2855,27 @@ public class MainActivity extends AppCompatActivity {
 
         // 间隔 / 题数
         tvInterval.setText(getString(R.string.interval_value, pref.getIntervalMinutes()));
+        String intervalMode = pref.getIntervalLockMode();
+        if (btnIntervalLockMode != null) {
+            btnIntervalLockMode.setText(getString(R.string.interval_lock_mode_btn,
+                    intervalLockModeLabel(intervalMode)));
+            btnIntervalLockMode.setEnabled(true);
+            btnIntervalLockMode.setAlpha(editable ? 1f : 0.4f);
+        }
+        if (btnIntervalWhitelist != null) {
+            boolean whitelistMode = PrefManager.INTERVAL_MODE_WHITELIST.equals(intervalMode);
+            btnIntervalWhitelist.setVisibility(whitelistMode ? View.VISIBLE : View.GONE);
+            btnIntervalWhitelist.setText(getString(R.string.interval_lock_whitelist_btn,
+                    pref.getIntervalLockWhitelist().size()));
+            btnIntervalWhitelist.setEnabled(true);
+            btnIntervalWhitelist.setAlpha(editable ? 1f : 0.4f);
+        }
+        if (btnTitleApps != null) {
+            btnTitleApps.setText(getString(R.string.title_apps_picker_btn,
+                    pref.getTitleBlockApps().size()));
+            btnTitleApps.setEnabled(true);
+            btnTitleApps.setAlpha(editable ? 1f : 0.4f);
+        }
         tvUnlockCount.setText(getString(R.string.unlock_count_value, pref.getUnlockCount()));
         updateWrongAdvanceUi(editable);
         updateEditModeUi(child);
