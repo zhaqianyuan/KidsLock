@@ -69,9 +69,18 @@ public final class UpdateManager {
         if (taskId.isEmpty()) return;
         SharedPreferences p = prefs(app);
         String state = p.getString(K_STATE, "");
-        if (( "downloading".equals(state) || "installing".equals(state))
+        int targetCode = p.getInt(K_TARGET_CODE, 0);
+        // 上一次安装其实已经成功（进程被杀后没有回调）：补报成功并清理
+        if (targetCode > 0 && currentVersionCode(app) >= targetCode
                 && taskId.equals(p.getString(K_TASK, ""))) {
+            setResult(app, taskId, "success", "", p.getString(K_TARGET_NAME, ""));
+            cleanup(app);
             return;
+        }
+        if (("downloading".equals(state) || "installing".equals(state))
+                && taskId.equals(p.getString(K_TASK, ""))) {
+            // 卡住超过 5 分钟允许重试，避免永远停在“安装中”
+            if (System.currentTimeMillis() - p.getLong(K_AT, 0) < 5L * 60L * 1000L) return;
         }
         handler().post(new Runnable() {
             @Override
@@ -105,9 +114,12 @@ public final class UpdateManager {
                 return;
             }
             verifyAndInstall(context, apk, taskId, force);
-        } catch (Exception e) {
+        } catch (Throwable e) {
             Log.w(TAG, "update failed: " + e);
-            fail(context, e instanceof SecurityException ? "NOT_ALLOWED" : "DOWNLOAD_FAILED");
+            String reason = e instanceof SecurityException ? "NOT_ALLOWED" : "DOWNLOAD_FAILED";
+            String msg = String.valueOf(e.getMessage());
+            if (!msg.isEmpty()) reason += ":" + (msg.length() > 120 ? msg.substring(0, 120) : msg);
+            fail(context, reason);
         }
     }
 
@@ -160,20 +172,14 @@ public final class UpdateManager {
                 fail(context, "SIGNATURE_MISMATCH");
                 return;
             }
-            if (Build.VERSION.SDK_INT >= 23
-                    && context.checkSelfPermission("android.permission.REQUEST_INSTALL_PACKAGES")
-                    != PackageManager.PERMISSION_GRANTED) {
-                fail(context, "NOT_ALLOWED");
-                return;
-            }
             prefs(context).edit().putInt(K_TARGET_CODE, archive.versionCode)
                     .putString(K_TARGET_NAME, String.valueOf(archive.versionName))
                     .putString(K_APK, apk.getAbsolutePath())
                     .putString(K_STATE, "installing").apply();
             install(context, apk, pkg, taskId);
-        } catch (Exception e) {
+        } catch (Throwable e) {
             Log.w(TAG, "verify failed: " + e);
-            fail(context, "BAD_APK");
+            fail(context, "BAD_APK:" + e.getClass().getSimpleName());
         }
     }
 
@@ -291,6 +297,14 @@ public final class UpdateManager {
         }
         p.edit().remove(K_TASK).remove(K_TARGET_CODE).remove(K_TARGET_NAME)
                 .remove(K_APK).remove(K_STATE).remove(K_AT).apply();
+    }
+
+    private static int currentVersionCode(Context context) {
+        try {
+            return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionCode;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     private static String signatureHash(PackageInfo info) {

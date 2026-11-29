@@ -219,6 +219,7 @@ public class MainActivity extends AppCompatActivity {
         if (!ensureUnlocked()) return;
 
         DeviceHeartbeat.start(this);
+        UpdateManager.checkPending(this);
         bank = QuestionBank.loadFromAssets(this);
 
         // 恢复防卸载策略（只有设备所有者 + 设置开启时才生效）
