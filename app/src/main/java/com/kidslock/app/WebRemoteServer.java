@@ -613,7 +613,11 @@ public class WebRemoteServer {
                 writeAsset(out, "web-remote/web.css", "text/css; charset=utf-8");
                 return;
             }
-            if ("/web.js".equals(path) && "GET".equals(method)) {
+            if ("/app-picker.js".equals(path) && "GET".equals(method)) {
+            writeAsset(out, "web-remote/app-picker.js", "application/javascript; charset=utf-8");
+            return;
+        }
+        if ("/web.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "web-remote/web.js", "application/javascript; charset=utf-8");
                 return;
             }
@@ -665,7 +669,39 @@ public class WebRemoteServer {
                 handleBuiltinPage(out, session);
                 return;
             }
-            if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path) || "/api/mastery/reset".equals(path)) {
+            if ("/api/web-health".equals(path) && "GET".equals(method)) {
+            writeJson(out, 200, "{\"ok\":true}");
+            return;
+        }
+        if ("/api/debug/adb/status".equals(path) && "GET".equals(method)) {
+            if (session == null) {
+                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                return;
+            }
+            boolean owner = isDeviceOwner();
+            int enabled = adbEnabledValue();
+            Boolean listening = owner ? isAdbPortListening() : null;
+            writeJson(out, 200, "{\"ok\":true,\"owner\":" + owner
+                    + ",\"enabled\":" + enabled + ",\"listening\":" + listening + "}");
+            return;
+        }
+        if ("/api/debug/adb".equals(path) && "POST".equals(method)) {
+            if (session == null) {
+                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                return;
+            }
+            handleAdbAction(out, body, clientIp);
+            return;
+        }
+        if ("/api/settings/apps".equals(path) && "POST".equals(method)) {
+            if (session == null) {
+                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                return;
+            }
+            handleAppListSave(out, body);
+            return;
+        }
+        if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path) || "/api/mastery/reset".equals(path)) {
                 if (session == null) {
                     writeJson(out, 401, "{\"ok\":false,\"error\":" + JSONObject.quote(AdminMessages.get("errors", "UNAUTHORIZED")) + "}");
                     return;
@@ -807,53 +843,6 @@ public class WebRemoteServer {
                         Log.e(TAG, "Device reboot failed", e);
                     }
                 }, 500L);
-                return;
-            }
-            if ("/debug/adb".equals(path) && "POST".equals(method)) {
-                if (session == null) {
-                    redirect(out, "/");
-                    return;
-                }
-                if (!csrfFor(session).equals(value(params, "csrf"))) {
-                    setFlash(session, context.getString(R.string.web_flash_pin_csrf));
-                    redirect(out, "/settings");
-                    return;
-                }
-                if (!"1".equals(value(params, "confirm"))) {
-                    setFlash(session, context.getString(R.string.web_flash_adb_failed));
-                    redirect(out, "/settings");
-                    return;
-                }
-                String adbIp = clientIp == null || clientIp.isEmpty() ? "unknown" : clientIp;
-                if (rebootPinLocked(adbIp)) {
-                    setFlash(session, context.getString(R.string.web_flash_reboot_pin_locked));
-                    redirect(out, "/settings");
-                    return;
-                }
-                if (!value(params, "pin").trim().equals(pref.getParentPin())) {
-                    recordRebootPinFailure(adbIp);
-                    setFlash(session, context.getString(R.string.web_flash_reboot_pin_wrong));
-                    redirect(out, "/settings");
-                    return;
-                }
-                resetRebootPinFailures(adbIp);
-                boolean wantOn = "on".equals(value(params, "action"));
-                Boolean result = setAdbEnabled(wantOn);
-                if (result == null) {
-                    setFlash(session, context.getString(R.string.web_flash_adb_not_owner));
-                    redirect(out, "/settings");
-                    return;
-                }
-                if (!result) {
-                    setFlash(session, context.getString(R.string.web_flash_adb_failed));
-                    redirect(out, "/settings");
-                    return;
-                }
-                setFlash(session, context.getString(R.string.web_flash_adb_result,
-                        context.getString(wantOn ? R.string.web_adb_enable : R.string.web_adb_disable),
-                        context.getString(isAdbPortListening()
-                                ? R.string.web_adb_port_on : R.string.web_adb_port_off)));
-                redirect(out, "/settings");
                 return;
             }
             if ("/settings/pin".equals(path) && "POST".equals(method)) {
@@ -1434,6 +1423,7 @@ public class WebRemoteServer {
         int challengeRewardLimit = clamp(parseInt(value(p, "challenge_reward_limit"),
                 pref.getChallengeRewardLimit()), 1, 20);
         String badgePeriod = value(p, "badge_period");
+        String intervalLockMode = value(p, "interval_lock_mode");
         boolean wasDailyLocked = pref.isLocked() && pref.isDailyLimitReached();
 
         pref.setDailyLimitMinutes(dailyTotal);
@@ -1523,6 +1513,18 @@ public class WebRemoteServer {
         }
         if (!customHome.isEmpty()) titleApps.remove(customHome);
         pref.setTitleBlockApps(titleApps);
+        pref.setIntervalLockMode(intervalLockMode);
+        if (p.containsKey("interval_whitelist_present")) {
+            Set<String> intervalApps = new HashSet<>();
+            for (String key : p.keySet()) {
+                if (key != null && key.startsWith("intervalapp_")) {
+                    String pkg = key.substring("intervalapp_".length());
+                    if (!pkg.isEmpty()) intervalApps.add(pkg);
+                }
+            }
+            if (!customHome.isEmpty()) intervalApps.remove(customHome);
+            pref.setIntervalLockWhitelist(intervalApps);
+        }
         if (p.containsKey("desktop_apps_present")) {
             Set<String> desktopApps = new HashSet<>();
             for (String key : p.keySet()) {
@@ -2247,6 +2249,21 @@ public class WebRemoteServer {
         token(tokens, "interval_title", R.string.web_section_interval);
         token(tokens, "interval_label", R.string.web_interval_label);
         tokens.put("interval_value", String.valueOf(pref.getIntervalMinutes()));
+        String intervalMode = pref.getIntervalLockMode();
+        token(tokens, "interval_mode_label", R.string.web_interval_mode_label);
+        token(tokens, "interval_mode_hint", R.string.web_interval_mode_hint);
+        StringBuilder intervalModeOptions = new StringBuilder();
+        for (String[] option : new String[][]{
+                {PrefManager.INTERVAL_MODE_ALL, context.getString(R.string.interval_lock_mode_all)},
+                {PrefManager.INTERVAL_MODE_OFF, context.getString(R.string.interval_lock_mode_off)},
+                {PrefManager.INTERVAL_MODE_WHITELIST, context.getString(R.string.interval_lock_mode_whitelist)}}) {
+            intervalModeOptions.append("<option value=\"").append(option[0]).append("\"")
+                    .append(option[0].equals(intervalMode) ? " selected" : "")
+                    .append(">").append(esc(option[1])).append("</option>");
+        }
+        tokens.put("interval_mode_options", intervalModeOptions.toString());
+        tokens.put("interval_whitelist_hidden",
+                PrefManager.INTERVAL_MODE_WHITELIST.equals(intervalMode) ? "" : "hidden");
         token(tokens, "unlock_label", R.string.web_unlock_label);
         tokens.put("unlock_value", String.valueOf(pref.getUnlockCount()));
 
@@ -2334,6 +2351,9 @@ public class WebRemoteServer {
                 : "");
         token(tokens, "app_block_search", R.string.web_app_block_search);
         tokens.put("app_block_apps", appRows(blockedList, blockedApps, "blocked_", 24));
+        token(tokens, "app_block_pick_label", R.string.web_app_block_pick_label);
+        tokens.put("app_block_pick_count",
+                esc(context.getString(R.string.web_app_pick_count, blockedCount)));
 
         tokens.put("app_mode_card", appModeCard(homePkg, customHome));
         token(tokens, "custom_home_title", R.string.web_custom_home_title);
@@ -2360,11 +2380,34 @@ public class WebRemoteServer {
         token(tokens, "title_apps_hint", R.string.web_title_apps_hint);
         token(tokens, "title_apps_search", R.string.web_title_apps_search);
         tokens.put("title_apps_list", appRows(titleList, titleApps, "titleapp_", 20));
+        token(tokens, "title_apps_pick_label", R.string.web_title_apps_pick_label);
+        tokens.put("title_apps_pick_count",
+                esc(context.getString(R.string.web_app_pick_count, titleCount)));
+
+        Set<String> intervalApps = pref.getIntervalLockWhitelist();
+        List<ResolveInfo> intervalList = sortedAppsForSettings(intervalApps, homePkg, customHome, true);
+        int intervalCount = countSelected(intervalList, intervalApps);
+        token(tokens, "interval_whitelist_title", R.string.web_interval_whitelist_title);
+        token(tokens, "interval_whitelist_hint", R.string.web_interval_whitelist_hint);
+        token(tokens, "interval_whitelist_search", R.string.web_app_block_search);
+        token(tokens, "interval_whitelist_pick_label", R.string.web_interval_whitelist_pick_label);
+        tokens.put("interval_whitelist_pick_count",
+                esc(context.getString(R.string.web_app_pick_count, intervalCount)));
+        tokens.put("interval_whitelist_apps",
+                appRows(intervalList, intervalApps, "intervalapp_", 24));
 
         tokens.put("permissions_card", permissionsCard());
         tokens.put("diagnostics_card", diagnosticsCard());
-        tokens.put("reboot_card", rebootCard(session));
-        tokens.put("adb_card", adbCard(session));
+        tokens.put("device_card", deviceCard(session));
+        token(tokens, "adb_open", R.string.web_adb_open);
+        token(tokens, "adb_modal_title", R.string.web_adb_title);
+        token(tokens, "adb_status_checking", R.string.web_adb_status_checking);
+        token(tokens, "adb_confirm_label", R.string.web_adb_confirm_label);
+        token(tokens, "adb_try_on", R.string.web_adb_try_on);
+        token(tokens, "adb_try_off", R.string.web_adb_try_off);
+        token(tokens, "reboot_confirm_label", R.string.web_reboot_confirm);
+        token(tokens, "whitelist_a11y_warning", R.string.web_interval_whitelist_a11y_warning);
+        tokens.put("interval_a11y", isAccessibilityEnabled() ? "1" : "0");
         token(tokens, "save", R.string.web_save_settings);
         tokens.put("logout_form", logoutForm(session));
         return renderTemplate("web-remote/settings.html", tokens);
@@ -2490,17 +2533,15 @@ public class WebRemoteServer {
         }
         List<ResolveInfo> desktopList = sortedAppsForSettings(desktopSelected, homePkg, customHome, true);
         int desktopCount = countSelected(desktopList, desktopSelected);
-        sb.append("<p class=hint>")
-                .append(esc(context.getString(R.string.web_selected_count, desktopCount)))
-                .append("</p>");
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_desktop_hint))).append("</p>");
         sb.append("<input type=hidden name=desktop_apps_present value=1>");
-        sb.append("<input type=text placeholder=\"").append(esc(context.getString(R.string.web_desktop_search)))
-                .append("\" oninput=\"filterAppList('desktopApps',this.value)\" ")
-                .append("style=\"width:100%;box-sizing:border-box;padding:8px;margin:8px 0;")
-                .append("border:1px solid #d6e4ee;border-radius:8px\">");
-        sb.append("<div id=desktopApps style=\"max-height:240px;overflow:auto;border:1px solid #d6e4ee;")
-                .append("border-radius:8px;padding:8px;margin:8px 0\">");
+        sb.append("<button type=button class=app-picker-btn data-kind=desktop data-source=desktopApps data-title=\"")
+                .append(esc(context.getString(R.string.web_app_mode_title))).append("\" data-search=\"")
+                .append(esc(context.getString(R.string.web_desktop_search))).append("\">")
+                .append("<span class=ap-label>").append(esc(context.getString(R.string.web_desktop_pick_label)))
+                .append("</span> <span class=ap-count>")
+                .append(esc(context.getString(R.string.web_app_pick_count, desktopCount))).append("</span></button>");
+        sb.append("<div id=desktopApps class=app-picker-source hidden>");
         sb.append(appRows(desktopList, desktopSelected, "deskapp_", 24));
         sb.append("</div></div>");
         return sb.toString();
@@ -2671,10 +2712,55 @@ public class WebRemoteServer {
     }
 
     /** 5555 是否真的在监听（本机回环探测）。 */
-    private boolean isAdbPortListening() {
+    /**
+     * 5555 是否在监听：true=监听，false=未监听，null=系统限制无法判断。
+     * Android 10+ 应用通常读不到 /proc/net/tcp，且 adbd 可能只绑 wlan0，
+     * 因此依次尝试内核表 → 回环 → 本机各网卡地址，全部失败时返回 null。
+     */
+    private Boolean isAdbPortListening() {
+        boolean procReadable = false;
+        for (String table : new String[]{"/proc/net/tcp", "/proc/net/tcp6"}) {
+            try {
+                java.io.BufferedReader reader = new java.io.BufferedReader(
+                        new java.io.FileReader(table));
+                procReadable = true;
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String[] parts = line.trim().split("\\s+");
+                    if (parts.length > 3 && parts[1].endsWith(":15B3") && "0A".equals(parts[3])) {
+                        reader.close();
+                        return true;
+                    }
+                }
+                reader.close();
+            } catch (Exception ignore) {
+            }
+        }
+        if (procReadable) return false;
+        if (canConnect("127.0.0.1")) return true;
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> nis =
+                    java.net.NetworkInterface.getNetworkInterfaces();
+            while (nis != null && nis.hasMoreElements()) {
+                java.net.NetworkInterface ni = nis.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    java.net.InetAddress addr = addrs.nextElement();
+                    if (addr instanceof java.net.Inet4Address && canConnect(addr.getHostAddress())) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception ignore) {
+        }
+        return null;
+    }
+
+    private boolean canConnect(String host) {
         Socket socket = new Socket();
         try {
-            socket.connect(new InetSocketAddress("127.0.0.1", 5555), 300);
+            socket.connect(new InetSocketAddress(host, 5555), 250);
             return true;
         } catch (Exception e) {
             return false;
@@ -2706,44 +2792,7 @@ public class WebRemoteServer {
         }
     }
 
-    private String adbCard(String session) {
-        boolean owner = isDeviceOwner();
-        int enabled = adbEnabledValue();
-        boolean listening = isAdbPortListening();
-        String state = context.getString(enabled == 1 ? R.string.web_adb_state_on
-                : enabled == 0 ? R.string.web_adb_state_off : R.string.web_adb_state_unknown);
-        StringBuilder sb = new StringBuilder();
-        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_adb_title)))
-                .append("</b>");
-        // 端口状态更可信（TCL 上 adbd 不受 ADB_ENABLED 控制），所以放前面
-        sb.append("<div>").append(esc(context.getString(
-                listening ? R.string.web_adb_port_on : R.string.web_adb_port_off))).append("</div>");
-        sb.append("<div>").append(esc(state)).append("</div>");
-        if (owner) {
-            sb.append("<form method=post action=/debug/adb>")
-                    .append("<input type=hidden name=csrf value=\"").append(esc(csrfFor(session)))
-                    .append("\">")
-                    .append("<label><input type=checkbox name=confirm value=1 required> ")
-                    .append(esc(context.getString(R.string.web_adb_confirm_label))).append("</label>")
-                    .append("<label>").append(esc(context.getString(R.string.web_pin_label)))
-                    .append("<input type=password name=pin inputmode=numeric maxlength=4 ")
-                    .append("autocomplete=off required></label>")
-                    .append("<div class=row>")
-                    .append("<button type=submit name=action value=on style=\"width:auto\">")
-                    .append(esc(context.getString(R.string.web_adb_enable))).append("</button>")
-                    .append("<button type=submit name=action value=off style=\"width:auto\">")
-                    .append(esc(context.getString(R.string.web_adb_disable))).append("</button>")
-                    .append("</div></form>");
-        } else {
-            sb.append("<p class=hint>")
-                    .append(esc(context.getString(R.string.web_adb_requires_owner))).append("</p>");
-        }
-        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_adb_hint)))
-                .append("</p></div>");
-        return sb.toString();
-    }
-
-    private String rebootCard(String session) {
+    private String deviceCard(String session) {
         boolean owner = isDeviceOwner();
         boolean supported = canRestartDevice();
         StringBuilder sb = new StringBuilder();
@@ -2764,17 +2813,26 @@ public class WebRemoteServer {
                     .append(esc(reason)).append("）</div>");
         }
         if (supported) {
-            // 表单在浮窗内部（settings.html），这里只放勾选与入口按钮
-            sb.append("<label><input type=checkbox id=rebootCheck ")
-                    .append("onchange=\"document.getElementById('rebootBtn').disabled=!this.checked\"> ")
-                    .append(esc(context.getString(R.string.web_reboot_confirm))).append("</label>")
-                    .append("<button type=button id=rebootBtn disabled onclick=\"openRebootModal()\">")
+            sb.append("<button type=button onclick=\"openRebootModal()\">")
                     .append(esc(context.getString(R.string.web_reboot_button)))
                     .append("</button>");
         }
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_reboot_hint)))
                 .append("</p>");
         sb.append(lastRebootHtml());
+        sb.append("<hr style=\"border:0;border-top:1px solid #2a3f55;margin:14px 0\">");
+        sb.append("<b>").append(esc(context.getString(R.string.web_adb_open))).append("</b>");
+        sb.append("<p class=hint>")
+                .append(esc(context.getString(R.string.web_adb_card_hint))).append("</p>");
+        if (isDeviceOwner()) {
+            sb.append("<button type=button onclick=\"openAdbModal()\">")
+                    .append(esc(context.getString(R.string.web_adb_open))).append("</button>");
+        } else {
+            sb.append("<button type=button disabled>")
+                    .append(esc(context.getString(R.string.web_adb_open))).append("</button>");
+            sb.append("<p class=hint>")
+                    .append(esc(context.getString(R.string.web_adb_requires_owner))).append("</p>");
+        }
         sb.append("</div>");
         return sb.toString();
     }
@@ -2823,10 +2881,23 @@ public class WebRemoteServer {
         return "<!doctype html><html lang=zh-CN><head><meta charset=utf-8>"
                 + "<meta name=viewport content=\"width=device-width,initial-scale=1\">"
                 + "<title>" + esc(context.getString(R.string.web_reboot_title)) + "</title>"
-                + "<link rel=stylesheet href=\"/web.css?v=1\"></head><body>"
+                + "<link rel=stylesheet href=\"/web.css?v=5\"></head><body>"
                 + "<h1>" + esc(context.getString(R.string.web_reboot_title)) + "</h1>"
-                + "<div class=card>" + esc(context.getString(R.string.web_reboot_started)) + "</div>"
-                + "</body></html>";
+                + "<div class=card>" + esc(context.getString(R.string.web_reboot_started))
+                + "<p class=hint id=rebootStatus>"
+                + esc(context.getString(R.string.web_reboot_wait_refresh)) + "</p>"
+                + "<button type=button onclick=\"checkWebHealth()\">"
+                + esc(context.getString(R.string.web_reboot_refresh_btn)) + "</button>"
+                + "</div>"
+                + "<script>function checkWebHealth(){"
+                + "var s=document.getElementById('rebootStatus');"
+                + "s.textContent=" + JSONObject.quote(context.getString(R.string.web_reboot_checking)) + ";"
+                + "fetch('/api/web-health',{cache:'no-store'}).then(function(r){"
+                + "if(!r.ok) throw new Error('not ready');return r.json();})"
+                + ".then(function(){location.href='/settings';})"
+                + ".catch(function(){s.textContent="
+                + JSONObject.quote(context.getString(R.string.web_reboot_not_ready)) + ";});"
+                + "}</script></body></html>";
     }
 
     private String logoutForm(String session) {
@@ -3154,6 +3225,90 @@ public class WebRemoteServer {
     // ==================== 工具 ====================
 
     // ==================== 内置题库编辑器 ====================
+
+    /** ADB 开关异步操作：PIN + 勾选确认 + CSRF，返回 JSON 供浮窗就地更新。 */
+    private void handleAdbAction(OutputStream out, byte[] body, String clientIp) throws IOException {
+        JSONObject json;
+        try {
+            json = new JSONObject(new String(body, StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_JSON\"}");
+            return;
+        }
+        String ip = clientIp == null || clientIp.isEmpty() ? "unknown" : clientIp;
+        if (!json.optBoolean("confirm", false)) {
+            writeJson(out, 400, jsonError(context.getString(R.string.web_adb_error_confirm)));
+            return;
+        }
+        if (rebootPinLocked(ip)) {
+            writeJson(out, 400, jsonError(context.getString(R.string.web_adb_pin_locked)));
+            return;
+        }
+        if (!json.optString("pin", "").trim().equals(pref.getParentPin())) {
+            recordRebootPinFailure(ip);
+            writeJson(out, 400, jsonError(context.getString(R.string.web_adb_pin_wrong)));
+            return;
+        }
+        resetRebootPinFailures(ip);
+        if (!isDeviceOwner()) {
+            writeJson(out, 400, jsonError(context.getString(R.string.web_flash_adb_not_owner)));
+            return;
+        }
+        boolean wantOn = "on".equals(json.optString("action", ""));
+        Boolean result = setAdbEnabled(wantOn);
+        if (result == null) {
+            writeJson(out, 400, jsonError(context.getString(R.string.web_flash_adb_not_owner)));
+            return;
+        }
+        if (!result) {
+            writeJson(out, 400, jsonError(context.getString(R.string.web_flash_adb_failed)));
+            return;
+        }
+        int enabled = adbEnabledValue();
+        Boolean listening = isAdbPortListening();
+        writeJson(out, 200, "{\"ok\":true,\"enabled\":" + enabled
+                + ",\"listening\":" + listening + "}");
+    }
+
+    private String jsonError(String text) {
+        return "{\"ok\":false,\"error\":" + JSONObject.quote(text) + "}";
+    }
+
+    /** 应用选择浮窗「完成」时只保存目标列表，避免整表提交覆盖其它设置。 */
+    private void handleAppListSave(OutputStream out, byte[] body) throws IOException {
+        String kind;
+        java.util.Set<String> packages = new java.util.HashSet<>();
+        try {
+            JSONObject json = new JSONObject(new String(body, StandardCharsets.UTF_8));
+            kind = json.optString("kind", "");
+            JSONArray arr = json.optJSONArray("packages");
+            if (arr != null) {
+                for (int i = 0; i < arr.length() && packages.size() < 300; i++) {
+                    String pkg = arr.optString(i, "");
+                    if (pkg.length() > 0 && pkg.length() <= 200
+                            && pkg.matches("[A-Za-z0-9_.]+")) {
+                        packages.add(pkg);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_JSON\"}");
+            return;
+        }
+        if ("blocked".equals(kind)) {
+            pref.setBlockedApps(packages);
+        } else if ("title".equals(kind)) {
+            pref.setTitleBlockApps(packages);
+        } else if ("desktop".equals(kind)) {
+            pref.setAppFilter(packages);
+        } else if ("interval".equals(kind)) {
+            pref.setIntervalLockWhitelist(packages);
+        } else {
+            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_KIND\"}");
+            return;
+        }
+        writeJson(out, 200, "{\"ok\":true,\"count\":" + packages.size() + "}");
+    }
 
     private void handleBuiltinPage(OutputStream out, String session) throws IOException {
         try {

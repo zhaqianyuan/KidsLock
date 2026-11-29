@@ -52,6 +52,10 @@ public class PrefManager {
     // Keys
     private static final String KEY_AUTO_START = "auto_start";
     private static final String KEY_INTERVAL_MIN = "interval_min";
+    /** 间隔锁屏模式：all=全局开，off=全局关，whitelist=白名单内不锁。 */
+    private static final String KEY_INTERVAL_LOCK_MODE = "interval_lock_mode";
+    /** 白名单应用：仅 whitelist 模式生效。 */
+    private static final String KEY_INTERVAL_WHITELIST = "interval_lock_whitelist";
     private static final String KEY_UNLOCK_COUNT = "unlock_count";
     private static final String KEY_QUIZ_ORIENTATION = "quiz_orientation";
 
@@ -439,6 +443,35 @@ public class PrefManager {
     public int getIntervalMinutes() {
         int v = prefs.getInt(KEY_INTERVAL_MIN, DEFAULT_INTERVAL_MIN);
         return Math.min(120, Math.max(1, v));
+    }
+
+    public static final String INTERVAL_MODE_ALL = "all";
+    public static final String INTERVAL_MODE_OFF = "off";
+    public static final String INTERVAL_MODE_WHITELIST = "whitelist";
+
+    public String getIntervalLockMode() {
+        String value = prefs.getString(KEY_INTERVAL_LOCK_MODE, INTERVAL_MODE_ALL);
+        if (INTERVAL_MODE_OFF.equals(value) || INTERVAL_MODE_WHITELIST.equals(value)) {
+            return value;
+        }
+        return INTERVAL_MODE_ALL;
+    }
+
+    public void setIntervalLockMode(String mode) {
+        if (!INTERVAL_MODE_OFF.equals(mode) && !INTERVAL_MODE_WHITELIST.equals(mode)) {
+            mode = INTERVAL_MODE_ALL;
+        }
+        prefs.edit().putString(KEY_INTERVAL_LOCK_MODE, mode).apply();
+    }
+
+    public Set<String> getIntervalLockWhitelist() {
+        Set<String> set = prefs.getStringSet(KEY_INTERVAL_WHITELIST, null);
+        return set == null ? new HashSet<String>() : new HashSet<>(set);
+    }
+
+    public void setIntervalLockWhitelist(Set<String> packages) {
+        prefs.edit().putStringSet(KEY_INTERVAL_WHITELIST,
+                packages == null ? new HashSet<String>() : new HashSet<>(packages)).apply();
     }
 
     public void setIntervalMinutes(int minutes) {

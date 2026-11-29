@@ -27,6 +27,16 @@
 
 <h2>{{interval_title}}</h2>
 <label>{{interval_label}}<input type=number name=interval min=1 max=120 value={{interval_value}}></label>
+<label>{{interval_mode_label}}<select name=interval_lock_mode>{{interval_mode_options}}</select></label>
+<p class=hint>{{interval_mode_hint}}</p>
+<div id=intervalWhitelistSection {{interval_whitelist_hidden}}>
+<input type=hidden name=interval_whitelist_present value=1>
+<label>{{interval_whitelist_title}}</label>
+<p class=hint id=whitelistA11yWarning style="color:#e63946" data-a11y="{{interval_a11y}}" hidden>{{whitelist_a11y_warning}}</p>
+<p class=hint>{{interval_whitelist_hint}}</p>
+<button type=button class=app-picker-btn data-kind=interval data-source=intervalApps data-title="{{interval_whitelist_title}}" data-search="{{interval_whitelist_search}}"><span class=ap-label>{{interval_whitelist_pick_label}}</span> <span class=ap-count>{{interval_whitelist_pick_count}}</span></button>
+<div id=intervalApps class=app-picker-source hidden>{{interval_whitelist_apps}}</div>
+</div>
 <label>{{unlock_label}}<input type=number name=unlock min=1 max=20 value={{unlock_value}}></label>
 
 <h2>{{daily_title}}</h2>
@@ -62,8 +72,8 @@
 <h2>{{app_block_title}}</h2>
 <label><input type=checkbox name=app_block value=1{{app_block_checked}}> {{app_block_enable}} <span class=hint>{{app_block_count}}</span></label>
 {{app_block_warning}}
-<input type=text placeholder="{{app_block_search}}" oninput="filterAppList('blockedApps',this.value)" style="width:100%;box-sizing:border-box;padding:8px;margin:8px 0;border:1px solid #d6e4ee;border-radius:8px">
-<div id=blockedApps style="max-height:260px;overflow:auto;border:1px solid #d6e4ee;border-radius:8px;padding:8px;margin:8px 0">{{app_block_apps}}</div>
+<button type=button class=app-picker-btn data-kind=blocked data-source=blockedApps data-title="{{app_block_title}}" data-search="{{app_block_search}}"><span class=ap-label>{{app_block_pick_label}}</span> <span class=ap-count>{{app_block_pick_count}}</span></button>
+<div id=blockedApps class=app-picker-source hidden>{{app_block_apps}}</div>
 
 <h2>{{custom_home_title}}</h2>
 <label>{{custom_home_label}}<select name=custom_home_pkg>{{custom_home_options}}</select></label>
@@ -73,18 +83,17 @@
 <label><input type=checkbox name=title_block value=1{{title_block_checked}}> {{title_block_enable}}</label>
 {{title_block_warning}}
 <label>{{title_keywords_label}}<input type=text name=title_keywords value="{{title_keywords_value}}" placeholder="{{title_keywords_placeholder}}"></label>
-<h3>{{title_apps_title}} <span class=hint>{{title_apps_count}}</span></h3>
+<h3>{{title_apps_title}}</h3>
 <p class=hint>{{title_apps_hint}}</p>
-<input type=text placeholder="{{title_apps_search}}" oninput="filterAppList('titleApps',this.value)" style="width:100%;box-sizing:border-box;padding:8px;margin:8px 0;border:1px solid #d6e4ee;border-radius:8px">
-<div id=titleApps style="max-height:240px;overflow:auto;border:1px solid #d6e4ee;border-radius:8px;padding:8px;margin:8px 0">{{title_apps_list}}</div>
+<button type=button class=app-picker-btn data-kind=title data-source=titleApps data-title="{{title_apps_title}}" data-search="{{title_apps_search}}"><span class=ap-label>{{title_apps_pick_label}}</span> <span class=ap-count>{{title_apps_pick_count}}</span></button>
+<div id=titleApps class=app-picker-source hidden>{{title_apps_list}}</div>
 
 {{app_mode_card}}
 {{permissions_card}}
 {{diagnostics_card}}
 <button type=submit>{{save}}</button>
 </form>
-{{reboot_card}}
-{{adb_card}}
+{{device_card}}
 <div class=card><b>{{pin_title}}</b>
 <p class=hint>{{pin_modal_hint}}</p>
 <button type=button onclick="openPinModal()">{{pin_open}}</button>
@@ -116,11 +125,27 @@
       <input type=hidden name=csrf value="{{csrf}}">
       <input type=hidden name=confirm value=1>
       <label>{{pin_current}}<input type=password name=pin inputmode=numeric maxlength=4 autocomplete=off required></label>
+      <label><input type=checkbox id=rebootConfirm onchange="document.getElementById('rebootSubmit').disabled=!this.checked"> {{reboot_confirm_label}}</label>
       <div class=modal-actions>
         <button type=button class=modal-cancel onclick="closeRebootModal()">{{modal_cancel}}</button>
-        <button type=submit class=modal-ok>{{reboot_pin_ok}}</button>
+        <button type=submit id=rebootSubmit class="modal-danger" disabled>{{reboot_pin_ok}}</button>
       </div>
     </form>
+  </div>
+</div>
+
+<!-- ADB 网络调试浮窗（异步操作，不刷新页面） -->
+<div class="modal-mask" id="adbModal">
+  <div class="modal-box">
+    <b>{{adb_modal_title}}</b>
+    <p class=modal-hint id=adbStatus>{{adb_status_checking}}</p>
+    <label>{{pin_current}}<input type=password id=adbPin inputmode=numeric maxlength=4 autocomplete=off></label>
+    <label><input type=checkbox id=adbConfirm onchange="adbToggleButtons()"> {{adb_confirm_label}}</label>
+    <div class=modal-actions>
+      <button type=button class=modal-cancel onclick="closeAdbModal()">{{modal_cancel}}</button>
+      <button type=button id=adbOn class="modal-enable" disabled onclick="adbSubmit('on')">{{adb_try_on}}</button>
+      <button type=button id=adbOff class="modal-danger" disabled onclick="adbSubmit('off')">{{adb_try_off}}</button>
+    </div>
   </div>
 </div>
 
@@ -136,11 +161,97 @@ function openRebootModal() {
   var first = document.querySelector('#rebootModal input[name=pin]');
   if (first) first.focus();
 }
-function closeRebootModal() { document.getElementById('rebootModal').classList.remove('open'); }
+function closeRebootModal() {
+  var m = document.getElementById('rebootModal');
+  m.classList.remove('open');
+  var c = document.getElementById('rebootConfirm');
+  var b = document.getElementById('rebootSubmit');
+  if (c) c.checked = false;
+  if (b) b.disabled = true;
+}
+
+function adbToggleButtons() {
+  var ok = document.getElementById('adbConfirm').checked;
+  document.getElementById('adbOn').disabled = !ok;
+  document.getElementById('adbOff').disabled = !ok;
+}
+
+function openAdbModal() {
+  document.getElementById('adbModal').classList.add('open');
+  document.getElementById('adbPin').value = '';
+  document.getElementById('adbConfirm').checked = false;
+  adbToggleButtons();
+  var s = document.getElementById('adbStatus');
+  s.textContent = '检测中…';
+  fetch('/api/debug/adb/status', {cache: 'no-store'}).then(function (r) {
+    if (!r.ok) throw new Error('unauthorized');
+    return r.json();
+  }).then(function (j) {
+    if (!j.ok) throw new Error(j.error || 'failed');
+    var port = j.listening === true ? '监听中' : (j.listening === false ? '未监听' : '检测受限');
+    var sw = j.enabled === 1 ? '开' : (j.enabled === 0 ? '关' : '未知');
+    s.textContent = '端口：' + port + '；调试开关：' + sw;
+  }).catch(function (e) {
+    s.textContent = '状态读取失败：' + e.message;
+  });
+}
+
+function closeAdbModal() {
+  var m = document.getElementById('adbModal');
+  m.classList.remove('open');
+  document.getElementById('adbConfirm').checked = false;
+  adbToggleButtons();
+}
+
+function adbSubmit(action) {
+  var pin = document.getElementById('adbPin').value.trim();
+  var s = document.getElementById('adbStatus');
+  if (!pin) { s.textContent = '请输入家长 PIN'; return; }
+  var csrfInput = document.querySelector('form[action="/save"] input[name=csrf]');
+  var csrf = csrfInput ? csrfInput.value : '';
+  s.textContent = '正在执行…';
+  fetch('/api/debug/adb', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
+    body: JSON.stringify({pin: pin, confirm: true, action: action})
+  }).then(function (r) {
+    return r.json().catch(function () { return {ok: false, error: '请求失败'}; });
+  }).then(function (j) {
+    if (!j.ok) throw new Error(j.error || '操作失败');
+    var port = j.listening === true ? '监听中' : (j.listening === false ? '未监听' : '检测受限');
+    var sw = j.enabled === 1 ? '开' : (j.enabled === 0 ? '关' : '未知');
+    s.textContent = '端口：' + port + '；调试开关：' + sw;
+    closeAdbModal();
+    var t = document.createElement('div');
+    t.className = 'app-picker-toast';
+    t.textContent = action === 'on' ? 'ADB 已开启' : 'ADB 已关闭';
+    document.body.appendChild(t);
+    setTimeout(function () { t.classList.add('show'); }, 10);
+    setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.remove(); }, 250); }, 1400);
+  }).catch(function (e) {
+    s.textContent = '操作失败：' + e.message;
+  });
+}
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' || e.keyCode === 27) { closePinModal(); closeRebootModal(); }
 });
 </script>
 {{logout_form}}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var sel = document.querySelector('select[name=interval_lock_mode]');
+  var w = document.getElementById('whitelistA11yWarning');
+  if (sel && w) w.hidden = !(sel.value === 'whitelist' && w.dataset.a11y === '0');
+});
+document.addEventListener('change', function (e) {
+  if (e.target && e.target.name === 'interval_lock_mode') {
+    var s = document.getElementById('intervalWhitelistSection');
+    if (s) s.hidden = (e.target.value !== 'whitelist');
+    var w = document.getElementById('whitelistA11yWarning');
+    if (w) w.hidden = !(e.target.value === 'whitelist' && w.dataset.a11y === '0');
+  }
+});
+</script>
+<script src="/app-picker.js?v=1" defer></script>
 <script src="/web.js?v=3"></script>
 </body></html>
