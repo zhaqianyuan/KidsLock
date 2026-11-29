@@ -2761,6 +2761,23 @@ public class WebRemoteServer {
 
     /** 5555 是否真的在监听（本机回环探测）。 */
     private boolean isAdbPortListening() {
+        // adbd 可能只绑定 wlan0，回环探测会误报；先看内核监听表（端口 5555 = 0x15B3）
+        for (String table : new String[]{"/proc/net/tcp", "/proc/net/tcp6"}) {
+            try {
+                java.io.BufferedReader reader = new java.io.BufferedReader(
+                        new java.io.FileReader(table));
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String[] parts = line.trim().split("\\s+");
+                    if (parts.length > 3 && parts[1].endsWith(":15B3") && "0A".equals(parts[3])) {
+                        reader.close();
+                        return true;
+                    }
+                }
+                reader.close();
+            } catch (Exception ignore) {
+            }
+        }
         Socket socket = new Socket();
         try {
             socket.connect(new InetSocketAddress("127.0.0.1", 5555), 300);
@@ -3251,12 +3268,12 @@ public class WebRemoteServer {
             return;
         }
         if (rebootPinLocked(ip)) {
-            writeJson(out, 400, jsonError(context.getString(R.string.web_flash_reboot_pin_locked)));
+            writeJson(out, 400, jsonError(context.getString(R.string.web_adb_pin_locked)));
             return;
         }
         if (!json.optString("pin", "").trim().equals(pref.getParentPin())) {
             recordRebootPinFailure(ip);
-            writeJson(out, 400, jsonError(context.getString(R.string.web_flash_reboot_pin_wrong)));
+            writeJson(out, 400, jsonError(context.getString(R.string.web_adb_pin_wrong)));
             return;
         }
         resetRebootPinFailures(ip);

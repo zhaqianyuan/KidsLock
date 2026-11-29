@@ -152,6 +152,8 @@
     <string name="web_adb_open">ADB 网络调试</string>
     <string name="web_adb_card_hint">点击后输入家长 PIN 并勾选确认；只有设备所有者可用。</string>
     <string name="web_adb_status_checking">检测中…</string>
+    <string name="web_adb_pin_wrong">家长 PIN 错误</string>
+    <string name="web_adb_pin_locked">PIN 错误次数过多，请稍后重试</string>
     <string name="web_adb_error_confirm">请先勾选确认后再操作</string>
     <string name="web_reboot_wait_refresh">设备正在重启，请稍候后点击下面的按钮。</string>
     <string name="web_reboot_refresh_btn">刷新并返回设置</string>
