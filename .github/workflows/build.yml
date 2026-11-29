@@ -16,6 +16,11 @@ on:
       - '.editorconfig'
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version_name:
+        description: '测试版本名（如 2.3.1），留空则使用最近一次发版'
+        required: false
+        default: ''
   release:
     types: [created]
 
@@ -28,6 +33,7 @@ jobs:
     # 有签名密钥 secret 时出正式签名版；没有则回退 debug 版
     env:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      APP_VERSION_OVERRIDE: ${{ github.event.inputs.version_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
