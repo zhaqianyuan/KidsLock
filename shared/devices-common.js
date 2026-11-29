@@ -192,7 +192,7 @@
       html += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener" title="打开管理页">'
         + '<i class="fas fa-arrow-up-right-from-square"></i> 管理页</a>';
     }
-    if (d.device_owner === true && Number(d.android_sdk || 0) >= 22) {
+    if (d.device_owner === true) {
       html += '<button type="button" data-action="upgrade" data-key="' + key + '">'
         + '<i class="fas fa-cloud-arrow-up"></i> 远程升级</button>';
     }

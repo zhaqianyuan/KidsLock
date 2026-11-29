@@ -212,6 +212,21 @@ public final class UpdateManager {
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1);
         String message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
         String taskId = intent.getStringExtra("task_id");
+        // API 21 不会自动弹安装确认页，需要 App 自己拉起 EXTRA_INTENT
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = intent.getParcelableExtra(PackageInstaller.EXTRA_INTENT);
+            if (confirm != null) {
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    context.startActivity(confirm);
+                } catch (Exception e) {
+                    fail(context, "LAUNCH_CONFIRM_FAILED");
+                }
+            } else {
+                fail(context, "NO_CONFIRM_INTENT");
+            }
+            return;
+        }
         if (status == PackageInstaller.STATUS_SUCCESS) {
             setResult(context, taskId, "success", "", prefs(context).getString(K_TARGET_NAME, ""));
             cleanup(context);
