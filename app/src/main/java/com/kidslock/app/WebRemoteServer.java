@@ -680,7 +680,7 @@ public class WebRemoteServer {
             }
             boolean owner = isDeviceOwner();
             int enabled = adbEnabledValue();
-            boolean listening = owner && isAdbPortListening();
+            Boolean listening = owner ? isAdbPortListening() : null;
             writeJson(out, 200, "{\"ok\":true,\"owner\":" + owner
                     + ",\"enabled\":" + enabled + ",\"listening\":" + listening + "}");
             return;
@@ -2760,12 +2760,18 @@ public class WebRemoteServer {
     }
 
     /** 5555 是否真的在监听（本机回环探测）。 */
-    private boolean isAdbPortListening() {
-        // adbd 可能只绑定 wlan0，回环探测会误报；先看内核监听表（端口 5555 = 0x15B3）
+    /**
+     * 5555 是否在监听：true=监听，false=未监听，null=系统限制无法判断。
+     * Android 10+ 应用通常读不到 /proc/net/tcp，且 adbd 可能只绑 wlan0，
+     * 因此依次尝试内核表 → 回环 → 本机各网卡地址，全部失败时返回 null。
+     */
+    private Boolean isAdbPortListening() {
+        boolean procReadable = false;
         for (String table : new String[]{"/proc/net/tcp", "/proc/net/tcp6"}) {
             try {
                 java.io.BufferedReader reader = new java.io.BufferedReader(
                         new java.io.FileReader(table));
+                procReadable = true;
                 String line;
                 while ((line = reader.readLine()) != null) {
                     String[] parts = line.trim().split("\\s+");
@@ -2778,9 +2784,31 @@ public class WebRemoteServer {
             } catch (Exception ignore) {
             }
         }
+        if (procReadable) return false;
+        if (canConnect("127.0.0.1")) return true;
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> nis =
+                    java.net.NetworkInterface.getNetworkInterfaces();
+            while (nis != null && nis.hasMoreElements()) {
+                java.net.NetworkInterface ni = nis.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    java.net.InetAddress addr = addrs.nextElement();
+                    if (addr instanceof java.net.Inet4Address && canConnect(addr.getHostAddress())) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception ignore) {
+        }
+        return null;
+    }
+
+    private boolean canConnect(String host) {
         Socket socket = new Socket();
         try {
-            socket.connect(new InetSocketAddress("127.0.0.1", 5555), 300);
+            socket.connect(new InetSocketAddress(host, 5555), 250);
             return true;
         } catch (Exception e) {
             return false;
@@ -3292,7 +3320,7 @@ public class WebRemoteServer {
             return;
         }
         int enabled = adbEnabledValue();
-        boolean listening = isAdbPortListening();
+        Boolean listening = isAdbPortListening();
         writeJson(out, 200, "{\"ok\":true,\"enabled\":" + enabled
                 + ",\"listening\":" + listening + "}");
     }

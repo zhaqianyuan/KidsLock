@@ -189,7 +189,7 @@ function openAdbModal() {
     return r.json();
   }).then(function (j) {
     if (!j.ok) throw new Error(j.error || 'failed');
-    var port = j.listening ? '监听中' : '未监听';
+    var port = j.listening === true ? '监听中' : (j.listening === false ? '未监听' : '检测受限');
     var sw = j.enabled === 1 ? '开' : (j.enabled === 0 ? '关' : '未知');
     s.textContent = '端口：' + port + '；调试开关：' + sw;
   }).catch(function (e) {
@@ -219,7 +219,7 @@ function adbSubmit(action) {
     return r.json().catch(function () { return {ok: false, error: '请求失败'}; });
   }).then(function (j) {
     if (!j.ok) throw new Error(j.error || '操作失败');
-    var port = j.listening ? '监听中' : '未监听';
+    var port = j.listening === true ? '监听中' : (j.listening === false ? '未监听' : '检测受限');
     var sw = j.enabled === 1 ? '开' : (j.enabled === 0 ? '关' : '未知');
     s.textContent = '端口：' + port + '；调试开关：' + sw;
     closeAdbModal();
