@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/web.css?v=6">
+<link rel="stylesheet" href="/web.css?v=7">
 </head>
 <body>
 <h1>{{title}}</h1>
@@ -25,7 +25,7 @@
 
 <div class=card><b>{{grade_title}}</b>
 {{grade_select}}
-<b>{{subject_title}}</b>
+<b class=sub-title>{{subject_title}}</b>
 {{subject_rows}}
 {{coverage}}
 </div>
@@ -87,7 +87,7 @@
 {{app_block_warning}}
 <button type=button class=app-picker-btn data-kind=blocked data-source=blockedApps data-title="{{app_block_title}}" data-search="{{app_block_search}}"><span class=ap-label>{{app_block_pick_label}}</span> <span class=ap-count>{{app_block_pick_count}}</span></button>
 <div id=blockedApps class=app-picker-source hidden>{{app_block_apps}}</div>
-<b>{{custom_home_title}}</b>
+<b class=sub-title>{{custom_home_title}}</b>
 <label>{{custom_home_label}}<select name=custom_home_pkg>{{custom_home_options}}</select></label>
 <p class=hint>{{custom_home_hint}}</p>
 </div>

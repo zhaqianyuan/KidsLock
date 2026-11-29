@@ -6,8 +6,9 @@ input[type=number],input[type=text],input[type=password],select{width:100%;paddi
 .row{display:flex;gap:12px;flex-wrap:wrap}
 .row label{margin:0}
 .row button{width:auto;margin-top:0}
-.row .app-picker-btn{flex:1 1 240px;min-width:0;margin:0}
-.app-picker-btn{padding:8px 18px;font-size:15px;border-radius:8px;width:auto;margin:4px 0}
+.row .app-picker-btn{width:auto;flex:1 1 240px;min-width:0;margin:0}
+.app-picker-btn{padding:8px 18px;font-size:15px;border-radius:8px;width:100%;margin:4px 0}
+.card .sub-title{display:block;margin:16px 0 6px;font-size:16px}
 .subject{display:flex;gap:8px;align-items:center;margin:8px 0}
 .subject select{flex:1}
 button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px;border:0;background:#415a77;color:#fff}

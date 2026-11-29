@@ -132,6 +132,17 @@ class P2GuardsTest(unittest.TestCase):
         for kind in ("blocked", "title", "interval"):
             self.assertIn("data-kind=" + kind, html)
 
+    def test_web_settings_buttons_and_subtitles(self):
+        """应用选择按钮默认占满宽度，row 内才收缩；卡片子标题显式换行。"""
+        css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
+        self.assertIn(".app-picker-btn{padding:8px 18px", css)
+        self.assertIn("width:100%", css)
+        self.assertIn(".row .app-picker-btn{width:auto", css)
+        self.assertIn(".card .sub-title{display:block", css)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("<b class=sub-title>{{subject_title}}</b>", html)
+        self.assertIn("<b class=sub-title>{{custom_home_title}}</b>", html)
+
     def test_web_css_legacy_compat(self):
         """Web CSS 不用旧内核不支持的新语法（inset / min() / max()）。"""
         css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
