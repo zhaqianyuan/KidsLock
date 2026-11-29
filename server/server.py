@@ -818,6 +818,12 @@ HEARTBEAT_MISSED_LIMIT = 3
 HEARTBEAT_GRACE_MS = 30 * 1000
 HEARTBEAT_TIMEOUT_MS = (HEARTBEAT_INTERVAL_MS * HEARTBEAT_MISSED_LIMIT
                         + HEARTBEAT_GRACE_MS)
+
+# 远程升级：APK 上限、保存目录、任务超时、保留文件数
+MAX_BODY_APK = 20 * 1024 * 1024
+UPDATES_DIR = os.path.join(DIR, "updates")
+UPDATE_TIMEOUT_MS = 10 * 60 * 1000
+UPDATE_KEEP_FILES = 5
 # 同时在处理的连接上限：空闲连接过多会先耗尽线程与 fd（复审 N-42）
 MAX_ACTIVE_CONNECTIONS = 32
 ACTIVE_CONNECTIONS = 0
@@ -1130,10 +1136,129 @@ def record_heartbeat(payload, client_ip):
         if "manual_port" not in record:
             record["manual_port"] = 0
         DEVICES[device_id] = record
+        _apply_update_result(record, payload.get("update_result"))
         _save_devices_unlocked()
         if probe_changed:
             PROBE_WAKE.set()
         return record
+
+
+def _update_view(task):
+    if not isinstance(task, dict):
+        return None
+    return {
+        "task_id": task.get("id") or "",
+        "status": task.get("status") or "",
+        "reason": task.get("reason") or "",
+        "name": task.get("name") or "",
+        "size": int(task.get("size") or 0),
+        "sha256": task.get("sha256") or "",
+        "force": bool(task.get("force")),
+        "version": task.get("version") or "",
+        "created_at": int(task.get("created_at") or 0),
+        "finished_at": int(task.get("finished_at") or 0),
+    }
+
+
+def _expire_update(task):
+    if not isinstance(task, dict):
+        return False
+    if task.get("status") in ("pending", "offered", "downloading", "installing"):
+        created = int(task.get("created_at") or 0)
+        if created and _now_ms() - created > UPDATE_TIMEOUT_MS:
+            task["status"] = "failed"
+            task["reason"] = "TIMEOUT"
+            task["finished_at"] = _now_ms()
+            return True
+    return False
+
+
+def _take_pending_update(record):
+    task = record.get("update")
+    if not isinstance(task, dict):
+        return None
+    _expire_update(task)
+    if task.get("status") not in ("pending", "offered"):
+        return None
+    task["status"] = "offered"
+    task["offered_at"] = _now_ms()
+    task["attempts"] = int(task.get("attempts") or 0) + 1
+    return {
+        "task_id": task.get("id") or "",
+        "url": "/updates/%s.apk" % (task.get("sha256") or ""),
+        "sha256": task.get("sha256") or "",
+        "size": int(task.get("size") or 0),
+        "force": bool(task.get("force")),
+    }
+
+
+def _apply_update_result(record, result):
+    if not isinstance(result, dict):
+        return
+    task = record.get("update")
+    if not isinstance(task, dict):
+        return
+    if str(result.get("task_id") or "") != str(task.get("id") or ""):
+        return
+    status = str(result.get("status") or "").lower()
+    if status not in ("success", "failed"):
+        return
+    task["status"] = status
+    task["reason"] = _text(result.get("reason"), 200)
+    task["version"] = _text(result.get("version"), 40)
+    task["finished_at"] = _now_ms()
+
+
+def _cleanup_updates():
+    try:
+        files = [os.path.join(UPDATES_DIR, n) for n in os.listdir(UPDATES_DIR)
+                 if n.endswith(".apk")]
+        files.sort(key=lambda f: os.path.getmtime(f), reverse=True)
+        for old in files[UPDATE_KEEP_FILES:]:
+            try:
+                os.remove(old)
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
+def create_update_task(key, data, filename="update.apk", force=False):
+    if not data:
+        raise DeviceError("APK_EMPTY")
+    if len(data) > MAX_BODY_APK:
+        raise DeviceError("APK_TOO_LARGE")
+    sha = hashlib.sha256(data).hexdigest()
+    os.makedirs(UPDATES_DIR, exist_ok=True)
+    path = os.path.join(UPDATES_DIR, sha + ".apk")
+    if not os.path.isfile(path):
+        tmp = path + ".part"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    name = _text(filename, 120) or "update.apk"
+    task = {
+        "id": sha[:16],
+        "sha256": sha,
+        "size": len(data),
+        "name": name,
+        "force": bool(force),
+        "created_at": _now_ms(),
+        "status": "pending",
+        "reason": "",
+        "offered_at": 0,
+        "finished_at": 0,
+        "attempts": 0,
+        "version": "",
+    }
+    with DEVICES_LOCK:
+        rec = DEVICES.get(key)
+        if not rec:
+            raise DeviceError("DEVICE_NOT_FOUND")
+        rec["update"] = task
+        _save_devices_unlocked()
+    _cleanup_updates()
+    return task
 
 
 def _optional_bool(payload, key):
@@ -1407,6 +1532,8 @@ def _device_view(rec, now):
         "adb_state": rec.get("adb_state") or "",
         "adb_port_5555": rec.get("adb_port_5555"),
         "service_heartbeat_at": _safe_int(rec.get("service_heartbeat_at")),
+        "device_owner": rec.get("device_owner"),
+        "update": _update_view(rec.get("update")),
     }
 
 
@@ -2438,6 +2565,16 @@ class H(BaseHTTPRequestHandler):
 
     def _do_get(self):
         u = urlparse(self.path); p = u.path
+        if p.startswith("/updates/"):
+            name = p[len("/updates/"):]
+            if re.fullmatch(r"[0-9a-f]{64}\.apk", name):
+                path = os.path.join(UPDATES_DIR, name)
+                if os.path.isfile(path):
+                    with open(path, "rb") as f:
+                        data = f.read()
+                    return self._send_binary(200, data,
+                                             "application/vnd.android.package-archive")
+            return self._send_json(404, {"ok": False, "code": "NOT_FOUND"})
         if self._auth_gate_get(p):
             return
         asset = ASSET_FILES.get(p)
@@ -2467,6 +2604,15 @@ class H(BaseHTTPRequestHandler):
                                             "error": devices_msg("errors", "PAGE_LOAD_FAILED", detail=e)})
         if p == "/api/devices":
             return self._send_json(200, devices_payload())
+        if p == "/api/devices/upgrade":
+            key = (parse_qs(u.query).get("key") or [""])[0]
+            with DEVICES_LOCK:
+                rec = DEVICES.get(key)
+                task = dict(rec.get("update") or {}) if rec else None
+            if not task:
+                return self._send_json(200, {"ok": True, "update": None})
+            _expire_update(task)
+            return self._send_json(200, {"ok": True, "update": _update_view(task)})
         if p == "/api/devices/port":
             return self._send_json(405, {"ok": False, "code": "METHOD_NOT_ALLOWED",
                                         "error": devices_msg("errors", "METHOD_NOT_ALLOWED")})
@@ -2864,10 +3010,30 @@ class H(BaseHTTPRequestHandler):
             if not raw:
                 return self._send_json(400, {"ok": False, "code": "BAD_JSON", "error": devices_msg("errors", "BAD_JSON", detail="empty")})
             try:
-                record_heartbeat(json.loads(raw.decode("utf-8") or "{}"), self.client_address[0])
+                record = record_heartbeat(json.loads(raw.decode("utf-8") or "{}"), self.client_address[0])
+                update = _take_pending_update(record)
+                if update:
+                    with DEVICES_LOCK:
+                        _save_devices_unlocked()
             except Exception as e:
                 return self._send_devices_error(e, "HEARTBEAT_INVALID")
-            return self._send_json(200, {"ok": True})
+            payload = {"ok": True}
+            if update:
+                payload["update"] = update
+            return self._send_json(200, payload)
+
+        if p == "/api/devices/upgrade":
+            q = parse_qs(u.query)
+            key = (q.get("key") or [""])[0]
+            if not key:
+                return self._send_json(400, {"ok": False, "code": "KEY_REQUIRED", "error": "缺少设备 key"})
+            data = self._read_body(MAX_BODY_APK)
+            try:
+                task = create_update_task(key, data, (q.get("name") or ["update.apk"])[0],
+                                          (q.get("force") or ["0"])[0] == "1")
+            except Exception as e:
+                return self._send_devices_error(e, "UPGRADE_FAILED")
+            return self._send_json(200, {"ok": True, "task": _update_view(task)})
 
         if p == "/api/devices/clear":
             clear_devices()

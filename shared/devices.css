@@ -52,6 +52,9 @@
 .device-modal-box select { width:100%; padding:10px; border:1px solid #cbdae6; border-radius:12px; color:#1e4a62; background:#fbfdff; font-size:14px; }
 .device-modal-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:18px; }
 .device-modal-actions button { padding:9px 18px; }
+.upgrade-force { display:flex; align-items:center; gap:8px; margin:12px 0; color:#1e4a62; font-size:14px; }
+#upgradeFile { width:100%; font-size:14px; color:#1e4a62; }
+#upgradeStatus { white-space:pre-wrap; }
 
 .device-badge.mode-normal { background:#e3edf5; color:#365a73; }
 .device-badge.mode-desktop { background:#e1ddf7; color:#3c2b6b; }
