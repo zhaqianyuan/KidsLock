@@ -455,7 +455,8 @@ public class WebRemoteServer {
                         return;
                     }
                     if ("POST".equals(method) && !path.startsWith("/api/questions")
-                            && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")) {
+                            && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")
+                            && !path.startsWith("/api/update/")) {
                         params.putAll(parseForm(new String(body, 0, filled, StandardCharsets.UTF_8)));
                     }
                 }
