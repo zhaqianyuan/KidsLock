@@ -162,6 +162,19 @@ class P2GuardsTest(unittest.TestCase):
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn("whitelistA11yWarning", html)
 
+    def test_device_card_merged(self):
+        """ADB 合并进设备维护卡片；浮窗按钮为「尝试启用/尝试关闭」并按状态着色。"""
+        java = read("WebRemoteServer.java")
+        self.assertIn("device_card", java)
+        self.assertNotIn('tokens.put("adb_card"', java)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertNotIn("{{adb_card}}", html)
+        self.assertIn("modal-enable", html)
+        self.assertIn("modal-danger", html)
+        css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
+        self.assertIn(".modal-actions button.modal-enable", css)
+        self.assertIn(".modal-actions button.modal-danger", css)
+
     def test_challenge_mode_updates_mastery(self):
         """R-23：挑战模式分支要先更新本地掌握度，再走挑战判定。"""
         src = read("LockScreenActivity.java")

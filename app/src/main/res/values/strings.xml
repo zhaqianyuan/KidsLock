@@ -144,11 +144,9 @@
     <string name="web_log_duration">时长</string>
     <string name="web_log_result">结果</string>
     <string name="web_adb_title">ADB 网络调试（实验性）</string>
-    <string name="web_adb_port_on">5555 端口：监听中</string>
-    <string name="web_adb_port_off">5555 端口：未监听</string>
-    <string name="web_adb_enable">尝试启用调试</string>
-    <string name="web_adb_disable">尝试关闭调试</string>
     <string name="web_adb_requires_owner">需要设备所有者权限，当前不可用</string>
+    <string name="web_adb_try_on">尝试启用</string>
+    <string name="web_adb_try_off">尝试关闭</string>
     <string name="web_adb_open">ADB 网络调试</string>
     <string name="web_adb_card_hint">点击后输入家长 PIN 并勾选确认；只有设备所有者可用。</string>
     <string name="web_adb_status_checking">检测中…</string>
@@ -163,7 +161,6 @@
     <string name="interval_whitelist_a11y_on">无障碍：已开启（白名单生效）</string>
     <string name="interval_whitelist_a11y_off">无障碍：未开启（白名单暂不生效，仍会间隔锁屏）</string>
     <string name="web_adb_confirm_label">我确认要修改 ADB 调试开关</string>
-    <string name="web_flash_adb_result">已提交「%1$s」；当前 5555 %2$s</string>
     <string name="web_flash_adb_not_owner">修改失败：需要设备所有者权限</string>
     <string name="web_flash_adb_failed">修改 ADB 调试失败，请查看日志</string>
     <string name="keepalive_channel_name">锁屏守护提醒</string>

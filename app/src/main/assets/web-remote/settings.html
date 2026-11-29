@@ -93,8 +93,7 @@
 {{diagnostics_card}}
 <button type=submit>{{save}}</button>
 </form>
-{{reboot_card}}
-{{adb_card}}
+{{device_card}}
 <div class=card><b>{{pin_title}}</b>
 <p class=hint>{{pin_modal_hint}}</p>
 <button type=button onclick="openPinModal()">{{pin_open}}</button>
@@ -129,7 +128,7 @@
       <label><input type=checkbox id=rebootConfirm onchange="document.getElementById('rebootSubmit').disabled=!this.checked"> {{reboot_confirm_label}}</label>
       <div class=modal-actions>
         <button type=button class=modal-cancel onclick="closeRebootModal()">{{modal_cancel}}</button>
-        <button type=submit id=rebootSubmit class=modal-ok disabled>{{reboot_pin_ok}}</button>
+        <button type=submit id=rebootSubmit class="modal-danger" disabled>{{reboot_pin_ok}}</button>
       </div>
     </form>
   </div>
@@ -144,8 +143,8 @@
     <label><input type=checkbox id=adbConfirm onchange="adbToggleButtons()"> {{adb_confirm_label}}</label>
     <div class=modal-actions>
       <button type=button class=modal-cancel onclick="closeAdbModal()">{{modal_cancel}}</button>
-      <button type=button id=adbOn class=modal-ok disabled onclick="adbSubmit('on')">{{adb_enable}}</button>
-      <button type=button id=adbOff class=modal-ok disabled onclick="adbSubmit('off')">{{adb_disable}}</button>
+      <button type=button id=adbOn class="modal-enable" disabled onclick="adbSubmit('on')">{{adb_try_on}}</button>
+      <button type=button id=adbOff class="modal-danger" disabled onclick="adbSubmit('off')">{{adb_try_off}}</button>
     </div>
   </div>
 </div>

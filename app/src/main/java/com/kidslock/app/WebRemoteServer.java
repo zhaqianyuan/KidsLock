@@ -845,53 +845,6 @@ public class WebRemoteServer {
                 }, 500L);
                 return;
             }
-            if ("/debug/adb".equals(path) && "POST".equals(method)) {
-                if (session == null) {
-                    redirect(out, "/");
-                    return;
-                }
-                if (!csrfFor(session).equals(value(params, "csrf"))) {
-                    setFlash(session, context.getString(R.string.web_flash_pin_csrf));
-                    redirect(out, "/settings");
-                    return;
-                }
-                if (!"1".equals(value(params, "confirm"))) {
-                    setFlash(session, context.getString(R.string.web_flash_adb_failed));
-                    redirect(out, "/settings");
-                    return;
-                }
-                String adbIp = clientIp == null || clientIp.isEmpty() ? "unknown" : clientIp;
-                if (rebootPinLocked(adbIp)) {
-                    setFlash(session, context.getString(R.string.web_flash_reboot_pin_locked));
-                    redirect(out, "/settings");
-                    return;
-                }
-                if (!value(params, "pin").trim().equals(pref.getParentPin())) {
-                    recordRebootPinFailure(adbIp);
-                    setFlash(session, context.getString(R.string.web_flash_reboot_pin_wrong));
-                    redirect(out, "/settings");
-                    return;
-                }
-                resetRebootPinFailures(adbIp);
-                boolean wantOn = "on".equals(value(params, "action"));
-                Boolean result = setAdbEnabled(wantOn);
-                if (result == null) {
-                    setFlash(session, context.getString(R.string.web_flash_adb_not_owner));
-                    redirect(out, "/settings");
-                    return;
-                }
-                if (!result) {
-                    setFlash(session, context.getString(R.string.web_flash_adb_failed));
-                    redirect(out, "/settings");
-                    return;
-                }
-                setFlash(session, context.getString(R.string.web_flash_adb_result,
-                        context.getString(wantOn ? R.string.web_adb_enable : R.string.web_adb_disable),
-                        context.getString(isAdbPortListening()
-                                ? R.string.web_adb_port_on : R.string.web_adb_port_off)));
-                redirect(out, "/settings");
-                return;
-            }
             if ("/settings/pin".equals(path) && "POST".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
@@ -2445,14 +2398,13 @@ public class WebRemoteServer {
 
         tokens.put("permissions_card", permissionsCard());
         tokens.put("diagnostics_card", diagnosticsCard());
-        tokens.put("reboot_card", rebootCard(session));
-        tokens.put("adb_card", adbCard());
+        tokens.put("device_card", deviceCard(session));
         token(tokens, "adb_open", R.string.web_adb_open);
         token(tokens, "adb_modal_title", R.string.web_adb_title);
         token(tokens, "adb_status_checking", R.string.web_adb_status_checking);
         token(tokens, "adb_confirm_label", R.string.web_adb_confirm_label);
-        token(tokens, "adb_enable", R.string.web_adb_enable);
-        token(tokens, "adb_disable", R.string.web_adb_disable);
+        token(tokens, "adb_try_on", R.string.web_adb_try_on);
+        token(tokens, "adb_try_off", R.string.web_adb_try_off);
         token(tokens, "reboot_confirm_label", R.string.web_reboot_confirm);
         token(tokens, "whitelist_a11y_warning", R.string.web_interval_whitelist_a11y_warning);
         tokens.put("interval_a11y", isAccessibilityEnabled() ? "1" : "0");
@@ -2840,27 +2792,7 @@ public class WebRemoteServer {
         }
     }
 
-    private String adbCard() {
-        boolean owner = isDeviceOwner();
-        StringBuilder sb = new StringBuilder();
-        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_adb_title)))
-                .append("</b>");
-        sb.append("<p class=hint>")
-                .append(esc(context.getString(R.string.web_adb_card_hint))).append("</p>");
-        if (owner) {
-            sb.append("<button type=button onclick=\"openAdbModal()\">")
-                    .append(esc(context.getString(R.string.web_adb_open))).append("</button>");
-        } else {
-            sb.append("<button type=button disabled>")
-                    .append(esc(context.getString(R.string.web_adb_open))).append("</button>");
-            sb.append("<p class=hint>")
-                    .append(esc(context.getString(R.string.web_adb_requires_owner))).append("</p>");
-        }
-        sb.append("</div>");
-        return sb.toString();
-    }
-
-    private String rebootCard(String session) {
+    private String deviceCard(String session) {
         boolean owner = isDeviceOwner();
         boolean supported = canRestartDevice();
         StringBuilder sb = new StringBuilder();
@@ -2888,6 +2820,19 @@ public class WebRemoteServer {
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_reboot_hint)))
                 .append("</p>");
         sb.append(lastRebootHtml());
+        sb.append("<hr style=\"border:0;border-top:1px solid #2a3f55;margin:14px 0\">");
+        sb.append("<b>").append(esc(context.getString(R.string.web_adb_open))).append("</b>");
+        sb.append("<p class=hint>")
+                .append(esc(context.getString(R.string.web_adb_card_hint))).append("</p>");
+        if (isDeviceOwner()) {
+            sb.append("<button type=button onclick=\"openAdbModal()\">")
+                    .append(esc(context.getString(R.string.web_adb_open))).append("</button>");
+        } else {
+            sb.append("<button type=button disabled>")
+                    .append(esc(context.getString(R.string.web_adb_open))).append("</button>");
+            sb.append("<p class=hint>")
+                    .append(esc(context.getString(R.string.web_adb_requires_owner))).append("</p>");
+        }
         sb.append("</div>");
         return sb.toString();
     }
