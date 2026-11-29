@@ -1,0 +1,395 @@
+package com.kidslock.app;
+
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.util.Log;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+
+/** 远程升级：下载 APK → 校验 → PackageInstaller 静默安装（仅 Device Owner）。 */
+public final class UpdateManager {
+    private static final String TAG = "UpdateManager";
+    static final String ACTION_RESULT = "com.kidslock.app.UPDATE_RESULT";
+    private static final String PREF = "update_state";
+    private static final String K_TASK = "task_id";
+    private static final String K_TARGET_CODE = "target_code";
+    private static final String K_TARGET_NAME = "target_name";
+    private static final String K_APK = "apk_path";
+    private static final String K_STATE = "state";
+    private static final String K_AT = "at";
+    private static final String K_R_TASK = "result_task";
+    private static final String K_R_STATUS = "result_status";
+    private static final String K_R_REASON = "result_reason";
+    private static final String K_R_VERSION = "result_version";
+    private static final long PENDING_TTL_MS = 30L * 60L * 1000L;
+
+    private static HandlerThread thread;
+    private static Handler handler;
+
+    private UpdateManager() {
+    }
+
+    private static synchronized Handler handler() {
+        if (handler == null) {
+            thread = new HandlerThread("kidslock-update");
+            thread.start();
+            handler = new Handler(thread.getLooper());
+        }
+        return handler;
+    }
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getApplicationContext().getSharedPreferences(PREF, Context.MODE_PRIVATE);
+    }
+
+    /** 心跳收到 update 命令时调用。 */
+    static void onUpdateCommand(final Context context, final String serverBase, final JSONObject update) {
+        final Context app = context.getApplicationContext();
+        final String taskId = update.optString("task_id", "");
+        if (taskId.isEmpty()) return;
+        SharedPreferences p = prefs(app);
+        String state = p.getString(K_STATE, "");
+        int targetCode = p.getInt(K_TARGET_CODE, 0);
+        // 上一次安装其实已经成功（进程被杀后没有回调）：补报成功并清理
+        if (targetCode > 0 && currentVersionCode(app) >= targetCode
+                && taskId.equals(p.getString(K_TASK, ""))) {
+            setResult(app, taskId, "success", "", p.getString(K_TARGET_NAME, ""));
+            cleanup(app);
+            return;
+        }
+        if (("downloading".equals(state) || "installing".equals(state))
+                && taskId.equals(p.getString(K_TASK, ""))) {
+            // 卡住超过 5 分钟允许重试，避免永远停在“安装中”
+            if (System.currentTimeMillis() - p.getLong(K_AT, 0) < 5L * 60L * 1000L) return;
+        }
+        handler().post(new Runnable() {
+            @Override
+            public void run() {
+                downloadAndInstall(app, serverBase, update);
+            }
+        });
+    }
+
+    private static void downloadAndInstall(Context context, String serverBase, JSONObject update) {
+        String taskId = update.optString("task_id", "");
+        String rel = update.optString("url", "");
+        String expectSha = update.optString("sha256", "");
+        boolean force = update.optBoolean("force", false);
+        File dir = new File(context.getFilesDir(), "update");
+        if (!dir.isDirectory() && !dir.mkdirs()) return;
+        File apk = new File(dir, "download.apk");
+        File part = new File(dir, "download.apk.part");
+        if (apk.exists() && !apk.delete()) Log.w(TAG, "cannot delete old apk");
+        prefs(context).edit().putString(K_TASK, taskId).putString(K_STATE, "downloading")
+                .putLong(K_AT, System.currentTimeMillis()).apply();
+        try {
+            String base = serverBase.endsWith("/") ? serverBase.substring(0, serverBase.length() - 1) : serverBase;
+            download(base + rel, part, update.optLong("size", 0));
+            if (!expectSha.isEmpty() && !sha256File(part).equalsIgnoreCase(expectSha)) {
+                fail(context, "SHA_MISMATCH");
+                return;
+            }
+            if (!part.renameTo(apk)) {
+                fail(context, "SAVE_FAILED");
+                return;
+            }
+            verifyAndInstall(context, apk, taskId, force);
+        } catch (Throwable e) {
+            Log.w(TAG, "update failed: " + e);
+            String reason = e instanceof SecurityException ? "NOT_ALLOWED" : "DOWNLOAD_FAILED";
+            String msg = String.valueOf(e.getMessage());
+            if (!msg.isEmpty()) reason += ":" + (msg.length() > 120 ? msg.substring(0, 120) : msg);
+            fail(context, reason);
+        }
+    }
+
+    private static void download(String url, File out, long expectSize) throws Exception {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(30000);
+            conn.setRequestProperty("Connection", "close");
+            int code = conn.getResponseCode();
+            if (code != 200) throw new IllegalStateException("HTTP " + code);
+            long total = 0;
+            try (InputStream in = conn.getInputStream();
+                 OutputStream os = new FileOutputStream(out)) {
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (total > 20L * 1024L * 1024L) throw new IllegalStateException("too large");
+                    os.write(buf, 0, n);
+                }
+            }
+            if (expectSize > 0 && total != expectSize) throw new IllegalStateException("size mismatch");
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static void verifyAndInstall(Context context, File apk, String taskId, boolean force) {
+        try {
+            PackageManager pm = context.getPackageManager();
+            String pkg = context.getPackageName();
+            PackageInfo current = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+            PackageInfo archive = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+            if (archive == null || archive.signatures == null || archive.signatures.length == 0) {
+                fail(context, "BAD_APK");
+                return;
+            }
+            if (!pkg.equals(archive.packageName)) {
+                fail(context, "PACKAGE_MISMATCH");
+                return;
+            }
+            if (archive.versionCode <= current.versionCode && !force) {
+                fail(context, archive.versionCode == current.versionCode ? "SAME_VERSION" : "DOWNGRADE_BLOCKED");
+                return;
+            }
+            String a = signatureHash(current), b = signatureHash(archive);
+            if (a.isEmpty() || !a.equals(b)) {
+                fail(context, "SIGNATURE_MISMATCH");
+                return;
+            }
+            prefs(context).edit().putInt(K_TARGET_CODE, archive.versionCode)
+                    .putString(K_TARGET_NAME, String.valueOf(archive.versionName))
+                    .putString(K_APK, apk.getAbsolutePath())
+                    .putString(K_STATE, "installing").apply();
+            install(context, apk, pkg, taskId);
+        } catch (Throwable e) {
+            Log.w(TAG, "verify failed: " + e);
+            fail(context, "BAD_APK:" + e.getClass().getSimpleName());
+        }
+    }
+
+    private static void install(Context context, File apk, String pkg, String taskId) throws Exception {
+        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params =
+                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(pkg);
+        int sessionId = installer.createSession(params);
+        PackageInstaller.Session session = installer.openSession(sessionId);
+        try (InputStream in = new FileInputStream(apk);
+             OutputStream out = session.openWrite("base.apk", 0, apk.length())) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            session.fsync(out);
+        }
+        Intent intent = new Intent(context, UpdateResultReceiver.class)
+                .setAction(ACTION_RESULT)
+                .putExtra("task_id", taskId);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pending = PendingIntent.getBroadcast(context, 0, intent, flags);
+        session.commit(pending.getIntentSender());
+        Log.i(TAG, "commit session " + sessionId + " task " + taskId);
+    }
+
+    /** 安装回调（成功时进程通常已被杀，失败回调会走到这里）。 */
+    static void onResult(Context context, Intent intent) {
+        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1);
+        String message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+        String taskId = intent.getStringExtra("task_id");
+        // API 21 不会自动弹安装确认页，需要 App 自己拉起 EXTRA_INTENT
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = intent.getParcelableExtra("android.content.pm.extra.INTENT");
+            if (confirm != null) {
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    context.startActivity(confirm);
+                } catch (Exception e) {
+                    fail(context, "LAUNCH_CONFIRM_FAILED");
+                }
+            } else {
+                fail(context, "NO_CONFIRM_INTENT");
+            }
+            return;
+        }
+        if (status == PackageInstaller.STATUS_SUCCESS) {
+            setResult(context, taskId, "success", "", prefs(context).getString(K_TARGET_NAME, ""));
+            cleanup(context);
+        } else {
+            String reason = "INSTALL_FAILED(" + status + ")";
+            if (message != null && !message.isEmpty()) reason += ":" + message;
+            fail(context, reason);
+        }
+        DeviceHeartbeat.requestNow(context);
+    }
+
+    /** 启动/升级后检查上一次安装结果。 */
+    static void checkPending(Context context) {
+        Context app = context.getApplicationContext();
+        SharedPreferences p = prefs(app);
+        String state = p.getString(K_STATE, "");
+        if (!"installing".equals(state)) return;
+        int target = p.getInt(K_TARGET_CODE, 0);
+        String targetName = p.getString(K_TARGET_NAME, "");
+        int current = 0;
+        try {
+            current = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionCode;
+        } catch (Exception ignore) {
+        }
+        if (target > 0 && current >= target) {
+            setResult(app, p.getString(K_TASK, ""), "success", "", targetName);
+            cleanup(app);
+        } else if (System.currentTimeMillis() - p.getLong(K_AT, 0) > PENDING_TTL_MS) {
+            fail(app, "TIMEOUT");
+        }
+    }
+
+    private static void fail(Context context, String reason) {
+        SharedPreferences p = prefs(context);
+        setResult(context, p.getString(K_TASK, ""), "failed", reason, "");
+        cleanup(context);
+    }
+
+    private static void setResult(Context context, String taskId, String status, String reason, String version) {
+        prefs(context).edit().putString(K_R_TASK, taskId == null ? "" : taskId)
+                .putString(K_R_STATUS, status).putString(K_R_REASON, reason == null ? "" : reason)
+                .putString(K_R_VERSION, version == null ? "" : version).apply();
+    }
+
+    /** 心跳上报用：有待上报结果时返回 JSON，成功后调用 clearResult。 */
+    static JSONObject peekResult(Context context) {
+        SharedPreferences p = prefs(context);
+        String task = p.getString(K_R_TASK, "");
+        String status = p.getString(K_R_STATUS, "");
+        if (task.isEmpty() || status.isEmpty()) return null;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("task_id", task);
+            o.put("status", status);
+            o.put("reason", p.getString(K_R_REASON, ""));
+            o.put("version", p.getString(K_R_VERSION, ""));
+            return o;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static void clearResult(Context context, String taskId) {
+        SharedPreferences p = prefs(context);
+        if (taskId == null || taskId.equals(p.getString(K_R_TASK, ""))) {
+            p.edit().remove(K_R_TASK).remove(K_R_STATUS).remove(K_R_REASON).remove(K_R_VERSION).apply();
+        }
+    }
+
+    private static void cleanup(Context context) {
+        SharedPreferences p = prefs(context);
+        String path = p.getString(K_APK, "");
+        if (!path.isEmpty()) {
+            File f = new File(path);
+            if (f.exists() && !f.delete()) Log.w(TAG, "cannot delete apk");
+        }
+        File dir = new File(context.getFilesDir(), "update");
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (!f.delete()) Log.w(TAG, "cannot delete " + f.getName());
+            }
+        }
+        p.edit().remove(K_TASK).remove(K_TARGET_CODE).remove(K_TARGET_NAME)
+                .remove(K_APK).remove(K_STATE).remove(K_AT).apply();
+    }
+
+    private static int currentVersionCode(Context context) {
+        try {
+            return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionCode;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** Web「本机升级」：解析 APK 与当前包信息，供浮窗确认。 */
+    public static JSONObject inspectLocal(Context context, File apk) throws Exception {
+        PackageManager pm = context.getPackageManager();
+        String pkg = context.getPackageName();
+        PackageInfo current = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+        PackageInfo archive = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+        if (archive == null || archive.signatures == null || archive.signatures.length == 0) {
+            throw new IllegalArgumentException("BAD_APK");
+        }
+        JSONObject o = new JSONObject();
+        o.put("currentVersionName", String.valueOf(current.versionName));
+        o.put("currentVersionCode", current.versionCode);
+        o.put("versionName", String.valueOf(archive.versionName));
+        o.put("versionCode", archive.versionCode);
+        o.put("packageName", archive.packageName);
+        o.put("packageOk", pkg.equals(archive.packageName));
+        o.put("signatureOk", signatureHash(current).equals(signatureHash(archive)));
+        return o;
+    }
+
+    /** Web「本机升级」：校验通过后直接用 PackageInstaller 安装。 */
+    public static JSONObject installLocal(Context context, File apk, boolean force) throws Exception {
+        PackageManager pm = context.getPackageManager();
+        String pkg = context.getPackageName();
+        PackageInfo current = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+        PackageInfo archive = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+        if (archive == null || archive.signatures == null || archive.signatures.length == 0) {
+            throw new IllegalArgumentException("BAD_APK");
+        }
+        if (!pkg.equals(archive.packageName)) throw new IllegalArgumentException("PACKAGE_MISMATCH");
+        if (archive.versionCode < current.versionCode) throw new IllegalArgumentException("DOWNGRADE_BLOCKED");
+        if (archive.versionCode == current.versionCode && !force) {
+            throw new IllegalArgumentException("SAME_VERSION");
+        }
+        if (!signatureHash(current).equals(signatureHash(archive))) {
+            throw new IllegalArgumentException("SIGNATURE_MISMATCH");
+        }
+        install(context, apk, pkg, "local-" + System.currentTimeMillis());
+        JSONObject o = new JSONObject();
+        o.put("ok", true);
+        o.put("silent", Build.VERSION.SDK_INT >= 22);
+        o.put("versionCode", archive.versionCode);
+        o.put("versionName", String.valueOf(archive.versionName));
+        return o;
+    }
+
+    private static String signatureHash(PackageInfo info) {
+        if (info.signatures == null || info.signatures.length == 0) return "";
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(info.signatures[0].toByteArray());
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String sha256File(File file) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (byte b : md.digest()) sb.append(String.format("%02x", b));
+        return sb.toString();
+    }
+}

@@ -42,6 +42,7 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 .modal-actions button.modal-cancel{background:#263447;color:#e0e1dd;border:1px solid #415a77}
 .modal-actions button.modal-ok{background:#415a77;color:#fff}
 .modal-hint{color:#a8b9cc;font-size:13px;margin:6px 0 0;line-height:1.6}
+#updateFile{width:100%;box-sizing:border-box;font-size:14px;color:#e0e1dd;margin:10px 0}
 
 /* 日志里的“限制”标签 */
 .tag-blocked{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;

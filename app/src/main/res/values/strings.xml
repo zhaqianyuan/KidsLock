@@ -147,6 +147,16 @@
     <string name="web_adb_requires_owner">需要设备所有者权限，当前不可用</string>
     <string name="web_adb_restore_unsupported">该设备固件不支持通过本应用设置 ADB 调试开关，需在系统设置或工厂模式中修改。已自动恢复为开启，避免 ADB 被锁死。</string>
     <string name="web_adb_restore_failed">已尝试恢复开启但失败，请立刻在系统设置或工厂模式中开启 ADB 调试。</string>
+    <string name="web_update_open">本机升级 APK</string>
+    <string name="web_update_title">本机升级</string>
+    <string name="web_update_hint">选择 APK 后先解析版本，确认后直接安装到本机。</string>
+    <string name="web_update_check">解析 APK</string>
+    <string name="web_update_install">确认安装</string>
+    <string name="web_update_force">允许同版本重装</string>
+    <string name="web_update_requires_owner">需要设备所有者</string>
+    <string name="web_update_waiting">正在安装，页面稍后会自动刷新…</string>
+    <string name="web_update_confirm_tv">已提交，请在电视上确认安装</string>
+    <string name="web_update_current">当前版本：%1$s（%2$d）</string>
     <string name="web_adb_try_on">尝试启用</string>
     <string name="web_adb_try_off">尝试关闭</string>
     <string name="web_adb_open">ADB 网络调试</string>

@@ -96,6 +96,7 @@ public class WebRemoteServer {
     private static final int MAX_BODY_QUESTION = 256 * 1024;
     private static final int MAX_BODY_SUBJECT = 64 * 1024;
     private static final int MAX_BODY_DEFAULT = 256 * 1024;
+    private static final int MAX_BODY_UPDATE = 20 * 1024 * 1024;
     private static final int MAX_LEN_ID = 64;
     private static final int MAX_LEN_SUBJECT = 32;
     private static final int MAX_LEN_EDITION = 32;
@@ -454,7 +455,8 @@ public class WebRemoteServer {
                         return;
                     }
                     if ("POST".equals(method) && !path.startsWith("/api/questions")
-                            && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")) {
+                            && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")
+                            && !path.startsWith("/api/update/")) {
                         params.putAll(parseForm(new String(body, 0, filled, StandardCharsets.UTF_8)));
                     }
                 }
@@ -707,6 +709,22 @@ public class WebRemoteServer {
                 return;
             }
             handleIntervalWhitelist(out, body);
+            return;
+        }
+        if ("/api/update/inspect".equals(path) && "POST".equals(method)) {
+            if (session == null) {
+                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                return;
+            }
+            handleUpdateInspect(out, body);
+            return;
+        }
+        if ("/api/update/install".equals(path) && "POST".equals(method)) {
+            if (session == null) {
+                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                return;
+            }
+            handleUpdateInstall(out, body);
             return;
         }
         if ("/api/settings/apps".equals(path) && "POST".equals(method)) {
@@ -2433,6 +2451,24 @@ public class WebRemoteServer {
         tokens.put("permissions_card", permissionsCard());
         tokens.put("diagnostics_card", diagnosticsCard());
         tokens.put("device_card", deviceCard(session));
+        token(tokens, "update_title", R.string.web_update_title);
+        token(tokens, "update_hint", R.string.web_update_hint);
+        token(tokens, "update_check", R.string.web_update_check);
+        token(tokens, "update_install", R.string.web_update_install);
+        token(tokens, "update_force", R.string.web_update_force);
+        token(tokens, "update_waiting", R.string.web_update_waiting);
+        token(tokens, "update_confirm_tv", R.string.web_update_confirm_tv);
+        String updateVersionName = "";
+        int updateVersionCode = 0;
+        try {
+            android.content.pm.PackageInfo pi = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0);
+            updateVersionName = String.valueOf(pi.versionName);
+            updateVersionCode = pi.versionCode;
+        } catch (Exception ignore) {
+        }
+        tokens.put("update_current_version",
+                esc(context.getString(R.string.web_update_current, updateVersionName, updateVersionCode)));
         token(tokens, "adb_open", R.string.web_adb_open);
         token(tokens, "adb_modal_title", R.string.web_adb_title);
         token(tokens, "adb_status_checking", R.string.web_adb_status_checking);
@@ -2864,8 +2900,71 @@ public class WebRemoteServer {
             sb.append("<p class=hint>")
                     .append(esc(context.getString(R.string.web_adb_requires_owner))).append("</p>");
         }
+        sb.append("<hr style=\"border:0;border-top:1px solid #2a3f55;margin:14px 0\">");
+        if (isDeviceOwner()) {
+            sb.append("<button type=button onclick=\"openUpdateModal()\">")
+                    .append(esc(context.getString(R.string.web_update_open))).append("</button>");
+        } else {
+            sb.append("<button type=button disabled>")
+                    .append(esc(context.getString(R.string.web_update_open))).append("</button>");
+            sb.append("<p class=hint>")
+                    .append(esc(context.getString(R.string.web_update_requires_owner))).append("</p>");
+        }
         sb.append("</div>");
         return sb.toString();
+    }
+
+    /** 本机升级：上传 APK 并解析版本/签名，供浮窗展示。 */
+    private void handleUpdateInspect(OutputStream out, byte[] body) throws IOException {
+        if (!isDeviceOwner()) {
+            writeJson(out, 403, jsonError(context.getString(R.string.web_update_requires_owner)));
+            return;
+        }
+        if (body.length == 0) {
+            writeJson(out, 400, jsonError("BAD_APK"));
+            return;
+        }
+        File dir = new File(context.getFilesDir(), "update");
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            writeJson(out, 500, jsonError("SAVE_FAILED"));
+            return;
+        }
+        File apk = new File(dir, "local.apk");
+        try (FileOutputStream fos = new FileOutputStream(apk)) {
+            fos.write(body);
+        }
+        try {
+            JSONObject info = UpdateManager.inspectLocal(context, apk);
+            info.put("ok", true);
+            info.put("silent", Build.VERSION.SDK_INT >= 22);
+            writeJson(out, 200, info.toString());
+        } catch (Exception e) {
+            writeJson(out, 400, jsonError(String.valueOf(e.getMessage())));
+        }
+    }
+
+    /** 本机升级：确认后安装。 */
+    private void handleUpdateInstall(OutputStream out, byte[] body) throws IOException {
+        if (!isDeviceOwner()) {
+            writeJson(out, 403, jsonError(context.getString(R.string.web_update_requires_owner)));
+            return;
+        }
+        boolean force = false;
+        try {
+            JSONObject json = new JSONObject(new String(body, StandardCharsets.UTF_8));
+            force = json.optBoolean("force", false);
+        } catch (Exception ignore) {
+        }
+        File apk = new File(new File(context.getFilesDir(), "update"), "local.apk");
+        if (!apk.isFile()) {
+            writeJson(out, 400, jsonError("BAD_APK"));
+            return;
+        }
+        try {
+            writeJson(out, 200, UpdateManager.installLocal(context, apk, force).toString());
+        } catch (Exception e) {
+            writeJson(out, 400, jsonError(String.valueOf(e.getMessage())));
+        }
     }
 
     private String lastRebootHtml() {
@@ -2912,7 +3011,7 @@ public class WebRemoteServer {
         return "<!doctype html><html lang=zh-CN><head><meta charset=utf-8>"
                 + "<meta name=viewport content=\"width=device-width,initial-scale=1\">"
                 + "<title>" + esc(context.getString(R.string.web_reboot_title)) + "</title>"
-                + "<link rel=stylesheet href=\"/web.css?v=8\"></head><body>"
+                + "<link rel=stylesheet href=\"/web.css?v=9\"></head><body>"
                 + "<h1>" + esc(context.getString(R.string.web_reboot_title)) + "</h1>"
                 + "<div class=card>" + esc(context.getString(R.string.web_reboot_started))
                 + "<p class=hint id=rebootStatus>"
@@ -4029,6 +4128,7 @@ public class WebRemoteServer {
     /** 按路由返回请求体上限，与 NAS 服务端保持同一套数值（DECISIONS D-10）。 */
     private static int bodyLimitFor(String path) {
         if (path.startsWith("/api/import")) return MAX_BODY_IMPORT;
+        if (path.startsWith("/api/update/")) return MAX_BODY_UPDATE;
         if (path.startsWith("/api/questions")) return MAX_BODY_QUESTION;
         if (path.startsWith("/api/subjects")) return MAX_BODY_SUBJECT;
         return MAX_BODY_DEFAULT;

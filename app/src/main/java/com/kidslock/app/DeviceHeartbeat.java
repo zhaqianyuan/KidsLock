@@ -16,6 +16,9 @@ import androidx.core.app.NotificationManagerCompat;
 
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
@@ -111,6 +114,10 @@ public final class DeviceHeartbeat {
             body.put("uninstall_blocked", (isDeviceOwner() || isProfileOwner()) && pref.isUninstallBlocked());
             body.put("home_mode", pref.isHomeModeEnabled());
             body.put("timestamp", System.currentTimeMillis());
+            JSONObject updateResult = UpdateManager.peekResult(context);
+            if (updateResult != null) {
+                body.put("update_result", updateResult);
+            }
 
             byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
             conn = (HttpURLConnection) new URL(server + "/api/device/heartbeat").openConnection();
@@ -125,7 +132,22 @@ public final class DeviceHeartbeat {
                 out.write(data);
             }
             int code = conn.getResponseCode();
-            if (code >= 400) Log.d(TAG, "heartbeat ignored: HTTP " + code);
+            if (code >= 400) {
+                Log.d(TAG, "heartbeat ignored: HTTP " + code);
+            } else {
+                JSONObject resp = null;
+                try {
+                    String text = readAll(conn.getInputStream());
+                    if (!text.isEmpty()) resp = new JSONObject(text);
+                } catch (Exception ignore) {
+                }
+                if (resp != null && resp.optJSONObject("update") != null) {
+                    UpdateManager.onUpdateCommand(context, server, resp.getJSONObject("update"));
+                }
+                if (updateResult != null) {
+                    UpdateManager.clearResult(context, updateResult.optString("task_id"));
+                }
+            }
         } catch (Exception e) {
             // 旧后台、网络断开、服务器不可达都按可选功能失败处理。
             Log.d(TAG, "heartbeat skipped: " + e.getClass().getSimpleName());
@@ -285,5 +307,14 @@ public final class DeviceHeartbeat {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private static String readAll(InputStream in) throws Exception {
+        if (in == null) return "";
+        StringBuilder sb = new StringBuilder();
+        BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        String line;
+        while ((line = reader.readLine()) != null) sb.append(line).append('\n');
+        return sb.toString();
     }
 }

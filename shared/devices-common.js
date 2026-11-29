@@ -192,6 +192,10 @@
       html += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener" title="打开管理页">'
         + '<i class="fas fa-arrow-up-right-from-square"></i> 管理页</a>';
     }
+    if (d.device_owner === true) {
+      html += '<button type="button" data-action="upgrade" data-key="' + key + '">'
+        + '<i class="fas fa-cloud-arrow-up"></i> 远程升级</button>';
+    }
     html += '<button type="button" data-action="merge" data-key="' + key + '">'
       + '<i class="fas fa-code-merge"></i> 合并到…</button>';
     html += '<button type="button" class="danger" data-action="delete" data-key="' + key + '">'
@@ -234,6 +238,111 @@
       currentDevices = [];
       status.textContent = '读取失败：' + (e.message || e);
       list.innerHTML = '';
+    }
+  }
+
+  // ===== 远程升级（v1：DO + API>=22 静默安装） =====
+  var upgradeTimer = null;
+  var upgradeKey = '';
+
+  function upgradeStatusText(u) {
+    if (!u) return '尚未下发';
+    var map = {pending: '待设备取任务', offered: '已下发，等待设备下载',
+               downloading: '设备下载中', installing: '设备安装中',
+               success: '升级成功', failed: '升级失败'};
+    var text = map[u.status] || u.status || '未知';
+    var reasons = {
+      SHA_MISMATCH: 'APK 校验失败', SIGNATURE_MISMATCH: 'APK 签名不一致',
+      PACKAGE_MISMATCH: '包名不一致', BAD_APK: 'APK 无法解析',
+      SAME_VERSION: '与当前版本相同', DOWNGRADE_BLOCKED: '目标版本低于当前版本',
+      NOT_ALLOWED: '缺少安装权限', NO_SPACE: '存储空间不足',
+      TIMEOUT: '设备超时未完成', DOWNLOAD_FAILED: '下载失败',
+      SAVE_FAILED: '保存失败'
+    };
+    if (u.status === 'failed' && u.reason) text += '：' + (reasons[u.reason] || u.reason);
+    if (u.status === 'success' && u.version) text += '（' + u.version + '）';
+    return text;
+  }
+
+  function ensureUpgradeModal() {
+    var m = document.getElementById('upgradeModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.className = 'device-modal';
+    m.id = 'upgradeModal';
+    m.innerHTML = '<div class="device-modal-box">'
+      + '<h2>远程升级</h2>'
+      + '<p class="device-modal-hint">上传 APK 后设备会在下一次心跳（约 1 分钟）下载并静默安装；'
+      + '仅 Device Owner 且 Android 5.1 以上支持。</p>'
+      + '<input type="file" id="upgradeFile" accept=".apk,application/vnd.android.package-archive">'
+      + '<label class="upgrade-force"><input type="checkbox" id="upgradeForce"> 允许同版本重装</label>'
+      + '<p class="device-modal-hint" id="upgradeStatus">尚未下发</p>'
+      + '<div class="device-modal-actions">'
+      + '<button type="button" id="upgradeClose">关闭</button>'
+      + '<button type="button" class="primary" id="upgradeSubmit">上传并升级</button>'
+      + '</div></div>';
+    document.body.appendChild(m);
+    m.querySelector('#upgradeClose').addEventListener('click', closeUpgrade);
+    m.querySelector('#upgradeSubmit').addEventListener('click', submitUpgrade);
+    return m;
+  }
+
+  function openUpgrade(key) {
+    upgradeKey = key;
+    var m = ensureUpgradeModal();
+    m.classList.add('open');
+    var input = m.querySelector('#upgradeFile');
+    input.value = '';
+    m.querySelector('#upgradeForce').checked = false;
+    m.querySelector('#upgradeStatus').textContent = '尚未下发';
+    m.querySelector('#upgradeSubmit').disabled = false;
+    pollUpgrade();
+  }
+
+  function closeUpgrade() {
+    var m = document.getElementById('upgradeModal');
+    if (m) m.classList.remove('open');
+    if (upgradeTimer) { clearTimeout(upgradeTimer); upgradeTimer = null; }
+    load();
+  }
+
+  async function pollUpgrade() {
+    if (!upgradeKey) return;
+    try {
+      var data = await Common.fetchJson('/api/devices/upgrade?key=' + encodeURIComponent(upgradeKey));
+      var u = data.update;
+      var el = document.getElementById('upgradeStatus');
+      if (el) el.textContent = upgradeStatusText(u);
+      if (u && (u.status === 'success' || u.status === 'failed')) return;
+    } catch (e) {
+      // 轮询失败不打断弹窗
+    }
+    upgradeTimer = setTimeout(pollUpgrade, 2000);
+  }
+
+  async function submitUpgrade() {
+    var m = document.getElementById('upgradeModal');
+    var input = m.querySelector('#upgradeFile');
+    var file = input.files && input.files[0];
+    var status = m.querySelector('#upgradeStatus');
+    if (!file) { status.textContent = '请先选择 APK 文件'; return; }
+    if (file.size > 20 * 1024 * 1024) { status.textContent = 'APK 不能超过 20 MB'; return; }
+    var force = m.querySelector('#upgradeForce').checked ? '1' : '0';
+    var url = '/api/devices/upgrade?key=' + encodeURIComponent(upgradeKey)
+      + '&name=' + encodeURIComponent(file.name) + '&force=' + force;
+    status.textContent = '正在上传…';
+    m.querySelector('#upgradeSubmit').disabled = true;
+    try {
+      var res = await fetch(url, {method: 'POST', body: file,
+        headers: {'Content-Type': 'application/octet-stream'}});
+      var data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || data.code || ('HTTP ' + res.status));
+      status.textContent = '已上传，等待设备取任务…';
+      if (upgradeTimer) clearTimeout(upgradeTimer);
+      pollUpgrade();
+    } catch (e) {
+      status.textContent = '上传失败：' + (e.message || e);
+      m.querySelector('#upgradeSubmit').disabled = false;
     }
   }
 
@@ -380,6 +489,8 @@
         openMerge(key);
       } else if (btn.getAttribute('data-action') === 'refresh') {
         refreshDevice(key, btn);
+      } else if (btn.getAttribute('data-action') === 'upgrade') {
+        openUpgrade(key);
       }
     });
     load();
