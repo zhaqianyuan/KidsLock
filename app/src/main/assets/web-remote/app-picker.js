@@ -8,8 +8,7 @@
     var d = document.createElement('div');
     d.className = 'app-picker-overlay';
     d.innerHTML = '<div class="app-picker-dialog">'
-      + '<div class="app-picker-head"><b class="app-picker-title"></b>'
-      + '<button type=button class="app-picker-close" aria-label="close">×</button></div>'
+      + '<div class="app-picker-head"><b class="app-picker-title"></b></div>'
       + '<input type=text class="app-picker-search">'
       + '<div class="app-picker-body"></div>'
       + '<div class="app-picker-error" hidden></div>'
@@ -17,6 +16,7 @@
       + '<span class="app-picker-selected"></span>'
       + '<button type=button data-act=all>全选</button>'
       + '<button type=button data-act=none>清空</button>'
+      + '<button type=button data-act=cancel>取消</button>'
       + '<button type=button data-act=done class="app-picker-ok">完成</button>'
       + '</div></div>';
     document.body.appendChild(d);
@@ -163,7 +163,7 @@
       return;
     }
     if (!overlay || !overlay.classList.contains('open')) return;
-    if (e.target === overlay || (e.target.closest && e.target.closest('.app-picker-close'))) {
+    if (e.target === overlay) {
       cancel();
       return;
     }
@@ -172,6 +172,8 @@
       var a = act.getAttribute('data-act');
       if (a === 'done') {
         saveAndClose();
+      } else if (a === 'cancel') {
+        cancel();
       } else {
         var boxes = current.src.querySelectorAll('input[type=checkbox]');
         for (var i = 0; i < boxes.length; i++) boxes[i].checked = (a === 'all');

@@ -132,6 +132,16 @@ class P2GuardsTest(unittest.TestCase):
         for kind in ("blocked", "title", "interval"):
             self.assertIn("data-kind=" + kind, html)
 
+    def test_app_picker_cancel_and_scroll(self):
+        """应用选择浮窗用取消按钮关闭，遮罩/浮窗自身不出现滚动条。"""
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "app-picker.js").read_text(encoding="utf-8")
+        self.assertNotIn("app-picker-close", js)
+        self.assertIn("data-act=cancel", js)
+        css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
+        self.assertIn("padding:6vh 16px;overflow:hidden", css)
+        self.assertIn("max-height:88vh;overflow:hidden", css)
+        self.assertIn("max-height:45vh;overflow-y:auto", css)
+
     def test_web_settings_buttons_and_subtitles(self):
         """应用选择按钮默认占满宽度，row 内才收缩；卡片子标题显式换行。"""
         css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")

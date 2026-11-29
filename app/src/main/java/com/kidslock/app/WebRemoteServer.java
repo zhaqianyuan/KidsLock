@@ -2912,7 +2912,7 @@ public class WebRemoteServer {
         return "<!doctype html><html lang=zh-CN><head><meta charset=utf-8>"
                 + "<meta name=viewport content=\"width=device-width,initial-scale=1\">"
                 + "<title>" + esc(context.getString(R.string.web_reboot_title)) + "</title>"
-                + "<link rel=stylesheet href=\"/web.css?v=7\"></head><body>"
+                + "<link rel=stylesheet href=\"/web.css?v=8\"></head><body>"
                 + "<h1>" + esc(context.getString(R.string.web_reboot_title)) + "</h1>"
                 + "<div class=card>" + esc(context.getString(R.string.web_reboot_started))
                 + "<p class=hint id=rebootStatus>"

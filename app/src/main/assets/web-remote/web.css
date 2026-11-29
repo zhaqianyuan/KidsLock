@@ -51,21 +51,18 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 /* 应用选择浮窗（与修改 PIN 浮窗同一套写法，兼容旧内核） */
 .app-picker-overlay{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;
   box-sizing:border-box;background:rgba(3,10,20,.72);display:none;z-index:60;
-  padding:16px;overflow:auto;text-align:center}
+  padding:6vh 16px;overflow:hidden;text-align:center}
 .app-picker-overlay.open{display:block}
-.app-picker-dialog{display:inline-block;text-align:left;margin:32px 0;width:100%;
-  max-width:560px;max-height:86vh;overflow:auto;box-sizing:border-box;
+.app-picker-dialog{display:inline-block;text-align:left;margin:0;width:100%;
+  max-width:560px;max-height:88vh;overflow:hidden;box-sizing:border-box;
   background:#132537;border:1px solid #2a3f55;border-radius:14px;padding:16px;
   color:#e0e1dd;box-shadow:0 18px 50px rgba(0,0,0,.55)}
-.app-picker-head{position:relative;padding-right:44px;margin-bottom:10px}
+.app-picker-head{margin-bottom:10px}
 .app-picker-head b{font-size:17px}
-.app-picker-close{position:absolute;right:0;top:-4px;width:auto;min-width:0;
-  padding:4px 10px;font-size:20px;line-height:1;background:transparent;
-  color:#a8b9cc;border:0;cursor:pointer}
 .app-picker-search{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:9px;
   border:1px solid #2a3f55;background:#0d1b2a;color:#e0e1dd;margin-bottom:10px}
-.app-picker-body{max-height:60vh;overflow:auto;border:1px solid #2a3f55;border-radius:9px;
-  padding:8px;background:#0d1b2a;min-height:120px}
+.app-picker-body{max-height:45vh;overflow-y:auto;overflow-x:hidden;border:1px solid #2a3f55;
+  border-radius:9px;padding:8px;background:#0d1b2a;min-height:96px}
 .app-picker-body label{display:block;padding:5px 2px}
 .app-picker-foot{text-align:right;margin-top:10px}
 .app-picker-foot span.app-picker-selected{float:left;color:#a8b9cc;font-size:13px;line-height:34px}
