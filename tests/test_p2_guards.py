@@ -162,6 +162,18 @@ class P2GuardsTest(unittest.TestCase):
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn("whitelistA11yWarning", html)
 
+    def test_adb_off_restore_guard(self):
+        """关闭 ADB 后仍在监听且开关为关时，自动恢复开启并提示固件不支持。"""
+        java = read("WebRemoteServer.java")
+        self.assertIn("listeningBefore", java)
+        self.assertIn("web_adb_restore_unsupported", java)
+        self.assertIn("web_adb_restore_failed", java)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("j.restored", html)
+        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
+        self.assertIn("web_adb_restore_unsupported", strings)
+        self.assertIn("web_adb_restore_failed", strings)
+
     def test_device_card_merged(self):
         """ADB 合并进设备维护卡片；浮窗按钮为「尝试启用/尝试关闭」并按状态着色。"""
         java = read("WebRemoteServer.java")

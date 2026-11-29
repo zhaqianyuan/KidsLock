@@ -3255,6 +3255,7 @@ public class WebRemoteServer {
             return;
         }
         boolean wantOn = "on".equals(json.optString("action", ""));
+        Boolean listeningBefore = isAdbPortListening();
         Boolean result = setAdbEnabled(wantOn);
         if (result == null) {
             writeJson(out, 400, jsonError(context.getString(R.string.web_flash_adb_not_owner)));
@@ -3266,8 +3267,28 @@ public class WebRemoteServer {
         }
         int enabled = adbEnabledValue();
         Boolean listening = isAdbPortListening();
-        writeJson(out, 200, "{\"ok\":true,\"enabled\":" + enabled
-                + ",\"listening\":" + listening + "}");
+        boolean restored = false;
+        String warning = null;
+        // 固件不受控：开关已写成关但端口仍在监听，自动恢复为开，避免重启后 ADB 被锁死
+        if (!wantOn && Boolean.TRUE.equals(listeningBefore)
+                && Boolean.TRUE.equals(listening) && enabled == 0) {
+            Boolean back = setAdbEnabled(true);
+            if (back == null || !back) {
+                writeJson(out, 400, jsonError(context.getString(R.string.web_adb_restore_failed)));
+                return;
+            }
+            restored = true;
+            enabled = adbEnabledValue();
+            warning = context.getString(R.string.web_adb_restore_unsupported);
+        }
+        StringBuilder adbJson = new StringBuilder();
+        adbJson.append("{\"ok\":true,\"enabled\":").append(enabled)
+                .append(",\"listening\":").append(listening);
+        if (restored) {
+            adbJson.append(",\"restored\":true,\"warning\":").append(JSONObject.quote(warning));
+        }
+        adbJson.append("}");
+        writeJson(out, 200, adbJson.toString());
     }
 
     private String jsonError(String text) {
