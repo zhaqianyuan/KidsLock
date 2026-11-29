@@ -127,6 +127,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnChallengeBadgeVisible;
     private Button btnIntervalLockMode;
     private Button btnIntervalWhitelist;
+    private TextView tvIntervalWhitelistHint;
     private Button btnTitleApps;
     private Button btnRewardHourMinus, btnRewardHourPlus, btnRewardMinMinus, btnRewardMinPlus;
     private Button btnResetReward;
@@ -418,6 +419,7 @@ public class MainActivity extends AppCompatActivity {
         btnChallengeBadgeVisible = findViewById(R.id.btnChallengeBadgeVisible);
         btnIntervalLockMode = findViewById(R.id.btnIntervalLockMode);
         btnIntervalWhitelist = findViewById(R.id.btnIntervalWhitelist);
+        tvIntervalWhitelistHint = findViewById(R.id.tvIntervalWhitelistHint);
         btnTitleApps = findViewById(R.id.btnTitleApps);
         btnRewardHourMinus = findViewById(R.id.btnRewardHourMinus);
         btnRewardHourPlus = findViewById(R.id.btnRewardHourPlus);
@@ -1973,6 +1975,9 @@ public class MainActivity extends AppCompatActivity {
             next = PrefManager.INTERVAL_MODE_ALL;
         }
         pref.setIntervalLockMode(next);
+        if (PrefManager.INTERVAL_MODE_WHITELIST.equals(next) && !isAccessibilityEnabled()) {
+            toast(getString(R.string.interval_whitelist_a11y_off));
+        }
         updateStatus();
     }
 
@@ -2869,6 +2874,12 @@ public class MainActivity extends AppCompatActivity {
                     pref.getIntervalLockWhitelist().size()));
             btnIntervalWhitelist.setEnabled(true);
             btnIntervalWhitelist.setAlpha(editable ? 1f : 0.4f);
+            if (tvIntervalWhitelistHint != null) {
+                tvIntervalWhitelistHint.setVisibility(whitelistMode ? View.VISIBLE : View.GONE);
+                tvIntervalWhitelistHint.setText(isAccessibilityEnabled()
+                        ? R.string.interval_whitelist_a11y_on
+                        : R.string.interval_whitelist_a11y_off);
+            }
         }
         if (btnTitleApps != null) {
             btnTitleApps.setText(getString(R.string.title_apps_picker_btn,

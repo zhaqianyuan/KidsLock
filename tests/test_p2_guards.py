@@ -139,6 +139,29 @@ class P2GuardsTest(unittest.TestCase):
         self.assertLess(xml.index("btnIntervalWhitelist"), xml.index("tvInterval"))
         self.assertGreater(xml.index("btnTitleApps"), xml.index("btnTitleBlockToggle"))
 
+    def test_web_health_and_adb_api(self):
+        """重启后探测 Web、ADB 状态/操作都走 JSON 接口；设置页不再探测 5555。"""
+        java = read("WebRemoteServer.java")
+        self.assertIn("/api/web-health", java)
+        self.assertIn("/api/debug/adb/status", java)
+        self.assertIn("/api/debug/adb", java)
+        self.assertIn("handleAdbAction", java)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("openAdbModal", html)
+        self.assertIn("adbConfirm", html)
+        self.assertIn("rebootConfirm", html)
+        self.assertLess(html.index("id=adbPin"), html.index("id=adbConfirm"))
+        self.assertLess(html.index("name=pin inputmode=numeric"), html.index("id=rebootConfirm"))
+
+    def test_whitelist_accessibility_hint(self):
+        """白名单模式要提示无障碍状态：TV 常驻小字 + Web 警告。"""
+        xml = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")
+        self.assertIn("tvIntervalWhitelistHint", xml)
+        main = read("MainActivity.java")
+        self.assertIn("interval_whitelist_a11y_off", main)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("whitelistA11yWarning", html)
+
     def test_challenge_mode_updates_mastery(self):
         """R-23：挑战模式分支要先更新本地掌握度，再走挑战判定。"""
         src = read("LockScreenActivity.java")
