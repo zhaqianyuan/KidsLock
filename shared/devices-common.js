@@ -254,7 +254,11 @@
       var data = await Common.fetchJson('/api/devices');
       if (seq !== loadSeq) return; // 旧响应直接丢弃（复审 N-69）
       mountVersion(data.version);
-      currentDevices = data.devices || [];
+      currentDevices = (data.devices || []).slice().sort(function (a, b) {
+    var af = Number(a.first_seen || 0), bf = Number(b.first_seen || 0);
+    if (af !== bf) return af - bf;
+    return String(a.key || '').localeCompare(String(b.key || ''));
+  });
       status.textContent = '共 ' + currentDevices.length + ' 台设备';
       list.innerHTML = currentDevices.length
         ? '<div class="devices-list">' + currentDevices.map(card).join('') + '</div>'
@@ -486,7 +490,7 @@
     return m;
   }
 
-  function openAdbGrant(key) {
+  function openAdbGrant(key, keepStatus) {
     var d = currentDevices.find(function (item) { return item.key === key; });
     if (!d) return;
     adbGrantKey = key;
@@ -505,7 +509,7 @@
         + Common.esc(actionText) + '</button></div>';
     });
     list.innerHTML = html;
-    m.querySelector('#adbGrantStatus').textContent = '';
+    if (!keepStatus) m.querySelector('#adbGrantStatus').textContent = '';
     m.classList.add('open');
   }
 
@@ -529,7 +533,13 @@
       if (!res.ok || !data.ok) throw new Error(data.error || data.code || ('HTTP ' + res.status));
       status.textContent = (action === 'on' ? '已开启：' : '已关闭：') + permission;
       await load();
-      openAdbGrant(adbGrantKey);
+      openAdbGrant(adbGrantKey, true);
+      refreshDevice(adbGrantKey, null);
+      setTimeout(function () {
+        if (document.getElementById('adbGrantModal').classList.contains('open')) {
+          openAdbGrant(adbGrantKey, true);
+        }
+      }, 4500);
     } catch (e) {
       status.textContent = '失败：' + (e.message || e);
       btn.disabled = false;

@@ -1844,6 +1844,7 @@ def _device_view(rec, now):
         "refresh_supported": bool(rec.get("web_refresh_token")),
         "web_url": _web_url(rec),
         "last_seen": last_seen,
+        "first_seen": int(rec.get("first_seen") or 0),
         "last_fetch": last_fetch,
         "last_web_probe": int(rec.get("last_web_probe") or 0),
         "app_online": app_online,
@@ -2103,7 +2104,7 @@ def devices_payload():
     with DEVICES_LOCK:
         items = list(DEVICES.values())
     views = [_device_view(rec, now) for rec in items]
-    views.sort(key=lambda x: int(x.get("last_seen") or x.get("last_fetch") or 0), reverse=True)
+    views.sort(key=lambda x: (int(x.get("first_seen") or 0), str(x.get("key") or "")))
     return {"ok": True, "version": VERSION, "devices": views}
 
 

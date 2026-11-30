@@ -221,7 +221,7 @@
             "set",
             "{pkg}",
             "POST_NOTIFICATION",
-            "default"
+            "ignore"
           ]
         }
       }
