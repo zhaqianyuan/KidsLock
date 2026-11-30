@@ -43,6 +43,7 @@
 | `/password` | GET | 管理员密码修改页 |
 | `/devices` | GET | 设备信息列表页 |
 | `/admin` | GET | 在线题库管理页 |
+| `/audit` | GET | 操作审计日志页 |
 | `/api/admin/password` | POST | 修改管理员密码（默认密码只读期间仍允许） |
 
 ### Admin API
@@ -56,6 +57,12 @@
 | `/api/devices/merge` | POST | 合并设备记录 |
 | `/api/devices/port` | POST | 设置手动 Web 端口 |
 | `/api/devices/refresh` | POST | 请求电视强制刷新 Web 状态 |
+| `/api/devices/upgrade` | POST | 上传 APK 或使用已有 APK 创建远程升级任务 |
+| `/api/updates` | GET | 服务端已存 APK 列表 |
+| `/api/devices/{key}/adb-grant` | POST | 通过 ADB 开关设备权限 |
+| `/api/devices/{key}/adb-upgrade` | POST | 通过 ADB 直接安装 APK |
+| `/api/updates/adb/{sha256}/log` | GET | 下载 ADB 升级失败日志 |
+| `/api/audit` | GET | 查询审计事件 |
 | `/api/questions` | GET | 读取完整题库 |
 | `/api/questions/save` | POST | 新增或更新单道题 |
 | `/api/questions/delete` | POST | 批量删除题目 |
@@ -151,6 +158,148 @@
 ```
 
 `version` 与 `/api/admin/bootstrap` 同源，设备页标题徽标使用。
+
+响应还包含：
+
+- `adb_available`：服务端是否安装 adb
+- 设备级 `permissions`：无障碍、悬浮窗、通知使用权、通知栏
+- `update_supported`：客户端是否支持远程升级
+- `last_upgrade`：最近升级版本、时间、来源
+- `foreground` / `playing` / `status`：当前前台、播放、状态
+
+### POST /api/devices/upgrade
+
+上传 APK 或使用服务端已有 APK，为指定设备创建远程升级任务。
+
+```http
+POST /api/devices/upgrade?key=<key>&name=<apk>&force=0
+Content-Type: application/octet-stream
+<APK 二进制>
+```
+
+使用已有 APK：
+
+```http
+POST /api/devices/upgrade?key=<key>&sha=<sha256>&force=0
+```
+
+- `force=1` 允许同版本重装
+- 任务由设备下一次心跳领取
+- 返回 `task`，包含 `task_id/sha256/size/status`
+
+### GET /api/updates
+
+返回服务端已保存的 APK：
+
+```json
+{
+  "ok": true,
+  "files": [
+    {
+      "sha256": "925c92e6...",
+      "original_name": "kidslock-v2.3.3-release.apk",
+      "size": 5517976,
+      "uploaded_at": 1795999458017
+    }
+  ]
+}
+```
+
+### POST /api/devices/{key}/adb-grant
+
+通过 ADB 开关设备权限。
+
+```json
+{"permission": "accessibility", "action": "on"}
+```
+
+权限：
+
+```text
+accessibility
+overlay
+battery
+notification_access
+notifications
+```
+
+成功：
+
+```json
+{"ok": true, "permission": "accessibility", "action": "on", "sdk": 28}
+```
+
+失败码：
+
+```text
+ADB_NOT_ENABLED
+ADB_PORT_CLOSED
+ADB_UNAUTHORIZED
+ADB_UNSUPPORTED_SDK
+ADB_BINARY_MISSING
+ADB_TIMEOUT
+ADB_RATE_LIMITED
+ADB_FAILED
+```
+
+- 每设备 10 秒限流
+- 执行后回读系统状态，未生效返回 `ADB_FAILED`
+- 操作写入 `/api/audit` 的 `adb_grant`
+
+### POST /api/devices/{key}/adb-upgrade
+
+通过 ADB 直接安装 APK。
+
+上传新 APK：
+
+```http
+POST /api/devices/<key>/adb-upgrade?name=<apk>
+Content-Type: application/octet-stream
+<APK 二进制>
+```
+
+使用已有 APK：
+
+```http
+POST /api/devices/<key>/adb-upgrade?sha=<sha256>
+```
+
+成功：
+
+```json
+{"ok": true, "method": "adb", "sha256": "...", "name": "...", "output": "Success"}
+```
+
+失败：
+
+```json
+{
+  "ok": false,
+  "code": "ADB_INSTALL_FAILED",
+  "error": "...",
+  "sha256": "...",
+  "log_url": "/api/updates/adb/<sha256>/log"
+}
+```
+
+- 失败保留 APK 与日志，最多 5 份
+- 成功后服务端 APK 仍保留在 `/api/updates`
+- 写入审计 `adb_upgrade`
+
+### GET /api/updates/adb/{sha256}/log
+
+下载 ADB 升级失败日志，返回 `text/plain`。
+
+### GET /api/audit
+
+查询审计事件。
+
+```http
+GET /api/audit?type=adb_grant&limit=200
+```
+
+- 事件：`login_success`、`login_failed`、`logout`、`admin_post`、`adb_grant`、`update_create`、`update_result`、`adb_upgrade`
+- 日志按天存储在 `audit/audit-YYYYMMDD.jsonl`，保留 90 天
 
 ### GET /api/questions
 
