@@ -160,6 +160,8 @@
 
 .device-action-row {
   display: flex;
+  flex: 1 1 100%;
+  width: 100%;
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 8px;
