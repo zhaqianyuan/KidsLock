@@ -54,62 +54,79 @@ python3 server.py 8080     # 指定端口
 
 ## Docker 部署
 
-用 `docker compose` 运行普通包形态（`server.py` + `shared/`）。先把 `server.py`、`shared/` 和可选的 `VERSION` 放进宿主机目录，再在该目录创建 `docker-compose.yml`：
+普通包形态需要 `server.py` + `shared/`，先放到宿主机目录，再选择下面任一种方式。
+
+### 方式一：现成镜像（快速试用）
 
 ```yaml
-version: '3.8'
 services:
   python-kidslock:
     image: python:latest
     container_name: python-kidslock
-    hostname: python-kidslock
-    working_dir: /usr/src/app/
+    init: true
+    working_dir: /usr/src/app
     volumes:
-      - /config/docker/kidslock:/usr/src/app   # 映射宿主机工作目录
+      - /config/docker/kidslock:/usr/src/app
     ports:
-      - "8080:8000"                  # 宿主机8080 → 容器实际监听端口
+      - "8080:8000"
     environment:
-      KIDSLOCK_HOST: ""              # 日志里展示的可访问地址：优先 KIDSLOCK_HOST，不设置则回退显示本机出口 IP
       TZ: Asia/Shanghai
-      PYTHONPATH: /usr/src/app/libs  #设置PYTHONPATH环境变量
-      PIP_EXTRA_INDEX_URL: https://pypi.org/simple/  #设置PIP_EXTRA_INDEX_URL环境变量得以从PyPI安装包
-      PYTHONUNBUFFERED: "1"          # 日志实时可见，强烈建议
-    command: >                       # 使用command指令安装依赖和运行应用程序
+      PYTHONUNBUFFERED: "1"
+    command: >
       bash -c "pip install --no-cache-dir openpyxl ping3 &&
                exec python server.py 8000"
     restart: unless-stopped
 ```
-
-启动：
 
 ```bash
 docker compose up -d
 docker compose logs -f python-kidslock
 ```
 
-说明：
+特点：
 
-- 容器内监听 `8000`，宿主机映射为 `8080`，所以电视端「在线题库」和浏览器后台都填 `http://<NAS_IP>:8080`；
-- `volumes` 左侧路径改成你自己的宿主机目录，`questions.json`、`devices.json`、`mastery.json`、`admin_auth.json` 都会生成在该目录，重建容器不丢数据；
-- 依赖在每次启动时安装：`openpyxl` 用于 Excel 导入导出，`ping3` 用于设备探测；都装不上时服务端仍能出题，只是对应功能降级；
-- 只想跑单文件包时，把 `volumes` 里的内容换成单文件 `server.py` 即可，无需 `shared/`；
-- 容器内 `/usr/src/app/libs` 若不存在会被忽略，需要额外依赖时再挂载；
-- `version: '3.8'` 在 Compose v2 下已废弃但仍兼容，可删除该行；
-- 安全提示同样适用：HTTP 明文，仅限家庭可信局域网，不要把端口映射到公网。
+- 不需要构建镜像
+- 每次启动重新安装 `openpyxl`、`ping3`，启动较慢
+- 默认**没有 adb**，设备页的「ADB 权限」点击会返回 `ADB_BINARY_MISSING`
 
-## 远程 ADB 权限（可选）
+#### 1.1 需要 ADB：启动时安装
 
-设备页 `ADB 已启用` 时会显示「ADB 权限」按钮，可通过服务端调用 adb 修改电视/盒子的：
+```yaml
+    command: >
+      bash -c "if ! command -v adb >/dev/null 2>&1; then
+                 apt-get update &&
+                 apt-get install -y --no-install-recommends adb;
+               fi &&
+               pip install --no-cache-dir openpyxl ping3 &&
+               exec python server.py 8000"
+```
 
-- 无障碍
-- 悬浮窗
-- 电池优化
-- 通知使用权
-- 通知栏
+- 每次容器重建都会重新安装
+- 启动更慢，且依赖外网
+- 仅适合临时验证
 
-### 1. 安装 adb
+#### 1.2 需要 ADB：挂载静态二进制
 
-推荐在 Dockerfile 中安装，容器重建后仍然可用：
+宿主机先准备可执行的 adb：
+
+```bash
+chmod 755 /config/docker/kidslock/tools/platform-tools/linux-aarch64/adb
+/config/docker/kidslock/tools/platform-tools/linux-aarch64/adb version
+```
+
+`compose` 增加挂载：
+
+```yaml
+    volumes:
+      - /config/docker/kidslock:/usr/src/app
+      - /config/docker/kidslock/tools/platform-tools/linux-aarch64/adb:/usr/local/bin/adb:ro
+```
+
+- x86_64 NAS 换成对应架构目录
+- 静态 adb 必须与 NAS 架构匹配，且不能是会在该 NAS 上段错误的版本
+- 该方式启动快，不依赖 apt
+
+### 方式二：Dockerfile 构建（推荐）
 
 ```dockerfile
 FROM python:latest
@@ -118,15 +135,19 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends adb \
  && rm -rf /var/lib/apt/lists/*
 
+RUN pip install --no-cache-dir openpyxl==3.1.5 ping3==4.0.8
+
 WORKDIR /usr/src/app
+CMD ["python", "server.py", "8000"]
 ```
 
-`docker-compose.yml` 改为构建镜像，并保留 `init: true`：
+`docker-compose.yml`：
 
 ```yaml
 services:
   python-kidslock:
     build: .
+    container_name: python-kidslock
     init: true
     working_dir: /usr/src/app
     volumes:
@@ -144,7 +165,53 @@ docker compose build
 docker compose up -d
 ```
 
-`init: true` 用于回收 adb daemon 可能产生的孤儿进程。
+特点：
+
+- 内置 adb、openpyxl、ping3
+- 启动快，离线运行
+- 构建时需要外网
+- 需要使用「ADB 权限」功能时推荐此方式
+
+### 单文件包
+
+只想跑单文件 `server.py` 时：
+
+- 方式一：把 `volumes` 里的内容换成单文件 `server.py`，无需 `shared/`
+- 方式二：Dockerfile 不变，挂载目录里只放 `server.py`
+
+### 通用说明
+
+- 容器内监听 `8000`，宿主机映射为 `8080`，电视端和浏览器都填 `http://<NAS_IP>:8080`
+- `questions.json`、`devices.json`、`mastery.json`、`admin_auth.json` 会生成在挂载目录，重建容器不丢数据
+- `init: true` 建议保留，用于回收 adb daemon 产生的孤儿进程
+- HTTP 明文，仅限家庭可信局域网，不要把端口映射到公网
+
+## 远程 ADB 权限（可选）
+
+设备页 `ADB 已启用` 时会显示「ADB 权限」按钮，可通过服务端调用 adb 修改电视/盒子的：
+
+- 无障碍
+- 悬浮窗
+- 电池优化
+- 通知使用权
+- 通知栏
+
+### 1. 安装 adb
+
+任选一种：
+
+| 方式 | 说明 |
+|---|---|
+| Dockerfile 构建 | 推荐，见「Docker 部署 / 方式二」 |
+| 现成镜像启动时安装 | 见「方式一 / 1.1」 |
+| 挂载静态 adb | 见「方式一 / 1.2」 |
+
+非 Docker 部署时，直接用发行版包：
+
+```bash
+apt-get update
+apt-get install -y --no-install-recommends adb
+```
 
 ### 2. adbkey（首次授权）
 
