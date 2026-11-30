@@ -352,6 +352,7 @@ ADB_LOCK = threading.Lock()
 ADB_RATE_LOCK = threading.Lock()
 ADB_LAST_ACTION = {}
 ADB_RATE_MS = 60 * 1000
+ADB_AVAILABLE = False
 
 # 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
 EMBEDDED_ASSETS = {}
@@ -1935,6 +1936,28 @@ def _adb_run(args, timeout=15):
     except Exception as e:
         raise DeviceError("ADB_FAILED", detail=str(e))
     return proc.returncode, proc.stdout or "", proc.stderr or ""
+
+
+def _adb_startup_check():
+    """启动时只读检查 adb 是否可用，并输出日志。"""
+    global ADB_AVAILABLE
+    binary = _adb_binary()
+    if not binary:
+        ADB_AVAILABLE = False
+        print(devices_msg("logs", "ADB_MISSING"), flush=True)
+        return
+    ADB_AVAILABLE = True
+    print(devices_msg("logs", "ADB_INSTALLED", path=binary), flush=True)
+    try:
+        code, out, err = _adb_run(["version"], timeout=5)
+        detail = ((out or "") + (err or "")).strip().splitlines()
+        if code == 0 and detail:
+            print(devices_msg("logs", "ADB_VERSION", detail=detail[0]), flush=True)
+        else:
+            print(devices_msg("logs", "ADB_CHECK_FAILED",
+                              detail=(detail[0] if detail else "exit %s" % code)), flush=True)
+    except DeviceError as e:
+        print(devices_msg("logs", "ADB_CHECK_FAILED", detail=str(e)), flush=True)
 
 
 def _probe_adb(ip):
@@ -4090,5 +4113,6 @@ if __name__ == "__main__":
     print(admin_msg("logs", "OPENPYXL_INSTALLED" if HAS_OPENPYXL else "OPENPYXL_MISSING"), flush=True)
     print(admin_msg("logs", "API_URL", host=host, port=port), flush=True)
     print(admin_msg("logs", "ADMIN_URL", host=host, port=port), flush=True)
+    _adb_startup_check()
     start_probe_thread()
     BoundedThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()

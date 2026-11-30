@@ -41,7 +41,15 @@
     "PING_BACKEND_IPUTILS": "Ping 探测：使用 iputils-ping",
     "PING_BACKEND_PING3": "Ping 探测：使用 ping3",
     "PING_DISABLED": "Ping 探测：已关闭",
-    "PROBE_FAILED": "设备探测异常：{detail}"
+    "PROBE_FAILED": "设备探测异常：{detail}",
+    "ADB_INSTALLED": "ADB：已安装（{path}）",
+    "ADB_MISSING": "ADB：未安装（远程权限功能不可用）",
+    "ADB_VERSION": "ADB：版本 {detail}",
+    "ADB_CHECK_FAILED": "ADB：版本检查失败（{detail}）",
+    "ADB_INSTALLED": "ADB：已安装（{path}）",
+    "ADB_MISSING": "ADB：未安装（远程权限功能不可用）",
+    "ADB_VERSION": "ADB：版本 {detail}",
+    "ADB_CHECK_FAILED": "ADB：版本检查失败（{detail}）"
   },
   "status": {
     "ONLINE": "在线",
