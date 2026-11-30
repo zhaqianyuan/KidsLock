@@ -385,6 +385,9 @@ paths:
                   devices:
                     type: array
                     items: { type: object, additionalProperties: true }
+                  adb_available:
+                    type: boolean
+                    description: 服务端是否安装了 adb
                 additionalProperties: true
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -543,6 +546,160 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/PasswordChangeRequired"
+  /api/devices/upgrade:
+    post:
+      tags: [devices]
+      summary: Upload APK or create remote upgrade task
+      parameters:
+        - { name: key, in: query, required: true, schema: { type: string } }
+        - { name: name, in: query, schema: { type: string } }
+        - { name: force, in: query, schema: { type: string, enum: ["0", "1"] } }
+        - { name: sha, in: query, schema: { type: string }, description: Use an existing APK instead of uploading }
+      requestBody:
+        required: false
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Task created or existing APK reused
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, task]
+                properties:
+                  ok: { type: boolean }
+                  task: { type: object, additionalProperties: true }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/PasswordChangeRequired"
+  /api/updates:
+    get:
+      tags: [devices]
+      summary: List APKs stored on the server
+      responses:
+        "200":
+          description: Stored APK list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, files]
+                properties:
+                  ok: { type: boolean }
+                  files:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/updates/adb/{sha256}/log:
+    get:
+      tags: [devices]
+      summary: Download failed ADB upgrade log
+      parameters:
+        - name: sha256
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-f]{64}$" }
+      responses:
+        "200":
+          description: Plain-text failure log
+          content:
+            text/plain:
+              schema: { type: string }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/devices/{key}/adb-grant:
+    post:
+      tags: [devices]
+      summary: Enable or disable a device permission over ADB
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permission, action]
+              properties:
+                permission:
+                  type: string
+                  enum: [accessibility, overlay, battery, notification_access, notifications]
+                action:
+                  type: string
+                  enum: [on, off]
+      responses:
+        "200":
+          description: Permission changed
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: ADB unavailable, unauthorized, unsupported SDK or state unchanged
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/devices/{key}/adb-upgrade:
+    post:
+      tags: [devices]
+      summary: Install an APK directly over ADB
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+        - { name: sha, in: query, schema: { type: string }, description: Use an existing APK }
+        - { name: name, in: query, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: ADB install finished
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: ADB install failed; log_url points to the failure log
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /api/audit:
+    get:
+      tags: [devices]
+      summary: Query audit events
+      parameters:
+        - { name: type, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: string, default: "200" } }
+      responses:
+        "200":
+          description: Audit events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, events]
+                properties:
+                  ok: { type: boolean }
+                  events:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/device/heartbeat:
     post:
       tags: [tv]
@@ -555,6 +712,15 @@ paths:
             schema:
               type: object
               additionalProperties: true
+              properties:
+                update_supported: { type: boolean }
+                manufacturer: { type: string }
+                version_code: { type: integer }
+                last_upgrade: { type: object, additionalProperties: true }
+                foreground: { type: object, additionalProperties: true }
+                playing: { type: object, additionalProperties: true }
+                status: { type: object, additionalProperties: true }
+                today: { type: object, additionalProperties: true }
       responses:
         "200":
           description: Heartbeat accepted
