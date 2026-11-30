@@ -351,7 +351,7 @@ ADB_COMMANDS_FILE = _asset_path("adb-commands.json")
 ADB_LOCK = threading.Lock()
 ADB_RATE_LOCK = threading.Lock()
 ADB_LAST_ACTION = {}
-ADB_RATE_MS = 60 * 1000
+ADB_RATE_MS = 10 * 1000
 ADB_AVAILABLE = False
 
 # 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
