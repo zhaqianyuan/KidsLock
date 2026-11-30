@@ -218,6 +218,10 @@
       html += '<button type="button" data-action="upgrade" data-key="' + key + '">'
         + '<i class="fas fa-cloud-arrow-up"></i> 远程升级</button>';
     }
+    if (d.adb_state === 'ENABLED') {
+      html += '<button type="button" data-action="adb-grant" data-key="' + key + '">'
+        + '<i class="fas fa-key"></i> ADB 权限</button>';
+    }
     html += '<button type="button" data-action="merge" data-key="' + key + '">'
       + '<i class="fas fa-code-merge"></i> 合并到…</button>';
     html += '<button type="button" class="danger" data-action="delete" data-key="' + key + '">'
@@ -437,6 +441,101 @@
     }
   }
 
+  var adbGrantKey = '';
+
+  var ADB_GRANTS = [
+    {key: 'accessibility', label: '无障碍'},
+    {key: 'overlay', label: '悬浮窗'},
+    {key: 'battery', label: '电池优化'},
+    {key: 'notification_access', label: '通知使用权'},
+    {key: 'notifications', label: '通知栏'}
+  ];
+
+  function adbGrantState(d, permission) {
+    if (permission === 'battery') {
+      if (d.battery_state === 'IGNORED') return true;
+      if (d.battery_state === 'NOT_IGNORED') return false;
+      return null;
+    }
+    if (!d.permissions) return null;
+    return d.permissions[permission] === true ? true
+      : (d.permissions[permission] === false ? false : null);
+  }
+
+  function ensureAdbGrantModal() {
+    var m = document.getElementById('adbGrantModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.className = 'device-modal';
+    m.id = 'adbGrantModal';
+    m.innerHTML = '<div class="device-modal-box">'
+      + '<h2>ADB 权限</h2>'
+      + '<p class="device-modal-hint">通过服务端 adb 修改设备权限；已开启的权限只允许关闭。</p>'
+      + '<div id="adbGrantList"></div>'
+      + '<p class="device-modal-hint" id="adbGrantStatus"></p>'
+      + '<div class="device-modal-actions">'
+      + '<button type="button" id="adbGrantClose">关闭</button>'
+      + '</div></div>';
+    document.body.appendChild(m);
+    m.querySelector('#adbGrantClose').addEventListener('click', closeAdbGrant);
+    m.querySelector('#adbGrantList').addEventListener('click', function (event) {
+      var btn = event.target.closest('button[data-perm]');
+      if (!btn) return;
+      adbGrant(btn.getAttribute('data-perm'), btn.getAttribute('data-act'), btn);
+    });
+    return m;
+  }
+
+  function openAdbGrant(key) {
+    var d = currentDevices.find(function (item) { return item.key === key; });
+    if (!d) return;
+    adbGrantKey = key;
+    var m = ensureAdbGrantModal();
+    var list = m.querySelector('#adbGrantList');
+    var html = '';
+    ADB_GRANTS.forEach(function (item) {
+      var state = adbGrantState(d, item.key);
+      var text = state === true ? '已开启' : (state === false ? '未开启' : '未知');
+      var action = state === true ? 'off' : 'on';
+      var actionText = state === true ? '关闭' : '开启';
+      html += '<div class="adb-grant-row">'
+        + '<span class="adb-grant-name">' + Common.esc(item.label) + '</span>'
+        + '<span class="adb-grant-state">' + Common.esc(text) + '</span>'
+        + '<button type="button" data-perm="' + item.key + '" data-act="' + action + '">'
+        + Common.esc(actionText) + '</button></div>';
+    });
+    list.innerHTML = html;
+    m.querySelector('#adbGrantStatus').textContent = '';
+    m.classList.add('open');
+  }
+
+  function closeAdbGrant() {
+    var m = document.getElementById('adbGrantModal');
+    if (m) m.classList.remove('open');
+  }
+
+  async function adbGrant(permission, action, btn) {
+    var m = document.getElementById('adbGrantModal');
+    var status = m.querySelector('#adbGrantStatus');
+    btn.disabled = true;
+    status.textContent = '正在执行…';
+    try {
+      var res = await fetch('/api/devices/' + encodeURIComponent(adbGrantKey) + '/adb-grant', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({permission: permission, action: action})
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.ok) throw new Error(data.error || data.code || ('HTTP ' + res.status));
+      status.textContent = (action === 'on' ? '已开启：' : '已关闭：') + permission;
+      await load();
+      openAdbGrant(adbGrantKey);
+    } catch (e) {
+      status.textContent = '失败：' + (e.message || e);
+      btn.disabled = false;
+    }
+  }
+
   async function renameDevice(key, current) {
     var value = global.prompt('设备名称（留空或纯空格恢复原始命名）', current || '');
     if (value == null) return;
@@ -582,6 +681,8 @@
         refreshDevice(key, btn);
       } else if (btn.getAttribute('data-action') === 'upgrade') {
         openUpgrade(key);
+      } else if (btn.getAttribute('data-action') === 'adb-grant') {
+        openAdbGrant(key);
       }
     });
     load();
