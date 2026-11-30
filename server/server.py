@@ -2009,48 +2009,68 @@ def _adb_shell(addr, parts):
     return _adb_run(["-s", addr, "shell"] + parts)
 
 
-def _adb_verify(addr, permission, action, values):
-    """回读系统状态，确认命令是否真的生效；无法判断时返回 None。"""
+def _adb_verify_once(addr, permission, action, values):
     on = action == "on"
-    try:
-        if permission == "accessibility":
-            _, out, _ = _adb_run(["-s", addr, "shell", "settings", "get", "secure",
-                                  "enabled_accessibility_services"], timeout=8)
-            text = out or ""
-            found = any(x and x in text for x in
-                        (values.get("a11y_service"), values.get("a11y_short")))
-            return found == on
-        if permission == "notification_access":
-            _, out, _ = _adb_run(["-s", addr, "shell", "settings", "get", "secure",
-                                  "enabled_notification_listeners"], timeout=8)
-            listener = values.get("listener") or ""
-            return (listener in (out or "")) == on
-        if permission == "overlay":
-            _, out, _ = _adb_run(["-s", addr, "shell", "appops", "get",
-                                  values.get("pkg") or "", "SYSTEM_ALERT_WINDOW"], timeout=8)
-            text = (out or "").lower()
-            if "allow" in text:
-                return on
-            if "deny" in text:
-                return not on
-            return None
-        if permission == "battery":
-            _, out, _ = _adb_run(["-s", addr, "shell", "dumpsys", "deviceidle",
-                                  "whitelist"], timeout=8)
-            return ((values.get("pkg") or "") in (out or "")) == on
-        if permission == "notifications":
-            _, out, _ = _adb_run(["-s", addr, "shell", "pm", "check-permission",
-                                  values.get("pkg") or "",
-                                  "android.permission.POST_NOTIFICATIONS"], timeout=8)
-            text = (out or "").strip().lower()
-            if text == "granted":
-                return on
-            if text == "denied":
-                return not on
-            return None
-    except DeviceError:
-        return None
-    return None
+    if permission == "accessibility":
+        _, out, _ = _adb_run(["-s", addr, "shell", "settings", "get", "secure",
+                              "enabled_accessibility_services"], timeout=8)
+        text = out or ""
+        found = any(x and x in text for x in
+                    (values.get("a11y_service"), values.get("a11y_short")))
+        return found == on, text.strip()[:120]
+    if permission == "notification_access":
+        _, out, _ = _adb_run(["-s", addr, "shell", "settings", "get", "secure",
+                              "enabled_notification_listeners"], timeout=8)
+        listener = values.get("listener") or ""
+        text = out or ""
+        return (listener in text) == on, text.strip()[:120]
+    if permission == "overlay":
+        _, out, _ = _adb_run(["-s", addr, "shell", "appops", "get",
+                              values.get("pkg") or "", "SYSTEM_ALERT_WINDOW"], timeout=8)
+        text = (out or "").strip()
+        low = text.lower()
+        if "allow" in low:
+            return on, text[:120]
+        if "deny" in low:
+            return not on, text[:120]
+        return None, text[:120]
+    if permission == "battery":
+        _, out, _ = _adb_run(["-s", addr, "shell", "dumpsys", "deviceidle",
+                              "whitelist"], timeout=8)
+        text = out or ""
+        present = (values.get("pkg") or "") in text
+        return present == on, ("whitelisted" if present else "not whitelisted")
+    if permission == "notifications":
+        _, out, _ = _adb_run(["-s", addr, "shell", "pm", "check-permission",
+                              values.get("pkg") or "",
+                              "android.permission.POST_NOTIFICATIONS"], timeout=8)
+        text = (out or "").strip().lower()
+        if text == "granted":
+            return on, "granted"
+        if text == "denied":
+            return not on, "denied"
+        _, dump, _ = _adb_run(["-s", addr, "shell", "dumpsys", "package",
+                               values.get("pkg") or ""], timeout=8)
+        for line in (dump or "").splitlines():
+            if "POST_NOTIFICATIONS" in line and "granted=" in line:
+                granted = "granted=true" in line
+                return granted == on, line.strip()[:120]
+        return None, text[:120]
+    return None, ""
+
+
+def _adb_verify(addr, permission, action, values):
+    """回读系统状态；最多重试 4 次，返回 (结果, 观察值)。"""
+    last = ""
+    for _ in range(4):
+        try:
+            result, last = _adb_verify_once(addr, permission, action, values)
+        except DeviceError:
+            return None, last
+        if result is not False:
+            return result, last
+        time.sleep(0.6)
+    return False, last
 
 
 def _adb_grant(record, permission, action):
@@ -2139,9 +2159,9 @@ def _adb_grant(record, permission, action):
                 for cmd in cfg.get("fallback_" + key) or []:
                     _adb_shell(addr, _adb_fill(cmd, values))
             time.sleep(0.4)
-            verified = _adb_verify(addr, permission, action, values)
+            verified, detail = _adb_verify(addr, permission, action, values)
             if verified is False:
-                raise DeviceError("ADB_FAILED", detail="状态未生效")
+                raise DeviceError("ADB_FAILED", detail="状态未生效（%s）" % detail)
             return sdk
         finally:
             _adb_run(["disconnect", addr], timeout=5)
