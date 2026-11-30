@@ -43,6 +43,13 @@ ADMIN_PASSWORD_MIN = 8
 SESSION_TTL_MS = 12 * 60 * 60 * 1000
 LOGIN_FILE = os.path.abspath(os.path.join(DIR, "login_fails.json"))
 
+# 操作审计（append-only JSONL，按天切分）
+AUDIT_DIR = os.path.abspath(os.path.join(DIR, "audit"))
+AUDIT_KEEP_DAYS = 90
+AUDIT_MAX_BYTES = 100 * 1024 * 1024
+AUDIT_LOCK = threading.Lock()
+_AUDIT_LAST_CLEAN_DAY = ""
+
 # 登录限速（与 App 侧 Web 登录保持同一套策略，见 DECISIONS D-12）
 LOGIN_WINDOW_MS = 5 * 60 * 1000
 LOGIN_MAX_FAILS = 5
@@ -545,6 +552,159 @@ def _create_session():
     with SESSIONS_LOCK:
         SESSIONS[token] = {"expires": _now_ms() + SESSION_TTL_MS, "version": version}
     return token
+
+
+AUDIT_PAGE = """<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<title>操作审计</title>
+<style>
+body{background:#0f1b26;color:#e0e1dd;font-family:system-ui,sans-serif;margin:24px}
+h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid #2a3f55;padding:6px 8px;text-align:left}
+th{color:#a8b9cc}button{background:#1f6feb;color:#fff;border:0;border-radius:6px;padding:6px 12px}
+select{background:#16273a;color:#e0e1dd;border:1px solid #2a3f55;border-radius:6px;padding:6px}
+</style>
+<h1>操作审计</h1>
+<p>
+<select id="type">
+<option value="">全部</option>
+<option value="login_success">登录成功</option>
+<option value="login_failed">登录失败</option>
+<option value="logout">登出</option>
+<option value="admin_post">管理操作</option>
+<option value="adb_grant">ADB 授权</option>
+</select>
+<button onclick="load()">刷新</button>
+</p>
+<table><thead><tr><th>时间</th><th>事件</th><th>管理员</th><th>设备</th><th>操作</th><th>结果</th><th>耗时</th></tr></thead>
+<tbody id="rows"></tbody></table>
+<script>
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+async function load(){
+  var type=document.getElementById('type').value;
+  var r=await fetch('/api/audit?limit=200'+(type?'&type='+encodeURIComponent(type):''));
+  var j=await r.json();
+  var rows=j.events||[];
+  var html='';
+  rows.forEach(function(e){
+    var dev=e.device||{};
+    var adm=e.admin||{};
+    var action=[e.permission,e.action].filter(Boolean).join(' ');
+    html+='<tr><td>'+esc(e.ts)+'</td><td>'+esc(e.event)+'</td><td>'+esc(adm.session)+'<br>'+esc(adm.ip)+'</td>'
+      +'<td>'+esc(dev.model||dev.key||'')+'<br>'+esc(dev.ip||'')+'</td><td>'+esc(action||e.path||'')+'</td>'
+      +'<td>'+esc(e.result)+' '+esc(e.code||'')+'</td><td>'+esc(e.duration_ms||'')+'</td></tr>';
+  });
+  document.getElementById('rows').innerHTML=html||'<tr><td colspan=7>暂无记录</td></tr>';
+}
+load();
+</script>
+</html>"""
+
+
+def _audit_path(day=None):
+    day = day or datetime.datetime.now().strftime("%Y%m%d")
+    return os.path.join(AUDIT_DIR, "audit-%s.jsonl" % day)
+
+
+def _audit_cleanup_unlocked():
+    global _AUDIT_LAST_CLEAN_DAY
+    today = datetime.datetime.now().strftime("%Y%m%d")
+    if _AUDIT_LAST_CLEAN_DAY == today:
+        return
+    _AUDIT_LAST_CLEAN_DAY = today
+    try:
+        files = []
+        for name in os.listdir(AUDIT_DIR):
+            if not name.startswith("audit-") or not name.endswith(".jsonl"):
+                continue
+            path = os.path.join(AUDIT_DIR, name)
+            try:
+                files.append((os.path.getmtime(path), os.path.getsize(path), path))
+            except OSError:
+                pass
+        files.sort()
+        cutoff = time.time() - AUDIT_KEEP_DAYS * 86400
+        total = sum(size for _, size, _ in files)
+        for mtime, size, path in files:
+            if mtime < cutoff or total > AUDIT_MAX_BYTES:
+                try:
+                    os.remove(path)
+                    total -= size
+                except OSError:
+                    pass
+    except OSError:
+        pass
+
+
+def _audit_write(event, **fields):
+    record = {
+        "ts": datetime.datetime.now().isoformat(timespec="seconds"),
+        "ts_ms": int(time.time() * 1000),
+        "event": event,
+    }
+    record.update(fields)
+    line = json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n"
+    try:
+        with AUDIT_LOCK:
+            os.makedirs(AUDIT_DIR, exist_ok=True)
+            try:
+                os.chmod(AUDIT_DIR, 0o700)
+            except OSError:
+                pass
+            path = _audit_path()
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(line)
+                f.flush()
+                os.fsync(f.fileno())
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
+            _audit_cleanup_unlocked()
+        return True
+    except Exception as e:
+        sys.stderr.write("[AUDIT_FAILED] %r\n" % (e,))
+        return False
+
+
+def _audit_session_hash(token):
+    if not token:
+        return ""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()[:8]
+
+
+def _audit_read(event="", limit=200):
+    try:
+        limit = max(1, min(int(limit), 1000))
+    except Exception:
+        limit = 200
+    items = []
+    try:
+        names = sorted([n for n in os.listdir(AUDIT_DIR)
+                        if n.startswith("audit-") and n.endswith(".jsonl")], reverse=True)
+    except OSError:
+        return items
+    for name in names:
+        path = os.path.join(AUDIT_DIR, name)
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                lines = f.readlines()
+        except OSError:
+            continue
+        for line in reversed(lines):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except Exception:
+                continue
+            if event and rec.get("event") != event:
+                continue
+            items.append(rec)
+            if len(items) >= limit:
+                return items
+    return items
 
 
 def _session_valid(token):
@@ -2645,12 +2805,19 @@ class H(BaseHTTPRequestHandler):
                 else:
                     _reset_login_failures_unlocked(ip)
         if remaining > 0:
+            _audit_write("login_failed", admin={"session": "", "ip": ip},
+                         result="failed", code="LOGIN_LOCKED")
             return self._send_login_page(
                 admin_msg("errors", "LOGIN_LOCKED",
                           sec=max(1, (remaining + 999) // 1000)))
         if not ok:
+            _audit_write("login_failed", admin={"session": "", "ip": ip},
+                         result="failed", code="PASSWORD_WRONG")
             return self._send_login_page(admin_msg("errors", "PASSWORD_WRONG"))
         token = _create_session()
+        _audit_write("login_success",
+                     admin={"session": _audit_session_hash(token), "ip": ip},
+                     result="ok")
         cookie = ("KIDLOCK_ADMIN=%s; Path=/; HttpOnly; "
                   "SameSite=Strict; Max-Age=43200") % token
         self._redirect("/devices", [("Set-Cookie", cookie)])
@@ -2679,6 +2846,10 @@ class H(BaseHTTPRequestHandler):
             version = int(AUTH.get("auth_version") or 1)
         _write_admin_auth(new_password, False, version + 1)
         _clear_all_sessions()
+        _audit_write("admin_post",
+                     admin={"session": _audit_session_hash(self._cookie_token()),
+                            "ip": self.client_address[0] if self.client_address else ""},
+                     path="/api/password", result="ok")
         return self._send_json(200, {"ok": True})
 
     def _auth_gate_get(self, p):
@@ -2687,6 +2858,10 @@ class H(BaseHTTPRequestHandler):
             return True
         if p == "/logout":
             token = self._cookie_token()
+            _audit_write("logout",
+                         admin={"session": _audit_session_hash(token),
+                                "ip": self.client_address[0] if self.client_address else ""},
+                         result="ok")
             _drop_session(token)
             cookie = ("KIDLOCK_ADMIN=; Path=/; HttpOnly; "
                       "SameSite=Strict; Max-Age=0")
@@ -2825,6 +3000,13 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send_json(500, {"ok": False, "code": "PAGE_LOAD_FAILED",
                                             "error": devices_msg("errors", "PAGE_LOAD_FAILED", detail=e)})
+        if p == "/api/audit":
+            q = parse_qs(u.query)
+            event = (q.get("type") or [""])[0]
+            limit = (q.get("limit") or ["200"])[0]
+            return self._send_json(200, {"ok": True, "events": _audit_read(event, limit)})
+        if p == "/audit":
+            return self._send_html(200, AUDIT_PAGE)
         if p == "/api/devices":
             return self._send_json(200, devices_payload())
         if p == "/api/updates":
