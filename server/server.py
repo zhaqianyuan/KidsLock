@@ -2073,7 +2073,11 @@ def _adb_section(commands, permission, sdk):
             best = value
     if best is None:
         raise DeviceError("ADB_UNSUPPORTED_SDK")
-    return sections[str(best)]
+    cfg = dict(sections[str(best)])
+    for key in ("off_action", "label"):
+        if key in perm:
+            cfg[key] = perm[key]
+    return cfg
 
 
 def _adb_fill(parts, values):
