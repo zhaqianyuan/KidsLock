@@ -1134,6 +1134,14 @@ def record_heartbeat(payload, client_ip):
             "first_seen": int(old.get("first_seen") or now),
             "last_seen": now,
         })
+        last_up = payload.get("last_upgrade")
+        if isinstance(last_up, dict) and _safe_int(last_up.get("at")) > 0:
+            record["last_upgrade_client"] = {
+                "version": _text(last_up.get("version"), 40),
+                "at": _safe_int(last_up.get("at")),
+                "source": _text(last_up.get("source"), 20) or "external",
+                "last_update_time": _safe_int(last_up.get("last_update_time")),
+            }
         if "last_fetch" not in record:
             record["last_fetch"] = 0
         if "manual_port" not in record:
@@ -1148,6 +1156,13 @@ def record_heartbeat(payload, client_ip):
 
 
 def _last_upgrade_view(rec):
+    client = rec.get("last_upgrade_client")
+    if isinstance(client, dict) and client.get("at"):
+        return {
+            "version": client.get("version") or "",
+            "at": int(client.get("at") or 0),
+            "source": client.get("source") or "external",
+        }
     task = rec.get("update")
     if isinstance(task, dict) and task.get("status") == "success":
         return {

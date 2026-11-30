@@ -88,6 +88,8 @@ public final class DeviceHeartbeat {
             body.put("model", Build.MODEL == null ? "" : Build.MODEL);
             body.put("app_version", appVersion());
             body.put("update_supported", true);
+            JSONObject lastUpgrade = UpdateManager.lastUpgradeJson(context);
+            if (lastUpgrade != null) body.put("last_upgrade", lastUpgrade);
             try {
                 body.put("version_code", context.getPackageManager()
                         .getPackageInfo(context.getPackageName(), 0).versionCode);

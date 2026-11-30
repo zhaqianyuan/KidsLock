@@ -410,6 +410,24 @@ public final class UpdateManager {
         }
     }
 
+    /** 心跳上报用的最近升级信息。 */
+    public static JSONObject lastUpgradeJson(Context context) {
+        SharedPreferences p = prefs(context);
+        String version = p.getString(K_LAST_UP_VERSION, "");
+        long at = p.getLong(K_LAST_UP_AT, 0);
+        if (version.isEmpty() || at <= 0) return null;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("version", version);
+            o.put("at", at);
+            o.put("source", p.getString(K_LAST_UP_SOURCE, "external"));
+            o.put("last_update_time", p.getLong(K_LAST_UPDATE_TIME, 0));
+            return o;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** Web 设置页显示用的「最近升级」文案。 */
     public static String lastUpgradeText(Context context) {
         SharedPreferences p = prefs(context);
