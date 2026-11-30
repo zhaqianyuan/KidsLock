@@ -197,7 +197,7 @@
       html += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener" title="打开管理页">'
         + '<i class="fas fa-arrow-up-right-from-square"></i> 管理页</a>';
     }
-    if (d.device_owner === true) {
+    if (d.device_owner === true && d.update_supported === true) {
       html += '<button type="button" data-action="upgrade" data-key="' + key + '">'
         + '<i class="fas fa-cloud-arrow-up"></i> 远程升级</button>';
     }
@@ -265,8 +265,15 @@
       TIMEOUT: '设备超时未完成', DOWNLOAD_FAILED: '下载失败',
       SAVE_FAILED: '保存失败'
     };
-    if (u.status === 'failed' && u.reason) text += '：' + (reasons[u.reason] || u.reason);
-    if (u.status === 'success' && u.version) text += '（' + u.version + '）';
+    var at = u.finished_at ? Common.formatTime(u.finished_at) : '';
+    if (u.status === 'failed' && u.reason) {
+      text += (at ? ' ' + at : '') + '：' + (reasons[u.reason] || u.reason);
+    }
+    if (u.status === 'success') {
+      if (u.version) text += '（' + u.version + '）';
+      if (at) text += at;
+      text += '，' + upgradeSourceLabel(u.source);
+    }
     return text;
   }
 

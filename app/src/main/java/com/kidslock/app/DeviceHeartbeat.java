@@ -87,6 +87,7 @@ public final class DeviceHeartbeat {
             body.put("android_id", androidId());
             body.put("model", Build.MODEL == null ? "" : Build.MODEL);
             body.put("app_version", appVersion());
+            body.put("update_supported", true);
             try {
                 body.put("version_code", context.getPackageManager()
                         .getPackageInfo(context.getPackageName(), 0).versionCode);

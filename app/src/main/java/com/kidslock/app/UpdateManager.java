@@ -42,6 +42,11 @@ public final class UpdateManager {
     private static final String K_R_REASON = "result_reason";
     private static final String K_R_VERSION = "result_version";
     private static final String K_R_AT = "result_at";
+    private static final String K_LAST_VERSION = "last_version_code";
+    private static final String K_LAST_UP_VERSION = "last_upgrade_version";
+    private static final String K_LAST_UP_AT = "last_upgrade_at";
+    private static final String K_LAST_UP_SOURCE = "last_upgrade_source";
+    private static final String K_LOCAL_PENDING = "local_install_pending";
     private static final long PENDING_TTL_MS = 30L * 60L * 1000L;
 
     private static HandlerThread thread;
@@ -229,7 +234,11 @@ public final class UpdateManager {
             return;
         }
         if (status == PackageInstaller.STATUS_SUCCESS) {
-            setResult(context, taskId, "success", "", prefs(context).getString(K_TARGET_NAME, ""));
+            String targetName = prefs(context).getString(K_TARGET_NAME, "");
+            setResult(context, taskId, "success", "", targetName);
+            prefs(context).edit().putString(K_LAST_UP_VERSION, targetName)
+                    .putLong(K_LAST_UP_AT, System.currentTimeMillis())
+                    .putString(K_LAST_UP_SOURCE, "remote").apply();
             cleanup(context);
         } else {
             String reason = "INSTALL_FAILED(" + status + ")";
@@ -254,6 +263,9 @@ public final class UpdateManager {
         }
         if (target > 0 && current >= target) {
             setResult(app, p.getString(K_TASK, ""), "success", "", targetName);
+            prefs(app).edit().putString(K_LAST_UP_VERSION, targetName)
+                    .putLong(K_LAST_UP_AT, System.currentTimeMillis())
+                    .putString(K_LAST_UP_SOURCE, "remote").apply();
             cleanup(app);
         } else if (System.currentTimeMillis() - p.getLong(K_AT, 0) > PENDING_TTL_MS) {
             fail(app, "TIMEOUT");
@@ -348,6 +360,69 @@ public final class UpdateManager {
     }
 
     /** Web「本机升级」：校验通过后直接用 PackageInstaller 安装。 */
+    /** Web 本机升级前打标记，重启后据此标记来源为 local。 */
+    public static void markLocalInstall(Context context) {
+        prefs(context).edit().putBoolean(K_LOCAL_PENDING, true).apply();
+    }
+
+    /** 启动时对比版本，记录远程/本机/外部升级来源与时间。 */
+    public static void recordStartupVersion(Context context) {
+        try {
+            Context app = context.getApplicationContext();
+            android.content.pm.PackageInfo pi = app.getPackageManager()
+                    .getPackageInfo(app.getPackageName(), 0);
+            SharedPreferences p = prefs(app);
+            int last = p.getInt(K_LAST_VERSION, 0);
+            if (last == 0) {
+                p.edit().putInt(K_LAST_VERSION, pi.versionCode).apply();
+                return;
+            }
+            if (pi.versionCode == last) return;
+            boolean local = p.getBoolean(K_LOCAL_PENDING, false);
+            String source = local ? "local" : "external";
+            p.edit().putInt(K_LAST_VERSION, pi.versionCode)
+                    .putString(K_LAST_UP_VERSION, String.valueOf(pi.versionName))
+                    .putLong(K_LAST_UP_AT, pi.lastUpdateTime > 0 ? pi.lastUpdateTime : System.currentTimeMillis())
+                    .putString(K_LAST_UP_SOURCE, source)
+                    .putBoolean(K_LOCAL_PENDING, false).apply();
+        } catch (Exception ignore) {
+        }
+    }
+
+    /** 删除残留的本机升级包与过期下载包，不动 update_state。 */
+    public static void cleanupStaleFiles(Context context) {
+        try {
+            File dir = new File(context.getFilesDir(), "update");
+            File local = new File(dir, "local.apk");
+            if (local.isFile()) local.delete();
+            long now = System.currentTimeMillis();
+            File[] files = dir.listFiles();
+            if (files == null) return;
+            for (File f : files) {
+                String n = f.getName();
+                if (!n.startsWith("download.apk")) continue;
+                if (now - f.lastModified() > 24L * 60L * 60L * 1000L && f.delete()) {
+                    android.util.Log.i("UpdateManager", "cleanup stale " + n);
+                }
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
+    /** Web 设置页显示用的「最近升级」文案。 */
+    public static String lastUpgradeText(Context context) {
+        SharedPreferences p = prefs(context);
+        String version = p.getString(K_LAST_UP_VERSION, "");
+        long at = p.getLong(K_LAST_UP_AT, 0);
+        if (version.isEmpty() || at <= 0) return "";
+        String source = p.getString(K_LAST_UP_SOURCE, "external");
+        String label = "remote".equals(source) ? "远程升级"
+                : ("local".equals(source) ? "本机升级" : "外部安装");
+        String time = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.CHINA)
+                .format(new java.util.Date(at));
+        return "最近升级：" + version + "（" + time + "，" + label + "）";
+    }
+
     public static JSONObject installLocal(Context context, File apk, boolean force) throws Exception {
         PackageManager pm = context.getPackageManager();
         String pkg = context.getPackageName();
@@ -364,6 +439,7 @@ public final class UpdateManager {
         if (!signatureHash(current).equals(signatureHash(archive))) {
             throw new IllegalArgumentException("SIGNATURE_MISMATCH");
         }
+        markLocalInstall(context);
         install(context, apk, pkg, "local-" + System.currentTimeMillis());
         JSONObject o = new JSONObject();
         o.put("ok", true);

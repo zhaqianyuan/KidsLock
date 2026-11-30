@@ -2453,6 +2453,9 @@ public class WebRemoteServer {
         tokens.put("device_card", deviceCard(session));
         token(tokens, "update_title", R.string.web_update_title);
         token(tokens, "update_hint", R.string.web_update_hint);
+        String lastUpgrade = UpdateManager.lastUpgradeText(context);
+        tokens.put("last_upgrade_html", lastUpgrade.isEmpty() ? ""
+                : "<p class=modal-hint>" + esc(lastUpgrade) + "</p>");
         token(tokens, "update_check", R.string.web_update_check);
         token(tokens, "update_install", R.string.web_update_install);
         token(tokens, "update_force", R.string.web_update_force);
@@ -2864,54 +2867,54 @@ public class WebRemoteServer {
 
     private String deviceCard(String session) {
         boolean owner = isDeviceOwner();
-        boolean supported = canRestartDevice();
+        boolean rebootSupported = canRestartDevice();
         StringBuilder sb = new StringBuilder();
         sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_reboot_title)))
                 .append("</b>");
         sb.append("<div>").append(esc(context.getString(R.string.web_reboot_android)))
                 .append("：").append(esc(Build.VERSION.RELEASE)).append("</div>");
-        String rebootLabel = context.getString(R.string.web_reboot_supported);
-        if (supported) {
-            sb.append("<div>").append(esc(rebootLabel)).append("：<span style=\"color:#2a9d5c\">")
-                    .append(esc(context.getString(R.string.web_reboot_yes))).append("</span></div>");
-        } else {
-            String reason = Build.VERSION.SDK_INT < Build.VERSION_CODES.N
-                    ? context.getString(R.string.web_reboot_unsupported_version)
-                    : context.getString(R.string.web_reboot_requires_owner);
-            sb.append("<div>").append(esc(rebootLabel)).append("：<span style=\"color:#e63946\">")
-                    .append(esc(context.getString(R.string.web_reboot_no))).append("</span>（")
-                    .append(esc(reason)).append("）</div>");
-        }
+        appendMaintenanceRow(sb, R.string.web_reboot_supported, rebootSupported,
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.N
+                        ? context.getString(R.string.web_reboot_unsupported_version)
+                        : context.getString(R.string.web_reboot_requires_owner));
         sb.append(lastRebootHtml());
-        if (supported) {
+        appendMaintenanceRow(sb, R.string.web_adb_open, owner,
+                context.getString(R.string.web_adb_requires_owner));
+        appendMaintenanceRow(sb, R.string.web_update_open, owner,
+                context.getString(R.string.web_reboot_requires_owner));
+        if (rebootSupported) {
             sb.append("<button type=button onclick=\"openRebootModal()\">")
                     .append(esc(context.getString(R.string.web_reboot_button)))
                     .append("</button>");
+            sb.append("<p class=hint>").append(esc(context.getString(R.string.web_reboot_hint)))
+                    .append("</p>");
         }
-        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_reboot_hint)))
-                .append("</p>");
-        sb.append("<hr style=\"border:0;border-top:1px solid #2a3f55;margin:14px 0\">");
-        if (isDeviceOwner()) {
+        if (owner) {
+            sb.append("<hr style=\"border:0;border-top:1px solid #2a3f55;margin:14px 0\">");
             sb.append("<button type=button onclick=\"openAdbModal()\">")
                     .append(esc(context.getString(R.string.web_adb_open))).append("</button>");
-        } else {
-            sb.append("<button type=button disabled>")
-                    .append(esc(context.getString(R.string.web_adb_open))).append("</button>");
-            sb.append("<p class=hint>")
-                    .append(esc(context.getString(R.string.web_adb_requires_owner))).append("</p>");
-        }
-        sb.append("<hr style=\"border:0;border-top:1px solid #2a3f55;margin:14px 0\">");
-        if (isDeviceOwner()) {
+            sb.append("<hr style=\"border:0;border-top:1px solid #2a3f55;margin:14px 0\">");
             sb.append("<button type=button onclick=\"openUpdateModal()\">")
                     .append(esc(context.getString(R.string.web_update_open))).append("</button>");
-        } else {
-            sb.append("<button type=button disabled>")
-                    .append(esc(context.getString(R.string.web_update_open))).append("</button>");
-            sb.append("<p class=hint>")
-                    .append(esc(context.getString(R.string.web_update_requires_owner))).append("</p>");
+            sb.append("<p class=hint>").append(esc(context.getString(R.string.web_update_hint)))
+                    .append("</p>");
         }
         sb.append("</div>");
         return sb.toString();
+    }
+
+    /** 设备维护卡片的一行「能力：支持/不支持」。 */
+    private void appendMaintenanceRow(StringBuilder sb, int labelRes, boolean supported, String reason) {
+        sb.append("<div>").append(esc(context.getString(labelRes))).append("：");
+        if (supported) {
+            sb.append("<span style=\"color:#2a9d5c\">")
+                    .append(esc(context.getString(R.string.web_reboot_yes))).append("</span>");
+        } else {
+            sb.append("<span style=\"color:#e63946\">")
+                    .append(esc(context.getString(R.string.web_reboot_no))).append("</span>（")
+                    .append(esc(reason)).append("）");
+        }
+        sb.append("</div>");
     }
 
     /** 本机升级：上传 APK 并解析版本/签名，供浮窗展示。 */

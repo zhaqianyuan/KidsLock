@@ -219,6 +219,8 @@ public class MainActivity extends AppCompatActivity {
         if (!ensureUnlocked()) return;
 
         DeviceHeartbeat.start(this);
+        UpdateManager.cleanupStaleFiles(this);
+        UpdateManager.recordStartupVersion(this);
         UpdateManager.checkPending(this);
         bank = QuestionBank.loadFromAssets(this);
 
