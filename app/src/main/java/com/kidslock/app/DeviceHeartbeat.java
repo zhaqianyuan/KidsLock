@@ -121,6 +121,10 @@ public final class DeviceHeartbeat {
             body.put("profile_owner", isProfileOwner());
             body.put("uninstall_blocked", (isDeviceOwner() || isProfileOwner()) && pref.isUninstallBlocked());
             body.put("home_mode", pref.isHomeModeEnabled());
+        body.put("foreground", buildForeground(pref));
+        body.put("playing", buildPlaying(pref));
+        body.put("status", buildStatus(pref));
+        body.put("today", buildToday(pref));
             body.put("timestamp", System.currentTimeMillis());
             JSONObject updateResult = UpdateManager.peekResult(context);
             if (updateResult != null) {
@@ -315,6 +319,134 @@ public final class DeviceHeartbeat {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private JSONObject buildForeground(PrefManager pref) {
+        JSONObject o = new JSONObject();
+        try {
+            String pkg = pref.getForegroundPackage();
+            if (pkg == null) pkg = "";
+            o.put("package", pkg);
+            o.put("label", pkg.isEmpty() ? "" : appLabel(pkg));
+        } catch (Exception ignore) {
+        }
+        return o;
+    }
+
+    private JSONObject buildPlaying(PrefManager pref) {
+        JSONObject o = new JSONObject();
+        try {
+            boolean fresh = pref.isNowPlayingFresh();
+            String title = fresh ? pref.getNowPlayingTitle() : "";
+            String artist = fresh ? pref.getNowPlayingArtist() : "";
+            String pkg = fresh ? pref.getNowPlayingPackage() : "";
+            o.put("active", fresh && title != null && !title.isEmpty());
+            o.put("title", title == null ? "" : title);
+            o.put("artist", artist == null ? "" : artist);
+            o.put("package", pkg == null ? "" : pkg);
+        } catch (Exception ignore) {
+        }
+        return o;
+    }
+
+    private JSONObject buildStatus(PrefManager pref) {
+        JSONObject o = new JSONObject();
+        try {
+            String code;
+            String text;
+            long remaining = 0;
+            if (pref.isLocked()) {
+                if (pref.isRewardActive()) {
+                    remaining = pref.getRewardRemainingMillis() / 1000L;
+                    code = "locked_reward";
+                    text = context.getString(R.string.web_status_locked_reward, formatRemaining(remaining));
+                } else if (pref.isDailyLimitReached()) {
+                    code = pref.isChallengeEnabled() ? "locked_daily_challenge" : "locked_daily_parent";
+                    text = context.getString(pref.isChallengeEnabled()
+                            ? R.string.web_status_locked_daily_challenge
+                            : R.string.web_status_locked_daily_parent,
+                            formatExceededMinutes(pref.getDailyLimitMinutes()));
+                } else if (pref.isDailyLimitEnabled()) {
+                    remaining = pref.getDailyRemainingSeconds();
+                    code = "locked_daily_remaining";
+                    text = context.getString(R.string.web_status_locked_daily_remaining, formatRemaining(remaining));
+                } else {
+                    code = "locked_wait";
+                    text = context.getString(R.string.web_status_locked_wait);
+                }
+            } else if (pref.isTimerPaused()) {
+                code = "practice";
+                text = context.getString(R.string.web_status_practice);
+            } else if (pref.isTimerActive()) {
+                remaining = Math.max(0, pref.getRemainingMillis() / 1000L);
+                code = "free";
+                text = context.getString(R.string.web_status_free_prefix)
+                        + formatRemaining(remaining);
+            } else {
+                code = "idle";
+                text = context.getString(R.string.web_status_idle);
+            }
+            o.put("code", code);
+            o.put("text", text);
+            o.put("remaining_seconds", remaining);
+        } catch (Exception ignore) {
+        }
+        return o;
+    }
+
+    private JSONObject buildToday(PrefManager pref) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("answered", pref.getDailyAnswered());
+            o.put("correct", pref.getDailyCorrectCount());
+            o.put("wrong", pref.getDailyWrongCount());
+            JSONObject rounds = new JSONObject();
+            rounds.put("lock", pref.getDailyLockRounds());
+            rounds.put("practice", pref.getDailyPracticeRounds());
+            rounds.put("limit", pref.getDailyLimitRounds());
+            rounds.put("challenge", pref.getDailyChallengeRounds());
+            o.put("rounds", rounds);
+            o.put("remaining_seconds", pref.getDailyRemainingSeconds());
+            o.put("limit_enabled", pref.isDailyLimitEnabled());
+            o.put("total_seconds", pref.getDailyTotalSeconds());
+            o.put("reward_seconds", pref.getDailyRewardSeconds());
+            int[] counts = pref.getBadgeCounts();
+            JSONObject badge = new JSONObject();
+            badge.put("period", pref.getBadgePeriod());
+            badge.put("rewarded", counts[0]);
+            badge.put("success", counts[1]);
+            badge.put("visible", pref.isChallengeBadgeVisible());
+            o.put("badge", badge);
+        } catch (Exception ignore) {
+        }
+        return o;
+    }
+
+    private String appLabel(String pkg) {
+        try {
+            PackageManager pm = context.getPackageManager();
+            return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
+        } catch (Exception e) {
+            return pkg;
+        }
+    }
+
+    private String formatRemaining(long seconds) {
+        long minutes = (Math.max(0, seconds) + 59) / 60;
+        long hours = minutes / 60;
+        long mins = minutes % 60;
+        return hours > 0
+                ? (hours + context.getString(R.string.web_unit_hours) + mins + context.getString(R.string.web_unit_minutes))
+                : (mins + context.getString(R.string.web_unit_minutes));
+    }
+
+    private String formatExceededMinutes(int minutes) {
+        int safe = Math.max(0, minutes);
+        int hours = safe / 60;
+        int mins = safe % 60;
+        return hours > 0
+                ? (hours + context.getString(R.string.web_unit_hours) + mins + context.getString(R.string.web_unit_minutes))
+                : (mins + context.getString(R.string.web_unit_minutes));
     }
 
     private static String readAll(InputStream in) throws Exception {
