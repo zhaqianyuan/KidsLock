@@ -556,7 +556,7 @@ public class LockService extends Service {
     // ==================== 悬浮窗覆盖层 ====================
 
     private boolean canDrawOverlays() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
+        return OverlayState.isAllowed(this);
     }
 
     /**

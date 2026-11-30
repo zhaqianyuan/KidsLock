@@ -1108,7 +1108,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean isOverlayGranted() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
+        return OverlayState.isAllowed(this);
     }
 
     /** 防绕过权限的状态与开启按钮。 */

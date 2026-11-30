@@ -1,0 +1,17 @@
+.audit-filter {
+  border: 1px solid #cbdae6;
+  border-radius: 40px;
+  padding: 9px 14px;
+  font-size: 14px;
+  color: #1e4a62;
+  background: #fff;
+}
+
+.audit-table {
+  min-width: 900px;
+  table-layout: auto;
+}
+
+.audit-table td {
+  word-break: break-all;
+}

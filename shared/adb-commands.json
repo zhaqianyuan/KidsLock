@@ -1,0 +1,236 @@
+{
+  "meta": {
+    "package": "com.kidslock.app",
+    "version": 1
+  },
+  "placeholders": {
+    "pkg": "com.kidslock.app",
+    "a11y_service": "com.kidslock.app/com.kidslock.app.GuardAccessibilityService",
+    "a11y_short": "com.kidslock.app/.GuardAccessibilityService",
+    "listener": "com.kidslock.app/.NowPlayingService"
+  },
+  "permissions": {
+    "accessibility": {
+      "label": "无障碍",
+      "sdk": {
+        "21": {
+          "read": [
+            "settings",
+            "get",
+            "secure",
+            "enabled_accessibility_services"
+          ],
+          "append": [
+            "settings",
+            "put",
+            "secure",
+            "enabled_accessibility_services",
+            "{value}"
+          ],
+          "unwire": [
+            "settings",
+            "put",
+            "secure",
+            "enabled_accessibility_services",
+            "{value}"
+          ],
+          "delete": [
+            "settings",
+            "delete",
+            "secure",
+            "enabled_accessibility_services"
+          ],
+          "enable": [
+            "settings",
+            "put",
+            "secure",
+            "accessibility_enabled",
+            "1"
+          ],
+          "disable": [
+            "settings",
+            "put",
+            "secure",
+            "accessibility_enabled",
+            "0"
+          ]
+        },
+        "33": {
+          "pre": [
+            "appops",
+            "set",
+            "{pkg}",
+            "ACCESS_RESTRICTED_SETTINGS",
+            "allow"
+          ],
+          "read": [
+            "settings",
+            "get",
+            "secure",
+            "enabled_accessibility_services"
+          ],
+          "append": [
+            "settings",
+            "put",
+            "secure",
+            "enabled_accessibility_services",
+            "{value}"
+          ],
+          "unwire": [
+            "settings",
+            "put",
+            "secure",
+            "enabled_accessibility_services",
+            "{value}"
+          ],
+          "delete": [
+            "settings",
+            "delete",
+            "secure",
+            "enabled_accessibility_services"
+          ],
+          "enable": [
+            "settings",
+            "put",
+            "secure",
+            "accessibility_enabled",
+            "1"
+          ],
+          "disable": [
+            "settings",
+            "put",
+            "secure",
+            "accessibility_enabled",
+            "0"
+          ]
+        }
+      }
+    },
+    "overlay": {
+      "label": "悬浮窗",
+      "sdk": {
+        "23": {
+          "on": [
+            "appops",
+            "set",
+            "{pkg}",
+            "SYSTEM_ALERT_WINDOW",
+            "allow"
+          ],
+          "off": [
+            "appops",
+            "set",
+            "{pkg}",
+            "SYSTEM_ALERT_WINDOW",
+            "deny"
+          ]
+        }
+      }
+    },
+    "battery": {
+      "label": "电池优化",
+      "sdk": {
+        "23": {
+          "on": [
+            "dumpsys",
+            "deviceidle",
+            "whitelist",
+            "+{pkg}"
+          ],
+          "off": [
+            "dumpsys",
+            "deviceidle",
+            "whitelist",
+            "-{pkg}"
+          ],
+          "fallback_off": [
+            "cmd",
+            "deviceidle",
+            "whitelist",
+            "-{pkg}"
+          ]
+        }
+      }
+    },
+    "notification_access": {
+      "label": "通知使用权",
+      "sdk": {
+        "21": {
+          "read": [
+            "settings",
+            "get",
+            "secure",
+            "enabled_notification_listeners"
+          ],
+          "append": [
+            "settings",
+            "put",
+            "secure",
+            "enabled_notification_listeners",
+            "{value}"
+          ],
+          "unwire": [
+            "settings",
+            "put",
+            "secure",
+            "enabled_notification_listeners",
+            "{value}"
+          ],
+          "delete": [
+            "settings",
+            "delete",
+            "secure",
+            "enabled_notification_listeners"
+          ]
+        },
+        "30": {
+          "on": [
+            "cmd",
+            "notification",
+            "allow_listener",
+            "{listener}"
+          ],
+          "off": [
+            "cmd",
+            "notification",
+            "disallow_listener",
+            "{listener}"
+          ]
+        }
+      }
+    },
+    "notifications": {
+      "label": "通知栏",
+      "sdk": {
+        "33": {
+          "on": [
+            "pm",
+            "grant",
+            "{pkg}",
+            "android.permission.POST_NOTIFICATIONS"
+          ],
+          "off": [
+            "pm",
+            "revoke",
+            "{pkg}",
+            "android.permission.POST_NOTIFICATIONS"
+          ],
+          "fallback_on": [
+            "appops",
+            "set",
+            "{pkg}",
+            "POST_NOTIFICATION",
+            "allow"
+          ],
+          "fallback_off": [
+            "appops",
+            "set",
+            "{pkg}",
+            "POST_NOTIFICATION",
+            "ignore"
+          ]
+        }
+      }
+    }
+  }
+}

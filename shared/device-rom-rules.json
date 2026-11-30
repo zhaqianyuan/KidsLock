@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "default": {
+    "overlay": "appops_strict"
+  },
+  "rules": [
+    {
+      "match": {
+        "manufacturer": "TCL*",
+        "model": "ak30a5"
+      },
+      "overlay": "appops_strict",
+      "note": "TCL: appops deny 后 Settings.canDrawOverlays 仍可能为 true",
+      "adb": {
+        "overlay": {
+          "off": [
+            [
+              "appops",
+              "set",
+              "{pkg}",
+              "SYSTEM_ALERT_WINDOW",
+              "deny"
+            ],
+            [
+              "pm",
+              "revoke",
+              "{pkg}",
+              "android.permission.SYSTEM_ALERT_WINDOW"
+            ]
+          ],
+          "on": [
+            [
+              "pm",
+              "grant",
+              "{pkg}",
+              "android.permission.SYSTEM_ALERT_WINDOW"
+            ],
+            [
+              "appops",
+              "set",
+              "{pkg}",
+              "SYSTEM_ALERT_WINDOW",
+              "allow"
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}
