@@ -47,6 +47,7 @@ public final class UpdateManager {
     private static final String K_LAST_UP_AT = "last_upgrade_at";
     private static final String K_LAST_UP_SOURCE = "last_upgrade_source";
     private static final String K_LOCAL_PENDING = "local_install_pending";
+    private static final String K_LAST_UPDATE_TIME = "last_update_time";
     private static final long PENDING_TTL_MS = 30L * 60L * 1000L;
 
     private static HandlerThread thread;
@@ -236,9 +237,7 @@ public final class UpdateManager {
         if (status == PackageInstaller.STATUS_SUCCESS) {
             String targetName = prefs(context).getString(K_TARGET_NAME, "");
             setResult(context, taskId, "success", "", targetName);
-            prefs(context).edit().putString(K_LAST_UP_VERSION, targetName)
-                    .putLong(K_LAST_UP_AT, System.currentTimeMillis())
-                    .putString(K_LAST_UP_SOURCE, "remote").apply();
+            rememberRemoteUpgrade(context, targetName);
             cleanup(context);
         } else {
             String reason = "INSTALL_FAILED(" + status + ")";
@@ -263,9 +262,7 @@ public final class UpdateManager {
         }
         if (target > 0 && current >= target) {
             setResult(app, p.getString(K_TASK, ""), "success", "", targetName);
-            prefs(app).edit().putString(K_LAST_UP_VERSION, targetName)
-                    .putLong(K_LAST_UP_AT, System.currentTimeMillis())
-                    .putString(K_LAST_UP_SOURCE, "remote").apply();
+            rememberRemoteUpgrade(app, targetName);
             cleanup(app);
         } else if (System.currentTimeMillis() - p.getLong(K_AT, 0) > PENDING_TTL_MS) {
             fail(app, "TIMEOUT");
@@ -373,14 +370,18 @@ public final class UpdateManager {
                     .getPackageInfo(app.getPackageName(), 0);
             SharedPreferences p = prefs(app);
             int last = p.getInt(K_LAST_VERSION, 0);
+            long lastTime = p.getLong(K_LAST_UPDATE_TIME, 0);
             if (last == 0) {
-                p.edit().putInt(K_LAST_VERSION, pi.versionCode).apply();
+                p.edit().putInt(K_LAST_VERSION, pi.versionCode)
+                        .putLong(K_LAST_UPDATE_TIME, pi.lastUpdateTime).apply();
                 return;
             }
-            if (pi.versionCode == last) return;
+            // 同版本重装时 versionCode 不变，需要比较 lastUpdateTime
+            if (pi.versionCode == last && pi.lastUpdateTime == lastTime) return;
             boolean local = p.getBoolean(K_LOCAL_PENDING, false);
             String source = local ? "local" : "external";
             p.edit().putInt(K_LAST_VERSION, pi.versionCode)
+                    .putLong(K_LAST_UPDATE_TIME, pi.lastUpdateTime)
                     .putString(K_LAST_UP_VERSION, String.valueOf(pi.versionName))
                     .putLong(K_LAST_UP_AT, pi.lastUpdateTime > 0 ? pi.lastUpdateTime : System.currentTimeMillis())
                     .putString(K_LAST_UP_SOURCE, source)
@@ -421,6 +422,20 @@ public final class UpdateManager {
         String time = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.CHINA)
                 .format(new java.util.Date(at));
         return "最近升级：" + version + "（" + time + "，" + label + "）";
+    }
+
+    /** 记录一次远程升级成功，并同步版本时间，避免下次启动被误判为外部安装。 */
+    private static void rememberRemoteUpgrade(Context context, String version) {
+        try {
+            android.content.pm.PackageInfo pi = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0);
+            prefs(context).edit().putString(K_LAST_UP_VERSION, version == null ? "" : version)
+                    .putLong(K_LAST_UP_AT, System.currentTimeMillis())
+                    .putString(K_LAST_UP_SOURCE, "remote")
+                    .putInt(K_LAST_VERSION, pi.versionCode)
+                    .putLong(K_LAST_UPDATE_TIME, pi.lastUpdateTime).apply();
+        } catch (Exception ignore) {
+        }
     }
 
     public static JSONObject installLocal(Context context, File apk, boolean force) throws Exception {

@@ -2896,8 +2896,6 @@ public class WebRemoteServer {
             sb.append("<hr style=\"border:0;border-top:1px solid #2a3f55;margin:14px 0\">");
             sb.append("<button type=button onclick=\"openUpdateModal()\">")
                     .append(esc(context.getString(R.string.web_update_open))).append("</button>");
-            sb.append("<p class=hint>").append(esc(context.getString(R.string.web_update_hint)))
-                    .append("</p>");
         }
         sb.append("</div>");
         return sb.toString();

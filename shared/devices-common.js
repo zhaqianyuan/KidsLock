@@ -295,7 +295,7 @@
       + '仅 Device Owner 且 Android 5.1 以上支持。</p>'
       + '<label class="upgrade-force">升级包来源：'
       + '<select id="upgradeSource"><option value="upload">上传新文件</option>'
-      + '<option value="existing">选择 NAS 已有 APK</option></select></label>'
+      + '<option value="existing">选择服务端已有 APK</option></select></label>'
       + '<input type="file" id="upgradeFile" accept=".apk,application/vnd.android.package-archive">'
       + '<label class="upgrade-force"><input type="checkbox" id="upgradeForce"> 允许同版本重装</label>'
       + '<select id="upgradeExisting" style="display:none"></select>'
