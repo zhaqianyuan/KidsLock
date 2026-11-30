@@ -534,7 +534,13 @@
       status.textContent = (action === 'on' ? '已开启：' : '已关闭：') + permission;
       await load();
       openAdbGrant(adbGrantKey, true);
-      refreshDevice(adbGrantKey, null);
+      var dev = currentDevices.find(function (item) { return item.key === adbGrantKey; });
+      if (dev && dev.refresh_supported === true) {
+        refreshDevice(adbGrantKey, null);
+      } else {
+        setTimeout(load, 1500);
+        setTimeout(load, 5000);
+      }
       setTimeout(function () {
         if (document.getElementById('adbGrantModal').classList.contains('open')) {
           openAdbGrant(adbGrantKey, true);

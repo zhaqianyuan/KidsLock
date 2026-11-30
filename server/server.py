@@ -2006,7 +2006,51 @@ def _adb_fill(parts, values):
 
 
 def _adb_shell(addr, parts):
-    _adb_run(["-s", addr, "shell"] + parts)
+    return _adb_run(["-s", addr, "shell"] + parts)
+
+
+def _adb_verify(addr, permission, action, values):
+    """回读系统状态，确认命令是否真的生效；无法判断时返回 None。"""
+    on = action == "on"
+    try:
+        if permission == "accessibility":
+            _, out, _ = _adb_run(["-s", addr, "shell", "settings", "get", "secure",
+                                  "enabled_accessibility_services"], timeout=8)
+            text = out or ""
+            found = any(x and x in text for x in
+                        (values.get("a11y_service"), values.get("a11y_short")))
+            return found == on
+        if permission == "notification_access":
+            _, out, _ = _adb_run(["-s", addr, "shell", "settings", "get", "secure",
+                                  "enabled_notification_listeners"], timeout=8)
+            listener = values.get("listener") or ""
+            return (listener in (out or "")) == on
+        if permission == "overlay":
+            _, out, _ = _adb_run(["-s", addr, "shell", "appops", "get",
+                                  values.get("pkg") or "", "SYSTEM_ALERT_WINDOW"], timeout=8)
+            text = (out or "").lower()
+            if "allow" in text:
+                return on
+            if "deny" in text:
+                return not on
+            return None
+        if permission == "battery":
+            _, out, _ = _adb_run(["-s", addr, "shell", "dumpsys", "deviceidle",
+                                  "whitelist"], timeout=8)
+            return ((values.get("pkg") or "") in (out or "")) == on
+        if permission == "notifications":
+            _, out, _ = _adb_run(["-s", addr, "shell", "pm", "check-permission",
+                                  values.get("pkg") or "",
+                                  "android.permission.POST_NOTIFICATIONS"], timeout=8)
+            text = (out or "").strip().lower()
+            if text == "granted":
+                return on
+            if text == "denied":
+                return not on
+            return None
+    except DeviceError:
+        return None
+    return None
 
 
 def _adb_grant(record, permission, action):
@@ -2094,9 +2138,13 @@ def _adb_grant(record, permission, action):
                     _adb_shell(addr, _adb_fill(cmd, values))
                 for cmd in cfg.get("fallback_" + key) or []:
                     _adb_shell(addr, _adb_fill(cmd, values))
+            time.sleep(0.4)
+            verified = _adb_verify(addr, permission, action, values)
+            if verified is False:
+                raise DeviceError("ADB_FAILED", detail="状态未生效")
+            return sdk
         finally:
             _adb_run(["disconnect", addr], timeout=5)
-    return sdk
 
 
 def devices_payload():
@@ -3665,6 +3713,17 @@ class H(BaseHTTPRequestHandler):
                          permission=permission, action=action,
                          result=result, code=code, duration_ms=duration,
                          output=message[:500])
+            if result == "ok":
+                with DEVICES_LOCK:
+                    target = DEVICES.get(key)
+                    if target:
+                        if permission == "battery":
+                            target["battery_state"] = "IGNORED" if action == "on" else "NOT_IGNORED"
+                        else:
+                            perms = target.setdefault("permissions", {})
+                            if isinstance(perms, dict):
+                                perms[permission] = (action == "on")
+                        _save_devices_unlocked()
             if result != "ok":
                 status = 429 if code == "ADB_RATE_LIMITED" else (
                     503 if code == "ADB_BINARY_MISSING" else (
