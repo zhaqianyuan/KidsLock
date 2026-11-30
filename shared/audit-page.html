@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>操作审计</title>
+  <link rel="stylesheet" href="/audit.css">
+  <script src="/audit.js" defer></script>
+</head>
+<body>
+  <h1>操作审计</h1>
+  <p class="toolbar">
+    <select id="type">
+      <option value="">全部</option>
+      <option value="login_success">登录成功</option>
+      <option value="login_failed">登录失败</option>
+      <option value="logout">登出</option>
+      <option value="admin_post">管理操作</option>
+      <option value="adb_grant">ADB 授权</option>
+    </select>
+    <button type="button" id="refresh">刷新</button>
+  </p>
+  <table>
+    <thead>
+      <tr><th>时间</th><th>事件</th><th>管理员</th><th>设备</th><th>操作</th><th>结果</th><th>耗时</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</body>
+</html>

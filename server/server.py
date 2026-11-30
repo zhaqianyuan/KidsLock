@@ -344,6 +344,9 @@ AUTH_CSS = _asset_path("auth.css")
 AUTH_MODAL_JS = _asset_path("auth-modal.js")
 DEVICES_CSS = _asset_path("devices.css")
 DEVICES_JS = _asset_path("devices-common.js")
+AUDIT_PAGE_HTML = _asset_path("audit-page.html")
+AUDIT_CSS = _asset_path("audit.css")
+AUDIT_JS = _asset_path("audit.js")
 
 # 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
 EMBEDDED_ASSETS = {}
@@ -552,53 +555,6 @@ def _create_session():
     with SESSIONS_LOCK:
         SESSIONS[token] = {"expires": _now_ms() + SESSION_TTL_MS, "version": version}
     return token
-
-
-AUDIT_PAGE = """<!doctype html>
-<html lang="zh-CN"><meta charset="utf-8">
-<title>操作审计</title>
-<style>
-body{background:#0f1b26;color:#e0e1dd;font-family:system-ui,sans-serif;margin:24px}
-h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{border-bottom:1px solid #2a3f55;padding:6px 8px;text-align:left}
-th{color:#a8b9cc}button{background:#1f6feb;color:#fff;border:0;border-radius:6px;padding:6px 12px}
-select{background:#16273a;color:#e0e1dd;border:1px solid #2a3f55;border-radius:6px;padding:6px}
-</style>
-<h1>操作审计</h1>
-<p>
-<select id="type">
-<option value="">全部</option>
-<option value="login_success">登录成功</option>
-<option value="login_failed">登录失败</option>
-<option value="logout">登出</option>
-<option value="admin_post">管理操作</option>
-<option value="adb_grant">ADB 授权</option>
-</select>
-<button onclick="load()">刷新</button>
-</p>
-<table><thead><tr><th>时间</th><th>事件</th><th>管理员</th><th>设备</th><th>操作</th><th>结果</th><th>耗时</th></tr></thead>
-<tbody id="rows"></tbody></table>
-<script>
-function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-async function load(){
-  var type=document.getElementById('type').value;
-  var r=await fetch('/api/audit?limit=200'+(type?'&type='+encodeURIComponent(type):''));
-  var j=await r.json();
-  var rows=j.events||[];
-  var html='';
-  rows.forEach(function(e){
-    var dev=e.device||{};
-    var adm=e.admin||{};
-    var action=[e.permission,e.action].filter(Boolean).join(' ');
-    html+='<tr><td>'+esc(e.ts)+'</td><td>'+esc(e.event)+'</td><td>'+esc(adm.session)+'<br>'+esc(adm.ip)+'</td>'
-      +'<td>'+esc(dev.model||dev.key||'')+'<br>'+esc(dev.ip||'')+'</td><td>'+esc(action||e.path||'')+'</td>'
-      +'<td>'+esc(e.result)+' '+esc(e.code||'')+'</td><td>'+esc(e.duration_ms||'')+'</td></tr>';
-  });
-  document.getElementById('rows').innerHTML=html||'<tr><td colspan=7>暂无记录</td></tr>';
-}
-load();
-</script>
-</html>"""
 
 
 def _audit_path(day=None):
@@ -869,6 +825,8 @@ ASSET_FILES = {
     "/devices-page.html": ("devices-page.html", DEVICES_PAGE, "text/html; charset=utf-8"),
     "/devices.css": ("devices.css", DEVICES_CSS, "text/css; charset=utf-8"),
     "/devices-common.js": ("devices-common.js", DEVICES_JS, "application/javascript; charset=utf-8"),
+    "/audit.css": ("audit.css", AUDIT_CSS, "text/css; charset=utf-8"),
+    "/audit.js": ("audit.js", AUDIT_JS, "application/javascript; charset=utf-8"),
 }
 
 # 题库文件和内存数据共用一把锁，所有写操作必须先拿锁。
@@ -3006,7 +2964,8 @@ class H(BaseHTTPRequestHandler):
             limit = (q.get("limit") or ["200"])[0]
             return self._send_json(200, {"ok": True, "events": _audit_read(event, limit)})
         if p == "/audit":
-            return self._send_html(200, AUDIT_PAGE)
+            return self._send_html(200, self._with_auth_warning(
+                read_asset("audit-page.html", AUDIT_PAGE_HTML).decode("utf-8")))
         if p == "/api/devices":
             return self._send_json(200, devices_payload())
         if p == "/api/updates":
