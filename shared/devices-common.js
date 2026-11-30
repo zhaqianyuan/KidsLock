@@ -210,22 +210,25 @@
     if (liveRows) html += '<div class="device-grid">' + liveRows + '</div>';
     html += permissionHtml(d);
     html += '<div class="device-actions">';
+    var row1 = '';
     if (d.web_url && isHttpUrl(d.web_url)) {
-      html += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener" title="打开管理页">'
+      row1 += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener" title="打开管理页">'
         + '<i class="fas fa-arrow-up-right-from-square"></i> 管理页</a>';
     }
-    if (d.device_owner === true && d.update_supported === true) {
-      html += '<button type="button" data-action="upgrade" data-key="' + key + '">'
+    if ((d.device_owner === true && d.update_supported === true) || d.adb_state === 'ENABLED') {
+      row1 += '<button type="button" data-action="upgrade" data-key="' + key + '">'
         + '<i class="fas fa-cloud-arrow-up"></i> 远程升级</button>';
     }
     if (d.adb_state === 'ENABLED') {
-      html += '<button type="button" data-action="adb-grant" data-key="' + key + '">'
+      row1 += '<button type="button" data-action="adb-grant" data-key="' + key + '">'
         + '<i class="fas fa-key"></i> ADB 权限</button>';
     }
-    html += '<button type="button" data-action="merge" data-key="' + key + '">'
-      + '<i class="fas fa-code-merge"></i> 合并到…</button>';
-    html += '<button type="button" class="danger" data-action="delete" data-key="' + key + '">'
-      + '<i class="fas fa-trash-alt"></i> 清理</button>';
+    if (row1) html += '<div class="device-action-row">' + row1 + '</div>';
+    html += '<div class="device-action-row">'
+      + '<button type="button" data-action="merge" data-key="' + key + '">'
+      + '<i class="fas fa-code-merge"></i> 合并到…</button>'
+      + '<button type="button" class="danger" data-action="delete" data-key="' + key + '">'
+      + '<i class="fas fa-trash-alt"></i> 清理</button></div>';
     html += '</div></div>';
     return html;
   }
@@ -254,7 +257,8 @@
       var data = await Common.fetchJson('/api/devices');
       if (seq !== loadSeq) return; // 旧响应直接丢弃（复审 N-69）
       mountVersion(data.version);
-      currentDevices = (data.devices || []).slice().sort(function (a, b) {
+      adbAvailable = data.adb_available === true;
+  currentDevices = (data.devices || []).slice().sort(function (a, b) {
     var af = Number(a.first_seen || 0), bf = Number(b.first_seen || 0);
     if (af !== bf) return af - bf;
     return String(a.key || '').localeCompare(String(b.key || ''));
@@ -308,144 +312,214 @@
     return '外部安装';
   }
 
-  function ensureUpgradeModal() {
-    var m = document.getElementById('upgradeModal');
-    if (m) return m;
-    m = document.createElement('div');
-    m.className = 'device-modal';
-    m.id = 'upgradeModal';
-    m.innerHTML = '<div class="device-modal-box">'
-      + '<h2>远程升级</h2>'
-      + '<p class="device-modal-hint">上传 APK 后设备会在下一次心跳（约 1 分钟）下载并静默安装；'
-      + '仅 Device Owner 且 Android 5.1 以上支持。</p>'
-      + '<label class="upgrade-force">升级包来源：'
-      + '<select id="upgradeSource"><option value="upload">上传新文件</option>'
-      + '<option value="existing">选择服务端已有 APK</option></select></label>'
-      + '<input type="file" id="upgradeFile" accept=".apk,application/vnd.android.package-archive">'
-      + '<label class="upgrade-force"><input type="checkbox" id="upgradeForce"> 允许同版本重装</label>'
-      + '<select id="upgradeExisting" style="display:none"></select>'
-      + '<p class="device-modal-hint" id="upgradeStatus">尚未下发</p>'
-      + '<div class="device-modal-actions">'
-      + '<button type="button" id="upgradeClose">关闭</button>'
-      + '<button type="button" class="primary" id="upgradeSubmit">上传并升级</button>'
-      + '</div></div>';
-    document.body.appendChild(m);
-    m.querySelector('#upgradeClose').addEventListener('click', closeUpgrade);
-    m.querySelector('#upgradeSubmit').addEventListener('click', submitUpgrade);
-    m.querySelector('#upgradeSource').addEventListener('change', function () {
-      var existing = this.value === 'existing';
-      m.querySelector('#upgradeFile').style.display = existing ? 'none' : '';
-      m.querySelector('#upgradeExisting').style.display = existing ? '' : 'none';
+  var upgradeMethod = 'owner';
+var upgradeDevice = null;
+var adbAvailable = false;
+var lastAdbSha = '';
+
+function upgradeMethodAvailable(device, method) {
+  if (!device) return false;
+  if (method === 'adb') return device.adb_state === 'ENABLED' && adbAvailable;
+  return device.device_owner === true && device.update_supported === true;
+}
+
+function renderUpgradeMethods() {
+  var m = document.getElementById('upgradeModal');
+  if (!m || !upgradeDevice) return;
+  var ownerOk = upgradeMethodAvailable(upgradeDevice, 'owner');
+  var adbOk = upgradeMethodAvailable(upgradeDevice, 'adb');
+  if (!ownerOk && !adbOk) return;
+  if (!upgradeMethodAvailable(upgradeDevice, upgradeMethod)) {
+    upgradeMethod = ownerOk ? 'owner' : 'adb';
+  }
+  m.querySelectorAll('.upgrade-method').forEach(function (btn) {
+    var method = btn.getAttribute('data-method');
+    var ok = method === 'owner' ? ownerOk : adbOk;
+    btn.disabled = !ok;
+    btn.classList.toggle('active', method === upgradeMethod);
+    btn.title = ok ? '' : (method === 'owner' ? '需要设备所有者' : '需要设备开启 ADB 且服务端已安装 adb');
+  });
+  m.querySelector('#upgradeSubmit').textContent =
+    upgradeMethod === 'adb' ? '通过 ADB 安装' : '上传并升级';
+  m.querySelector('#upgradeHint').textContent = upgradeMethod === 'adb'
+    ? '服务端通过 adb 直接安装到设备，需要设备已开启 ADB 并授权。'
+    : '设备会在下一次心跳（约 1 分钟）下载并静默安装。';
+}
+
+function ensureUpgradeModal() {
+  var m = document.getElementById('upgradeModal');
+  if (m) return m;
+  m = document.createElement('div');
+  m.className = 'device-modal';
+  m.id = 'upgradeModal';
+  m.innerHTML = '<div class="device-modal-box">'
+    + '<h2>升级设备</h2>'
+    + '<div class="upgrade-methods" id="upgradeMethods">'
+    + '<button type="button" class="upgrade-method" data-method="owner">设备所有者</button>'
+    + '<button type="button" class="upgrade-method" data-method="adb">通过 ADB</button>'
+    + '</div>'
+    + '<p class="device-modal-hint" id="upgradeHint"></p>'
+    + '<label class="upgrade-force">升级包来源：'
+    + '<select id="upgradeSource"><option value="upload">上传新文件</option>'
+    + '<option value="existing">选择服务端已有 APK</option></select></label>'
+    + '<input type="file" id="upgradeFile" accept=".apk,application/vnd.android.package-archive">'
+    + '<select id="upgradeExisting" style="display:none"></select>'
+    + '<label class="upgrade-force"><input type="checkbox" id="upgradeForce"> 允许同版本重装</label>'
+    + '<p class="device-modal-hint" id="upgradeStatus">尚未下发</p>'
+    + '<p class="device-modal-hint"><a id="upgradeLog" href="#" target="_blank" style="display:none">下载失败日志</a></p>'
+    + '<div class="device-modal-actions">'
+    + '<button type="button" id="upgradeClose">关闭</button>'
+    + '<button type="button" class="primary" id="upgradeSubmit">上传并升级</button>'
+    + '</div></div>';
+  document.body.appendChild(m);
+  m.querySelector('#upgradeClose').addEventListener('click', closeUpgrade);
+  m.querySelector('#upgradeSubmit').addEventListener('click', submitUpgrade);
+  m.querySelectorAll('.upgrade-method').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      upgradeMethod = btn.getAttribute('data-method');
+      var log = document.getElementById('upgradeLog');
+      if (log) log.style.display = 'none';
+      renderUpgradeMethods();
     });
-    return m;
-  }
+  });
+  m.querySelector('#upgradeSource').addEventListener('change', function () {
+    var existing = this.value === 'existing';
+    m.querySelector('#upgradeFile').style.display = existing ? 'none' : '';
+    m.querySelector('#upgradeExisting').style.display = existing ? '' : 'none';
+  });
+  return m;
+}
 
-  function openUpgrade(key) {
-    upgradeKey = key;
-    var m = ensureUpgradeModal();
-    m.classList.add('open');
-    var input = m.querySelector('#upgradeFile');
-    input.value = '';
-    m.querySelector('#upgradeForce').checked = false;
-    m.querySelector('#upgradeStatus').textContent = '尚未下发';
-    m.querySelector('#upgradeSubmit').disabled = false;
-    m.querySelector('#upgradeSource').value = 'upload';
-    m.querySelector('#upgradeFile').style.display = '';
-    m.querySelector('#upgradeExisting').style.display = 'none';
-    loadUpdateFiles();
-    pollUpgrade();
-  }
+function openUpgrade(key) {
+  var device = currentDevices.find(function (d) { return d.key === key; });
+  if (!device) return;
+  if (!upgradeMethodAvailable(device, 'owner') && !upgradeMethodAvailable(device, 'adb')) return;
+  upgradeKey = key;
+  upgradeDevice = device;
+  var m = ensureUpgradeModal();
+  m.classList.add('open');
+  m.querySelector('#upgradeFile').value = '';
+  m.querySelector('#upgradeForce').checked = false;
+  m.querySelector('#upgradeSource').value = 'upload';
+  m.querySelector('#upgradeFile').style.display = '';
+  m.querySelector('#upgradeExisting').style.display = 'none';
+  m.querySelector('#upgradeStatus').textContent = '';
+  m.querySelector('#upgradeLog').style.display = 'none';
+  m.querySelector('#upgradeSubmit').disabled = false;
+  upgradeMethod = upgradeMethodAvailable(device, 'owner') ? 'owner' : 'adb';
+  renderUpgradeMethods();
+  loadUpdateFiles();
+  if (upgradeMethod === 'owner') pollUpgrade();
+}
 
-  async function loadUpdateFiles() {
-    var m = document.getElementById('upgradeModal');
-    if (!m) return;
-    var select = m.querySelector('#upgradeExisting');
-    select.innerHTML = '<option value="">加载中…</option>';
-    try {
-      var data = await Common.fetchJson('/api/updates');
-      var files = data.files || [];
-      select.innerHTML = '';
-      if (!files.length) {
-        select.innerHTML = '<option value="">（NAS 还没有可用 APK）</option>';
-        return;
+async function loadUpdateFiles() {
+  var m = document.getElementById('upgradeModal');
+  if (!m) return;
+  var select = m.querySelector('#upgradeExisting');
+  select.innerHTML = '<option value="">加载中…</option>';
+  try {
+    var data = await Common.fetchJson('/api/updates');
+    var files = data.files || [];
+    select.innerHTML = '';
+    if (!files.length) {
+      select.innerHTML = '<option value="">（服务端还没有可用 APK）</option>';
+      return;
+    }
+    files.forEach(function (f) {
+      var opt = document.createElement('option');
+      opt.value = f.sha256;
+      opt.textContent = (f.original_name || (f.sha256 + '.apk'))
+        + '（' + Math.max(1, Math.round((f.size || 0) / 1024)) + ' KB，'
+        + Common.formatTime(f.uploaded_at) + '）';
+      select.appendChild(opt);
+    });
+  } catch (e) {
+    select.innerHTML = '<option value="">（读取失败：' + (e.message || e) + '）</option>';
+  }
+}
+
+function closeUpgrade() {
+  var m = document.getElementById('upgradeModal');
+  if (m) m.classList.remove('open');
+  if (upgradeTimer) { clearTimeout(upgradeTimer); upgradeTimer = null; }
+  load();
+}
+
+async function pollUpgrade() {
+  if (!upgradeKey || upgradeMethod !== 'owner') return;
+  try {
+    var data = await Common.fetchJson('/api/devices/upgrade?key=' + encodeURIComponent(upgradeKey));
+    var u = data.update;
+    var el = document.getElementById('upgradeStatus');
+    if (el) el.textContent = upgradeStatusText(u);
+    if (u && (u.status === 'success' || u.status === 'failed')) return;
+  } catch (e) {
+  }
+  upgradeTimer = setTimeout(pollUpgrade, 2000);
+}
+
+async function submitUpgrade() {
+  var m = document.getElementById('upgradeModal');
+  var input = m.querySelector('#upgradeFile');
+  var status = m.querySelector('#upgradeStatus');
+  var log = m.querySelector('#upgradeLog');
+  var mode = m.querySelector('#upgradeSource').value;
+  var existing = m.querySelector('#upgradeExisting').value;
+  var force = m.querySelector('#upgradeForce').checked ? '1' : '0';
+  var file = input.files && input.files[0];
+  var isAdb = upgradeMethod === 'adb';
+  var base = isAdb
+    ? '/api/devices/' + encodeURIComponent(upgradeKey) + '/adb-upgrade'
+    : '/api/devices/upgrade?key=' + encodeURIComponent(upgradeKey);
+  var queryStart = isAdb ? '?' : '&';
+  var url;
+  var body = null;
+  var headers = {};
+  if (mode === 'existing') {
+    if (!existing) { status.textContent = '请选择服务端已有的 APK'; return; }
+    url = base + queryStart + 'sha=' + encodeURIComponent(existing) + '&force=' + force;
+  } else {
+    if (!file) { status.textContent = '请先选择 APK 文件'; return; }
+    if (file.size > 20 * 1024 * 1024) { status.textContent = 'APK 不能超过 20 MB'; return; }
+    url = base + queryStart + 'name=' + encodeURIComponent(file.name) + '&force=' + force;
+    body = file;
+    headers['Content-Type'] = 'application/octet-stream';
+  }
+  status.textContent = isAdb ? '正在通过 ADB 安装…'
+    : (mode === 'existing' ? '正在创建任务…' : '正在上传…');
+  m.querySelector('#upgradeSubmit').disabled = true;
+  log.style.display = 'none';
+  try {
+    var res = await fetch(url, {method: 'POST', body: body, headers: headers});
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok || !data.ok) {
+      if (data.log_url) {
+        log.href = data.log_url;
+        log.style.display = '';
       }
-      files.forEach(function (f) {
-        var opt = document.createElement('option');
-        opt.value = f.sha256;
-        opt.textContent = (f.original_name || (f.sha256 + '.apk'))
-          + '（' + Math.max(1, Math.round((f.size || 0) / 1024)) + ' KB，'
-          + Common.formatTime(f.uploaded_at) + '）';
-        select.appendChild(opt);
-      });
-    } catch (e) {
-      select.innerHTML = '<option value="">（读取失败：' + (e.message || e) + '）</option>';
+      throw new Error(data.error || data.code || ('HTTP ' + res.status));
     }
-  }
-
-  function closeUpgrade() {
-    var m = document.getElementById('upgradeModal');
-    if (m) m.classList.remove('open');
-    if (upgradeTimer) { clearTimeout(upgradeTimer); upgradeTimer = null; }
-    load();
-  }
-
-  async function pollUpgrade() {
-    if (!upgradeKey) return;
-    try {
-      var data = await Common.fetchJson('/api/devices/upgrade?key=' + encodeURIComponent(upgradeKey));
-      var u = data.update;
-      var el = document.getElementById('upgradeStatus');
-      if (el) el.textContent = upgradeStatusText(u);
-      if (u && (u.status === 'success' || u.status === 'failed')) return;
-    } catch (e) {
-      // 轮询失败不打断弹窗
-    }
-    upgradeTimer = setTimeout(pollUpgrade, 2000);
-  }
-
-  async function submitUpgrade() {
-    var m = document.getElementById('upgradeModal');
-    var input = m.querySelector('#upgradeFile');
-    var status = m.querySelector('#upgradeStatus');
-    var mode = m.querySelector('#upgradeSource').value;
-    var existing = m.querySelector('#upgradeExisting').value;
-    var force = m.querySelector('#upgradeForce').checked ? '1' : '0';
-    var file = input.files && input.files[0];
-    var url;
-    var body = null;
-    var headers = {};
-    if (mode === 'existing') {
-      if (!existing) { status.textContent = '请选择 NAS 已有的 APK'; return; }
-      url = '/api/devices/upgrade?key=' + encodeURIComponent(upgradeKey)
-        + '&sha=' + encodeURIComponent(existing) + '&force=' + force;
+    if (isAdb) {
+      lastAdbSha = data.sha256 || '';
+      status.textContent = 'ADB 安装成功：' + (data.name || '');
     } else {
-      if (!file) { status.textContent = '请先选择 APK 文件'; return; }
-      if (file.size > 20 * 1024 * 1024) { status.textContent = 'APK 不能超过 20 MB'; return; }
-      url = '/api/devices/upgrade?key=' + encodeURIComponent(upgradeKey)
-        + '&name=' + encodeURIComponent(file.name) + '&force=' + force;
-      body = file;
-      headers['Content-Type'] = 'application/octet-stream';
-    }
-    status.textContent = mode === 'existing' ? '正在创建任务…' : '正在上传…';
-    m.querySelector('#upgradeSubmit').disabled = true;
-    try {
-      var res = await fetch(url, {method: 'POST', body: body, headers: headers});
-      var data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || data.code || ('HTTP ' + res.status));
       status.textContent = '已上传，等待设备取任务…';
       if (upgradeTimer) clearTimeout(upgradeTimer);
       pollUpgrade();
-      var device = currentDevices.find(function (d) { return d.key === upgradeKey; });
-      if (device && device.refresh_supported === true) {
-        refreshDevice(upgradeKey, null);
-      }
-    } catch (e) {
-      status.textContent = '上传失败：' + (e.message || e);
-      m.querySelector('#upgradeSubmit').disabled = false;
     }
+    var device = currentDevices.find(function (d) { return d.key === upgradeKey; });
+    if (device && device.refresh_supported === true) {
+      refreshDevice(upgradeKey, null);
+    } else {
+      setTimeout(load, 1500);
+    }
+  } catch (e) {
+    status.textContent = '失败：' + (e.message || e);
+    m.querySelector('#upgradeSubmit').disabled = false;
   }
+}
 
-  var adbGrantKey = '';
+var adbGrantKey = '';
 
   var ADB_GRANTS = [
     {key: 'accessibility', label: '无障碍'},

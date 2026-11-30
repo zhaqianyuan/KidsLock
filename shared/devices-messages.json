@@ -28,7 +28,12 @@
     "ADB_BINARY_MISSING": "服务端未安装 adb",
     "ADB_TIMEOUT": "ADB 操作超时",
     "ADB_RATE_LIMITED": "操作过于频繁，请稍后再试",
-    "ADB_FAILED": "ADB 操作失败：{detail}"
+    "ADB_FAILED": "ADB 操作失败：{detail}",
+    "ADB_INSTALL_FAILED": "ADB 安装失败：{detail}",
+    "APK_EMPTY": "APK 为空",
+    "APK_TOO_LARGE": "APK 超过 20MB",
+    "BAD_SHA": "sha256 无效",
+    "APK_NOT_FOUND": "服务端没有该 APK"
   },
   "logs": {
     "IPUTILS_INSTALLED": "iputils-ping：已安装",

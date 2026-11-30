@@ -157,3 +157,47 @@
   font-size: 13px;
   width: 70px;
 }
+
+.device-action-row {
+  display: flex;
+  flex: 1 1 100%;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.upgrade-methods {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.upgrade-method {
+  flex: 1;
+  border: 1px solid #cbdae6;
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: #fff;
+  color: #1e4a62;
+  cursor: pointer;
+}
+
+.upgrade-method.active {
+  background: #1d6f9c;
+  border-color: #1d6f9c;
+  color: #fff;
+}
+
+.upgrade-method:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#upgradeLog {
+  color: #b13e3e;
+}
+
+.device-actions {
+  flex-direction: column;
+}
