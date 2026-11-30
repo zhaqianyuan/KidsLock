@@ -2009,6 +2009,16 @@ def _adb_shell(addr, parts):
     return _adb_run(["-s", addr, "shell"] + parts)
 
 
+def _adb_run_commands(addr, commands, values):
+    """commands 可以是单条命令数组，也可以是多条命令的数组。"""
+    if not commands:
+        return
+    if isinstance(commands[0], str):
+        commands = [commands]
+    for cmd in commands:
+        _adb_shell(addr, _adb_fill(cmd, values))
+
+
 def _adb_verify_once(addr, permission, action, values):
     on = action == "on"
     if permission == "accessibility":
@@ -2113,8 +2123,7 @@ def _adb_grant(record, permission, action):
                 raise DeviceError("ADB_UNSUPPORTED_SDK")
 
             cfg = _adb_section(commands, permission, sdk)
-            for cmd in cfg.get("pre") or []:
-                _adb_shell(addr, _adb_fill(cmd, values))
+            _adb_run_commands(addr, cfg.get("pre") or [], values)
 
             if "read" in cfg:
                 _, prev_out, _ = _adb_run(["-s", addr, "shell"] + _adb_fill(cfg["read"], values), timeout=10)
@@ -2154,10 +2163,8 @@ def _adb_grant(record, permission, action):
                         _adb_shell(addr, _adb_fill(cfg["disable"], values))
             else:
                 key = "on" if action == "on" else "off"
-                for cmd in cfg.get(key) or []:
-                    _adb_shell(addr, _adb_fill(cmd, values))
-                for cmd in cfg.get("fallback_" + key) or []:
-                    _adb_shell(addr, _adb_fill(cmd, values))
+                _adb_run_commands(addr, cfg.get(key) or [], values)
+                _adb_run_commands(addr, cfg.get("fallback_" + key) or [], values)
             time.sleep(0.4)
             verified, detail = _adb_verify(addr, permission, action, values)
             if verified is False:
