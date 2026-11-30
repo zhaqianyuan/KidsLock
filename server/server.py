@@ -2055,23 +2055,32 @@ def _adb_grant(record, permission, action):
                 _, prev_out, _ = _adb_run(["-s", addr, "shell"] + _adb_fill(cfg["read"], values), timeout=10)
                 prev = (prev_out or "").strip()
                 if permission == "accessibility":
-                    service = values.get("a11y_service") or ""
+                    candidates = [values.get("a11y_service") or "", values.get("a11y_short") or ""]
                 elif permission == "notification_access":
-                    service = values.get("listener") or ""
+                    candidates = [values.get("listener") or ""]
                 else:
-                    service = values.get("pkg") or ""
+                    candidates = [values.get("pkg") or ""]
+                candidates = [x for x in candidates if x]
 
                 if action == "on":
-                    items = [x for x in prev.split(":") if x]
-                    if service and service not in items:
-                        items.append(service)
-                    value = ":".join(items)
-                    _adb_shell(addr, _adb_fill(cfg["append"], {"value": value}))
-                    if cfg.get("enable"):
-                        _adb_shell(addr, _adb_fill(cfg["enable"], values))
+                    bound = False
+                    for service in candidates:
+                        items = [x for x in prev.split(":") if x]
+                        if service not in items:
+                            items.append(service)
+                        _adb_shell(addr, _adb_fill(cfg["append"], {"value": ":".join(items)}))
+                        if cfg.get("enable"):
+                            _adb_shell(addr, _adb_fill(cfg["enable"], values))
+                        _, check_out, _ = _adb_run(["-s", addr, "shell"] + _adb_fill(cfg["read"], values), timeout=10)
+                        if service in (check_out or ""):
+                            bound = True
+                            break
+                    if permission == "accessibility" and not bound:
+                        raise DeviceError("ADB_FAILED", detail="无障碍服务未绑定")
                 else:
                     items = [x for x in prev.split(":")
-                             if x and values.get("pkg") not in x and service not in x]
+                             if x and values.get("pkg") not in x
+                             and all(service not in x for service in candidates)]
                     if items:
                         _adb_shell(addr, _adb_fill(cfg["unwire"], {"value": ":".join(items)}))
                     elif cfg.get("delete"):
@@ -2081,6 +2090,8 @@ def _adb_grant(record, permission, action):
             else:
                 key = "on" if action == "on" else "off"
                 for cmd in cfg.get(key) or []:
+                    _adb_shell(addr, _adb_fill(cmd, values))
+                for cmd in cfg.get("fallback_" + key) or []:
                     _adb_shell(addr, _adb_fill(cmd, values))
         finally:
             _adb_run(["disconnect", addr], timeout=5)
