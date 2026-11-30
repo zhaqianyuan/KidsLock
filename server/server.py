@@ -824,6 +824,7 @@ MAX_BODY_APK = 20 * 1024 * 1024
 UPDATES_DIR = os.path.join(DIR, "updates")
 UPDATE_TIMEOUT_MS = 10 * 60 * 1000
 UPDATE_KEEP_FILES = 5
+UPDATES_INDEX = os.path.join(UPDATES_DIR, "index.json")
 # 同时在处理的连接上限：空闲连接过多会先耗尽线程与 fd（复审 N-42）
 MAX_ACTIVE_CONNECTIONS = 32
 ACTIVE_CONNECTIONS = 0
@@ -1104,6 +1105,7 @@ def record_heartbeat(payload, client_ip):
             "android_id": android_id,
             "model": _text(payload.get("model"), 80),
             "app_version": _text(payload.get("app_version"), 40),
+        "version_code": _safe_int(payload.get("version_code")),
             "ip": client_ip or _text(old.get("ip"), 64),
             "web_port": web_port,
             "web_enabled": _as_bool(payload.get("web_enabled")),
@@ -1124,6 +1126,7 @@ def record_heartbeat(payload, client_ip):
             "permissions_reported": permissions_reported,
             "child_mode": _optional_bool(payload, "child_mode"),
             "device_owner": _optional_bool(payload, "device_owner"),
+        "update_supported": _optional_bool(payload, "update_supported"),
             "profile_owner": _optional_bool(payload, "profile_owner"),
             "uninstall_blocked": _optional_bool(payload, "uninstall_blocked"),
             "home_mode": _optional_bool(payload, "home_mode"),
@@ -1131,16 +1134,68 @@ def record_heartbeat(payload, client_ip):
             "first_seen": int(old.get("first_seen") or now),
             "last_seen": now,
         })
+        last_up = payload.get("last_upgrade")
+        if isinstance(last_up, dict) and _safe_int(last_up.get("at")) > 0:
+            record["last_upgrade_client"] = {
+                "version": _text(last_up.get("version"), 40),
+                "at": _safe_int(last_up.get("at")),
+                "source": _text(last_up.get("source"), 20) or "external",
+                "last_update_time": _safe_int(last_up.get("last_update_time")),
+            }
         if "last_fetch" not in record:
             record["last_fetch"] = 0
         if "manual_port" not in record:
             record["manual_port"] = 0
         DEVICES[device_id] = record
         _apply_update_result(record, payload.get("update_result"))
+        _detect_external_upgrade(record, _safe_int(old.get("version_code")), payload, now)
         _save_devices_unlocked()
         if probe_changed:
             PROBE_WAKE.set()
         return record
+
+
+def _last_upgrade_view(rec):
+    client = rec.get("last_upgrade_client")
+    if isinstance(client, dict) and client.get("at"):
+        return {
+            "version": client.get("version") or "",
+            "at": int(client.get("at") or 0),
+            "source": client.get("source") or "external",
+        }
+    task = rec.get("update")
+    if isinstance(task, dict) and task.get("status") == "success":
+        return {
+            "version": task.get("version") or "",
+            "at": int(task.get("finished_at") or 0),
+            "source": task.get("source") or "remote",
+        }
+    ext = rec.get("last_external_upgrade")
+    if isinstance(ext, dict) and ext.get("at"):
+        return {
+            "version": ext.get("version") or "",
+            "at": int(ext.get("at") or 0),
+            "source": "external",
+        }
+    return None
+
+
+def _detect_external_upgrade(record, old_code, payload, now):
+    new_code = _safe_int(payload.get("version_code"))
+    if old_code <= 0 or new_code <= 0 or old_code == new_code:
+        return
+    task = record.get("update")
+    if isinstance(task, dict) and task.get("status") == "success":
+        reported = str(task.get("version") or "")
+        current = str(payload.get("app_version") or "")
+        if reported and current and reported == current:
+            return
+    record["last_external_upgrade"] = {
+        "version": _text(payload.get("app_version"), 40),
+        "version_code": new_code,
+        "at": now,
+        "source": "external",
+    }
 
 
 def _update_view(task):
@@ -1151,6 +1206,9 @@ def _update_view(task):
         "status": task.get("status") or "",
         "reason": task.get("reason") or "",
         "name": task.get("name") or "",
+        "original_name": task.get("original_name") or task.get("name") or "",
+        "downloaded_at": int(task.get("downloaded_at") or 0),
+        "source": task.get("source") or "remote",
         "size": int(task.get("size") or 0),
         "sha256": task.get("sha256") or "",
         "force": bool(task.get("force")),
@@ -1206,7 +1264,76 @@ def _apply_update_result(record, result):
     task["status"] = status
     task["reason"] = _text(result.get("reason"), 200)
     task["version"] = _text(result.get("version"), 40)
-    task["finished_at"] = _now_ms()
+    finished = _safe_int(result.get("finished_at"))
+    task["finished_at"] = finished if finished > 0 else _now_ms()
+    task["source"] = _text(result.get("source"), 20) or "remote"
+
+
+def _load_updates_index():
+    try:
+        with open(UPDATES_INDEX, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def _save_updates_index(items):
+    try:
+        os.makedirs(UPDATES_DIR, exist_ok=True)
+        tmp = UPDATES_INDEX + ".part"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(items[:50], f, ensure_ascii=False, indent=2)
+        os.replace(tmp, UPDATES_INDEX)
+    except OSError:
+        pass
+
+
+def _remember_update(sha, name, size):
+    items = [it for it in _load_updates_index() if it.get("sha256") != sha]
+    items.insert(0, {"sha256": sha, "original_name": name, "size": size,
+                     "uploaded_at": _now_ms()})
+    _save_updates_index(items)
+
+
+def list_updates():
+    """上传过的 APK；没有元数据的老文件用 sha256.apk 兜底。"""
+    items = _load_updates_index()
+    known = {it.get("sha256") for it in items}
+    try:
+        for n in os.listdir(UPDATES_DIR):
+            if not n.endswith(".apk") or n[:-4] in known:
+                continue
+            path = os.path.join(UPDATES_DIR, n)
+            items.append({"sha256": n[:-4], "original_name": n,
+                          "size": os.path.getsize(path),
+                          "uploaded_at": int(os.path.getmtime(path) * 1000)})
+    except OSError:
+        pass
+    return items
+
+
+def _note_download(sha, client_ip):
+    """设备下载完成（服务端已发送）后，把对应任务标为 downloaded。"""
+    now = _now_ms()
+    changed = False
+    with DEVICES_LOCK:
+        for rec in DEVICES.values():
+            task = rec.get("update")
+            if not isinstance(task, dict) or task.get("sha256") != sha:
+                continue
+            if task.get("status") not in ("offered", "pending"):
+                continue
+            rec_ip = _norm_ip(rec.get("ip") or "")
+            ip = _norm_ip(client_ip or "")
+            if rec_ip and ip and rec_ip != ip:
+                continue
+            task["status"] = "downloaded"
+            task["downloaded_at"] = now
+            task["downloaded_ip"] = ip
+            changed = True
+        if changed:
+            _save_devices_unlocked()
 
 
 def _cleanup_updates():
@@ -1223,33 +1350,49 @@ def _cleanup_updates():
         pass
 
 
-def create_update_task(key, data, filename="update.apk", force=False):
-    if not data:
-        raise DeviceError("APK_EMPTY")
-    if len(data) > MAX_BODY_APK:
-        raise DeviceError("APK_TOO_LARGE")
-    sha = hashlib.sha256(data).hexdigest()
-    os.makedirs(UPDATES_DIR, exist_ok=True)
-    path = os.path.join(UPDATES_DIR, sha + ".apk")
-    if not os.path.isfile(path):
-        tmp = path + ".part"
-        with open(tmp, "wb") as f:
-            f.write(data)
-        os.replace(tmp, path)
-    name = _text(filename, 120) or "update.apk"
+def create_update_task(key, data=None, filename="update.apk", force=False, sha_hint=""):
+    sha = (sha_hint or "").strip().lower()
+    if sha:
+        if not re.fullmatch(r"[0-9a-f]{64}", sha):
+            raise DeviceError("BAD_SHA")
+        path = os.path.join(UPDATES_DIR, sha + ".apk")
+        if not os.path.isfile(path):
+            raise DeviceError("APK_NOT_FOUND")
+        size = os.path.getsize(path)
+        meta = next((it for it in _load_updates_index() if it.get("sha256") == sha), {})
+        name = _text(meta.get("original_name") or filename, 120) or "update.apk"
+    else:
+        if not data:
+            raise DeviceError("APK_EMPTY")
+        if len(data) > MAX_BODY_APK:
+            raise DeviceError("APK_TOO_LARGE")
+        sha = hashlib.sha256(data).hexdigest()
+        os.makedirs(UPDATES_DIR, exist_ok=True)
+        path = os.path.join(UPDATES_DIR, sha + ".apk")
+        if not os.path.isfile(path):
+            tmp = path + ".part"
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, path)
+        size = len(data)
+        name = _text(filename, 120) or "update.apk"
+        _remember_update(sha, name, size)
     task = {
         "id": sha[:16],
         "sha256": sha,
-        "size": len(data),
+        "size": size,
         "name": name,
+        "original_name": name,
         "force": bool(force),
         "created_at": _now_ms(),
         "status": "pending",
         "reason": "",
         "offered_at": 0,
+        "downloaded_at": 0,
         "finished_at": 0,
         "attempts": 0,
         "version": "",
+        "source": "remote",
     }
     with DEVICES_LOCK:
         rec = DEVICES.get(key)
@@ -1533,7 +1676,10 @@ def _device_view(rec, now):
         "adb_port_5555": rec.get("adb_port_5555"),
         "service_heartbeat_at": _safe_int(rec.get("service_heartbeat_at")),
         "device_owner": rec.get("device_owner"),
+        "update_supported": rec.get("update_supported") is True,
         "update": _update_view(rec.get("update")),
+        "version_code": _safe_int(rec.get("version_code")),
+        "last_upgrade": _last_upgrade_view(rec),
     }
 
 
@@ -2572,8 +2718,10 @@ class H(BaseHTTPRequestHandler):
                 if os.path.isfile(path):
                     with open(path, "rb") as f:
                         data = f.read()
-                    return self._send_binary(200, data,
-                                             "application/vnd.android.package-archive")
+                    self._send_binary(200, data,
+                                      "application/vnd.android.package-archive")
+                    _note_download(name[:-4], self.client_address[0])
+                    return
             return self._send_json(404, {"ok": False, "code": "NOT_FOUND"})
         if self._auth_gate_get(p):
             return
@@ -2604,6 +2752,8 @@ class H(BaseHTTPRequestHandler):
                                             "error": devices_msg("errors", "PAGE_LOAD_FAILED", detail=e)})
         if p == "/api/devices":
             return self._send_json(200, devices_payload())
+        if p == "/api/updates":
+            return self._send_json(200, {"ok": True, "files": list_updates()})
         if p == "/api/devices/upgrade":
             key = (parse_qs(u.query).get("key") or [""])[0]
             with DEVICES_LOCK:
@@ -3030,7 +3180,8 @@ class H(BaseHTTPRequestHandler):
             data = self._read_body(MAX_BODY_APK)
             try:
                 task = create_update_task(key, data, (q.get("name") or ["update.apk"])[0],
-                                          (q.get("force") or ["0"])[0] == "1")
+                                          (q.get("force") or ["0"])[0] == "1",
+                                          (q.get("sha") or [""])[0])
             except Exception as e:
                 return self._send_devices_error(e, "UPGRADE_FAILED")
             return self._send_json(200, {"ok": True, "task": _update_view(task)})

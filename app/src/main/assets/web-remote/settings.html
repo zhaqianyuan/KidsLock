@@ -152,6 +152,7 @@
   <div class="modal-box">
     <b>{{update_title}}</b>
     <p class=modal-hint>{{update_current_version}}</p>
+    {{last_upgrade_html}}
     <p class=modal-hint>{{update_hint}}</p>
     <input type=file id="updateFile" accept=".apk,application/vnd.android.package-archive">
     <label><input type=checkbox id="updateForce"> {{update_force}}</label>
@@ -285,6 +286,19 @@ function updateCsrf() {
   return input ? input.value : '';
 }
 
+function updateErrorText(code) {
+  var map = {
+    SAME_VERSION: '与当前版本相同，请勾选「允许同版本重装」',
+    SIGNATURE_MISMATCH: 'APK 签名不一致',
+    PACKAGE_MISMATCH: '包名不一致',
+    DOWNGRADE_BLOCKED: '目标版本低于当前版本',
+    BAD_APK: 'APK 无法解析',
+    SAVE_FAILED: '保存失败',
+    NOT_ALLOWED: '系统不允许安装'
+  };
+  return map[code] || code || '未知错误';
+}
+
 function updateInspect() {
   var file = document.getElementById('updateFile').files[0];
   var s = document.getElementById('updateStatus');
@@ -303,35 +317,48 @@ function updateInspect() {
         + '目标：' + j.versionName + '（' + j.versionCode + '）';
       if (!j.packageOk) { s.textContent = msg + '\n包名不一致，不能安装'; return; }
       if (!j.signatureOk) { s.textContent = msg + '\n签名不一致，不能安装'; return; }
-      s.textContent = msg + (j.silent ? '\n可静默安装' : '\n需要电视上确认安装');
+      if (j.versionCode === j.currentVersionCode
+        && !document.getElementById('updateForce').checked) {
+      msg += '\n与当前版本相同，安装需勾选「允许同版本重装」';
+    }
+    s.textContent = msg + (j.silent ? '\n可静默安装' : '\n需要电视上确认安装');
       updateReady = true;
       document.getElementById('updateInstall').disabled = false;
     })
     .catch(function (e) { s.textContent = '解析失败：' + e.message; });
 }
 
-function updateInstall() {
+async function updateInstall() {
   if (!updateReady) return;
   var s = document.getElementById('updateStatus');
+  var btn = document.getElementById('updateInstall');
   var force = document.getElementById('updateForce').checked;
   s.textContent = '正在安装…';
-  fetch('/api/update/install', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': updateCsrf()},
-    body: JSON.stringify({force: force})
-  }).then(function (r) { return r.json().catch(function () { return {}; }); })
-    .then(function (j) {
-      if (j && j.ok === false) throw new Error(j.error || '安装失败');
-      s.textContent = (j && j.silent === false)
-        ? '已提交，请在电视上确认安装'
-        : '正在安装，页面稍后会自动刷新…';
-      pollUpdateHealth();
-    })
-    .catch(function (e) {
-      // 静默安装时进程会被杀，fetch 可能直接断连，按“安装中”处理
-      s.textContent = '正在安装，页面稍后会自动刷新…';
-      pollUpdateHealth();
+  btn.disabled = true;
+  try {
+    var res = await fetch('/api/update/install', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': updateCsrf()},
+      body: JSON.stringify({force: force})
     });
+    var text = await res.text();
+    var j = null;
+    try { j = JSON.parse(text); } catch (e) { }
+    if (!res.ok || !j || j.ok === false) {
+      var code = (j && (j.error || j.code)) || ('HTTP ' + res.status);
+      s.textContent = '安装失败：' + updateErrorText(code);
+      btn.disabled = false;
+      return;
+    }
+    s.textContent = (j.silent === false)
+      ? '已提交，请在电视上确认安装'
+      : '正在安装，页面稍后会自动刷新…';
+    pollUpdateHealth();
+  } catch (e) {
+    // 静默安装时进程会被杀，fetch 可能直接断连，按“安装中”处理
+    s.textContent = '正在安装，页面稍后会自动刷新…';
+    pollUpdateHealth();
+  }
 }
 
 function pollUpdateHealth() {
