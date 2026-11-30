@@ -2141,6 +2141,14 @@ public class WebRemoteServer {
                 : context.getString(R.string.web_today_remaining_off)));
         tokens.put("today_total", esc(context.getString(R.string.web_today_total,
                 formatDuration(pref.getDailyTotalSeconds()))));
+        int[] badgeCounts = pref.getBadgeCounts();
+        String badgePeriod = pref.getBadgePeriod();
+        String badgePeriodLabel = context.getString(
+                PrefManager.BADGE_PERIOD_WEEK.equals(badgePeriod) ? R.string.web_badge_period_week
+                        : (PrefManager.BADGE_PERIOD_MONTH.equals(badgePeriod)
+                        ? R.string.web_badge_period_month : R.string.web_badge_period_day));
+        tokens.put("today_badge", esc(context.getString(R.string.web_today_badge,
+                badgePeriodLabel, badgeCounts[0], badgeCounts[1])));
         tokens.put("today_reward", esc(context.getString(R.string.web_today_reward,
                 formatDuration(pref.getDailyRewardSeconds()))));
         tokens.put("today_run", esc(runSnapshotText(pref)));

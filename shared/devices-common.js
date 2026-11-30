@@ -191,6 +191,23 @@
     html += '<div class="device-field"><label>最后 Web 探测</label><span>' + Common.esc(Common.formatTime(d.last_web_probe)) + '</span></div>';
     html += '<div class="device-field"><label>最近取题</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
     html += '</div>';
+    var liveRows = '';
+    if (d.foreground && (d.foreground.label || d.foreground.package)) {
+      var fg = d.foreground.label || d.foreground.package;
+      if (d.foreground.label && d.foreground.package) fg += ' · ' + d.foreground.package;
+      liveRows += '<div class="device-field"><label>当前前台</label><span>' + Common.esc(fg) + '</span></div>';
+    }
+    if (d.playing) {
+      var play = '未检测到可读标题';
+      if (d.playing.active && d.playing.title) {
+        play = d.playing.title + (d.playing.artist ? ' · ' + d.playing.artist : '');
+      }
+      liveRows += '<div class="device-field"><label>正在播放</label><span>' + Common.esc(play) + '</span></div>';
+    }
+    if (d.status && d.status.text) {
+      liveRows += '<div class="device-field"><label>当前状态</label><span>' + Common.esc(d.status.text) + '</span></div>';
+    }
+    if (liveRows) html += '<div class="device-grid">' + liveRows + '</div>';
     html += permissionHtml(d);
     html += '<div class="device-actions">';
     if (d.web_url && isHttpUrl(d.web_url)) {
