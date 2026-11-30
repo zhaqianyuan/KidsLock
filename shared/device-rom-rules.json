@@ -44,6 +44,12 @@
             ]
           ]
         }
+      },
+      "hints": {
+        "overlay": {
+          "on": "adb shell pm grant {pkg} android.permission.SYSTEM_ALERT_WINDOW\nadb shell appops set {pkg} SYSTEM_ALERT_WINDOW allow",
+          "off": "adb shell appops set {pkg} SYSTEM_ALERT_WINDOW deny\nadb shell pm revoke {pkg} android.permission.SYSTEM_ALERT_WINDOW"
+        }
       }
     }
   ]

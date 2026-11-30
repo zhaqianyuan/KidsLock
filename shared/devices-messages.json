@@ -30,6 +30,7 @@
     "ADB_RATE_LIMITED": "操作过于频繁，请稍后再试",
     "ADB_FAILED": "ADB 操作失败：{detail}",
     "ADB_INSTALL_FAILED": "ADB 安装失败：{detail}",
+    "OWNER_RELEASE_IN_APP": "需在 App 内释放管理员",
     "APK_EMPTY": "APK 为空",
     "APK_TOO_LARGE": "APK 超过 20MB",
     "BAD_SHA": "sha256 无效",

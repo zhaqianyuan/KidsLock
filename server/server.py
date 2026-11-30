@@ -2204,6 +2204,8 @@ def _adb_grant(record, permission, action):
                 raise DeviceError("ADB_UNSUPPORTED_SDK")
 
             cfg = _apply_rom_adb(record, permission, _adb_section(commands, permission, sdk))
+            if action == "off" and cfg.get("off_action") == "app_only":
+                raise DeviceError("OWNER_RELEASE_IN_APP")
             _adb_run_commands(addr, cfg.get("pre") or [], values)
 
             if "read" in cfg:
@@ -2247,6 +2249,8 @@ def _adb_grant(record, permission, action):
                 _adb_run_commands(addr, cfg.get(key) or [], values)
                 _adb_run_commands(addr, cfg.get("fallback_" + key) or [], values)
             time.sleep(0.4)
+            if permission in ("device_owner", "profile_owner"):
+                return sdk
             verified, detail = _adb_verify(addr, permission, action, values)
             if verified is False:
                 raise DeviceError("ADB_FAILED", detail="状态未生效（%s）" % detail)
@@ -3922,6 +3926,8 @@ class H(BaseHTTPRequestHandler):
                     if target:
                         if permission == "battery":
                             target["battery_state"] = "IGNORED" if action == "on" else "NOT_IGNORED"
+                        elif permission in ("device_owner", "profile_owner"):
+                            target[permission] = (action == "on")
                         else:
                             perms = target.setdefault("permissions", {})
                             if isinstance(perms, dict):
