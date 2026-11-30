@@ -1466,6 +1466,13 @@ def _apply_update_result(record, result):
     finished = _safe_int(result.get("finished_at"))
     task["finished_at"] = finished if finished > 0 else _now_ms()
     task["source"] = _text(result.get("source"), 20) or "remote"
+    _audit_write("update_result",
+                 device={"key": record.get("key") or record.get("device_id") or "",
+                         "model": record.get("model") or "",
+                         "ip": record.get("ip") or ""},
+                 task_id=task.get("id") or "",
+                 status=status, reason=task.get("reason") or "",
+                 version=task.get("version") or "")
 
 
 def _load_updates_index():
@@ -1535,14 +1542,34 @@ def _note_download(sha, client_ip):
             _save_devices_unlocked()
 
 
+def _failed_adb_shas():
+    d = os.path.join(UPDATES_DIR, "adb")
+    shas = set()
+    try:
+        for name in os.listdir(d):
+            if name.endswith(".failed.log"):
+                shas.add(name[:-len(".failed.log")])
+    except OSError:
+        pass
+    return shas
+
+
 def _cleanup_updates():
     try:
+        failed = _failed_adb_shas()
         files = [os.path.join(UPDATES_DIR, n) for n in os.listdir(UPDATES_DIR)
                  if n.endswith(".apk")]
         files.sort(key=lambda f: os.path.getmtime(f), reverse=True)
-        for old in files[UPDATE_KEEP_FILES:]:
+        kept = 0
+        for path in files:
+            sha = os.path.basename(path)[:-4]
+            if sha in failed:
+                continue
+            if kept < UPDATE_KEEP_FILES:
+                kept += 1
+                continue
             try:
-                os.remove(old)
+                os.remove(path)
             except OSError:
                 pass
     except OSError:
@@ -2228,13 +2255,99 @@ def _adb_grant(record, permission, action):
             _adb_run(["disconnect", addr], timeout=5)
 
 
+def _save_update_apk(data, filename):
+    if not data:
+        raise DeviceError("APK_EMPTY")
+    if len(data) > MAX_BODY_APK:
+        raise DeviceError("APK_TOO_LARGE")
+    sha = hashlib.sha256(data).hexdigest()
+    os.makedirs(UPDATES_DIR, exist_ok=True)
+    path = os.path.join(UPDATES_DIR, sha + ".apk")
+    if not os.path.isfile(path):
+        tmp = path + ".part"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    name = _text(filename, 120) or "update.apk"
+    _remember_update(sha, name, len(data))
+    return sha, path, name, len(data)
+
+
+def _adb_install_apk(record, apk_path, timeout=180):
+    ip = str(record.get("ip") or "")
+    if not ip:
+        raise DeviceError("ADB_FAILED", detail="device ip empty")
+    if not _adb_binary():
+        raise DeviceError("ADB_BINARY_MISSING")
+    if not _probe_adb(ip):
+        raise DeviceError("ADB_PORT_CLOSED")
+    addr = ip + ":5555"
+    remote = "/data/local/tmp/kidslock-adb.apk"
+    output = []
+    with ADB_LOCK:
+        _adb_run(["connect", addr], timeout=8)
+        state = ""
+        for _ in range(10):
+            _, out, err = _adb_run(["-s", addr, "get-state"], timeout=5)
+            state = (out + err).strip().lower()
+            if state:
+                break
+            time.sleep(0.5)
+        if "unauthorized" in state:
+            _adb_run(["disconnect", addr], timeout=5)
+            raise DeviceError("ADB_UNAUTHORIZED")
+        if "device" not in state:
+            _adb_run(["disconnect", addr], timeout=5)
+            raise DeviceError("ADB_TIMEOUT")
+        try:
+            code, out, err = _adb_run(["push", apk_path, remote], timeout=120)
+            output.append((out or "") + (err or ""))
+            if code != 0:
+                raise DeviceError("ADB_INSTALL_FAILED", detail="push failed")
+            code, out, err = _adb_run(["-s", addr, "shell", "pm", "install", "-r", remote],
+                                      timeout=timeout)
+            output.append((out or "") + (err or ""))
+            if code != 0 or "Success" not in (out or ""):
+                raise DeviceError("ADB_INSTALL_FAILED",
+                                  detail=((out or "") + (err or "")).strip()[:300])
+        finally:
+            _adb_run(["-s", addr, "shell", "rm", "-f", remote], timeout=10)
+            _adb_run(["disconnect", addr], timeout=5)
+    return "\n".join(x for x in output if x).strip()
+
+
+def _adb_fail_log_path(sha):
+    d = os.path.join(UPDATES_DIR, "adb")
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, sha + ".failed.log")
+
+
+def _keep_adb_fail_logs(sha, text):
+    path = _adb_fail_log_path(sha)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    try:
+        logs = sorted(
+            [os.path.join(UPDATES_DIR, "adb", n) for n in os.listdir(os.path.join(UPDATES_DIR, "adb"))
+             if n.endswith(".failed.log")],
+            key=lambda p: os.path.getmtime(p), reverse=True)
+        for old in logs[5:]:
+            try:
+                os.remove(old)
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
 def devices_payload():
     now = _now_ms()
     with DEVICES_LOCK:
         items = list(DEVICES.values())
     views = [_device_view(rec, now) for rec in items]
     views.sort(key=lambda x: (int(x.get("first_seen") or 0), str(x.get("key") or "")))
-    return {"ok": True, "version": VERSION, "devices": views}
+    return {"ok": True, "version": VERSION, "devices": views,
+            "adb_available": bool(_adb_binary())}
 
 
 def clear_devices():
@@ -3322,6 +3435,15 @@ class H(BaseHTTPRequestHandler):
             return self._send_json(200, devices_payload())
         if p == "/api/updates":
             return self._send_json(200, {"ok": True, "files": list_updates()})
+        m = re.fullmatch(r"/api/updates/adb/([0-9a-f]{64})/log", p)
+        if m:
+            path = _adb_fail_log_path(m.group(1))
+            if not os.path.isfile(path):
+                return self._send_json(404, {"ok": False, "code": "LOG_NOT_FOUND",
+                                              "error": "失败日志不存在"})
+            with open(path, "r", encoding="utf-8") as f:
+                data = f.read().encode("utf-8")
+            return self._send_binary(200, data, "text/plain; charset=utf-8")
         if p == "/api/devices/upgrade":
             key = (parse_qs(u.query).get("key") or [""])[0]
             with DEVICES_LOCK:
@@ -3819,12 +3941,90 @@ class H(BaseHTTPRequestHandler):
                 return self._send_json(400, {"ok": False, "code": "KEY_REQUIRED", "error": "缺少设备 key"})
             data = self._read_body(MAX_BODY_APK)
             try:
+                sha_hint = (q.get("sha") or [""])[0]
                 task = create_update_task(key, data, (q.get("name") or ["update.apk"])[0],
                                           (q.get("force") or ["0"])[0] == "1",
-                                          (q.get("sha") or [""])[0])
+                                          sha_hint)
             except Exception as e:
                 return self._send_devices_error(e, "UPGRADE_FAILED")
+            with DEVICES_LOCK:
+                rec = dict(DEVICES.get(key) or {})
+            _audit_write("update_create",
+                         admin={"session": _audit_session_hash(self._cookie_token()),
+                                "ip": self.client_address[0] if self.client_address else ""},
+                         device={"key": key, "model": rec.get("model") or "",
+                                 "ip": rec.get("ip") or ""},
+                         source="existing" if sha_hint else "upload",
+                         sha256=task.get("sha256") or "",
+                         name=task.get("name") or "",
+                         force=bool(task.get("force")))
             return self._send_json(200, {"ok": True, "task": _update_view(task)})
+
+        m = re.fullmatch(r"/api/devices/([^/]+)/adb-upgrade", p)
+        if m:
+            key = m.group(1)
+            q = parse_qs(u.query)
+            raw = self._read_body(MAX_BODY_APK)
+            with DEVICES_LOCK:
+                rec = dict(DEVICES.get(key) or {})
+            if not rec:
+                return self._send_json(404, {"ok": False, "code": "DEVICE_NOT_FOUND",
+                                              "error": devices_msg("errors", "DEVICE_NOT_FOUND")})
+            sha_hint = (q.get("sha") or [""])[0].strip().lower()
+            name = (q.get("name") or ["update.apk"])[0]
+            if sha_hint:
+                if not re.fullmatch(r"[0-9a-f]{64}", sha_hint):
+                    return self._send_json(400, {"ok": False, "code": "BAD_SHA",
+                                                  "error": "sha256 无效"})
+                apk_path = os.path.join(UPDATES_DIR, sha_hint + ".apk")
+                if not os.path.isfile(apk_path):
+                    return self._send_json(404, {"ok": False, "code": "APK_NOT_FOUND",
+                                                  "error": "服务端没有该 APK"})
+                sha = sha_hint
+                meta = next((it for it in _load_updates_index() if it.get("sha256") == sha), {})
+                name = meta.get("original_name") or name
+            else:
+                try:
+                    sha, apk_path, name, _size = _save_update_apk(raw, name)
+                except DeviceError as e:
+                    return self._send_json(400, {"ok": False, "code": e.code, "error": str(e)})
+            started = time.time()
+            try:
+                output = _adb_install_apk(rec, apk_path)
+                result = "ok"
+                code = ""
+                error = ""
+            except DeviceError as e:
+                result = "failed"
+                code = e.code
+                error = str(e)
+                output = error
+            duration = int((time.time() - started) * 1000)
+            _audit_write("adb_upgrade",
+                         admin={"session": _audit_session_hash(self._cookie_token()),
+                                "ip": self.client_address[0] if self.client_address else ""},
+                         device={"key": key, "model": rec.get("model") or "",
+                                 "ip": rec.get("ip") or ""},
+                         sha256=sha, name=name, result=result, code=code,
+                         duration_ms=duration, output=output[:500])
+            if result != "ok":
+                log_text = "\n".join([
+                    "time=" + datetime.datetime.now().isoformat(timespec="seconds"),
+                    "device=" + key + " model=" + str(rec.get("model") or "") + " ip=" + str(rec.get("ip") or ""),
+                    "apk=" + name + " sha256=" + sha,
+                    "code=" + code,
+                    "output=" + output,
+                ])
+                _keep_adb_fail_logs(sha, log_text)
+                status = 504 if code == "ADB_TIMEOUT" else 409
+                return self._send_json(status, {
+                    "ok": False, "code": code, "error": error,
+                    "sha256": sha, "name": name,
+                    "log_url": "/api/updates/adb/" + sha + "/log",
+                })
+            return self._send_json(200, {"ok": True, "method": "adb",
+                                          "sha256": sha, "name": name,
+                                          "output": output[:500]})
 
         if p == "/api/devices/clear":
             clear_devices()
