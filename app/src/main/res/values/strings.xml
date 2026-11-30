@@ -69,6 +69,10 @@
     <string name="web_today_remaining_on">今日可观看剩余：%1$s</string>
     <string name="web_today_remaining_off">今日可观看剩余：未启用</string>
     <string name="web_today_total">今日已观看总时长：%1$s</string>
+    <string name="web_today_badge">集章：%1$s 奖励 %2$d 次 / 成功 %3$d 次</string>
+    <string name="web_badge_period_day">今日</string>
+    <string name="web_badge_period_week">本周</string>
+    <string name="web_badge_period_month">本月</string>
     <string name="web_today_reward">今日奖励时长：%1$s</string>
     <string name="web_today_run">运行记录：启动 %1$s（已用 %2$s）· 最后活动 %3$s（已用 %4$s）</string>
     <string name="web_today_run_none">运行记录：暂无</string>

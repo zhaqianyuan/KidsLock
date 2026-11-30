@@ -1133,6 +1133,10 @@ def record_heartbeat(payload, client_ip):
             "mode_reported": ("home_mode" in payload and "child_mode" in payload),
             "first_seen": int(old.get("first_seen") or now),
             "last_seen": now,
+        "foreground": _clean_foreground(payload),
+        "playing": _clean_playing(payload),
+        "status": _clean_status(payload),
+        "today_stats": _clean_today(payload),
         })
         last_up = payload.get("last_upgrade")
         if isinstance(last_up, dict) and _safe_int(last_up.get("at")) > 0:
@@ -1195,6 +1199,74 @@ def _detect_external_upgrade(record, old_code, payload, now):
         "version_code": new_code,
         "at": now,
         "source": "external",
+    }
+
+
+def _snapshot_text(obj, key, limit=120):
+    if not isinstance(obj, dict):
+        return ""
+    return _text(obj.get(key), limit)
+
+
+def _snapshot_int(obj, key):
+    if not isinstance(obj, dict):
+        return 0
+    return _safe_int(obj.get(key))
+
+
+def _clean_foreground(payload):
+    obj = payload.get("foreground")
+    if not isinstance(obj, dict):
+        return {}
+    return {"package": _snapshot_text(obj, "package", 120),
+            "label": _snapshot_text(obj, "label", 120)}
+
+
+def _clean_playing(payload):
+    obj = payload.get("playing")
+    if not isinstance(obj, dict):
+        return {}
+    return {"active": bool(obj.get("active")),
+            "title": _snapshot_text(obj, "title", 120),
+            "artist": _snapshot_text(obj, "artist", 120),
+            "package": _snapshot_text(obj, "package", 120)}
+
+
+def _clean_status(payload):
+    obj = payload.get("status")
+    if not isinstance(obj, dict):
+        return {}
+    return {"code": _snapshot_text(obj, "code", 40),
+            "text": _snapshot_text(obj, "text", 200),
+            "remaining_seconds": _snapshot_int(obj, "remaining_seconds")}
+
+
+def _clean_today(payload):
+    obj = payload.get("today")
+    if not isinstance(obj, dict):
+        return {}
+    rounds = obj.get("rounds") if isinstance(obj.get("rounds"), dict) else {}
+    badge = obj.get("badge") if isinstance(obj.get("badge"), dict) else {}
+    return {
+        "answered": _snapshot_int(obj, "answered"),
+        "correct": _snapshot_int(obj, "correct"),
+        "wrong": _snapshot_int(obj, "wrong"),
+        "rounds": {
+            "lock": _snapshot_int(rounds, "lock"),
+            "practice": _snapshot_int(rounds, "practice"),
+            "limit": _snapshot_int(rounds, "limit"),
+            "challenge": _snapshot_int(rounds, "challenge"),
+        },
+        "remaining_seconds": _snapshot_int(obj, "remaining_seconds"),
+        "limit_enabled": bool(obj.get("limit_enabled")),
+        "total_seconds": _snapshot_int(obj, "total_seconds"),
+        "reward_seconds": _snapshot_int(obj, "reward_seconds"),
+        "badge": {
+            "period": _snapshot_text(badge, "period", 20),
+            "rewarded": _snapshot_int(badge, "rewarded"),
+            "success": _snapshot_int(badge, "success"),
+            "visible": bool(badge.get("visible")),
+        },
     }
 
 
@@ -1680,6 +1752,9 @@ def _device_view(rec, now):
         "update": _update_view(rec.get("update")),
         "version_code": _safe_int(rec.get("version_code")),
         "last_upgrade": _last_upgrade_view(rec),
+        "foreground": rec.get("foreground") or {},
+        "playing": rec.get("playing") or {},
+        "status": rec.get("status") or {},
     }
 
 
