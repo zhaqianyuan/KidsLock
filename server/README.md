@@ -313,6 +313,71 @@ appops deny + pm revoke SYSTEM_ALERT_WINDOW
 - 建议只在需要时开启电视的 ADB 调试；
 - 审计日志默认保留 90 天，Web 端不提供删除入口。
 
+## 设备升级（两种方式）
+
+设备页的「远程升级」浮窗提供两种方式，不可用的方式会置灰。
+
+### 设备所有者
+
+```http
+POST /api/devices/upgrade?key=<key>&name=...&force=0
+```
+
+- 上传 APK 或使用服务端已有 APK（`sha=<sha256>`）
+- 服务端创建任务，设备下一次心跳下载并静默安装
+- 需要 Device Owner 且客户端支持远程升级
+- 结果由设备回传，写入任务状态
+
+### 通过 ADB 直装
+
+```http
+POST /api/devices/<key>/adb-upgrade?sha=<sha256>
+POST /api/devices/<key>/adb-upgrade?name=...   # 请求体为 APK
+```
+
+- 服务端直接执行：`connect → push → pm install -r`
+- 不依赖心跳，立即返回结果
+- 需要设备开启 ADB 并已授权
+- 同样支持「上传新文件」和「服务端已有 APK」
+
+失败时：
+
+- APK 与 `updates/adb/<sha256>.failed.log` 保留
+- 最多保留 5 份失败日志
+- 浮窗显示「下载失败日志」：
+
+```http
+GET /api/updates/adb/<sha256>/log
+```
+
+### 升级审计
+
+| 事件 | 说明 |
+|---|---|
+| `update_create` | 创建升级任务，`source=upload/existing` |
+| `update_result` | 设备回传升级结果 |
+| `adb_upgrade` | ADB 直装结果 |
+
+## 操作审计
+
+- 页面：`/audit`
+- 接口：`GET /api/audit?type=adb_grant&limit=200`
+- 存储：`audit/audit-YYYYMMDD.jsonl`，按天切分，保留 90 天
+- 记录：
+
+```text
+login_success / login_failed
+logout
+admin_post
+adb_grant
+update_create
+update_result
+adb_upgrade
+```
+
+- 审计为 append-only，Web 端不提供删除入口
+- 不记录 PIN、session 原文、token、adbkey
+
 ## 管理认证
 
 - 仅密码登录，无用户名；
