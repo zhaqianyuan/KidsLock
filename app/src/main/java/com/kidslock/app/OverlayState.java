@@ -32,6 +32,10 @@ public final class OverlayState {
         boolean can = Settings.canDrawOverlays(context);
         if (!can) return false;
         if (!isStrictRom(context)) return true;
+        if (context.checkSelfPermission("android.permission.SYSTEM_ALERT_WINDOW")
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
         return !isAppOpsDenied(context);
     }
 
@@ -44,6 +48,8 @@ public final class OverlayState {
         try {
             String json = readAsset(context, "device-rom-rules.json");
             JSONObject root = new JSONObject(json);
+            JSONObject def = root.optJSONObject("default");
+            strict = def != null && "appops_strict".equals(def.optString("overlay", ""));
             JSONArray rules = root.optJSONArray("rules");
             if (rules != null) {
                 for (int i = 0; i < rules.length(); i++) {

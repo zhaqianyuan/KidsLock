@@ -1,12 +1,12 @@
 {
   "version": 1,
   "default": {
-    "overlay": "permission"
+    "overlay": "appops_strict"
   },
   "rules": [
     {
       "match": {
-        "manufacturer": "TCL",
+        "manufacturer": "TCL*",
         "model": "ak30a5"
       },
       "overlay": "appops_strict",
