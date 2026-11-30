@@ -97,6 +97,155 @@ docker compose logs -f python-kidslock
 - `version: '3.8'` 在 Compose v2 下已废弃但仍兼容，可删除该行；
 - 安全提示同样适用：HTTP 明文，仅限家庭可信局域网，不要把端口映射到公网。
 
+## 远程 ADB 权限（可选）
+
+设备页 `ADB 已启用` 时会显示「ADB 权限」按钮，可通过服务端调用 adb 修改电视/盒子的：
+
+- 无障碍
+- 悬浮窗
+- 电池优化
+- 通知使用权
+- 通知栏
+
+### 1. 安装 adb
+
+推荐在 Dockerfile 中安装，容器重建后仍然可用：
+
+```dockerfile
+FROM python:latest
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends adb \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /usr/src/app
+```
+
+`docker-compose.yml` 改为构建镜像，并保留 `init: true`：
+
+```yaml
+services:
+  python-kidslock:
+    build: .
+    init: true
+    working_dir: /usr/src/app
+    volumes:
+      - /config/docker/kidslock:/usr/src/app
+    ports:
+      - "8080:8000"
+    environment:
+      TZ: Asia/Shanghai
+      PYTHONUNBUFFERED: "1"
+    restart: unless-stopped
+```
+
+```bash
+docker compose build
+docker compose up -d
+```
+
+`init: true` 用于回收 adb daemon 可能产生的孤儿进程。
+
+### 2. adbkey（首次授权）
+
+adb 只认 `$HOME/.android/adbkey`。如果希望复用电脑上已经授权过的 key：
+
+```bash
+mkdir -p /config/docker/kidslock/tools/platform-tools/adbkey
+cp ~/.android/adbkey     /config/docker/kidslock/tools/platform-tools/adbkey/
+cp ~/.android/adbkey.pub /config/docker/kidslock/tools/platform-tools/adbkey/
+chmod 600 /config/docker/kidslock/tools/platform-tools/adbkey/adbkey
+```
+
+服务启动时会自动复制到容器的 `$HOME/.android/`。
+
+首次连接仍可能需要在电视上点「允许调试」；勾选「一律允许」后不再弹窗。
+
+也可以不用 key 文件，直接把 adb 放进镜像或 PATH；服务端按以下顺序查找：
+
+```text
+ADB_PATH
+→ tools/platform-tools/adb
+→ tools/platform-tools/<platform>-<arch>/adb
+→ PATH
+```
+
+### 3. 验证
+
+启动日志应出现：
+
+```text
+ADB：已安装（/usr/bin/adb）
+ADB：版本 Android Debug Bridge version ...
+```
+
+没安装时：
+
+```text
+ADB：未安装（远程权限功能不可用）
+```
+
+设备页仍会显示按钮，但点击会返回 `ADB_BINARY_MISSING`。
+
+### 4. 接口
+
+```http
+POST /api/devices/<key>/adb-grant
+Content-Type: application/json
+
+{"permission": "accessibility", "action": "on"}
+```
+
+支持的权限：
+
+```text
+accessibility
+overlay
+battery
+notification_access
+notifications
+```
+
+返回：
+
+```json
+{"ok": true, "permission": "accessibility", "action": "on", "sdk": 28}
+```
+
+失败码：
+
+```text
+ADB_NOT_ENABLED
+ADB_PORT_CLOSED
+ADB_UNAUTHORIZED
+ADB_UNSUPPORTED_SDK
+ADB_BINARY_MISSING
+ADB_TIMEOUT
+ADB_RATE_LIMITED
+ADB_FAILED
+```
+
+每次操作都会写入 `/audit` 审计页；每台设备限流 10 秒。
+
+### 5. ROM 规则
+
+命令模板在 `shared/adb-commands.json`，按 Android SDK 选择。
+
+`shared/device-rom-rules.json` 可对特殊固件覆盖判断和命令，例如 TCL 关闭悬浮窗需要：
+
+```text
+appops deny + pm revoke SYSTEM_ALERT_WINDOW
+```
+
+未命中规则时回退默认策略，并在日志记录一次 `ROM 规则未命中`。
+
+### 6. 安全提示
+
+- adb 权限很大，仅限家庭可信局域网使用；
+- 不要把服务端端口直接暴露到公网；
+- 建议只在需要时开启电视的 ADB 调试；
+- 审计日志默认保留 90 天，Web 端不提供删除入口。
+
 ## 管理认证
 
 - 仅密码登录，无用户名；
