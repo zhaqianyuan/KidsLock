@@ -11,7 +11,7 @@
 - 单文件部署：构建脚本把 shared/ 资源写入 EMBEDDED_ASSETS。
 """
 
-import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil, ipaddress, zipfile, http.client, hashlib, hmac, secrets
+import json, random, os, sys, threading, tempfile, io, re, base64, time, datetime, socket, subprocess, shutil, ipaddress, zipfile, http.client, hashlib, hmac, secrets, platform
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -347,6 +347,11 @@ DEVICES_JS = _asset_path("devices-common.js")
 AUDIT_PAGE_HTML = _asset_path("audit-page.html")
 AUDIT_CSS = _asset_path("audit.css")
 AUDIT_JS = _asset_path("audit.js")
+ADB_COMMANDS_FILE = _asset_path("adb-commands.json")
+ADB_LOCK = threading.Lock()
+ADB_RATE_LOCK = threading.Lock()
+ADB_LAST_ACTION = {}
+ADB_RATE_MS = 60 * 1000
 
 # 普通部署从 shared 目录读取；单文件打包时由构建脚本写入 EMBEDDED_ASSETS。
 EMBEDDED_ASSETS = {}
@@ -1876,6 +1881,189 @@ def _device_view(rec, now):
     }
 
 
+def _adb_binary():
+    env = os.environ.get("ADB_PATH", "").strip()
+    if env:
+        return env
+    names = ["adb.exe", "adb"] if platform.system().lower() == "windows" else ["adb"]
+    base = os.path.join(DIR, "tools", "platform-tools")
+    arch = "%s-%s" % (platform.system().lower(), platform.machine().lower())
+    for d in (base, os.path.join(base, arch)):
+        for name in names:
+            path = os.path.join(d, name)
+            if os.path.isfile(path):
+                return path
+    return shutil.which("adb") or ""
+
+
+def _ensure_adb_key():
+    """把容器/工作区里的 adbkey 复制到 $HOME/.android（adb 只认这个路径）。"""
+    src = os.path.join(DIR, "tools", "platform-tools", "adbkey", "adbkey")
+    if not os.path.isfile(src):
+        return
+    home = os.path.expanduser("~")
+    dst_dir = os.path.join(home, ".android")
+    try:
+        os.makedirs(dst_dir, exist_ok=True)
+        dst = os.path.join(dst_dir, "adbkey")
+        if os.path.isfile(dst):
+            with open(src, "rb") as a, open(dst, "rb") as b:
+                if a.read() == b.read():
+                    return
+        shutil.copyfile(src, dst)
+        try:
+            os.chmod(dst, 0o600)
+        except OSError:
+            pass
+        pub_src = src + ".pub"
+        if os.path.isfile(pub_src):
+            shutil.copyfile(pub_src, dst + ".pub")
+    except OSError as e:
+        sys.stderr.write("[ADB_KEY_FAILED] %r\n" % (e,))
+
+
+def _adb_run(args, timeout=15):
+    binary = _adb_binary()
+    if not binary:
+        raise DeviceError("ADB_BINARY_MISSING")
+    _ensure_adb_key()
+    try:
+        proc = subprocess.run([binary] + list(args), capture_output=True, text=True,
+                              timeout=timeout, encoding="utf-8", errors="replace")
+    except subprocess.TimeoutExpired:
+        raise DeviceError("ADB_TIMEOUT")
+    except Exception as e:
+        raise DeviceError("ADB_FAILED", detail=str(e))
+    return proc.returncode, proc.stdout or "", proc.stderr or ""
+
+
+def _probe_adb(ip):
+    try:
+        with socket.create_connection((ip, 5555), timeout=1.5):
+            return True
+    except Exception:
+        return False
+
+
+def _adb_commands():
+    try:
+        raw = read_asset("adb-commands.json", ADB_COMMANDS_FILE).decode("utf-8")
+        return json.loads(raw)
+    except Exception as e:
+        raise DeviceError("ADB_FAILED", detail="commands.json: %s" % e)
+
+
+def _adb_section(commands, permission, sdk):
+    perm = (commands.get("permissions") or {}).get(permission)
+    if not isinstance(perm, dict):
+        raise DeviceError("ADB_PERMISSION_INVALID")
+    sections = perm.get("sdk") or {}
+    best = None
+    for key in sections:
+        try:
+            value = int(key)
+        except Exception:
+            continue
+        if value <= sdk and (best is None or value > best):
+            best = value
+    if best is None:
+        raise DeviceError("ADB_UNSUPPORTED_SDK")
+    return sections[str(best)]
+
+
+def _adb_fill(parts, values):
+    out = []
+    for part in parts:
+        text = str(part)
+        for name, value in values.items():
+            text = text.replace("{" + name + "}", str(value))
+        out.append(text)
+    return out
+
+
+def _adb_shell(addr, parts):
+    _adb_run(["-s", addr, "shell"] + parts)
+
+
+def _adb_grant(record, permission, action):
+    commands = _adb_commands()
+    places = commands.get("placeholders") or {}
+    values = dict(places)
+    values["pkg"] = places.get("pkg") or "com.kidslock.app"
+
+    ip = str(record.get("ip") or "")
+    if not ip:
+        raise DeviceError("ADB_FAILED", detail="device ip empty")
+    if str(record.get("adb_state") or "") != "ENABLED":
+        raise DeviceError("ADB_NOT_ENABLED")
+    if not _probe_adb(ip):
+        raise DeviceError("ADB_PORT_CLOSED")
+
+    addr = ip + ":5555"
+    with ADB_LOCK:
+        _adb_run(["connect", addr], timeout=8)
+        state = ""
+        for _ in range(10):
+            _, out, err = _adb_run(["-s", addr, "get-state"], timeout=5)
+            state = (out + err).strip().lower()
+            if state:
+                break
+            time.sleep(0.5)
+        if "unauthorized" in state:
+            _adb_run(["disconnect", addr], timeout=5)
+            raise DeviceError("ADB_UNAUTHORIZED")
+        if "device" not in state:
+            _adb_run(["disconnect", addr], timeout=5)
+            raise DeviceError("ADB_TIMEOUT")
+
+        try:
+            _, sdk_out, _ = _adb_run(["-s", addr, "shell", "getprop", "ro.build.version.sdk"], timeout=8)
+            sdk = int((sdk_out or "").strip() or 0)
+            if sdk < 21 or sdk > 99:
+                sdk = int(record.get("android_sdk") or 0)
+            if sdk < 21:
+                raise DeviceError("ADB_UNSUPPORTED_SDK")
+
+            cfg = _adb_section(commands, permission, sdk)
+            for cmd in cfg.get("pre") or []:
+                _adb_shell(addr, _adb_fill(cmd, values))
+
+            if "read" in cfg:
+                _, prev_out, _ = _adb_run(["-s", addr, "shell"] + _adb_fill(cfg["read"], values), timeout=10)
+                prev = (prev_out or "").strip()
+                if permission == "accessibility":
+                    service = values.get("a11y_service") or ""
+                elif permission == "notification_access":
+                    service = values.get("listener") or ""
+                else:
+                    service = values.get("pkg") or ""
+
+                if action == "on":
+                    items = [x for x in prev.split(":") if x]
+                    if service and service not in items:
+                        items.append(service)
+                    value = ":".join(items)
+                    _adb_shell(addr, _adb_fill(cfg["append"], {"value": value}))
+                    if cfg.get("enable"):
+                        _adb_shell(addr, _adb_fill(cfg["enable"], values))
+                else:
+                    items = [x for x in prev.split(":")
+                             if x and values.get("pkg") not in x and service not in x]
+                    if items:
+                        _adb_shell(addr, _adb_fill(cfg["unwire"], {"value": ":".join(items)}))
+                    elif cfg.get("delete"):
+                        _adb_shell(addr, _adb_fill(cfg["delete"], values))
+                    if cfg.get("disable"):
+                        _adb_shell(addr, _adb_fill(cfg["disable"], values))
+            else:
+                key = "on" if action == "on" else "off"
+                for cmd in cfg.get(key) or []:
+                    _adb_shell(addr, _adb_fill(cmd, values))
+        finally:
+            _adb_run(["disconnect", addr], timeout=5)
+    return sdk
+
+
 def devices_payload():
     now = _now_ms()
     with DEVICES_LOCK:
@@ -2970,6 +3158,67 @@ class H(BaseHTTPRequestHandler):
             return self._send_json(200, devices_payload())
         if p == "/api/updates":
             return self._send_json(200, {"ok": True, "files": list_updates()})
+        m = re.fullmatch(r"/api/devices/([^/]+)/adb-grant", p)
+        if m:
+            key = m.group(1)
+            raw = self._read_body(4096)
+            try:
+                payload = json.loads(raw.decode("utf-8") or "{}")
+            except Exception:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON",
+                                              "error": devices_msg("errors", "BAD_JSON", detail="invalid")})
+            permission = str(payload.get("permission") or "")
+            action = str(payload.get("action") or "")
+            if permission not in ("accessibility", "overlay", "battery", "notification_access", "notifications"):
+                return self._send_json(400, {"ok": False, "code": "ADB_PERMISSION_INVALID",
+                                              "error": devices_msg("errors", "ADB_PERMISSION_INVALID")})
+            if action not in ("on", "off"):
+                return self._send_json(400, {"ok": False, "code": "ADB_ACTION_INVALID",
+                                              "error": devices_msg("errors", "ADB_ACTION_INVALID")})
+            with DEVICES_LOCK:
+                rec = dict(DEVICES.get(key) or {})
+            if not rec:
+                return self._send_json(404, {"ok": False, "code": "DEVICE_NOT_FOUND",
+                                              "error": devices_msg("errors", "DEVICE_NOT_FOUND")})
+            now = _now_ms()
+            with ADB_RATE_LOCK:
+                last = int(ADB_LAST_ACTION.get(key) or 0)
+                if now - last < ADB_RATE_MS:
+                    return self._send_json(429, {"ok": False, "code": "ADB_RATE_LIMITED",
+                                                  "error": devices_msg("errors", "ADB_RATE_LIMITED")})
+                ADB_LAST_ACTION[key] = now
+            started = time.time()
+            try:
+                sdk = _adb_grant(rec, permission, action)
+                result = "ok"
+                code = ""
+                message = ""
+            except DeviceError as e:
+                sdk = int(rec.get("android_sdk") or 0)
+                result = "failed"
+                code = e.code
+                message = str(e) or devices_msg("errors", e.code)
+            except Exception as e:
+                sdk = int(rec.get("android_sdk") or 0)
+                result = "failed"
+                code = "ADB_FAILED"
+                message = devices_msg("errors", "ADB_FAILED", detail=str(e))
+            duration = int((time.time() - started) * 1000)
+            _audit_write("adb_grant",
+                         admin={"session": _audit_session_hash(self._cookie_token()),
+                                "ip": self.client_address[0] if self.client_address else ""},
+                         device={"key": key, "model": rec.get("model") or "",
+                                 "ip": rec.get("ip") or "", "sdk": sdk},
+                         permission=permission, action=action,
+                         result=result, code=code, duration_ms=duration,
+                         output=message[:500])
+            if result != "ok":
+                status = 429 if code == "ADB_RATE_LIMITED" else (
+                    503 if code == "ADB_BINARY_MISSING" else (
+                    504 if code == "ADB_TIMEOUT" else 409))
+                return self._send_json(status, {"ok": False, "code": code, "error": message})
+            return self._send_json(200, {"ok": True, "permission": permission,
+                                          "action": action, "sdk": sdk})
         if p == "/api/devices/upgrade":
             key = (parse_qs(u.query).get("key") or [""])[0]
             with DEVICES_LOCK:
