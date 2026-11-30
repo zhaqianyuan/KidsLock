@@ -41,6 +41,7 @@ public final class UpdateManager {
     private static final String K_R_STATUS = "result_status";
     private static final String K_R_REASON = "result_reason";
     private static final String K_R_VERSION = "result_version";
+    private static final String K_R_AT = "result_at";
     private static final long PENDING_TTL_MS = 30L * 60L * 1000L;
 
     private static HandlerThread thread;
@@ -268,7 +269,8 @@ public final class UpdateManager {
     private static void setResult(Context context, String taskId, String status, String reason, String version) {
         prefs(context).edit().putString(K_R_TASK, taskId == null ? "" : taskId)
                 .putString(K_R_STATUS, status).putString(K_R_REASON, reason == null ? "" : reason)
-                .putString(K_R_VERSION, version == null ? "" : version).apply();
+                .putString(K_R_VERSION, version == null ? "" : version)
+                .putLong(K_R_AT, System.currentTimeMillis()).apply();
     }
 
     /** 心跳上报用：有待上报结果时返回 JSON，成功后调用 clearResult。 */
@@ -283,6 +285,8 @@ public final class UpdateManager {
             o.put("status", status);
             o.put("reason", p.getString(K_R_REASON, ""));
             o.put("version", p.getString(K_R_VERSION, ""));
+            o.put("finished_at", p.getLong(K_R_AT, 0));
+            o.put("source", "remote");
             return o;
         } catch (Exception e) {
             return null;
@@ -292,7 +296,8 @@ public final class UpdateManager {
     static void clearResult(Context context, String taskId) {
         SharedPreferences p = prefs(context);
         if (taskId == null || taskId.equals(p.getString(K_R_TASK, ""))) {
-            p.edit().remove(K_R_TASK).remove(K_R_STATUS).remove(K_R_REASON).remove(K_R_VERSION).apply();
+            p.edit().remove(K_R_TASK).remove(K_R_STATUS).remove(K_R_REASON)
+                    .remove(K_R_VERSION).remove(K_R_AT).apply();
         }
     }
 

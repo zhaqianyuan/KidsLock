@@ -87,6 +87,11 @@ public final class DeviceHeartbeat {
             body.put("android_id", androidId());
             body.put("model", Build.MODEL == null ? "" : Build.MODEL);
             body.put("app_version", appVersion());
+            try {
+                body.put("version_code", context.getPackageManager()
+                        .getPackageInfo(context.getPackageName(), 0).versionCode);
+            } catch (Exception ignore) {
+            }
             body.put("web_port", pref.getWebPort());
             body.put("web_enabled", pref.isWebRemoteEnabled());
             body.put("web_listening", WebRemoteService.isHttpListening());

@@ -162,6 +162,11 @@
       + Common.esc(d.device_label || d.app_label) + '</span></span></div>';
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
       + Common.esc(d.app_version || '-') + ' ' + homeModeBadge(d) + ' ' + roleBadge(d) + '</div>';
+    if (d.last_upgrade && d.last_upgrade.at) {
+      html += '<div class="device-meta">最近升级：' + Common.esc(d.last_upgrade.version || '-')
+        + '（' + Common.esc(Common.formatTime(d.last_upgrade.at)) + '，'
+        + Common.esc(upgradeSourceLabel(d.last_upgrade.source)) + '）</div>';
+    }
     html += '<div class="device-grid">';
     html += '<div class="device-field"><label>App 在线</label><span><span class="device-badge '
       + appBadgeClass(d) + '">' + Common.esc(d.app_label) + '</span></span></div>';
@@ -248,7 +253,8 @@
   function upgradeStatusText(u) {
     if (!u) return '尚未下发';
     var map = {pending: '待设备取任务', offered: '已下发，等待设备下载',
-               downloading: '设备下载中', installing: '设备安装中',
+               downloaded: '已下载（服务端已发送）',
+      downloading: '设备下载中', installing: '设备安装中',
                success: '升级成功', failed: '升级失败'};
     var text = map[u.status] || u.status || '未知';
     var reasons = {
@@ -264,6 +270,12 @@
     return text;
   }
 
+  function upgradeSourceLabel(source) {
+    if (source === 'remote') return '远程升级';
+    if (source === 'local') return '本机升级';
+    return '外部安装';
+  }
+
   function ensureUpgradeModal() {
     var m = document.getElementById('upgradeModal');
     if (m) return m;
@@ -274,8 +286,12 @@
       + '<h2>远程升级</h2>'
       + '<p class="device-modal-hint">上传 APK 后设备会在下一次心跳（约 1 分钟）下载并静默安装；'
       + '仅 Device Owner 且 Android 5.1 以上支持。</p>'
+      + '<label class="upgrade-force">升级包来源：'
+      + '<select id="upgradeSource"><option value="upload">上传新文件</option>'
+      + '<option value="existing">选择 NAS 已有 APK</option></select></label>'
       + '<input type="file" id="upgradeFile" accept=".apk,application/vnd.android.package-archive">'
       + '<label class="upgrade-force"><input type="checkbox" id="upgradeForce"> 允许同版本重装</label>'
+      + '<select id="upgradeExisting" style="display:none"></select>'
       + '<p class="device-modal-hint" id="upgradeStatus">尚未下发</p>'
       + '<div class="device-modal-actions">'
       + '<button type="button" id="upgradeClose">关闭</button>'
@@ -284,6 +300,11 @@
     document.body.appendChild(m);
     m.querySelector('#upgradeClose').addEventListener('click', closeUpgrade);
     m.querySelector('#upgradeSubmit').addEventListener('click', submitUpgrade);
+    m.querySelector('#upgradeSource').addEventListener('change', function () {
+      var existing = this.value === 'existing';
+      m.querySelector('#upgradeFile').style.display = existing ? 'none' : '';
+      m.querySelector('#upgradeExisting').style.display = existing ? '' : 'none';
+    });
     return m;
   }
 
@@ -296,7 +317,37 @@
     m.querySelector('#upgradeForce').checked = false;
     m.querySelector('#upgradeStatus').textContent = '尚未下发';
     m.querySelector('#upgradeSubmit').disabled = false;
+    m.querySelector('#upgradeSource').value = 'upload';
+    m.querySelector('#upgradeFile').style.display = '';
+    m.querySelector('#upgradeExisting').style.display = 'none';
+    loadUpdateFiles();
     pollUpgrade();
+  }
+
+  async function loadUpdateFiles() {
+    var m = document.getElementById('upgradeModal');
+    if (!m) return;
+    var select = m.querySelector('#upgradeExisting');
+    select.innerHTML = '<option value="">加载中…</option>';
+    try {
+      var data = await Common.fetchJson('/api/updates');
+      var files = data.files || [];
+      select.innerHTML = '';
+      if (!files.length) {
+        select.innerHTML = '<option value="">（NAS 还没有可用 APK）</option>';
+        return;
+      }
+      files.forEach(function (f) {
+        var opt = document.createElement('option');
+        opt.value = f.sha256;
+        opt.textContent = (f.original_name || (f.sha256 + '.apk'))
+          + '（' + Math.max(1, Math.round((f.size || 0) / 1024)) + ' KB，'
+          + Common.formatTime(f.uploaded_at) + '）';
+        select.appendChild(opt);
+      });
+    } catch (e) {
+      select.innerHTML = '<option value="">（读取失败：' + (e.message || e) + '）</option>';
+    }
   }
 
   function closeUpgrade() {
@@ -323,23 +374,39 @@
   async function submitUpgrade() {
     var m = document.getElementById('upgradeModal');
     var input = m.querySelector('#upgradeFile');
-    var file = input.files && input.files[0];
     var status = m.querySelector('#upgradeStatus');
-    if (!file) { status.textContent = '请先选择 APK 文件'; return; }
-    if (file.size > 20 * 1024 * 1024) { status.textContent = 'APK 不能超过 20 MB'; return; }
+    var mode = m.querySelector('#upgradeSource').value;
+    var existing = m.querySelector('#upgradeExisting').value;
     var force = m.querySelector('#upgradeForce').checked ? '1' : '0';
-    var url = '/api/devices/upgrade?key=' + encodeURIComponent(upgradeKey)
-      + '&name=' + encodeURIComponent(file.name) + '&force=' + force;
-    status.textContent = '正在上传…';
+    var file = input.files && input.files[0];
+    var url;
+    var body = null;
+    var headers = {};
+    if (mode === 'existing') {
+      if (!existing) { status.textContent = '请选择 NAS 已有的 APK'; return; }
+      url = '/api/devices/upgrade?key=' + encodeURIComponent(upgradeKey)
+        + '&sha=' + encodeURIComponent(existing) + '&force=' + force;
+    } else {
+      if (!file) { status.textContent = '请先选择 APK 文件'; return; }
+      if (file.size > 20 * 1024 * 1024) { status.textContent = 'APK 不能超过 20 MB'; return; }
+      url = '/api/devices/upgrade?key=' + encodeURIComponent(upgradeKey)
+        + '&name=' + encodeURIComponent(file.name) + '&force=' + force;
+      body = file;
+      headers['Content-Type'] = 'application/octet-stream';
+    }
+    status.textContent = mode === 'existing' ? '正在创建任务…' : '正在上传…';
     m.querySelector('#upgradeSubmit').disabled = true;
     try {
-      var res = await fetch(url, {method: 'POST', body: file,
-        headers: {'Content-Type': 'application/octet-stream'}});
+      var res = await fetch(url, {method: 'POST', body: body, headers: headers});
       var data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || data.code || ('HTTP ' + res.status));
       status.textContent = '已上传，等待设备取任务…';
       if (upgradeTimer) clearTimeout(upgradeTimer);
       pollUpgrade();
+      var device = currentDevices.find(function (d) { return d.key === upgradeKey; });
+      if (device && device.refresh_supported === true) {
+        refreshDevice(upgradeKey, null);
+      }
     } catch (e) {
       status.textContent = '上传失败：' + (e.message || e);
       m.querySelector('#upgradeSubmit').disabled = false;
