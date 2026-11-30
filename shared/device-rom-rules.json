@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "default": {
+    "overlay": "permission"
+  },
+  "rules": [
+    {
+      "match": {
+        "manufacturer": "TCL",
+        "model": "ak30a5"
+      },
+      "overlay": "appops_strict",
+      "note": "TCL: appops deny 后 Settings.canDrawOverlays 仍可能为 true",
+      "adb": {}
+    }
+  ]
+}

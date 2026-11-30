@@ -1621,7 +1621,7 @@ public class WebRemoteServer {
     }
 
     private boolean canDrawOverlays() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context);
+        return OverlayState.isAllowed(context);
     }
 
     /** Android 14+ 的全屏通知权限；低版本没有独立开关，视为可用。 */

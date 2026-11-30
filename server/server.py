@@ -348,6 +348,8 @@ AUDIT_PAGE_HTML = _asset_path("audit-page.html")
 AUDIT_CSS = _asset_path("audit.css")
 AUDIT_JS = _asset_path("audit.js")
 ADB_COMMANDS_FILE = _asset_path("adb-commands.json")
+ROM_RULES_FILE = _asset_path("device-rom-rules.json")
+_ROM_RULES_CACHE = None
 ADB_LOCK = threading.Lock()
 ADB_RATE_LOCK = threading.Lock()
 ADB_LAST_ACTION = {}
@@ -1228,6 +1230,7 @@ def record_heartbeat(payload, client_ip):
             "has_heartbeat": True,
             "android_id": android_id,
             "model": _text(payload.get("model"), 80),
+        "manufacturer": _text(payload.get("manufacturer"), 80),
             "app_version": _text(payload.get("app_version"), 40),
         "version_code": _safe_int(payload.get("version_code")),
             "ip": client_ip or _text(old.get("ip"), 64),
@@ -1977,6 +1980,57 @@ def _adb_commands():
         raise DeviceError("ADB_FAILED", detail="commands.json: %s" % e)
 
 
+def _rom_rules():
+    global _ROM_RULES_CACHE
+    if _ROM_RULES_CACHE is not None:
+        return _ROM_RULES_CACHE
+    try:
+        raw = read_asset("device-rom-rules.json", ROM_RULES_FILE).decode("utf-8")
+        _ROM_RULES_CACHE = json.loads(raw)
+    except Exception:
+        _ROM_RULES_CACHE = {}
+    return _ROM_RULES_CACHE
+
+
+def _rom_match(pattern, value):
+    if not pattern:
+        return True
+    p = str(pattern).strip().upper()
+    v = str(value or "").strip().upper()
+    if p == "*":
+        return True
+    if p.endswith("*"):
+        return v.startswith(p[:-1])
+    return p == v
+
+
+def _rom_rule_for(record):
+    rules = (_rom_rules().get("rules") or []) if isinstance(_rom_rules(), dict) else []
+    manufacturer = record.get("manufacturer") or ""
+    model = record.get("model") or ""
+    for rule in rules:
+        if not isinstance(rule, dict):
+            continue
+        match = rule.get("match") or {}
+        if _rom_match(match.get("manufacturer"), manufacturer) and _rom_match(match.get("model"), model):
+            return rule
+    return None
+
+
+def _apply_rom_adb(record, permission, cfg):
+    rule = _rom_rule_for(record)
+    if not rule:
+        return cfg
+    overrides = (rule.get("adb") or {}).get(permission)
+    if not isinstance(overrides, dict):
+        return cfg
+    merged = dict(cfg)
+    for key in ("on", "off", "pre", "fallback_on", "fallback_off"):
+        if key in overrides:
+            merged[key] = overrides[key]
+    return merged
+
+
 def _adb_section(commands, permission, sdk):
     perm = (commands.get("permissions") or {}).get(permission)
     if not isinstance(perm, dict):
@@ -2122,7 +2176,7 @@ def _adb_grant(record, permission, action):
             if sdk < 21:
                 raise DeviceError("ADB_UNSUPPORTED_SDK")
 
-            cfg = _adb_section(commands, permission, sdk)
+            cfg = _apply_rom_adb(record, permission, _adb_section(commands, permission, sdk))
             _adb_run_commands(addr, cfg.get("pre") or [], values)
 
             if "read" in cfg:

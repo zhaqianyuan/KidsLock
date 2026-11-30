@@ -86,6 +86,7 @@ public final class DeviceHeartbeat {
             body.put("child_id", pref.getChildId());
             body.put("android_id", androidId());
             body.put("model", Build.MODEL == null ? "" : Build.MODEL);
+            body.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
             body.put("app_version", appVersion());
             body.put("update_supported", true);
             JSONObject lastUpgrade = UpdateManager.lastUpgradeJson(context);
@@ -217,8 +218,7 @@ public final class DeviceHeartbeat {
     }
 
     private boolean overlayAllowed() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M
-                || Settings.canDrawOverlays(context);
+        return OverlayState.isAllowed(context);
     }
 
     private boolean isDeviceOwner() {
