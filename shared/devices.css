@@ -197,3 +197,7 @@
 #upgradeLog {
   color: #b13e3e;
 }
+
+.device-actions {
+  flex-direction: column;
+}
