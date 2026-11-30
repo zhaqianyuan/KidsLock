@@ -3181,67 +3181,6 @@ class H(BaseHTTPRequestHandler):
             return self._send_json(200, devices_payload())
         if p == "/api/updates":
             return self._send_json(200, {"ok": True, "files": list_updates()})
-        m = re.fullmatch(r"/api/devices/([^/]+)/adb-grant", p)
-        if m:
-            key = m.group(1)
-            raw = self._read_body(4096)
-            try:
-                payload = json.loads(raw.decode("utf-8") or "{}")
-            except Exception:
-                return self._send_json(400, {"ok": False, "code": "BAD_JSON",
-                                              "error": devices_msg("errors", "BAD_JSON", detail="invalid")})
-            permission = str(payload.get("permission") or "")
-            action = str(payload.get("action") or "")
-            if permission not in ("accessibility", "overlay", "battery", "notification_access", "notifications"):
-                return self._send_json(400, {"ok": False, "code": "ADB_PERMISSION_INVALID",
-                                              "error": devices_msg("errors", "ADB_PERMISSION_INVALID")})
-            if action not in ("on", "off"):
-                return self._send_json(400, {"ok": False, "code": "ADB_ACTION_INVALID",
-                                              "error": devices_msg("errors", "ADB_ACTION_INVALID")})
-            with DEVICES_LOCK:
-                rec = dict(DEVICES.get(key) or {})
-            if not rec:
-                return self._send_json(404, {"ok": False, "code": "DEVICE_NOT_FOUND",
-                                              "error": devices_msg("errors", "DEVICE_NOT_FOUND")})
-            now = _now_ms()
-            with ADB_RATE_LOCK:
-                last = int(ADB_LAST_ACTION.get(key) or 0)
-                if now - last < ADB_RATE_MS:
-                    return self._send_json(429, {"ok": False, "code": "ADB_RATE_LIMITED",
-                                                  "error": devices_msg("errors", "ADB_RATE_LIMITED")})
-                ADB_LAST_ACTION[key] = now
-            started = time.time()
-            try:
-                sdk = _adb_grant(rec, permission, action)
-                result = "ok"
-                code = ""
-                message = ""
-            except DeviceError as e:
-                sdk = int(rec.get("android_sdk") or 0)
-                result = "failed"
-                code = e.code
-                message = str(e) or devices_msg("errors", e.code)
-            except Exception as e:
-                sdk = int(rec.get("android_sdk") or 0)
-                result = "failed"
-                code = "ADB_FAILED"
-                message = devices_msg("errors", "ADB_FAILED", detail=str(e))
-            duration = int((time.time() - started) * 1000)
-            _audit_write("adb_grant",
-                         admin={"session": _audit_session_hash(self._cookie_token()),
-                                "ip": self.client_address[0] if self.client_address else ""},
-                         device={"key": key, "model": rec.get("model") or "",
-                                 "ip": rec.get("ip") or "", "sdk": sdk},
-                         permission=permission, action=action,
-                         result=result, code=code, duration_ms=duration,
-                         output=message[:500])
-            if result != "ok":
-                status = 429 if code == "ADB_RATE_LIMITED" else (
-                    503 if code == "ADB_BINARY_MISSING" else (
-                    504 if code == "ADB_TIMEOUT" else 409))
-                return self._send_json(status, {"ok": False, "code": code, "error": message})
-            return self._send_json(200, {"ok": True, "permission": permission,
-                                          "action": action, "sdk": sdk})
         if p == "/api/devices/upgrade":
             key = (parse_qs(u.query).get("key") or [""])[0]
             with DEVICES_LOCK:
@@ -3660,6 +3599,67 @@ class H(BaseHTTPRequestHandler):
                 payload["update"] = update
             return self._send_json(200, payload)
 
+        m = re.fullmatch(r"/api/devices/([^/]+)/adb-grant", p)
+        if m:
+            key = m.group(1)
+            raw = self._read_body(4096)
+            try:
+                payload = json.loads(raw.decode("utf-8") or "{}")
+            except Exception:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON",
+                                              "error": devices_msg("errors", "BAD_JSON", detail="invalid")})
+            permission = str(payload.get("permission") or "")
+            action = str(payload.get("action") or "")
+            if permission not in ("accessibility", "overlay", "battery", "notification_access", "notifications"):
+                return self._send_json(400, {"ok": False, "code": "ADB_PERMISSION_INVALID",
+                                              "error": devices_msg("errors", "ADB_PERMISSION_INVALID")})
+            if action not in ("on", "off"):
+                return self._send_json(400, {"ok": False, "code": "ADB_ACTION_INVALID",
+                                              "error": devices_msg("errors", "ADB_ACTION_INVALID")})
+            with DEVICES_LOCK:
+                rec = dict(DEVICES.get(key) or {})
+            if not rec:
+                return self._send_json(404, {"ok": False, "code": "DEVICE_NOT_FOUND",
+                                              "error": devices_msg("errors", "DEVICE_NOT_FOUND")})
+            now = _now_ms()
+            with ADB_RATE_LOCK:
+                last = int(ADB_LAST_ACTION.get(key) or 0)
+                if now - last < ADB_RATE_MS:
+                    return self._send_json(429, {"ok": False, "code": "ADB_RATE_LIMITED",
+                                                  "error": devices_msg("errors", "ADB_RATE_LIMITED")})
+                ADB_LAST_ACTION[key] = now
+            started = time.time()
+            try:
+                sdk = _adb_grant(rec, permission, action)
+                result = "ok"
+                code = ""
+                message = ""
+            except DeviceError as e:
+                sdk = int(rec.get("android_sdk") or 0)
+                result = "failed"
+                code = e.code
+                message = str(e) or devices_msg("errors", e.code)
+            except Exception as e:
+                sdk = int(rec.get("android_sdk") or 0)
+                result = "failed"
+                code = "ADB_FAILED"
+                message = devices_msg("errors", "ADB_FAILED", detail=str(e))
+            duration = int((time.time() - started) * 1000)
+            _audit_write("adb_grant",
+                         admin={"session": _audit_session_hash(self._cookie_token()),
+                                "ip": self.client_address[0] if self.client_address else ""},
+                         device={"key": key, "model": rec.get("model") or "",
+                                 "ip": rec.get("ip") or "", "sdk": sdk},
+                         permission=permission, action=action,
+                         result=result, code=code, duration_ms=duration,
+                         output=message[:500])
+            if result != "ok":
+                status = 429 if code == "ADB_RATE_LIMITED" else (
+                    503 if code == "ADB_BINARY_MISSING" else (
+                    504 if code == "ADB_TIMEOUT" else 409))
+                return self._send_json(status, {"ok": False, "code": code, "error": message})
+            return self._send_json(200, {"ok": True, "permission": permission,
+                                          "action": action, "sdk": sdk})
         if p == "/api/devices/upgrade":
             q = parse_qs(u.query)
             key = (q.get("key") or [""])[0]
