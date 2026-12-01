@@ -221,6 +221,21 @@ overlay
 battery
 notification_access
 notifications
+device_owner
+profile_owner
+```
+
+设备所有者与配置文件所有者互斥；开启需要设备满足 dpm 条件。
+关闭这两项不执行命令，返回：
+
+```text
+OWNER_RELEASE_IN_APP：需在 App 内释放管理员
+```
+
+同时设置两种所有者返回：
+
+```text
+OWNER_CONFLICT：设备所有者与配置文件所有者不能同时设置
 ```
 
 成功：
@@ -240,6 +255,8 @@ ADB_BINARY_MISSING
 ADB_TIMEOUT
 ADB_RATE_LIMITED
 ADB_FAILED
+OWNER_RELEASE_IN_APP
+OWNER_CONFLICT
 ```
 
 - 每设备 10 秒限流

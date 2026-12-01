@@ -631,7 +631,8 @@ paths:
               properties:
                 permission:
                   type: string
-                  enum: [accessibility, overlay, battery, notification_access, notifications]
+                  enum: [accessibility, overlay, battery, notification_access, notifications,
+                         device_owner, profile_owner]
                 action:
                   type: string
                   enum: [on, off]

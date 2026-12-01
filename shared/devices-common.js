@@ -526,10 +526,16 @@ var adbGrantKey = '';
     {key: 'overlay', label: '悬浮窗'},
     {key: 'battery', label: '电池优化'},
     {key: 'notification_access', label: '通知使用权'},
-    {key: 'notifications', label: '通知栏'}
+    {key: 'notifications', label: '通知栏'},
+    {key: 'device_owner', label: '设备所有者'},
+    {key: 'profile_owner', label: '配置文件所有者'}
   ];
 
+  var adbOwnerConfirmed = false;
+
   function adbGrantState(d, permission) {
+    if (permission === 'device_owner') return d.device_owner === true;
+    if (permission === 'profile_owner') return d.profile_owner === true;
     if (permission === 'battery') {
       if (d.battery_state === 'IGNORED') return true;
       if (d.battery_state === 'NOT_IGNORED') return false;
@@ -574,12 +580,22 @@ var adbGrantKey = '';
     ADB_GRANTS.forEach(function (item) {
       var state = adbGrantState(d, item.key);
       var text = state === true ? '已开启' : (state === false ? '未开启' : '未知');
+      var owner = item.key === 'device_owner' || item.key === 'profile_owner';
+      var other = item.key === 'device_owner' ? 'profile_owner' : 'device_owner';
+      var blocked = owner && state === false && adbGrantState(d, other) === true;
       var action = state === true ? 'off' : 'on';
       var actionText = state === true ? '关闭' : '开启';
+      if (owner && state === true) action = 'release';
+      if (owner && state === true) actionText = '需在 App 内释放管理员';
+      if (blocked) {
+        action = '';
+        actionText = '不可用';
+      }
       html += '<div class="adb-grant-row">'
         + '<span class="adb-grant-name">' + Common.esc(item.label) + '</span>'
         + '<span class="adb-grant-state">' + Common.esc(text) + '</span>'
-        + '<button type="button" data-perm="' + item.key + '" data-act="' + action + '">'
+        + '<button type="button" data-perm="' + item.key + '" data-act="' + action + '"'
+        + (blocked ? ' disabled title="需先释放另一个所有者"' : '') + '>'
         + Common.esc(actionText) + '</button></div>';
     });
     list.innerHTML = html;
@@ -592,9 +608,53 @@ var adbGrantKey = '';
     if (m) m.classList.remove('open');
   }
 
+  function ensureOwnerConfirm() {
+    var m = document.getElementById('ownerConfirmModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.className = 'device-modal';
+    m.id = 'ownerConfirmModal';
+    m.innerHTML = '<div class="device-modal-box">'
+      + '<h2>开启设备所有者</h2>'
+      + '<p class="device-modal-hint">开启后，关闭入口只有 App 内的「释放管理员」按钮；'
+      + '服务端无法通过 ADB 关闭。</p>'
+      + '<div class="device-modal-actions">'
+      + '<button type="button" id="ownerConfirmCancel">取消</button>'
+      + '<button type="button" class="primary" id="ownerConfirmOk">确认开启</button>'
+      + '</div></div>';
+    document.body.appendChild(m);
+    return m;
+  }
+
+  function confirmOwnerEnable(permission, btn) {
+    var m = ensureOwnerConfirm();
+    m.querySelector('h2').textContent = permission === 'profile_owner'
+      ? '开启配置文件所有者' : '开启设备所有者';
+    m.classList.add('open');
+    m.querySelector('#ownerConfirmCancel').onclick = function () {
+      m.classList.remove('open');
+    };
+    m.querySelector('#ownerConfirmOk').onclick = function () {
+      m.classList.remove('open');
+      adbOwnerConfirmed = true;
+      adbGrant(permission, 'on', btn).finally(function () {
+        adbOwnerConfirmed = false;
+      });
+    };
+  }
+
   async function adbGrant(permission, action, btn) {
     var m = document.getElementById('adbGrantModal');
     var status = m.querySelector('#adbGrantStatus');
+    if (action === 'release') {
+      status.textContent = '需在 App 内释放管理员';
+      return;
+    }
+    if (action === 'on' && (permission === 'device_owner' || permission === 'profile_owner')
+        && !adbOwnerConfirmed) {
+      confirmOwnerEnable(permission, btn);
+      return;
+    }
     btn.disabled = true;
     status.textContent = '正在执行…';
     try {

@@ -1034,20 +1034,33 @@ public class MainActivity extends AppCompatActivity {
             toast(getString(R.string.device_owner_release_failed, e.getMessage()));
             return;
         }
-        try {
-            if (isDeviceOwner()) {
-                dpm.clearDeviceOwnerApp(getPackageName());
-            } else if (isProfileOwner()) {
-                dpm.clearProfileOwner(admin);
-            }
+        boolean wasDeviceOwner = isDeviceOwner();
+        boolean wasProfileOwner = isProfileOwner();
+        java.util.List<String> errors = new java.util.ArrayList<>();
+        if (wasDeviceOwner) {
             try {
-                dpm.removeActiveAdmin(admin);
-            } catch (Exception ignore) {
+                dpm.clearDeviceOwnerApp(getPackageName());
+            } catch (Exception e) {
+                errors.add("设备所有者=" + e.getMessage());
             }
-            pref.setUninstallBlocked(false);
+        }
+        if (wasProfileOwner) {
+            try {
+                dpm.clearProfileOwner(admin);
+            } catch (Exception e) {
+                errors.add("配置文件所有者=" + e.getMessage());
+            }
+        }
+        try {
+            dpm.removeActiveAdmin(admin);
+        } catch (Exception ignore) {
+        }
+        pref.setUninstallBlocked(false);
+        if (errors.isEmpty()) {
             toast(getString(R.string.settings_toast_21));
-        } catch (Exception e) {
-            toast(getString(R.string.device_owner_release_failed, e.getMessage()));
+        } else {
+            toast(getString(R.string.device_owner_release_failed,
+                    android.text.TextUtils.join("；", errors)));
         }
         updateStatus();
     }
@@ -1095,7 +1108,7 @@ public class MainActivity extends AppCompatActivity {
     private void showDeviceOwnerHelp() {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.device_owner_help_title)
-                .setMessage(R.string.device_owner_help_message)
+                .setMessage(AdbCommands.ownerHelp(this))
                 .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
@@ -1140,8 +1153,8 @@ public class MainActivity extends AppCompatActivity {
     /** 电视设置没有无障碍入口时，用 adb 开启。 */
     private void showAccessibilityAdbHelp(boolean disable) {
         String message = disable
-                ? getString(R.string.adb_accessibility_off)
-                : getString(R.string.adb_accessibility_on);
+                ? AdbCommands.hint(this, "accessibility", false, R.string.adb_accessibility_off)
+                : AdbCommands.hint(this, "accessibility", true, R.string.adb_accessibility_on);
         new AlertDialog.Builder(this)
                 .setTitle(disable ? R.string.adb_accessibility_off_title : R.string.accessibility_enable)
                 .setMessage(message)
@@ -1171,8 +1184,8 @@ public class MainActivity extends AppCompatActivity {
     /** 电视设置没有悬浮窗入口时，用 adb 开启。 */
     private void showOverlayAdbHelp(boolean disable) {
         String message = disable
-                ? getString(R.string.adb_overlay_off)
-                : getString(R.string.adb_overlay_on);
+                ? AdbCommands.hint(this, "overlay", false, R.string.adb_overlay_off)
+                : AdbCommands.hint(this, "overlay", true, R.string.adb_overlay_on);
         new AlertDialog.Builder(this)
                 .setTitle(disable ? R.string.confirm_disable_overlay_title : R.string.overlay_permission_enable)
                 .setMessage(message)
@@ -1548,12 +1561,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showBatteryAdbHelp(boolean disable) {
-        String command = disable
-                ? "adb shell \"dumpsys deviceidle whitelist -com.kidslock.app\""
-                : "adb shell dumpsys deviceidle whitelist +com.kidslock.app";
+        String message = AdbCommands.hint(this, "battery", !disable, 0);
+        if (message.isEmpty()) {
+            String command = disable
+                    ? "adb shell \"dumpsys deviceidle whitelist -com.kidslock.app\""
+                    : "adb shell dumpsys deviceidle whitelist +com.kidslock.app";
+            message = getString(R.string.adb_battery_message, command);
+        }
         new AlertDialog.Builder(this)
                 .setTitle(disable ? R.string.confirm_disable_battery_title : R.string.battery_whitelist_add)
-                .setMessage(getString(R.string.adb_battery_message, command))
+                .setMessage(message)
                 .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
@@ -1632,7 +1649,7 @@ public class MainActivity extends AppCompatActivity {
     private void showNotificationAdbHelp() {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.adb_notification_title)
-                .setMessage(R.string.adb_notification_message)
+                .setMessage(AdbCommands.hint(this, "notifications", true, R.string.adb_notification_message))
                 .setPositiveButton(R.string.action_got_it, null)
                 .show();
     }
@@ -2414,8 +2431,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void showNotificationAccessAdbHelp(boolean disable) {
         String message = disable
-                ? getString(R.string.adb_notification_access_off)
-                : getString(R.string.adb_notification_access_on);
+                ? AdbCommands.hint(this, "notification_access", false, R.string.adb_notification_access_off)
+                : AdbCommands.hint(this, "notification_access", true, R.string.adb_notification_access_on);
         new AlertDialog.Builder(this)
                 .setTitle(disable ? R.string.settings_notif_disable_title
                         : R.string.notification_access_enable)

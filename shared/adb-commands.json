@@ -7,7 +7,8 @@
     "pkg": "com.kidslock.app",
     "a11y_service": "com.kidslock.app/com.kidslock.app.GuardAccessibilityService",
     "a11y_short": "com.kidslock.app/.GuardAccessibilityService",
-    "listener": "com.kidslock.app/.NowPlayingService"
+    "listener": "com.kidslock.app/.NowPlayingService",
+    "admin": "com.kidslock.app/.KidsDeviceAdminReceiver"
   },
   "permissions": {
     "accessibility": {
@@ -104,7 +105,9 @@
             "0"
           ]
         }
-      }
+      },
+      "hint_on": "先读取原列表：\nadb shell settings get secure enabled_accessibility_services\n\n追加本应用并开启：\nadb shell settings put secure enabled_accessibility_services \"<原列表>:{a11y_service}\"\nadb shell settings put secure accessibility_enabled 1\n\n如果完整类名不生效，改用短类名：\nadb shell settings put secure enabled_accessibility_services \"<原列表>:{a11y_short}\"",
+      "hint_off": "读取原列表并只移除本应用：\nadb shell settings get secure enabled_accessibility_services\nadb shell settings put secure enabled_accessibility_services \"<去掉本应用后的列表>\"\n\n确认没有其它服务时才删除：\nadb shell settings delete secure enabled_accessibility_services\nadb shell settings put secure accessibility_enabled 0"
     },
     "overlay": {
       "label": "悬浮窗",
@@ -125,7 +128,9 @@
             "deny"
           ]
         }
-      }
+      },
+      "hint_on": "adb shell appops set {pkg} SYSTEM_ALERT_WINDOW allow\nadb shell pm grant {pkg} android.permission.SYSTEM_ALERT_WINDOW",
+      "hint_off": "adb shell appops set {pkg} SYSTEM_ALERT_WINDOW deny\nadb shell pm revoke {pkg} android.permission.SYSTEM_ALERT_WINDOW"
     },
     "battery": {
       "label": "电池优化",
@@ -150,7 +155,9 @@
             "-{pkg}"
           ]
         }
-      }
+      },
+      "hint_on": "adb shell dumpsys deviceidle whitelist +{pkg}\n\n如果 dumpsys 不可用：\nadb shell cmd deviceidle whitelist +{pkg}",
+      "hint_off": "adb shell \"dumpsys deviceidle whitelist -{pkg}\"\n\n如果 dumpsys 不可用：\nadb shell cmd deviceidle whitelist -{pkg}"
     },
     "notification_access": {
       "label": "通知使用权",
@@ -197,7 +204,9 @@
             "{listener}"
           ]
         }
-      }
+      },
+      "hint_on": "先读取原列表：\nadb shell settings get secure enabled_notification_listeners\n把 {listener} 追加到原列表后写回。\n\nAndroid 11+ 也可以：\nadb shell cmd notification allow_listener {listener}",
+      "hint_off": "从列表中移除 {listener}：\nadb shell settings put secure enabled_notification_listeners \"<去掉本应用后的列表>\"\n\nAndroid 11+ 也可以：\nadb shell cmd notification disallow_listener {listener}"
     },
     "notifications": {
       "label": "通知栏",
@@ -230,7 +239,55 @@
             "ignore"
           ]
         }
-      }
+      },
+      "hint_on": "Android 13+：\nadb shell pm grant {pkg} android.permission.POST_NOTIFICATIONS\nadb shell appops set {pkg} POST_NOTIFICATION allow",
+      "hint_off": "Android 13+：\nadb shell pm revoke {pkg} android.permission.POST_NOTIFICATIONS\nadb shell appops set {pkg} POST_NOTIFICATION ignore"
+    },
+    "device_owner": {
+      "label": "设备所有者",
+      "hint_on": "开启后，服务端无法通过 ADB 关闭，只能在 App 内点「释放管理员」。\n\nadb shell dpm set-device-owner {admin}\n\n开启成功后回到本页，可继续开启「禁止卸载」。",
+      "hint_off": "请在本应用设置页点「释放管理员」。\n应用已无法进入时，只能恢复出厂设置。",
+      "sdk": {
+        "21": {
+          "on": [
+            [
+              "dpm",
+              "set-device-owner",
+              "{admin}"
+            ]
+          ]
+        }
+      },
+      "off_action": "app_only"
+    },
+    "profile_owner": {
+      "label": "配置文件所有者",
+      "hint_on": "Android 5.1：\nadb shell dpm set-profile-owner {admin} 0\n\nAndroid 6+：\nadb shell dpm set-profile-owner --user 0 {admin}\n\n开启后同样只能在 App 内点「释放管理员」。",
+      "hint_off": "请在本应用设置页点「释放管理员」。\n应用已无法进入时，只能恢复出厂设置。",
+      "sdk": {
+        "21": {
+          "on": [
+            [
+              "dpm",
+              "set-profile-owner",
+              "{admin}",
+              "0"
+            ]
+          ]
+        },
+        "23": {
+          "on": [
+            [
+              "dpm",
+              "set-profile-owner",
+              "--user",
+              "0",
+              "{admin}"
+            ]
+          ]
+        }
+      },
+      "off_action": "app_only"
     }
   }
 }

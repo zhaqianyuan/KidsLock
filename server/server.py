@@ -2073,7 +2073,11 @@ def _adb_section(commands, permission, sdk):
             best = value
     if best is None:
         raise DeviceError("ADB_UNSUPPORTED_SDK")
-    return sections[str(best)]
+    cfg = dict(sections[str(best)])
+    for key in ("off_action", "label"):
+        if key in perm:
+            cfg[key] = perm[key]
+    return cfg
 
 
 def _adb_fill(parts, values):
@@ -2086,18 +2090,20 @@ def _adb_fill(parts, values):
     return out
 
 
-def _adb_shell(addr, parts):
-    return _adb_run(["-s", addr, "shell"] + parts)
+def _adb_shell(addr, parts, timeout=15):
+    return _adb_run(["-s", addr, "shell"] + parts, timeout=timeout)
 
 
-def _adb_run_commands(addr, commands, values):
-    """commands 可以是单条命令数组，也可以是多条命令的数组。"""
+def _adb_run_commands(addr, commands, values, timeout=15):
+    """执行一条或多条命令，返回 [(code, out, err), ...]。"""
+    results = []
     if not commands:
-        return
+        return results
     if isinstance(commands[0], str):
         commands = [commands]
     for cmd in commands:
-        _adb_shell(addr, _adb_fill(cmd, values))
+        results.append(_adb_shell(addr, _adb_fill(cmd, values), timeout=timeout))
+    return results
 
 
 def _adb_verify_once(addr, permission, action, values):
@@ -2164,6 +2170,27 @@ def _adb_verify(addr, permission, action, values):
     return False, last
 
 
+def _adb_wait_device(addr, attempts=2):
+    """等待 adb 进入精确的 device 状态；offline 时断开重连。"""
+    last = ""
+    for attempt in range(attempts):
+        if attempt:
+            _adb_run(["disconnect", addr], timeout=5)
+        _adb_run(["connect", addr], timeout=8)
+        for _ in range(10):
+            _, out, err = _adb_run(["-s", addr, "get-state"], timeout=5)
+            last = (out + err).strip().lower()
+            if last == "device":
+                return
+            if "unauthorized" in last:
+                _adb_run(["disconnect", addr], timeout=5)
+                raise DeviceError("ADB_UNAUTHORIZED")
+            if last:
+                time.sleep(0.3)
+    _adb_run(["disconnect", addr], timeout=5)
+    raise DeviceError("ADB_TIMEOUT", detail=last or "offline")
+
+
 def _adb_grant(record, permission, action):
     commands = _adb_commands()
     places = commands.get("placeholders") or {}
@@ -2180,20 +2207,7 @@ def _adb_grant(record, permission, action):
 
     addr = ip + ":5555"
     with ADB_LOCK:
-        _adb_run(["connect", addr], timeout=8)
-        state = ""
-        for _ in range(10):
-            _, out, err = _adb_run(["-s", addr, "get-state"], timeout=5)
-            state = (out + err).strip().lower()
-            if state:
-                break
-            time.sleep(0.5)
-        if "unauthorized" in state:
-            _adb_run(["disconnect", addr], timeout=5)
-            raise DeviceError("ADB_UNAUTHORIZED")
-        if "device" not in state:
-            _adb_run(["disconnect", addr], timeout=5)
-            raise DeviceError("ADB_TIMEOUT")
+        _adb_wait_device(addr)
 
         try:
             _, sdk_out, _ = _adb_run(["-s", addr, "shell", "getprop", "ro.build.version.sdk"], timeout=8)
@@ -2204,6 +2218,12 @@ def _adb_grant(record, permission, action):
                 raise DeviceError("ADB_UNSUPPORTED_SDK")
 
             cfg = _apply_rom_adb(record, permission, _adb_section(commands, permission, sdk))
+            if action == "on" and permission in ("device_owner", "profile_owner"):
+                other = "profile_owner" if permission == "device_owner" else "device_owner"
+                if _as_bool(record.get(other)):
+                    raise DeviceError("OWNER_CONFLICT")
+            if action == "off" and cfg.get("off_action") == "app_only":
+                raise DeviceError("OWNER_RELEASE_IN_APP")
             _adb_run_commands(addr, cfg.get("pre") or [], values)
 
             if "read" in cfg:
@@ -2244,9 +2264,18 @@ def _adb_grant(record, permission, action):
                         _adb_shell(addr, _adb_fill(cfg["disable"], values))
             else:
                 key = "on" if action == "on" else "off"
-                _adb_run_commands(addr, cfg.get(key) or [], values)
-                _adb_run_commands(addr, cfg.get("fallback_" + key) or [], values)
+                timeout = 60 if permission in ("device_owner", "profile_owner") else 15
+                results = _adb_run_commands(addr, cfg.get(key) or [], values, timeout=timeout)
+                results += _adb_run_commands(addr, cfg.get("fallback_" + key) or [],
+                                             values, timeout=timeout)
+                if permission in ("device_owner", "profile_owner") and action == "on":
+                    text = "\n".join((out or "") + (err or "") for _, out, err in results).strip()
+                    if "Success" not in text:
+                        raise DeviceError("ADB_FAILED",
+                                          detail=text[:300] or "dpm 未返回 Success")
             time.sleep(0.4)
+            if permission in ("device_owner", "profile_owner"):
+                return sdk
             verified, detail = _adb_verify(addr, permission, action, values)
             if verified is False:
                 raise DeviceError("ADB_FAILED", detail="状态未生效（%s）" % detail)
@@ -2285,20 +2314,7 @@ def _adb_install_apk(record, apk_path, timeout=180):
     remote = "/data/local/tmp/kidslock-adb.apk"
     output = []
     with ADB_LOCK:
-        _adb_run(["connect", addr], timeout=8)
-        state = ""
-        for _ in range(10):
-            _, out, err = _adb_run(["-s", addr, "get-state"], timeout=5)
-            state = (out + err).strip().lower()
-            if state:
-                break
-            time.sleep(0.5)
-        if "unauthorized" in state:
-            _adb_run(["disconnect", addr], timeout=5)
-            raise DeviceError("ADB_UNAUTHORIZED")
-        if "device" not in state:
-            _adb_run(["disconnect", addr], timeout=5)
-            raise DeviceError("ADB_TIMEOUT")
+        _adb_wait_device(addr)
         try:
             code, out, err = _adb_run(["push", apk_path, remote], timeout=120)
             output.append((out or "") + (err or ""))
@@ -3873,7 +3889,8 @@ class H(BaseHTTPRequestHandler):
                                               "error": devices_msg("errors", "BAD_JSON", detail="invalid")})
             permission = str(payload.get("permission") or "")
             action = str(payload.get("action") or "")
-            if permission not in ("accessibility", "overlay", "battery", "notification_access", "notifications"):
+            if permission not in ("accessibility", "overlay", "battery", "notification_access",
+                              "notifications", "device_owner", "profile_owner"):
                 return self._send_json(400, {"ok": False, "code": "ADB_PERMISSION_INVALID",
                                               "error": devices_msg("errors", "ADB_PERMISSION_INVALID")})
             if action not in ("on", "off"):
@@ -3922,6 +3939,8 @@ class H(BaseHTTPRequestHandler):
                     if target:
                         if permission == "battery":
                             target["battery_state"] = "IGNORED" if action == "on" else "NOT_IGNORED"
+                        elif permission in ("device_owner", "profile_owner"):
+                            target[permission] = (action == "on")
                         else:
                             perms = target.setdefault("permissions", {})
                             if isinstance(perms, dict):
