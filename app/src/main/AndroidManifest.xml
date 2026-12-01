@@ -69,6 +69,11 @@
 
         <!-- 可选：把本应用设为电视默认桌面，开机由系统直接启动，不依赖开机广播 -->
         <activity
+            android:name=".AdbHelpActivity"
+            android:exported="false"
+            android:theme="@style/Theme.KidsLock" />
+
+        <activity
             android:name=".KidsHomeActivity"
             android:exported="true"
             android:launchMode="singleTask"

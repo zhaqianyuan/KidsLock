@@ -1154,23 +1154,9 @@ public class MainActivity extends AppCompatActivity {
         showAdbHelp(disable ? R.string.adb_accessibility_off_title : R.string.accessibility_enable, message);
     }
 
-    /** ADB 提示统一走可换行的对话框，避免长命令被横向裁掉。 */
+    /** ADB 提示统一走全屏帮助页，长命令可换行且只纵向滚动。 */
     private void showAdbHelp(int titleRes, String message) {
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(titleRes)
-                .setMessage(message)
-                .setPositiveButton(R.string.action_got_it, null)
-                .create();
-        dialog.show();
-        TextView tv = dialog.findViewById(android.R.id.message);
-        if (tv == null) return;
-        tv.setSingleLine(false);
-        tv.setHorizontallyScrolling(false);
-        tv.setEllipsize(null);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            tv.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
-            tv.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
-        }
+        AdbHelpActivity.start(this, getString(titleRes), message);
     }
 
     /** Android 13/14 侧载应用可能受「受限制的设置」限制。 */
