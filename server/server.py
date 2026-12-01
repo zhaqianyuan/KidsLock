@@ -2208,6 +2208,10 @@ def _adb_grant(record, permission, action):
                 raise DeviceError("ADB_UNSUPPORTED_SDK")
 
             cfg = _apply_rom_adb(record, permission, _adb_section(commands, permission, sdk))
+            if action == "on" and permission in ("device_owner", "profile_owner"):
+                other = "profile_owner" if permission == "device_owner" else "device_owner"
+                if _as_bool(record.get(other)):
+                    raise DeviceError("OWNER_CONFLICT")
             if action == "off" and cfg.get("off_action") == "app_only":
                 raise DeviceError("OWNER_RELEASE_IN_APP")
             _adb_run_commands(addr, cfg.get("pre") or [], values)

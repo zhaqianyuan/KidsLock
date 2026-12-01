@@ -581,14 +581,21 @@ var adbGrantKey = '';
       var state = adbGrantState(d, item.key);
       var text = state === true ? '已开启' : (state === false ? '未开启' : '未知');
       var owner = item.key === 'device_owner' || item.key === 'profile_owner';
+      var other = item.key === 'device_owner' ? 'profile_owner' : 'device_owner';
+      var blocked = owner && state === false && adbGrantState(d, other) === true;
       var action = state === true ? 'off' : 'on';
       var actionText = state === true ? '关闭' : '开启';
       if (owner && state === true) action = 'release';
       if (owner && state === true) actionText = '需在 App 内释放管理员';
+      if (blocked) {
+        action = '';
+        actionText = '不可用';
+      }
       html += '<div class="adb-grant-row">'
         + '<span class="adb-grant-name">' + Common.esc(item.label) + '</span>'
         + '<span class="adb-grant-state">' + Common.esc(text) + '</span>'
-        + '<button type="button" data-perm="' + item.key + '" data-act="' + action + '">'
+        + '<button type="button" data-perm="' + item.key + '" data-act="' + action + '"'
+        + (blocked ? ' disabled title="需先释放另一个所有者"' : '') + '>'
         + Common.esc(actionText) + '</button></div>';
     });
     list.innerHTML = html;

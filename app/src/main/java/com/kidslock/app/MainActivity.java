@@ -1034,20 +1034,33 @@ public class MainActivity extends AppCompatActivity {
             toast(getString(R.string.device_owner_release_failed, e.getMessage()));
             return;
         }
-        try {
-            if (isDeviceOwner()) {
-                dpm.clearDeviceOwnerApp(getPackageName());
-            } else if (isProfileOwner()) {
-                dpm.clearProfileOwner(admin);
-            }
+        boolean wasDeviceOwner = isDeviceOwner();
+        boolean wasProfileOwner = isProfileOwner();
+        java.util.List<String> errors = new java.util.ArrayList<>();
+        if (wasDeviceOwner) {
             try {
-                dpm.removeActiveAdmin(admin);
-            } catch (Exception ignore) {
+                dpm.clearDeviceOwnerApp(getPackageName());
+            } catch (Exception e) {
+                errors.add("设备所有者=" + e.getMessage());
             }
-            pref.setUninstallBlocked(false);
+        }
+        if (wasProfileOwner) {
+            try {
+                dpm.clearProfileOwner(admin);
+            } catch (Exception e) {
+                errors.add("配置文件所有者=" + e.getMessage());
+            }
+        }
+        try {
+            dpm.removeActiveAdmin(admin);
+        } catch (Exception ignore) {
+        }
+        pref.setUninstallBlocked(false);
+        if (errors.isEmpty()) {
             toast(getString(R.string.settings_toast_21));
-        } catch (Exception e) {
-            toast(getString(R.string.device_owner_release_failed, e.getMessage()));
+        } else {
+            toast(getString(R.string.device_owner_release_failed,
+                    android.text.TextUtils.join("；", errors)));
         }
         updateStatus();
     }
