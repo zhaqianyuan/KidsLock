@@ -2090,18 +2090,20 @@ def _adb_fill(parts, values):
     return out
 
 
-def _adb_shell(addr, parts):
-    return _adb_run(["-s", addr, "shell"] + parts)
+def _adb_shell(addr, parts, timeout=15):
+    return _adb_run(["-s", addr, "shell"] + parts, timeout=timeout)
 
 
-def _adb_run_commands(addr, commands, values):
-    """commands 可以是单条命令数组，也可以是多条命令的数组。"""
+def _adb_run_commands(addr, commands, values, timeout=15):
+    """执行一条或多条命令，返回 [(code, out, err), ...]。"""
+    results = []
     if not commands:
-        return
+        return results
     if isinstance(commands[0], str):
         commands = [commands]
     for cmd in commands:
-        _adb_shell(addr, _adb_fill(cmd, values))
+        results.append(_adb_shell(addr, _adb_fill(cmd, values), timeout=timeout))
+    return results
 
 
 def _adb_verify_once(addr, permission, action, values):
@@ -2254,8 +2256,15 @@ def _adb_grant(record, permission, action):
                         _adb_shell(addr, _adb_fill(cfg["disable"], values))
             else:
                 key = "on" if action == "on" else "off"
-                _adb_run_commands(addr, cfg.get(key) or [], values)
-                _adb_run_commands(addr, cfg.get("fallback_" + key) or [], values)
+                timeout = 60 if permission in ("device_owner", "profile_owner") else 15
+                results = _adb_run_commands(addr, cfg.get(key) or [], values, timeout=timeout)
+                results += _adb_run_commands(addr, cfg.get("fallback_" + key) or [],
+                                             values, timeout=timeout)
+                if permission in ("device_owner", "profile_owner") and action == "on":
+                    text = "\n".join((out or "") + (err or "") for _, out, err in results).strip()
+                    if "Success" not in text:
+                        raise DeviceError("ADB_FAILED",
+                                          detail=text[:300] or "dpm 未返回 Success")
             time.sleep(0.4)
             if permission in ("device_owner", "profile_owner"):
                 return sdk
