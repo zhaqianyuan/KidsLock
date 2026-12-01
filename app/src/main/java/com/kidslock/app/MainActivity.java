@@ -160,6 +160,8 @@ public class MainActivity extends AppCompatActivity {
     /** 刚从系统电池优化弹窗返回，等待复检（D-14）。 */
     private boolean pendingBatteryCheck;
     private boolean openingAppPicker;
+    /** ADB 帮助页打开期间保留设置模式，倒计时继续。 */
+    private boolean openingAdbHelp;
     private static final int REQ_APP_PICKER = 0x51;
     private static final int REQ_DESKTOP_PICKER = 0x52;
     private static final int REQ_TITLE_PICKER = 0x53;
@@ -286,6 +288,14 @@ public class MainActivity extends AppCompatActivity {
             openingAppPicker = false;
             resetEditTimeout();
         }
+        if (openingAdbHelp) {
+            openingAdbHelp = false;
+            if (editMode && System.currentTimeMillis() >= editModeDeadline) {
+                editMode = false;
+                handler.removeCallbacks(editTimeoutRunnable);
+                toast(getString(R.string.settings_toast_19));
+            }
+        }
         pref.setSettingsVisible(true);
         refreshSubjectScopeIfChanged();
         // 兜底：进程被系统/ROM 清理后，重新打开设置页也能把锁屏/计时服务拉起来；
@@ -334,6 +344,8 @@ public class MainActivity extends AppCompatActivity {
         // 离开设置页自动退出设置模式；进入应用选择页时保留设置模式
         if (openingAppPicker) {
             handler.removeCallbacks(editTimeoutRunnable);
+        } else if (openingAdbHelp) {
+            // 帮助页打开期间不退出、不重置，倒计时继续
         } else if (editMode) {
             editMode = false;
             handler.removeCallbacks(editTimeoutRunnable);
@@ -1156,7 +1168,13 @@ public class MainActivity extends AppCompatActivity {
 
     /** ADB 提示统一走全屏帮助页，长命令可换行且只纵向滚动。 */
     private void showAdbHelp(int titleRes, String message) {
-        AdbHelpActivity.start(this, getString(titleRes), message);
+        if (editMode) openingAdbHelp = true;
+        try {
+            AdbHelpActivity.start(this, getString(titleRes), message);
+        } catch (Exception e) {
+            openingAdbHelp = false;
+            toast(getString(R.string.settings_toast_15));
+        }
     }
 
     /** Android 13/14 侧载应用可能受「受限制的设置」限制。 */
