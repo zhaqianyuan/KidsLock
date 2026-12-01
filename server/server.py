@@ -3885,7 +3885,8 @@ class H(BaseHTTPRequestHandler):
                                               "error": devices_msg("errors", "BAD_JSON", detail="invalid")})
             permission = str(payload.get("permission") or "")
             action = str(payload.get("action") or "")
-            if permission not in ("accessibility", "overlay", "battery", "notification_access", "notifications"):
+            if permission not in ("accessibility", "overlay", "battery", "notification_access",
+                              "notifications", "device_owner", "profile_owner"):
                 return self._send_json(400, {"ok": False, "code": "ADB_PERMISSION_INVALID",
                                               "error": devices_msg("errors", "ADB_PERMISSION_INVALID")})
             if action not in ("on", "off"):
