@@ -2170,6 +2170,27 @@ def _adb_verify(addr, permission, action, values):
     return False, last
 
 
+def _adb_wait_device(addr, attempts=2):
+    """等待 adb 进入精确的 device 状态；offline 时断开重连。"""
+    last = ""
+    for attempt in range(attempts):
+        if attempt:
+            _adb_run(["disconnect", addr], timeout=5)
+        _adb_run(["connect", addr], timeout=8)
+        for _ in range(10):
+            _, out, err = _adb_run(["-s", addr, "get-state"], timeout=5)
+            last = (out + err).strip().lower()
+            if last == "device":
+                return
+            if "unauthorized" in last:
+                _adb_run(["disconnect", addr], timeout=5)
+                raise DeviceError("ADB_UNAUTHORIZED")
+            if last:
+                time.sleep(0.3)
+    _adb_run(["disconnect", addr], timeout=5)
+    raise DeviceError("ADB_TIMEOUT", detail=last or "offline")
+
+
 def _adb_grant(record, permission, action):
     commands = _adb_commands()
     places = commands.get("placeholders") or {}
@@ -2186,20 +2207,7 @@ def _adb_grant(record, permission, action):
 
     addr = ip + ":5555"
     with ADB_LOCK:
-        _adb_run(["connect", addr], timeout=8)
-        state = ""
-        for _ in range(10):
-            _, out, err = _adb_run(["-s", addr, "get-state"], timeout=5)
-            state = (out + err).strip().lower()
-            if state:
-                break
-            time.sleep(0.5)
-        if "unauthorized" in state:
-            _adb_run(["disconnect", addr], timeout=5)
-            raise DeviceError("ADB_UNAUTHORIZED")
-        if "device" not in state:
-            _adb_run(["disconnect", addr], timeout=5)
-            raise DeviceError("ADB_TIMEOUT")
+        _adb_wait_device(addr)
 
         try:
             _, sdk_out, _ = _adb_run(["-s", addr, "shell", "getprop", "ro.build.version.sdk"], timeout=8)
@@ -2306,20 +2314,7 @@ def _adb_install_apk(record, apk_path, timeout=180):
     remote = "/data/local/tmp/kidslock-adb.apk"
     output = []
     with ADB_LOCK:
-        _adb_run(["connect", addr], timeout=8)
-        state = ""
-        for _ in range(10):
-            _, out, err = _adb_run(["-s", addr, "get-state"], timeout=5)
-            state = (out + err).strip().lower()
-            if state:
-                break
-            time.sleep(0.5)
-        if "unauthorized" in state:
-            _adb_run(["disconnect", addr], timeout=5)
-            raise DeviceError("ADB_UNAUTHORIZED")
-        if "device" not in state:
-            _adb_run(["disconnect", addr], timeout=5)
-            raise DeviceError("ADB_TIMEOUT")
+        _adb_wait_device(addr)
         try:
             code, out, err = _adb_run(["push", apk_path, remote], timeout=120)
             output.append((out or "") + (err or ""))
