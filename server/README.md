@@ -107,11 +107,48 @@ docker compose logs -f python-kidslock
 
 #### 1.2 需要 ADB：挂载静态二进制
 
-宿主机先准备可执行的 adb：
+静态 adb 可从下面项目下载：
+
+```text
+https://github.com/lzhiyong/android-sdk-tools/releases/
+```
+
+下载 `android-sdk-tools-static-*.zip`，解压后 adb 位于：
+
+```text
+platform-tools/adb
+```
+
+先确认 NAS 架构：
 
 ```bash
+uname -m
+```
+
+按输出放到对应目录：
+
+| `uname -m` | 放置目录 | 下载文件 |
+|---|---|---|
+| `x86_64` | `tools/platform-tools/linux-x86_64/adb` | `android-sdk-tools-static-x86_64.zip` |
+| `aarch64` / `arm64` | `tools/platform-tools/linux-aarch64/adb` | `android-sdk-tools-static-aarch64.zip` |
+| `armv7l` / `armhf` | `tools/platform-tools/linux-armv7l/adb` | `android-sdk-tools-static-arm.zip` |
+| `i386` / `i686` | `tools/platform-tools/linux-i686/adb` | `android-sdk-tools-static-x86.zip` |
+
+示例（aarch64）：
+
+```bash
+unzip android-sdk-tools-static-aarch64.zip
+mkdir -p /config/docker/kidslock/tools/platform-tools/linux-aarch64
+cp platform-tools/adb /config/docker/kidslock/tools/platform-tools/linux-aarch64/adb
 chmod 755 /config/docker/kidslock/tools/platform-tools/linux-aarch64/adb
 /config/docker/kidslock/tools/platform-tools/linux-aarch64/adb version
+```
+
+如果 `uname -m` 不在表中，可直接设置 `ADB_PATH` 指向任意位置：
+
+```yaml
+environment:
+  ADB_PATH: /usr/local/bin/adb
 ```
 
 `compose` 增加挂载：
@@ -404,6 +441,7 @@ adb_upgrade
 - 仍要求先登录 NAS 管理员
 - 直接访问电视 IP 时仍需要 PIN
 - 打开失败时自动回退到 PIN 页面
+- HTTP 部署会在心跳中明文上报刷新令牌，仅限可信家庭局域网
 
 ## 刷新令牌
 
