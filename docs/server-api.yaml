@@ -615,6 +615,30 @@ paths:
           $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/devices/{key}/web-sso:
+    post:
+      tags: [devices]
+      summary: Create a one-time URL that opens the TV Web admin without PIN
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: One-time login URL
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, url]
+                properties:
+                  ok: { type: boolean }
+                  url: { type: string }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Device has not reported a refresh token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/devices/{key}/adb-grant:
     post:
       tags: [devices]

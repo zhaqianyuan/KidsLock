@@ -187,6 +187,25 @@ POST /api/devices/upgrade?key=<key>&sha=<sha256>&force=0
 - 任务由设备下一次心跳领取
 - 返回 `task`，包含 `task_id/sha256/size/status`
 
+### POST /api/devices/{key}/web-sso
+
+生成一次性免 PIN 登录地址。
+
+```json
+{"ok": true, "url": "http://192.168.21.103:8081/#sso=..."}
+```
+
+- 仅管理员会话可调用
+- 地址 60 秒内有效
+- 打开后电视端自动建立 Web 会话
+- 失败时前端回退到 PIN 页面
+
+失败码：
+
+```text
+WEB_SSO_UNAVAILABLE
+```
+
 ### GET /api/updates
 
 返回服务端已保存的 APK：
