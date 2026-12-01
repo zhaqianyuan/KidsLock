@@ -462,7 +462,7 @@ public class WebRemoteServer {
                     }
                     if ("POST".equals(method) && !path.startsWith("/api/questions")
                             && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")
-                            && !path.startsWith("/api/update/") && !"/api/web-sso".equals(path)) {
+                            && !path.startsWith("/api/update/")) {
                         params.putAll(parseForm(new String(body, 0, filled, StandardCharsets.UTF_8)));
                     }
                 }
