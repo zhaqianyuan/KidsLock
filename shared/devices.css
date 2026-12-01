@@ -201,3 +201,5 @@
 .device-actions {
   flex-direction: column;
 }
+
+.device-sub { color:#7f9eb3; font-size:11.5px; margin-top:2px; }

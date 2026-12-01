@@ -151,13 +151,11 @@
   function card(d) {
     var key = Common.esc(d.key);
     var html = '<div class="device-card" data-key="' + key + '">';
-    var osText = d.android_version
-      ? '<span class="device-os"> · Android ' + Common.esc(d.android_version) + '</span>'
-      : '<span class="device-os"> · Android 未知</span>';
+    var osText = d.android_version ? Common.esc(d.android_version) : '未知';
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
       + Common.esc(d.display_name || d.model || '未知设备')
-      + renameButton(key, d.display_name || '') + osText + '</div><div class="device-id">'
-      + Common.esc(d.device_id || d.child_id || '') + '</div></div>'
+      + renameButton(key, d.display_name || '') + '</div><div class="device-sub">Android '
+      + osText + '</div></div>'
       + '<span class="device-badges"><span class="device-badge ' + appClass(d) + '">'
       + Common.esc(d.device_label || d.app_label) + '</span></span></div>';
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
