@@ -99,12 +99,9 @@ public final class DeviceHeartbeat {
             body.put("web_port", pref.getWebPort());
             body.put("web_enabled", pref.isWebRemoteEnabled());
             body.put("web_listening", WebRemoteService.isHttpListening());
-            // 只有 https 才上报令牌：http 明文会被局域网嗅探拿走（复审 N-59）
-            boolean secure = server.startsWith("https://");
-            if (secure) {
-                body.put("web_refresh_token", pref.getWebRefreshToken());
-            }
-            body.put("refresh_supported", secure);
+            // HTTP 也上报令牌：家庭局域网通常没有 HTTPS；仅用于服务端刷新与免 PIN SSO
+            body.put("web_refresh_token", pref.getWebRefreshToken());
+            body.put("refresh_supported", true);
             body.put("accessibility_enabled", AccessibilityUtils.isEnabled(context));
             body.put("notification_access_enabled", notificationAccessEnabled());
             body.put("overlay_allowed", overlayAllowed());
