@@ -2284,6 +2284,23 @@ def _adb_grant(record, permission, action):
             _adb_run(["disconnect", addr], timeout=5)
 
 
+def _web_sso_url(record):
+    token = str(record.get("web_refresh_token") or "").strip()
+    device_id = str(record.get("device_id") or record.get("key") or "").strip()
+    base = _web_url(record)
+    if not token or not device_id or not base:
+        raise DeviceError("WEB_SSO_UNAVAILABLE")
+    expires = int(time.time() * 1000) + 60 * 1000
+    nonce = secrets.token_hex(8)
+    payload = "%s|%d|%s" % (device_id, expires, nonce)
+    payload_b64 = base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii").rstrip("=")
+    key = hmac.new(token.encode("utf-8"), b"kidslock-web-sso", hashlib.sha256).hexdigest()
+    sig = hmac.new(key.encode("utf-8"), payload_b64.encode("ascii"),
+                   hashlib.sha256).digest()
+    sig_b64 = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
+    return base + "#sso=" + payload_b64 + "." + sig_b64
+
+
 def _save_update_apk(data, filename):
     if not data:
         raise DeviceError("APK_EMPTY")
@@ -3877,6 +3894,27 @@ class H(BaseHTTPRequestHandler):
             if update:
                 payload["update"] = update
             return self._send_json(200, payload)
+
+        m = re.fullmatch(r"/api/devices/([^/]+)/web-sso", p)
+        if m:
+            key = m.group(1)
+            with DEVICES_LOCK:
+                rec = dict(DEVICES.get(key) or {})
+            if not rec:
+                return self._send_json(404, {"ok": False, "code": "DEVICE_NOT_FOUND",
+                                              "error": devices_msg("errors", "DEVICE_NOT_FOUND")})
+            try:
+                url = _web_sso_url(rec)
+            except DeviceError as e:
+                return self._send_json(409, {"ok": False, "code": e.code,
+                                              "error": str(e)})
+            _audit_write("web_sso",
+                         admin={"session": _audit_session_hash(self._cookie_token()),
+                                "ip": self.client_address[0] if self.client_address else ""},
+                         device={"key": key, "model": rec.get("model") or "",
+                                 "ip": rec.get("ip") or ""},
+                         result="ok")
+            return self._send_json(200, {"ok": True, "url": url})
 
         m = re.fullmatch(r"/api/devices/([^/]+)/adb-grant", p)
         if m:

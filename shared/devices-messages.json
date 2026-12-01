@@ -32,6 +32,7 @@
     "ADB_INSTALL_FAILED": "ADB 安装失败：{detail}",
     "OWNER_RELEASE_IN_APP": "需在 App 内释放管理员",
     "OWNER_CONFLICT": "设备所有者与配置文件所有者不能同时设置",
+    "WEB_SSO_UNAVAILABLE": "设备未上报刷新令牌，无法免 PIN 打开",
     "APK_EMPTY": "APK 为空",
     "APK_TOO_LARGE": "APK 超过 20MB",
     "BAD_SHA": "sha256 无效",
