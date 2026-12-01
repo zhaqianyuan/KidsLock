@@ -160,6 +160,8 @@ public class MainActivity extends AppCompatActivity {
     /** 刚从系统电池优化弹窗返回，等待复检（D-14）。 */
     private boolean pendingBatteryCheck;
     private boolean openingAppPicker;
+    /** ADB 帮助页打开期间保留设置模式，倒计时继续。 */
+    private boolean openingAdbHelp;
     private static final int REQ_APP_PICKER = 0x51;
     private static final int REQ_DESKTOP_PICKER = 0x52;
     private static final int REQ_TITLE_PICKER = 0x53;
@@ -286,6 +288,14 @@ public class MainActivity extends AppCompatActivity {
             openingAppPicker = false;
             resetEditTimeout();
         }
+        if (openingAdbHelp) {
+            openingAdbHelp = false;
+            if (editMode && System.currentTimeMillis() >= editModeDeadline) {
+                editMode = false;
+                handler.removeCallbacks(editTimeoutRunnable);
+                toast(getString(R.string.settings_toast_19));
+            }
+        }
         pref.setSettingsVisible(true);
         refreshSubjectScopeIfChanged();
         // 兜底：进程被系统/ROM 清理后，重新打开设置页也能把锁屏/计时服务拉起来；
@@ -334,6 +344,8 @@ public class MainActivity extends AppCompatActivity {
         // 离开设置页自动退出设置模式；进入应用选择页时保留设置模式
         if (openingAppPicker) {
             handler.removeCallbacks(editTimeoutRunnable);
+        } else if (openingAdbHelp) {
+            // 帮助页打开期间不退出、不重置，倒计时继续
         } else if (editMode) {
             editMode = false;
             handler.removeCallbacks(editTimeoutRunnable);
@@ -1106,11 +1118,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** 说明如何把本应用设为设备所有者，以及如何卸载。 */
     private void showDeviceOwnerHelp() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.device_owner_help_title)
-                .setMessage(AdbCommands.ownerHelp(this))
-                .setPositiveButton(R.string.action_got_it, null)
-                .show();
+        showAdbHelp(R.string.device_owner_help_title, AdbCommands.ownerHelp(this));
     }
 
     // ==================== 防绕过权限（锁屏守护 / 悬浮窗） ====================
@@ -1155,11 +1163,18 @@ public class MainActivity extends AppCompatActivity {
         String message = disable
                 ? AdbCommands.hint(this, "accessibility", false, R.string.adb_accessibility_off)
                 : AdbCommands.hint(this, "accessibility", true, R.string.adb_accessibility_on);
-        new AlertDialog.Builder(this)
-                .setTitle(disable ? R.string.adb_accessibility_off_title : R.string.accessibility_enable)
-                .setMessage(message)
-                .setPositiveButton(R.string.action_got_it, null)
-                .show();
+        showAdbHelp(disable ? R.string.adb_accessibility_off_title : R.string.accessibility_enable, message);
+    }
+
+    /** ADB 提示统一走全屏帮助页，长命令可换行且只纵向滚动。 */
+    private void showAdbHelp(int titleRes, String message) {
+        if (editMode) openingAdbHelp = true;
+        try {
+            AdbHelpActivity.start(this, getString(titleRes), message);
+        } catch (Exception e) {
+            openingAdbHelp = false;
+            toast(getString(R.string.settings_toast_15));
+        }
     }
 
     /** Android 13/14 侧载应用可能受「受限制的设置」限制。 */
@@ -1186,11 +1201,7 @@ public class MainActivity extends AppCompatActivity {
         String message = disable
                 ? AdbCommands.hint(this, "overlay", false, R.string.adb_overlay_off)
                 : AdbCommands.hint(this, "overlay", true, R.string.adb_overlay_on);
-        new AlertDialog.Builder(this)
-                .setTitle(disable ? R.string.confirm_disable_overlay_title : R.string.overlay_permission_enable)
-                .setMessage(message)
-                .setPositiveButton(R.string.action_got_it, null)
-                .show();
+        showAdbHelp(disable ? R.string.confirm_disable_overlay_title : R.string.overlay_permission_enable, message);
     }
 
     // ==================== 自启动与后台（诊断） ====================
@@ -1568,11 +1579,7 @@ public class MainActivity extends AppCompatActivity {
                     : "adb shell dumpsys deviceidle whitelist +com.kidslock.app";
             message = getString(R.string.adb_battery_message, command);
         }
-        new AlertDialog.Builder(this)
-                .setTitle(disable ? R.string.confirm_disable_battery_title : R.string.battery_whitelist_add)
-                .setMessage(message)
-                .setPositiveButton(R.string.action_got_it, null)
-                .show();
+        showAdbHelp(disable ? R.string.confirm_disable_battery_title : R.string.battery_whitelist_add, message);
     }
 
     private boolean hasNotificationPermission() {
@@ -1647,11 +1654,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showNotificationAdbHelp() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.adb_notification_title)
-                .setMessage(AdbCommands.hint(this, "notifications", true, R.string.adb_notification_message))
-                .setPositiveButton(R.string.action_got_it, null)
-                .show();
+        showAdbHelp(R.string.adb_notification_title,
+                AdbCommands.hint(this, "notifications", true, R.string.adb_notification_message));
     }
 
     @Override
@@ -2433,12 +2437,8 @@ public class MainActivity extends AppCompatActivity {
         String message = disable
                 ? AdbCommands.hint(this, "notification_access", false, R.string.adb_notification_access_off)
                 : AdbCommands.hint(this, "notification_access", true, R.string.adb_notification_access_on);
-        new AlertDialog.Builder(this)
-                .setTitle(disable ? R.string.settings_notif_disable_title
-                        : R.string.notification_access_enable)
-                .setMessage(message)
-                .setPositiveButton(R.string.action_got_it, null)
-                .show();
+        showAdbHelp(disable ? R.string.settings_notif_disable_title
+                : R.string.notification_access_enable, message);
     }
 
     private void showAppBlockPicker() {
