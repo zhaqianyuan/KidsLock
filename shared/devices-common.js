@@ -212,7 +212,8 @@
     html += '<div class="device-actions">';
     var row1 = '';
     if (d.web_url && isHttpUrl(d.web_url)) {
-      row1 += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener" title="打开管理页">'
+      row1 += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener"'
+        + ' data-sso-key="' + key + '" title="打开管理页">'
         + '<i class="fas fa-arrow-up-right-from-square"></i> 管理页</a>';
     }
     if ((d.device_owner === true && d.update_supported === true) || d.adb_state === 'ENABLED') {
@@ -804,6 +805,20 @@ var adbGrantKey = '';
     }
   }
 
+  async function openWebSso(key, fallback) {
+    var win = window.open('', '_blank');
+    try {
+      var res = await fetch('/api/devices/' + encodeURIComponent(key) + '/web-sso', {method: 'POST'});
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.ok) throw new Error(data.error || data.code || ('HTTP ' + res.status));
+      if (win) win.location.href = data.url;
+      else window.open(data.url, '_blank');
+    } catch (e) {
+      if (win) win.close();
+      window.open(fallback, '_blank');
+    }
+  }
+
   global.DevicesPage = {load: load, editPort: editPort, renameDevice: renameDevice,
     permissionHtml: permissionHtml, card: card};
 
@@ -816,6 +831,12 @@ var adbGrantKey = '';
     if (cancel) cancel.addEventListener('click', closeMerge);
     if (confirm) confirm.addEventListener('click', confirmMerge);
     if (list) list.addEventListener('click', function (event) {
+      var sso = event.target.closest('a[data-sso-key]');
+      if (sso) {
+        event.preventDefault();
+        openWebSso(sso.getAttribute('data-sso-key'), sso.getAttribute('href'));
+        return;
+      }
       var btn = event.target.closest('button[data-action]');
       if (!btn) return;
       var key = btn.getAttribute('data-key');

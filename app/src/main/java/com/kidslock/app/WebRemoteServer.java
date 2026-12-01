@@ -15,6 +15,7 @@ import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.util.Base64;
 import android.util.Log;
 
 import androidx.core.app.NotificationManagerCompat;
@@ -36,6 +37,9 @@ import java.net.Socket;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -172,6 +176,8 @@ public class WebRemoteServer {
     private final Map<String, String> flashMessages = new HashMap<>();
     /** Web 会话的 CSRF token。 */
     private final Map<String, String> csrfTokens = new HashMap<>();
+    /** Web SSO 票据 nonce，防止重放。 */
+    private final Map<String, Long> ssoNonces = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, byte[]> appIconMemory = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Object> appIconLocks = new ConcurrentHashMap<>();
     private volatile File appIconDir;
@@ -462,7 +468,12 @@ public class WebRemoteServer {
                 }
             }
 
-            String session = sessionToken(headers);
+            if ("/api/web-sso".equals(path) && "POST".equals(method)) {
+            handleWebSso(out, params);
+            return;
+        }
+
+        String session = sessionToken(headers);
 
             // 会话过期不要静默失败：/api/* 回 401，表单 POST 跳登录页并标记（复审 R-13）
             if (session == null && "POST".equals(method) && csrfRequired(path)) {
@@ -524,7 +535,10 @@ public class WebRemoteServer {
             }
             if ("/api/device/refresh".equals(path) && "POST".equals(method)) {
                 String token = value(headers, "x-kidslock-device-token");
-                if (token.isEmpty() || !token.equals(pref.getWebRefreshToken())) {
+                String prev = pref.getPreviousWebRefreshToken();
+                if (token.isEmpty()
+                        || (!token.equals(pref.getWebRefreshToken())
+                        && (prev.isEmpty() || !token.equals(prev)))) {
                     writeJson(out, 403, "{\"ok\":false,\"code\":\"UNAUTHORIZED\","
                             + "\"error\":" + JSONObject.quote(
                             AdminMessages.get("errors", "UNAUTHORIZED")) + "}");
@@ -929,6 +943,90 @@ public class WebRemoteServer {
         } catch (Exception e) {
             Log.w(TAG, "handle failed", e);
         }
+    }
+
+    private void handleWebSso(OutputStream out, Map<String, String> params) throws IOException {
+        String ticket = value(params, "ticket").trim();
+        if (!validSsoTicket(ticket)) {
+            writeJson(out, 403, errorJson("SSO_INVALID", "",
+                    AdminMessages.get("errors", "UNAUTHORIZED")));
+            return;
+        }
+        String token = UUID.randomUUID().toString().replace("-", "");
+        long now = System.currentTimeMillis();
+        Session fresh = new Session(now, now);
+        synchronized (sessions) {
+            sessions.put(token, fresh);
+        }
+        persistSession(token, fresh);
+        String cookie = "Set-Cookie: KIDSWEB=" + token
+                + "; Path=/; HttpOnly; SameSite=Strict; Max-Age="
+                + (SESSION_MAX_MS / 1000) + "\r\n";
+        writeHtml(out, 302, "Found", "", cookie + "Location: /dashboard\r\n");
+    }
+
+    private boolean validSsoTicket(String ticket) {
+        if (ticket == null || ticket.isEmpty()) return false;
+        String[] parts = ticket.split("\\.");
+        if (parts.length != 2) return false;
+        try {
+            byte[] payloadBytes = Base64.decode(parts[0],
+                    Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            String payload = new String(payloadBytes, StandardCharsets.UTF_8);
+            String[] fields = payload.split("\\|");
+            if (fields.length != 3) return false;
+            if (!fields[0].equals(pref.getDeviceId())) return false;
+            long expiresAt = Long.parseLong(fields[1]);
+            long now = System.currentTimeMillis();
+            if (expiresAt < now || expiresAt > now + 5 * 60 * 1000L) return false;
+            String nonce = fields[2];
+            Long seen = ssoNonces.get(nonce);
+            if (seen != null && seen > now) return false;
+            String data = parts[0];
+            if (!verifySsoSig(data, parts[1], pref.getWebRefreshToken())) {
+                String prev = pref.getPreviousWebRefreshToken();
+                if (prev.isEmpty() || !verifySsoSig(data, parts[1], prev)) return false;
+            }
+            ssoNonces.put(nonce, expiresAt);
+            if (ssoNonces.size() > 200) {
+                for (Map.Entry<String, Long> e : ssoNonces.entrySet()) {
+                    if (e.getValue() <= now) ssoNonces.remove(e.getKey());
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean verifySsoSig(String data, String sig, String token) {
+        if (token == null || token.isEmpty()) return false;
+        try {
+            String key = hmacHex(token, "kidslock-web-sso");
+            String expected = base64Url(hmac(key, data));
+            return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                    sig.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String hmacHex(String key, String data) throws Exception {
+        byte[] raw = hmac(key, data);
+        StringBuilder sb = new StringBuilder();
+        for (byte b : raw) sb.append(String.format("%02x", b));
+        return sb.toString();
+    }
+
+    private byte[] hmac(String key, String data) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        return mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String base64Url(byte[] data) {
+        return Base64.encodeToString(data,
+                Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
     }
 
     private void handleLogin(OutputStream out, Map<String, String> params, String clientIp) throws IOException {

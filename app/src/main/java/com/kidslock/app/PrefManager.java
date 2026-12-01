@@ -183,6 +183,10 @@ public class PrefManager {
     /** Web 远程管理：默认关闭，默认端口 8080。 */
     private static final String KEY_DEVICE_ID = "device_id";
     private static final String KEY_WEB_REFRESH_TOKEN = "web_refresh_token";
+    private static final String KEY_WEB_REFRESH_TOKEN_PREV = "web_refresh_token_prev";
+    private static final String KEY_WEB_REFRESH_TOKEN_ROTATED_AT = "web_refresh_token_rotated_at";
+    private static final long WEB_REFRESH_ROTATE_MS = 30L * 24 * 60 * 60 * 1000;
+    private static final long WEB_REFRESH_GRACE_MS = 10L * 60 * 1000;
     private static final String KEY_LOG_ENABLED = "log_enabled";
     private static final String KEY_LOG_RETENTION_DAYS = "log_retention_days";
     private static final String KEY_LOGGED_APPS = "logged_apps";
@@ -1406,12 +1410,39 @@ public class PrefManager {
     }
 
     /** 设备间刷新令牌：只发给 NAS 心跳，不返回给管理页。 */
-    public String getWebRefreshToken() {
+    public synchronized String getWebRefreshToken() {
         String token = prefs.getString(KEY_WEB_REFRESH_TOKEN, "");
-        if (token != null && !token.trim().isEmpty()) return token.trim();
-        token = UUID.randomUUID().toString().replace("-", "");
-        prefs.edit().putString(KEY_WEB_REFRESH_TOKEN, token).apply();
+        long now = System.currentTimeMillis();
+        long rotatedAt = prefs.getLong(KEY_WEB_REFRESH_TOKEN_ROTATED_AT, 0L);
+        if (token == null || token.trim().isEmpty()) {
+            token = UUID.randomUUID().toString().replace("-", "");
+            prefs.edit().putString(KEY_WEB_REFRESH_TOKEN, token)
+                    .putLong(KEY_WEB_REFRESH_TOKEN_ROTATED_AT, now).apply();
+            return token;
+        }
+        token = token.trim();
+        if (rotatedAt <= 0) {
+            prefs.edit().putLong(KEY_WEB_REFRESH_TOKEN_ROTATED_AT, now).apply();
+            return token;
+        }
+        if (now - rotatedAt >= WEB_REFRESH_ROTATE_MS) {
+            String next = UUID.randomUUID().toString().replace("-", "");
+            prefs.edit().putString(KEY_WEB_REFRESH_TOKEN_PREV, token)
+                    .putString(KEY_WEB_REFRESH_TOKEN, next)
+                    .putLong(KEY_WEB_REFRESH_TOKEN_ROTATED_AT, now).apply();
+            return next;
+        }
         return token;
+    }
+
+    /** 轮换后 10 分钟内仍接受旧令牌，覆盖 NAS 未收到新心跳的窗口。 */
+    public synchronized String getPreviousWebRefreshToken() {
+        long rotatedAt = prefs.getLong(KEY_WEB_REFRESH_TOKEN_ROTATED_AT, 0L);
+        if (rotatedAt <= 0 || System.currentTimeMillis() - rotatedAt > WEB_REFRESH_GRACE_MS) {
+            return "";
+        }
+        String prev = prefs.getString(KEY_WEB_REFRESH_TOKEN_PREV, "");
+        return prev == null ? "" : prev.trim();
     }
 
     public boolean isWebRemoteEnabled() {
