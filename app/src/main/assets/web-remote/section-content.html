@@ -1,0 +1,20 @@
+<div class="card section-fields" data-field-section="content-apps">
+<b>{{app_block_title}}</b>
+<label><input type=checkbox name=app_block value=1{{app_block_checked}}> {{app_block_enable}} <span class=hint>{{app_block_count}}</span></label>
+{{app_block_warning}}
+<button type=button class=app-picker-btn data-kind=blocked data-defer=1 data-source=blockedApps data-title="{{app_block_title}}" data-search="{{app_block_search}}"><span class=ap-label>{{app_block_pick_label}}</span> <span class=ap-count>{{app_block_pick_count}}</span></button>
+<div id=blockedApps class=app-picker-source hidden>{{app_block_apps}}</div>
+<b class=sub-title>{{custom_home_title}}</b>
+<label>{{custom_home_label}}<select name=custom_home_pkg>{{custom_home_options}}</select></label>
+<p class=hint>{{custom_home_hint}}</p>
+</div>
+
+<div class="card section-fields" data-field-section="content-title">
+<b>{{title_block_title}}</b>
+<label><input type=checkbox name=title_block value=1{{title_block_checked}}> {{title_block_enable}}</label>
+{{title_block_warning}}
+<label>{{title_keywords_label}}<input type=text name=title_keywords value="{{title_keywords_value}}" placeholder="{{title_keywords_placeholder}}"></label>
+<button type=button class=app-picker-btn data-kind=title data-defer=1 data-source=titleApps data-title="{{title_apps_title}}" data-search="{{title_apps_search}}"><span class=ap-label>{{title_apps_pick_label}}</span> <span class=ap-count>{{title_apps_pick_count}}</span></button>
+<div id=titleApps class=app-picker-source hidden>{{title_apps_list}}</div>
+<p class=hint>{{title_apps_hint}}</p>
+</div>

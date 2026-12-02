@@ -108,7 +108,9 @@ class P2GuardsTest(unittest.TestCase):
     def test_web_app_picker_modal(self):
         """Web 应用选择统一为浮窗组件，页面不再各自内联搜索框。"""
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        self.assertIn("app-picker-btn", html)
+        content_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
+                       / "section-content.html").read_text(encoding="utf-8")
+        self.assertIn("app-picker-btn", content_tpl)
         self.assertIn("app-picker.js", html)
         self.assertNotIn("filterAppList('blockedApps'", html)
         java = read("WebRemoteServer.java")
@@ -129,8 +131,10 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("/api/settings/apps", js)
         self.assertIn("X-CSRF-Token", js)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        content_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
+                       / "section-content.html").read_text(encoding="utf-8")
         for kind in ("blocked", "title"):
-            self.assertIn("data-kind=" + kind, html)
+            self.assertIn("data-kind=" + kind, content_tpl)
         # 出题间隔的白名单按钮已随字段片段移到 assets 模板
         interval_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
                         / "section-interval.html").read_text(encoding="utf-8")
@@ -155,7 +159,9 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn(".card .sub-title{display:block", css)
         self.assertIn(".section-fields .subject{min-width:0", css)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        self.assertIn("<b class=sub-title>{{custom_home_title}}</b>", html)
+        content_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
+                       / "section-content.html").read_text(encoding="utf-8")
+        self.assertIn("<b class=sub-title>{{custom_home_title}}</b>", content_tpl)
         # 出题范围的子标题在 assets 片段模板里
         range_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
                      / "section-range.html").read_text(encoding="utf-8")
@@ -199,20 +205,22 @@ class P2GuardsTest(unittest.TestCase):
     def test_web_settings_cards(self):
         """Web 设置页卡片化：分组顺序、提示位置、保存按钮在权限卡前。"""
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        for block in ("{{mode_title}}", "{{app_block_title}}", "{{title_block_title}}"):
+        for block in ("{{mode_title}}", "{{app_mode_card}}"):
             self.assertIn(block, html)
         # 分区卡片在权限状态卡前，且不再有整页保存按钮
         self.assertIn("{{section_cards}}", html)
         self.assertLess(html.index("{{section_cards}}"), html.index("{{permissions_card}}"))
         self.assertNotIn("{{save}}", html)
         # 关键词提示在列表后；白名单列表/提示已移到 assets 片段模板
-        self.assertLess(html.index("id=titleApps"), html.index("{{title_apps_hint}}"))
+        content_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
+                       / "section-content.html").read_text(encoding="utf-8")
+        self.assertLess(content_tpl.index("id=titleApps"), content_tpl.index("{{title_apps_hint}}"))
         interval_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
                         / "section-interval.html").read_text(encoding="utf-8")
         self.assertLess(interval_tpl.index("id=intervalApps"),
                         interval_tpl.index("{{interval_whitelist_hint}}"))
         # 不再有「关键词限制应用」小标题
-        self.assertNotIn("<h3>{{title_apps_title}}", html)
+        self.assertNotIn("<h3>{{title_apps_title}}", content_tpl)
         # 设备维护卡片不再有 ADB 标题与说明
         self.assertNotIn("web_adb_card_hint", read("WebRemoteServer.java"))
 
@@ -258,6 +266,16 @@ class P2GuardsTest(unittest.TestCase):
         for tpl in ("section-daily.html", "section-challenge.html", "section-online.html"):
             self.assertTrue((assets / tpl).is_file(), tpl)
             self.assertIn('renderTemplate("web-remote/%s"' % tpl, java)
+        # 内容限制：应用拦截 + 标题关键词两张卡
+        for sec_id in ("secContentApps", "secContentTitle"):
+            self.assertNotIn("id=" + sec_id, html)
+        self.assertIn("content: {title: '内容限制', remote: 'content'}", html)
+        self.assertIn("private String contentFields(", java)
+        self.assertTrue((assets / "section-content.html").is_file())
+        self.assertIn('renderTemplate("web-remote/section-content.html"', java)
+        # 六个分区都走片段后，页面里不再有隐藏卡片/搬运逻辑
+        self.assertNotIn("settings-source", html)
+        self.assertNotIn("hideSources", html)
         # 保存仍走分区接口，只写对应分区字段
         self.assertIn('if ("range".equals(section))', java)
         self.assertIn('if ("interval".equals(section))', java)
@@ -271,7 +289,8 @@ class P2GuardsTest(unittest.TestCase):
                             ("section-interval.html", "intervalFields"),
                             ("section-daily.html", "dailyFields"),
                             ("section-challenge.html", "challengeFields"),
-                            ("section-online.html", "onlineFields")):
+                            ("section-online.html", "onlineFields"),
+                            ("section-content.html", "contentFields")):
             text = (assets / tpl).read_text(encoding="utf-8")
             names = set(re.findall(r"\{\{(\w+)\}\}", text))
             self.assertTrue(names, tpl + " 没有任何 token")

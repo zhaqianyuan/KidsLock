@@ -781,7 +781,6 @@
     <string name="web_flash_mode_parent">已切换到家长模式</string>
     <string name="web_flash_mode_child">已切换到孩子模式</string>
     <!-- Web 设置页：桌面/标题关键词区块 -->
-    <string name="web_selected_count">已选：%1$d 个</string>
     <string name="web_desktop_hint">仅桌面模式开启时生效；未配置时默认显示全部应用。</string>
     <string name="web_desktop_search">搜索桌面应用名称或包名</string>
     <string name="web_custom_home_title">自定义桌面</string>
