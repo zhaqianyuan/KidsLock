@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/web.css?v=14">
+<link rel="stylesheet" href="/web.css?v=15">
 </head>
 <body>
 <h1>{{title}}</h1>
@@ -31,23 +31,6 @@
 
 {{section_cards}}
 
-<div class="card settings-source" id="secInterval"><b>{{interval_title}}</b>
-<label>{{interval_label}}<input type=number name=interval min=1 max=120 value={{interval_value}}></label>
-<label>{{interval_mode_label}}<select name=interval_lock_mode>{{interval_mode_options}}</select></label>
-<p class=hint>{{interval_mode_hint}}</p>
-<div id=intervalWhitelistSection {{interval_whitelist_hidden}}>
-<input type=hidden name=interval_whitelist_present value=1>
-<p class=hint id=whitelistA11yWarning style="color:#e63946" data-a11y="{{interval_a11y}}" hidden>{{whitelist_a11y_warning}}</p>
-<div class=row style="align-items:center">
-<button type=button class=app-picker-btn data-kind=interval data-defer=1 data-source=intervalApps data-title="{{interval_whitelist_title}}" data-search="{{interval_whitelist_search}}"><span class=ap-label>{{interval_whitelist_pick_label}}</span> <span class=ap-count>{{interval_whitelist_pick_count}}</span></button>
-<button type=button class=btn-refresh style="margin:0" onclick="addForegroundApp()">{{interval_add_foreground}}</button>
-</div>
-<div id=intervalApps class=app-picker-source hidden>{{interval_whitelist_apps}}</div>
-<p class=hint>{{interval_whitelist_hint}}</p>
-</div>
-<label>{{unlock_label}}<input type=number name=unlock min=1 max=20 value={{unlock_value}}></label>
-</div>
-
 <div class="card settings-source" id="secDaily"><b>{{daily_title}}</b>
 <label><input type=checkbox name=daily_on value=1{{daily_checked}}> {{daily_enable}}</label>
 <div class=row><label>{{daily_hour}}<input type=number name=daily_hour min=0 max=23 value={{daily_hour_value}}></label>
@@ -70,11 +53,6 @@
 <p class=hint>{{challenge_badge_visible_hint}}</p>
 <p class=hint>{{challenge_apply_hint}}</p>
 <p class=hint>{{challenge_hint}}</p>
-</div>
-
-<div class="card settings-source" id="secWrong"><b>{{wrong_title}}</b>
-<div class=row>{{wrong_radios}}</div>
-<label>{{wrong_seconds}}<input type=number name=wrong_sec min=1 max=60 value={{wrong_seconds_value}}></label>
 </div>
 
 <div class="card settings-source" id="secOnline"><b>{{online_title}}</b>
@@ -641,11 +619,7 @@ document.addEventListener('keydown', function (e) {
 </script>
 {{logout_form}}
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-  var sel = document.querySelector('select[name=interval_lock_mode]');
-  var w = document.getElementById('whitelistA11yWarning');
-  if (sel && w) w.hidden = !(sel.value === 'whitelist' && w.dataset.a11y === '0');
-});
+// 白名单模式/无障碍警告：片段注入后元素才在浮窗里，用文档级 change 事件即可。
 document.addEventListener('change', function (e) {
   if (e.target && e.target.name === 'interval_lock_mode') {
     var s = document.getElementById('intervalWhitelistSection');
@@ -661,7 +635,7 @@ document.addEventListener('change', function (e) {
   // 其余分区暂复用页面里的隐藏卡片（后续按同一形态迁移）。
   var SECTIONS = {
     range: {title: '出题范围', remote: 'range'},
-    interval: {title: '出题间隔', ids: ['secInterval', 'secWrong']},
+    interval: {title: '出题间隔', remote: 'interval'},
     daily: {title: '每日限时', ids: ['secDaily']},
     challenge: {title: '答题挑战', ids: ['secChallenge']},
     online: {title: '在线题库', ids: ['secOnline']},

@@ -1643,6 +1643,9 @@ public class WebRemoteServer {
                     ? PrefManager.WRONG_ADVANCE_MANUAL : PrefManager.WRONG_ADVANCE_DELAY);
             pref.setWrongDelaySeconds(clamp(parseInt(value(p, "wrong_sec"),
                     pref.getWrongDelaySeconds()), 1, 60));
+            // 解锁题数属于出题设置，但输入框在出题间隔卡里（分区保存必须一起写）。
+            pref.setUnlockCount(clamp(parseInt(value(p, "unlock"),
+                    pref.getUnlockCount()), 1, 20));
             if (p.containsKey("interval_whitelist_present")) {
                 Set<String> apps = new HashSet<>();
                 for (String key : p.keySet()) {
@@ -2727,6 +2730,7 @@ public class WebRemoteServer {
     /** 分区字段模板入口：返回 null 表示该分区还没有模板化。 */
     private String sectionFields(String name, int grade) {
         if ("range".equals(name)) return rangeFields(grade);
+        if ("interval".equals(name)) return intervalFields();
         return null;
     }
 
@@ -2734,12 +2738,91 @@ public class WebRemoteServer {
     private String rangeFields(int grade) {
         List<String> subjects = bank.gradeSubjects(grade);
         List<String> selected = pref.getSelectedSubjects(subjects);
-        return "<div class=section-fields data-field-section=\"range\">"
-                + "<label>" + esc(context.getString(R.string.web_grade_title))
-                + gradeSelectHtml(grade) + "</label>"
+        // 浮窗内保持原来的卡片外观：标题 + 字段都放在 .card 里。
+        return "<div class=\"card section-fields\" data-field-section=\"range\">"
+                + "<b>" + esc(context.getString(R.string.web_grade_title)) + "</b>"
+                + gradeSelectHtml(grade)
                 + "<b class=sub-title>" + esc(context.getString(R.string.web_subject_title)) + "</b>"
                 + "<div class=subject-list>" + subjectRowsHtml(grade, subjects, selected) + "</div>"
                 + coverageBlock(grade, subjects, selected)
+                + "</div>";
+    }
+
+    /** 出题间隔字段模板：间隔/锁屏模式/白名单 + 解锁题数，答错后单独一张卡。 */
+    private String intervalFields() {
+        String intervalMode = pref.getIntervalLockMode();
+        StringBuilder modeOptions = new StringBuilder();
+        for (String[] option : new String[][]{
+                {PrefManager.INTERVAL_MODE_ALL, context.getString(R.string.interval_lock_mode_all)},
+                {PrefManager.INTERVAL_MODE_OFF, context.getString(R.string.interval_lock_mode_off)},
+                {PrefManager.INTERVAL_MODE_WHITELIST, context.getString(R.string.interval_lock_mode_whitelist)}}) {
+            modeOptions.append("<option value=\"").append(option[0]).append("\"")
+                    .append(option[0].equals(intervalMode) ? " selected" : "")
+                    .append(">").append(esc(option[1])).append("</option>");
+        }
+        String homePkg = defaultHomePackage();
+        String customHome = pref.getCustomHomePackage();
+        Set<String> intervalApps = pref.getIntervalLockWhitelist();
+        List<ResolveInfo> intervalList = sortedAppsForSettings(intervalApps, homePkg, customHome, true);
+        // 手动加入的白名单包（没有 launcher 入口，如 com.tianci.tv）也要渲染成勾选项，
+        // 否则下一次分区保存会把它丢掉。
+        Set<String> shown = new HashSet<>();
+        for (ResolveInfo info : intervalList) {
+            if (info.activityInfo != null) shown.add(info.activityInfo.packageName);
+        }
+        for (String extra : intervalApps) {
+            if (extra == null || extra.isEmpty() || shown.contains(extra)) continue;
+            if (extra.equals(context.getPackageName())) continue;
+            if (extra.equals(homePkg) || extra.equals(customHome)) continue;
+            ResolveInfo ri = new ResolveInfo();
+            android.content.pm.ActivityInfo ai = new android.content.pm.ActivityInfo();
+            ai.packageName = extra;
+            ri.activityInfo = ai;
+            intervalList.add(ri);
+            shown.add(extra);
+        }
+        int intervalCount = countSelected(intervalList, intervalApps);
+        boolean whitelist = PrefManager.INTERVAL_MODE_WHITELIST.equals(intervalMode);
+        boolean showA11yWarning = whitelist && !isAccessibilityEnabled();
+        return "<div class=\"card section-fields\" data-field-section=\"interval\">"
+                + "<b>" + esc(context.getString(R.string.web_section_interval)) + "</b>"
+                + "<label>" + esc(context.getString(R.string.web_interval_label))
+                + "<input type=number name=interval min=1 max=120 value="
+                + pref.getIntervalMinutes() + "></label>"
+                + "<label>" + esc(context.getString(R.string.web_interval_mode_label))
+                + "<select name=interval_lock_mode>" + modeOptions + "</select></label>"
+                + "<p class=hint>" + esc(context.getString(R.string.web_interval_mode_hint)) + "</p>"
+                + "<div id=intervalWhitelistSection " + (whitelist ? "" : "hidden") + ">"
+                + "<input type=hidden name=interval_whitelist_present value=1>"
+                + "<p class=hint id=whitelistA11yWarning style=\"color:#e63946\" data-a11y=\""
+                + (isAccessibilityEnabled() ? "1" : "0") + "\" " + (showA11yWarning ? "" : "hidden") + ">"
+                + esc(context.getString(R.string.web_interval_whitelist_a11y_warning)) + "</p>"
+                + "<div class=row style=\"align-items:center\">"
+                + "<button type=button class=app-picker-btn data-kind=interval data-defer=1"
+                + " data-source=intervalApps data-title=\""
+                + esc(context.getString(R.string.web_interval_whitelist_title)) + "\" data-search=\""
+                + esc(context.getString(R.string.web_app_block_search)) + "\"><span class=ap-label>"
+                + esc(context.getString(R.string.web_interval_whitelist_pick_label))
+                + "</span> <span class=ap-count>"
+                + esc(context.getString(R.string.web_app_pick_count, intervalCount)) + "</span></button>"
+                + "<button type=button class=btn-refresh style=\"margin:0\" onclick=\"addForegroundApp()\">"
+                + esc(context.getString(R.string.web_interval_whitelist_add_foreground)) + "</button></div>"
+                + "<div id=intervalApps class=app-picker-source hidden>"
+                + appRows(intervalList, intervalApps, "intervalapp_", 24) + "</div>"
+                + "<p class=hint>" + esc(context.getString(R.string.web_interval_whitelist_hint)) + "</p>"
+                + "</div>"
+                + "<label>" + esc(context.getString(R.string.web_unlock_label))
+                + "<input type=number name=unlock min=1 max=20 value=" + pref.getUnlockCount() + "></label>"
+                + "</div>"
+                + "<div class=\"card section-fields\" data-field-section=\"wrong\">"
+                + "<b>" + esc(context.getString(R.string.settings_section_wrong)) + "</b>"
+                + "<div class=row>"
+                + radio("wrong", "delay", context.getString(R.string.web_wrong_delay), pref.isWrongAdvanceDelay())
+                + radio("wrong", "manual", context.getString(R.string.web_wrong_manual), !pref.isWrongAdvanceDelay())
+                + "</div>"
+                + "<label>" + esc(context.getString(R.string.web_wrong_seconds))
+                + "<input type=number name=wrong_sec min=1 max=60 value="
+                + pref.getWrongDelaySeconds() + "></label>"
                 + "</div>";
     }
 
@@ -2774,27 +2857,6 @@ public class WebRemoteServer {
                 PrefManager.MODE_PARENT.equals(pref.getMode()))
                 + radio("mode", "schedule", "日程模式", pref.isScheduleMode()));
         tokens.put("schedule_json", JSONObject.quote(pref.getScheduleJson()));
-
-        token(tokens, "interval_title", R.string.web_section_interval);
-        token(tokens, "interval_label", R.string.web_interval_label);
-        tokens.put("interval_value", String.valueOf(pref.getIntervalMinutes()));
-        String intervalMode = pref.getIntervalLockMode();
-        token(tokens, "interval_mode_label", R.string.web_interval_mode_label);
-        token(tokens, "interval_mode_hint", R.string.web_interval_mode_hint);
-        StringBuilder intervalModeOptions = new StringBuilder();
-        for (String[] option : new String[][]{
-                {PrefManager.INTERVAL_MODE_ALL, context.getString(R.string.interval_lock_mode_all)},
-                {PrefManager.INTERVAL_MODE_OFF, context.getString(R.string.interval_lock_mode_off)},
-                {PrefManager.INTERVAL_MODE_WHITELIST, context.getString(R.string.interval_lock_mode_whitelist)}}) {
-            intervalModeOptions.append("<option value=\"").append(option[0]).append("\"")
-                    .append(option[0].equals(intervalMode) ? " selected" : "")
-                    .append(">").append(esc(option[1])).append("</option>");
-        }
-        tokens.put("interval_mode_options", intervalModeOptions.toString());
-        tokens.put("interval_whitelist_hidden",
-                PrefManager.INTERVAL_MODE_WHITELIST.equals(intervalMode) ? "" : "hidden");
-        token(tokens, "unlock_label", R.string.web_unlock_label);
-        tokens.put("unlock_value", String.valueOf(pref.getUnlockCount()));
 
         token(tokens, "daily_title", R.string.settings_section_daily);
         token(tokens, "daily_enable", R.string.web_daily_enable);
@@ -2848,14 +2910,6 @@ public class WebRemoteServer {
                     .append(">").append(esc(option[1])).append("</option>");
         }
         tokens.put("badge_period_options", periodOptions.toString());
-
-        token(tokens, "wrong_title", R.string.settings_section_wrong);
-        tokens.put("wrong_radios", radio("wrong", "delay", context.getString(R.string.web_wrong_delay),
-                pref.isWrongAdvanceDelay())
-                + radio("wrong", "manual", context.getString(R.string.web_wrong_manual),
-                !pref.isWrongAdvanceDelay()));
-        token(tokens, "wrong_seconds", R.string.web_wrong_seconds);
-        tokens.put("wrong_seconds_value", String.valueOf(pref.getWrongDelaySeconds()));
 
         token(tokens, "online_title", R.string.web_section_online);
         token(tokens, "online_enable", R.string.web_online_enable);
@@ -2913,36 +2967,6 @@ public class WebRemoteServer {
         tokens.put("title_apps_pick_count",
                 esc(context.getString(R.string.web_app_pick_count, titleCount)));
 
-        Set<String> intervalApps = pref.getIntervalLockWhitelist();
-        List<ResolveInfo> intervalList = sortedAppsForSettings(intervalApps, homePkg, customHome, true);
-        // 手动加入的白名单包（没有 launcher 入口，如 com.tianci.tv）也要渲染成勾选项，
-        // 否则下一次整页保存会把它丢掉。
-        Set<String> shown = new HashSet<>();
-        for (ResolveInfo info : intervalList) {
-            if (info.activityInfo != null) shown.add(info.activityInfo.packageName);
-        }
-        for (String extra : intervalApps) {
-            if (extra == null || extra.isEmpty() || shown.contains(extra)) continue;
-            if (extra.equals(context.getPackageName())) continue;
-            if (extra.equals(homePkg) || extra.equals(customHome)) continue;
-            ResolveInfo ri = new ResolveInfo();
-            android.content.pm.ActivityInfo ai = new android.content.pm.ActivityInfo();
-            ai.packageName = extra;
-            ri.activityInfo = ai;
-            intervalList.add(ri);
-            shown.add(extra);
-        }
-        int intervalCount = countSelected(intervalList, intervalApps);
-        token(tokens, "interval_whitelist_title", R.string.web_interval_whitelist_title);
-        token(tokens, "interval_whitelist_hint", R.string.web_interval_whitelist_hint);
-        token(tokens, "interval_whitelist_search", R.string.web_app_block_search);
-        token(tokens, "interval_whitelist_pick_label", R.string.web_interval_whitelist_pick_label);
-        tokens.put("interval_whitelist_pick_count",
-                esc(context.getString(R.string.web_app_pick_count, intervalCount)));
-        tokens.put("interval_whitelist_apps",
-                appRows(intervalList, intervalApps, "intervalapp_", 24));
-        token(tokens, "interval_add_foreground", R.string.web_interval_whitelist_add_foreground);
-
         tokens.put("permissions_card", permissionsCard());
         tokens.put("diagnostics_card", diagnosticsCard());
         tokens.put("device_card", deviceCard(session));
@@ -2974,8 +2998,6 @@ public class WebRemoteServer {
         token(tokens, "adb_try_on", R.string.web_adb_try_on);
         token(tokens, "adb_try_off", R.string.web_adb_try_off);
         token(tokens, "reboot_confirm_label", R.string.web_reboot_confirm);
-        token(tokens, "whitelist_a11y_warning", R.string.web_interval_whitelist_a11y_warning);
-        tokens.put("interval_a11y", isAccessibilityEnabled() ? "1" : "0");
         token(tokens, "save", R.string.web_save_settings);
         tokens.put("logout_form", logoutForm(session));
         return renderTemplate("web-remote/settings.html", tokens);

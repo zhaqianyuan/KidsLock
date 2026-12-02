@@ -129,8 +129,10 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("/api/settings/apps", js)
         self.assertIn("X-CSRF-Token", js)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        for kind in ("blocked", "title", "interval"):
+        for kind in ("blocked", "title"):
             self.assertIn("data-kind=" + kind, html)
+        # 出题间隔的白名单按钮已随字段片段移到服务端模板
+        self.assertIn("data-kind=interval", java)
 
     def test_app_picker_cancel_and_scroll(self):
         """应用选择浮窗用取消按钮关闭，遮罩/浮窗自身不出现滚动条。"""
@@ -149,7 +151,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("width:100%", css)
         self.assertIn(".row .app-picker-btn{width:auto", css)
         self.assertIn(".card .sub-title{display:block", css)
-        self.assertIn(".section-fields .sub-title{display:block", css)
+        self.assertIn(".section-fields .subject{min-width:0", css)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn("<b class=sub-title>{{custom_home_title}}</b>", html)
         # 出题范围的子标题随字段片段由服务端生成
@@ -195,21 +197,21 @@ class P2GuardsTest(unittest.TestCase):
     def test_web_settings_cards(self):
         """Web 设置页卡片化：分组顺序、提示位置、保存按钮在权限卡前。"""
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        for block in ("{{mode_title}}", "{{interval_title}}", "{{daily_title}}",
-                      "{{challenge_title}}", "{{wrong_title}}", "{{online_title}}",
+        for block in ("{{mode_title}}", "{{daily_title}}",
+                      "{{challenge_title}}", "{{online_title}}",
                       "{{app_block_title}}", "{{title_block_title}}"):
             self.assertIn(block, html)
         # 分区卡片在权限状态卡前，且不再有整页保存按钮
         self.assertIn("{{section_cards}}", html)
         self.assertLess(html.index("{{section_cards}}"), html.index("{{permissions_card}}"))
         self.assertNotIn("{{save}}", html)
-        # 白名单提示在列表后、关键词提示在列表后
-        self.assertLess(html.index("id=intervalApps"), html.index("{{interval_whitelist_hint}}"))
+        # 关键词提示在列表后；白名单列表/提示已移到服务端片段
         self.assertLess(html.index("id=titleApps"), html.index("{{title_apps_hint}}"))
+        java = read("WebRemoteServer.java")
+        self.assertLess(java.index("id=intervalApps"), java.index("web_interval_whitelist_hint"))
         # 不再有「关键词限制应用」小标题
         self.assertNotIn("<h3>{{title_apps_title}}", html)
         # 设备维护卡片不再有 ADB 标题与说明
-        java = read("WebRemoteServer.java")
         self.assertNotIn("web_adb_card_hint", java)
 
     def test_web_settings_section_fragments(self):
@@ -229,9 +231,30 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("private String sectionFields(", java)
         self.assertIn("private String rangeFields(", java)
         self.assertIn('data-field-section=\\"range\\"', java)
-        # 保存仍走分区接口，只写 range 字段
+        # 出题间隔同样改为片段（间隔 + 答错后两张卡），页面不再有对应卡片
+        self.assertNotIn("id=secInterval", html)
+        self.assertNotIn("id=secWrong", html)
+        self.assertIn("interval: {title: '出题间隔', remote: 'interval'}", html)
+        self.assertIn("private String intervalFields(", java)
+        self.assertIn('data-field-section=\\"interval\\"', java)
+        self.assertIn('data-field-section=\\"wrong\\"', java)
+        self.assertIn("intervalapp_", java)
+        # 片段在浮窗内保留原来的卡片外观
+        self.assertIn('class=\\"card section-fields\\"', java)
+        # 保存仍走分区接口，只写对应分区字段
         self.assertIn('if ("range".equals(section))', java)
+        self.assertIn('if ("interval".equals(section))', java)
         self.assertIn("applySection(section, params)", java)
+
+    def test_interval_section_saves_unlock(self):
+        """解锁题数输入框在出题间隔卡里，分区保存必须一起写（不能只出现在整页保存）。"""
+        java = read("WebRemoteServer.java")
+        start = java.index('if ("interval".equals(section))')
+        end = java.index('if ("daily".equals(section))', start)
+        body = java[start:end]
+        self.assertIn("setUnlockCount", body)
+        # 片段里保留解锁题数输入框
+        self.assertIn("name=unlock", java)
 
     def test_settings_grouping(self):
         """间隔锁屏模式/白名单放在出题设置最前；关键词应用入口紧跟标题拦截开关。"""
@@ -260,8 +283,10 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("tvIntervalWhitelistHint", xml)
         main = read("MainActivity.java")
         self.assertIn("interval_whitelist_a11y_off", main)
-        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        self.assertIn("whitelistA11yWarning", html)
+        # Web 警告随出题间隔片段由服务端渲染
+        java = read("WebRemoteServer.java")
+        self.assertIn("whitelistA11yWarning", java)
+        self.assertIn("web_interval_whitelist_a11y_warning", java)
 
     def test_interval_whitelist_add_foreground(self):
         """Web 白名单支持加入当前前台应用（含无 launcher 入口的包）。"""
@@ -271,7 +296,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("web_interval_whitelist_add_foreground", java)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn("addForegroundApp", html)
-        self.assertIn("interval_add_foreground", html)
+        self.assertIn("web_interval_whitelist_add_foreground", java)
 
     def test_adb_off_restore_guard(self):
         """关闭 ADB 后仍在监听且开关为关时，自动恢复开启并提示固件不支持。"""
