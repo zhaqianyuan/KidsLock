@@ -746,6 +746,7 @@ document.addEventListener('change', function (e) {
       if (item.el.type === 'checkbox' || item.el.type === 'radio') item.el.checked = item.checked;
       else item.el.value = item.value;
     }
+    if (window.AppPicker && window.AppPicker.refreshCounts) window.AppPicker.refreshCounts();
     document.getElementById('sectionModal').classList.remove('open');
   };
   function collectSection() {
@@ -861,6 +862,6 @@ document.addEventListener('change', function (e) {
   });
 })();
 </script>
-<script src="/app-picker.js?v=3" defer></script>
+<script src="/app-picker.js?v=4" defer></script>
 <script src="/web.js?v=3"></script>
 </body></html>

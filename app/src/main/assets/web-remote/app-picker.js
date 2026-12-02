@@ -74,6 +74,7 @@
     for (var i = 0; i < current.boxes.length; i++) {
       current.boxes[i].checked = current.initial[i];
     }
+    update();
     close();
   }
 
@@ -158,6 +159,20 @@
       showError('保存失败：' + e.message + '（请重试）');
     });
   }
+
+  function refreshCounts() {
+    var btns = document.querySelectorAll('.app-picker-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var src = document.getElementById(btns[i].getAttribute('data-source'));
+      if (!src) continue;
+      var boxes = src.querySelectorAll('input[type=checkbox]');
+      var n = 0;
+      for (var j = 0; j < boxes.length; j++) if (boxes[j].checked) n++;
+      var count = btns[i].querySelector('.ap-count');
+      if (count) count.textContent = '（已选 ' + n + '）';
+    }
+  }
+  window.AppPicker = {refreshCounts: refreshCounts};
 
   document.addEventListener('click', function (e) {
     var btn = e.target.closest && e.target.closest('.app-picker-btn');
