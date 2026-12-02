@@ -102,6 +102,7 @@ public class QuestionBank {
 
     private final List<Question> all = new ArrayList<>();
     private final Random random = new Random();
+    private String lastSelectionJson = "{}";
 
     // ==================== 离线：assets ====================
 

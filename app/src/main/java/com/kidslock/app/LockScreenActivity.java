@@ -516,9 +516,11 @@ public class LockScreenActivity extends AppCompatActivity {
                 List<QuestionBank.Question> onlineStrict = QuestionBank.fetchRoundFromServer(
                         serverUrl, childId, grade, editionParam, fetchCount, subjects);
                 // 在线同科任意版本
-                List<QuestionBank.Question> onlineAny = onlineStrict == null ? null
-                        : QuestionBank.fetchRoundFromServer(
-                        serverUrl, childId, grade, "", fetchCount, subjects);
+                List<QuestionBank.Question> onlineAny =
+                        (onlineStrict == null || onlineStrict.size() < fetchCount)
+                        ? QuestionBank.fetchRoundFromServer(
+                        serverUrl, childId, grade, "", fetchCount, subjects)
+                        : null;
 
                 Map<String, List<QuestionBank.Question>> pools = new LinkedHashMap<>();
                 Set<String> localIds = new HashSet<>();
@@ -586,6 +588,11 @@ public class LockScreenActivity extends AppCompatActivity {
                     if (isFinishing() || isDestroyed()) return;
                     if (generation != roundGeneration) {
                         // 已有更新的取题请求，丢弃这次晚到的结果
+                        return;
+                    }
+                    if (!finalResult.isEmpty() && finalResult.size() < requiredCount) {
+                        pref.setLastFetchResult("online_partial_local");
+                        loadLocalRound();
                         return;
                     }
                     if (!finalResult.isEmpty()) {
@@ -694,7 +701,8 @@ public class LockScreenActivity extends AppCompatActivity {
         int grade = pref.getGrade();
         List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(grade));
         round = bank.getRound(grade, subjects, currentEditionScope(grade, subjects),
-                requiredCount, pref.getMasteryJson());
+                requiredCount, pref.getMasteryJson(), pref.getSelectionJson());
+        pref.setSelectionJson(bank.getLastSelectionJson());
         if (challengeMode) padChallengeRound(round);
         if (!pref.isOnline() || pref.getServerUrl().isEmpty() || pref.getChildId().isEmpty()) {
             pref.setLastFetchResult(round.isEmpty() ? "local_empty" : "local_ok");

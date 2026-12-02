@@ -936,6 +936,23 @@ def _load_mastery():
 mastery = _load_mastery()
 MASTERY_LOCK = threading.Lock()
 
+SELECTION_FILE = os.path.join(DIR, "selection.json")
+
+
+def _load_selection():
+    if not os.path.exists(SELECTION_FILE):
+        return {}
+    try:
+        with open(SELECTION_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+selection = _load_selection()
+SELECTION_LOCK = threading.Lock()
+
 # ==================== 设备心跳、取题记录与探测 ====================
 DEVICES_FILE = os.path.join(DIR, "devices.json")
 DEVICES_LOCK = threading.Lock()
@@ -2508,6 +2525,22 @@ def _save_mastery_unlocked():
             except Exception: pass
 
 
+def _save_selection_unlocked():
+    """原子写入 selection.json；调用方必须持有 SELECTION_LOCK。"""
+    fd, tmp_path = tempfile.mkstemp(prefix="selection.", suffix=".tmp", dir=DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(selection, f, ensure_ascii=False, indent=1)
+            f.flush(); os.fsync(f.fileno())
+        os.replace(tmp_path, SELECTION_FILE)
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
+
+
 def today_str():
     """返回本地日期字符串 YYYY-MM-DD。"""
     return __import__("datetime").date.today().isoformat()
@@ -3634,83 +3667,142 @@ class H(BaseHTTPRequestHandler):
             seen_subjects = set()
             for key in ("subjects", "subject"):
                 for raw in q.get(key, []):
-                    for s in raw.split(","):
-                        s = s.strip()
-                        if s and s not in seen_subjects:
-                            seen_subjects.add(s)
-                            subjects.append(s)
+                    for item in raw.split(","):
+                        item = item.strip()
+                        if item and item not in seen_subjects:
+                            seen_subjects.add(item)
+                            subjects.append(item)
             with BANK_LOCK:
                 snapshot = list(QUESTIONS)
-            # 严格按 年级 + 学科 + 版本 过滤；空结果不再回退整个题库
-            pool = [x for x in snapshot if x.get("grade") == grade]
-            if subjects:
-                subject_set = set(subjects)
-                pool = [x for x in pool if x.get("subject") in subject_set]
-                # subjects 存在时，edition 支持逗号分隔、与 subjects 顺序对应；
-                # 1 个版本应用到所有学科；不足的学科按任意版本；多余项忽略。
+                base = [x for x in snapshot if x.get("grade") == grade]
+                if subjects:
+                    subject_set = set(subjects)
+                    base = [x for x in base if x.get("subject") in subject_set]
                 editions = [e.strip() for e in edition_raw.split(",")] if edition_raw else []
                 if editions:
-                    subject_index = {s: i for i, s in enumerate(subjects)}
-
+                    subject_index = {name: i for i, name in enumerate(subjects)}
                     def _edition_for(subject):
                         if len(editions) == 1:
                             return editions[0]
                         i = subject_index.get(subject, -1)
                         return editions[i] if 0 <= i < len(editions) else ""
-
                     def _edition_matches(actual, expected):
                         if not expected:
                             return True
                         if edition_match == "prefix":
                             return (actual or "").startswith(expected)
                         return (actual or "") == expected
-
-                    pool = [x for x in pool
-                            if _edition_matches(x.get("edition", ""),
-                                                _edition_for(x.get("subject", "")))]
-            elif edition_raw:
-                # 旧客户端未传 subjects：保持单个 edition 的精确过滤
-                if edition_match == "prefix":
-                    pool = [x for x in pool
-                            if (x.get("edition", "") or "").startswith(edition_raw)]
+                    strict = [x for x in base
+                              if _edition_matches(x.get("edition", ""),
+                                                  _edition_for(x.get("subject", "")))]
+                elif edition_raw:
+                    if edition_match == "prefix":
+                        strict = [x for x in base
+                                  if (x.get("edition", "") or "").startswith(edition_raw)]
+                    else:
+                        strict = [x for x in base if x.get("edition", edition_raw) == edition_raw]
                 else:
-                    pool = [x for x in pool if x.get("edition", edition_raw) == edition_raw]
+                    strict = list(base)
+                # 版本回退：严格版本不足时补同年级同学科的任意版本
+                relaxed = list(base)
+                edition_fallback = False
+                if len(strict) < count:
+                    strict_ids = {id(x) for x in strict}
+                    strict = strict + [x for x in relaxed if id(x) not in strict_ids]
+                    edition_fallback = True
+                pool = strict
             if not pool:
                 return self._send_tv_json(200, {"questions": []})
             with MASTERY_LOCK:
                 m = dict(mastery.get(child, {}) or {})
 
-            def _sort_pool(items):
-                return sorted(items, key=lambda x: (
-                    m.get(x.get("knowledge", ""), 0.5), random.random()))
+            def qid(item):
+                return str(item.get("id") or "").strip() or (
+                    str(item.get("subject") or "") + "|" + str(item.get("stem") or ""))
 
-            if subjects:
-                # 按学科配额：每个学科先取 1 题，再用剩余名额按弱项优先补足
-                by_subject = {}
-                for x in pool:
-                    by_subject.setdefault(x.get("subject", ""), []).append(x)
+            def weight(item, round_no, recent, knowledge_last):
+                mastery_value = m.get(item.get("knowledge", ""), 0.5)
+                value = max(0.05, 1.0 - mastery_value)
+                last = recent.get(qid(item))
+                if last:
+                    delta = round_no - int(last)
+                    if delta <= 1:
+                        value *= 0.15
+                    elif delta == 2:
+                        value *= 0.4
+                    elif delta == 3:
+                        value *= 0.7
+                knowledge = str(item.get("knowledge") or "")
+                last_k = knowledge_last.get(knowledge)
+                if knowledge and last_k and round_no - int(last_k) <= 1:
+                    value *= 0.3
+                return value
+
+            def pick(candidates, round_no, recent, knowledge_last):
+                if not candidates:
+                    return None
+                weights = [weight(x, round_no, recent, knowledge_last) for x in candidates]
+                total = sum(weights)
+                if total <= 0:
+                    return random.choice(candidates)
+                r = random.random() * total
+                for item, w in zip(candidates, weights):
+                    r -= w
+                    if r <= 0:
+                        return item
+                return candidates[-1]
+
+            with SELECTION_LOCK:
+                st = selection.setdefault(child, {}) if child else {}
+                round_no = int(st.get("round_seq", 0)) + 1
+                recent_list = st.get("recent") or []
+                recent = {}
+                for item in recent_list:
+                    if isinstance(item, dict) and item.get("id"):
+                        recent[str(item.get("id"))] = int(item.get("round", 0))
+                knowledge_last = dict(st.get("knowledge_last_round") or {})
                 picked = []
                 picked_ids = set()
+                # 每个学科先选 1 题
                 for subject in subjects:
                     if len(picked) >= count:
                         break
-                    candidates = [x for x in by_subject.get(subject, [])
-                                  if id(x) not in picked_ids]
-                    if not candidates:
-                        continue
-                    chosen = _sort_pool(candidates)[0]
+                    candidates = [x for x in pool
+                                  if x.get("subject") == subject and qid(x) not in picked_ids]
+                    chosen = pick(candidates, round_no, recent, knowledge_last)
+                    if chosen is not None:
+                        picked.append(chosen)
+                        picked_ids.add(qid(chosen))
+                # 剩余名额按权重补足
+                while len(picked) < count:
+                    candidates = [x for x in pool if qid(x) not in picked_ids]
+                    chosen = pick(candidates, round_no, recent, knowledge_last)
+                    if chosen is None:
+                        break
                     picked.append(chosen)
-                    picked_ids.add(id(chosen))
-                if len(picked) < count:
-                    rest = [x for x in _sort_pool(pool) if id(x) not in picked_ids]
-                    picked.extend(rest[:count - len(picked)])
-            else:
-                # 旧客户端未传 subjects：保持原来的弱项优先取题
-                picked = _sort_pool(pool)[:count]
-
-            # 选择题选项乱序（判断题保持原样）
+                    picked_ids.add(qid(chosen))
+                if child:
+                    st["round_seq"] = round_no
+                    for item in picked:
+                        recent_list.append({
+                            "id": qid(item),
+                            "knowledge": str(item.get("knowledge") or ""),
+                            "round": round_no,
+                        })
+                        knowledge = str(item.get("knowledge") or "")
+                        if knowledge:
+                            knowledge_last[knowledge] = round_no
+                    # 只保留最近 100 条
+                    recent_list = recent_list[-100:]
+                    st["recent"] = recent_list
+                    st["knowledge_last_round"] = knowledge_last
+                    selection[child] = st
+                    _save_selection_unlocked()
             result = [_shuffle_options_for_output(x) for x in picked]
-            return self._send_tv_json(200, {"questions": result})
+            return self._send_tv_json(200, {
+                "questions": result,
+                "edition_fallback": edition_fallback,
+            })
         return self._send_json(404, {"error": admin_msg("errors", "NOT_FOUND")})
 
     def _merge_imported(self, imported, meta, subjects_hint, update_existing):
