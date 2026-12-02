@@ -195,9 +195,11 @@
     html += '</div>';
     var liveRows = '';
     if (d.foreground && (d.foreground.label || d.foreground.package)) {
-      var fg = d.foreground.label || d.foreground.package;
-      if (d.foreground.label && d.foreground.package) fg += ' · ' + d.foreground.package;
-      liveRows += '<div class="device-field"><label>当前前台</label><span>' + Common.esc(fg) + '</span></div>';
+      var fgName = d.foreground.label || d.foreground.package;
+      var fgPkg = d.foreground.label && d.foreground.package ? d.foreground.package : '';
+      var fgHtml = Common.esc(fgName);
+      if (fgPkg) fgHtml += '<span class="device-pkg">' + Common.esc(fgPkg) + '</span>';
+      liveRows += '<div class="device-field"><label>当前前台</label><span>' + fgHtml + '</span></div>';
     }
     if (d.playing) {
       var play = '未检测到可读标题';

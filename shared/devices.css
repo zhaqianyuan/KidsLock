@@ -207,3 +207,5 @@
 .mode-schedule{background:#e0f7f4;color:#00695c;border:1px solid #80cbc4}
 
 .device-mode-inline .device-badge{vertical-align:middle;margin-left:6px}
+
+.device-pkg{display:block;margin-top:2px;color:#7f9eb3;font-size:12px;word-break:break-all}
