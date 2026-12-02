@@ -93,8 +93,10 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 .sched-mode-wrap select{flex:1;min-width:80px}
 .sched-delete{white-space:nowrap}
 @media (max-width:600px){
-  .sched-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+  .sched-row{display:grid;grid-template-columns:1fr;gap:8px;padding:10px;width:100%;box-sizing:border-box}
+  .sched-time,.sched-mode-wrap,.sched-delete{grid-column:1 / -1;width:100%;min-width:0;box-sizing:border-box}
   .sched-time{justify-content:flex-start}
-  .sched-mode-wrap{grid-column:1 / -1}
-  .sched-delete{grid-column:1 / -1;width:100%}
+  .sched-time select{flex:1 1 0;width:0;min-width:56px}
+  .sched-mode-wrap select{flex:1 1 auto;width:0;min-width:80px}
+  .sched-delete{width:100%}
 }
