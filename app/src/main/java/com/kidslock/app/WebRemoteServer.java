@@ -3089,7 +3089,7 @@ public class WebRemoteServer {
         int desktopCount = countSelected(desktopList, desktopSelected);
         sb.append("<p class=hint>").append(esc(context.getString(R.string.web_desktop_hint))).append("</p>");
         sb.append("<input type=hidden name=desktop_apps_present value=1>");
-        sb.append("<button type=button class=app-picker-btn data-kind=desktop data-source=desktopApps data-title=\"")
+        sb.append("<button type=button class=app-picker-btn data-kind=desktop data-defer=1 data-source=desktopApps data-title=\"")
                 .append(esc(context.getString(R.string.web_app_mode_title))).append("\" data-search=\"")
                 .append(esc(context.getString(R.string.web_desktop_search))).append("\">")
                 .append("<span class=ap-label>").append(esc(context.getString(R.string.web_desktop_pick_label)))
@@ -3097,7 +3097,10 @@ public class WebRemoteServer {
                 .append(esc(context.getString(R.string.web_app_pick_count, desktopCount))).append("</span></button>");
         sb.append("<div id=desktopApps class=app-picker-source hidden>");
         sb.append(appRows(desktopList, desktopSelected, "deskapp_", 24));
-        sb.append("</div></div>");
+        sb.append("</div>");
+        sb.append("<div class=row style=\"margin-top:8px;align-items:center\">")
+          .append("<button type=button class=btn-refresh id=saveDesktopApps>保存桌面应用</button>")
+          .append("<span id=desktopAppsMsg class=hint></span></div></div>");
         return sb.toString();
     }
 

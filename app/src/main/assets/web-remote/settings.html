@@ -862,6 +862,42 @@ document.addEventListener('change', function (e) {
   });
 })();
 </script>
+<script>
+(function () {
+  var btn = document.getElementById('saveDesktopApps');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    var src = document.getElementById('desktopApps');
+    if (!src) return;
+    var boxes = src.querySelectorAll('input[type=checkbox]');
+    var packages = [];
+    for (var i = 0; i < boxes.length; i++) {
+      if (!boxes[i].checked) continue;
+      var name = boxes[i].name || '';
+      var idx = name.indexOf('_');
+      if (idx >= 0) packages.push(name.slice(idx + 1));
+    }
+    var msg = document.getElementById('desktopAppsMsg');
+    btn.disabled = true; if (msg) msg.textContent = '保存中…';
+    var csrf = document.querySelector('form[action="/save"] input[name=csrf]');
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/settings/apps', true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.setRequestHeader('X-CSRF-Token', csrf ? csrf.value : '');
+    xhr.onload = function () {
+      var res = null; try { res = JSON.parse(xhr.responseText); } catch (e) {}
+      btn.disabled = false;
+      if (xhr.status === 200 && res && res.ok) {
+        if (msg) msg.textContent = '已保存';
+      } else {
+        if (msg) msg.textContent = (res && res.error) ? res.error : '保存失败';
+      }
+    };
+    xhr.onerror = function () { btn.disabled = false; if (msg) msg.textContent = '网络错误'; };
+    xhr.send(JSON.stringify({kind: 'desktop', packages: packages}));
+  });
+})();
+</script>
 <script src="/app-picker.js?v=4" defer></script>
 <script src="/web.js?v=3"></script>
 </body></html>
