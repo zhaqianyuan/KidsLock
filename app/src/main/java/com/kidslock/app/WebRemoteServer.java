@@ -2649,9 +2649,13 @@ public class WebRemoteServer {
         List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(pref.getGrade()));
         String subjectText = subjects.isEmpty() ? "未选择" : joinText(subjects, " / ");
         int remainingMin = (int) (pref.getDailyRemainingSeconds() / 60L);
+        String dailyLimitText = "限制 " + pref.getDailyLimitMinutes() + " 分钟";
+        String dailyWatchedText = "已看 " + formatDuration(pref.getDailyTotalSeconds());
         String dailyText = pref.isDailyLimitEnabled()
-                ? (pref.isDailyLimitReached() ? "今日已用完" : "剩余 " + remainingMin + " 分钟")
-                : "未启用";
+                ? (pref.isDailyLimitReached()
+                ? dailyLimitText + " · " + dailyWatchedText + " · 今日已用完"
+                : dailyLimitText + " · " + dailyWatchedText + " · 剩余 " + remainingMin + " 分钟")
+                : "未启用 · " + dailyLimitText + " · " + dailyWatchedText;
         String intervalText = pref.getIntervalMinutes() + " 分钟";
         String wrongText = "manual".equals(pref.getWrongAdvanceMode()) ? "任意键" : "延时 "
                 + pref.getWrongDelaySeconds() + " 秒";
@@ -2661,7 +2665,8 @@ public class WebRemoteServer {
         String onlineText = pref.isOnline()
                 ? (pref.getServerUrl().isEmpty() ? "已开启 · 未配置地址" : pref.getServerUrl())
                 : "未启用";
-        String contentText = "应用 " + pref.getBlockedApps().size() + " 个 · 标题限制 "
+        String contentText = "应用限制 " + (pref.isAppBlockEnabled() ? "开" : "关")
+                + " · " + pref.getBlockedApps().size() + " 个应用 · 标题限制 "
                 + (pref.isTitleBlockEnabled() ? "开" : "关")
                 + " · 关键词 " + (pref.getTitleBlockKeywords().isEmpty() ? "无" : "已设置");
         StringBuilder sb = new StringBuilder();

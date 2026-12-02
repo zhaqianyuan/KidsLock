@@ -162,10 +162,14 @@ class P2GuardsTest(unittest.TestCase):
         content_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
                        / "section-content.html").read_text(encoding="utf-8")
         self.assertIn("<b class=sub-title>{{custom_home_title}}</b>", content_tpl)
-        # 出题范围的子标题在 assets 片段模板里
+        # 出题范围的子标题在 assets 片段模板里，字号与出题年级一致（同为 <b>）
         range_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
                      / "section-range.html").read_text(encoding="utf-8")
-        self.assertIn("<b class=sub-title>{{subject_title}}</b>", range_tpl)
+        self.assertIn("<b>{{subject_title}}</b>", range_tpl)
+        self.assertNotIn("class=sub-title", range_tpl)
+        # 出题年级与出题学科分成两张卡片
+        self.assertIn('data-field-section="range"', range_tpl)
+        self.assertIn('data-field-section="range-subjects"', range_tpl)
 
     def test_local_update_via_web(self):
         """Web 设备维护卡片可上传 APK 本机升级。"""
@@ -311,6 +315,19 @@ class P2GuardsTest(unittest.TestCase):
         interval_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
                         / "section-interval.html").read_text(encoding="utf-8")
         self.assertIn("name=unlock", interval_tpl)
+
+    def test_section_card_summaries(self):
+        """摘要卡要能直接看出关键状态：内容限制的开关、每日限时的限制/已看时长。"""
+        java = read("WebRemoteServer.java")
+        start = java.index("private String sectionCards()")
+        end = java.index("\n    }", start)
+        body = java[start:end]
+        self.assertIn("应用限制", body)
+        self.assertIn("isAppBlockEnabled()", body)
+        self.assertIn("限制 ", body)
+        self.assertIn("getDailyLimitMinutes()", body)
+        self.assertIn("已看 ", body)
+        self.assertIn("getDailyTotalSeconds()", body)
 
     def test_settings_grouping(self):
         """间隔锁屏模式/白名单放在出题设置最前；关键词应用入口紧跟标题拦截开关。"""
