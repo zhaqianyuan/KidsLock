@@ -100,3 +100,5 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
   .sched-mode-wrap select{flex:1 1 auto;width:0;min-width:80px}
   .sched-delete{width:100%}
 }
+
+.settings-source-hidden{display:none!important}

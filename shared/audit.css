@@ -15,3 +15,16 @@
 .audit-table td {
   word-break: break-all;
 }
+
+
+@media (max-width:720px){
+  .audit-table{min-width:0;table-layout:auto}
+  .audit-table thead{display:none}
+  .audit-table tbody tr{display:block;border:1px solid #d8e4ed;border-radius:14px;margin:10px 0;padding:6px 10px;background:#fff}
+  .audit-table td{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px;padding:7px 0;border:0;word-break:break-all}
+  .audit-table td::before{content:attr(data-label);color:#7f9eb3;font-size:12px;font-weight:600}
+  .audit-table td br{display:block}
+  .toolbar .btn-group{flex-wrap:wrap}
+  .toolbar select,.toolbar button{max-width:100%}
+  .admin-version{font-size:12px}
+}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/web.css?v=11">
+<link rel="stylesheet" href="/web.css?v=12">
 </head>
 <body>
 <h1>{{title}}</h1>
@@ -25,14 +25,25 @@
 <p class=hint>日程模式：按星期和时段自动切换家长/孩子；空档按默认模式。</p>
 </div>
 
-<div class=card><b>{{grade_title}}</b>
+<div class=card><b>分区设置</b>
+<div class=row style="flex-wrap:wrap">
+<button type=button class=btn-refresh data-section="range">出题范围</button>
+<button type=button class=btn-refresh data-section="interval">出题间隔</button>
+<button type=button class=btn-refresh data-section="daily">每日限时</button>
+<button type=button class=btn-refresh data-section="challenge">答题挑战</button>
+<button type=button class=btn-refresh data-section="online">在线题库</button>
+<button type=button class=btn-refresh data-section="content">内容限制</button>
+</div>
+</div>
+
+<div class="card settings-source" id="secRange"><b>{{grade_title}}</b>
 {{grade_select}}
 <b class=sub-title>{{subject_title}}</b>
 {{subject_rows}}
 {{coverage}}
 </div>
 
-<div class=card><b>{{interval_title}}</b>
+<div class="card settings-source" id="secInterval"><b>{{interval_title}}</b>
 <label>{{interval_label}}<input type=number name=interval min=1 max=120 value={{interval_value}}></label>
 <label>{{interval_mode_label}}<select name=interval_lock_mode>{{interval_mode_options}}</select></label>
 <p class=hint>{{interval_mode_hint}}</p>
@@ -49,14 +60,14 @@
 <label>{{unlock_label}}<input type=number name=unlock min=1 max=20 value={{unlock_value}}></label>
 </div>
 
-<div class=card><b>{{daily_title}}</b>
+<div class="card settings-source" id="secDaily"><b>{{daily_title}}</b>
 <label><input type=checkbox name=daily_on value=1{{daily_checked}}> {{daily_enable}}</label>
 <div class=row><label>{{daily_hour}}<input type=number name=daily_hour min=0 max=23 value={{daily_hour_value}}></label>
 <label>{{daily_min}}<input type=number name=daily_min min=0 max=59 value={{daily_min_value}}></label></div>
 <p class=hint>{{daily_status}}<br>{{daily_total}}</p>
 </div>
 
-<div class=card><b>{{challenge_title}}</b>
+<div class="card settings-source" id="secChallenge"><b>{{challenge_title}}</b>
 <div class=row><label>{{reward_hour}}<input type=number name=reward_hour min=0 max=23 value={{reward_hour_value}}></label>
 <label>{{reward_min}}<input type=number name=reward_min min=0 max=59 value={{reward_min_value}}></label></div>
 <label><input type=checkbox name=challenge_on value=1{{challenge_checked}}> {{challenge_enable}}</label>
@@ -73,18 +84,18 @@
 <p class=hint>{{challenge_hint}}</p>
 </div>
 
-<div class=card><b>{{wrong_title}}</b>
+<div class="card settings-source" id="secWrong"><b>{{wrong_title}}</b>
 <div class=row>{{wrong_radios}}</div>
 <label>{{wrong_seconds}}<input type=number name=wrong_sec min=1 max=60 value={{wrong_seconds_value}}></label>
 </div>
 
-<div class=card><b>{{online_title}}</b>
+<div class="card settings-source" id="secOnline"><b>{{online_title}}</b>
 <label><input type=checkbox name=online value=1{{online_checked}}> {{online_enable}}</label>
 <label>{{server_url}}<input type=text name=server_url value="{{server_url_value}}" placeholder="http://192.168.1.10:8000"></label>
 <label>{{child_id}}<input type=text name=child_id value="{{child_id_value}}"></label>
 </div>
 
-<div class=card><b>{{app_block_title}}</b>
+<div class="card settings-source" id="secContentApps"><b>{{app_block_title}}</b>
 <label><input type=checkbox name=app_block value=1{{app_block_checked}}> {{app_block_enable}} <span class=hint>{{app_block_count}}</span></label>
 {{app_block_warning}}
 <button type=button class=app-picker-btn data-kind=blocked data-source=blockedApps data-title="{{app_block_title}}" data-search="{{app_block_search}}"><span class=ap-label>{{app_block_pick_label}}</span> <span class=ap-count>{{app_block_pick_count}}</span></button>
@@ -94,7 +105,7 @@
 <p class=hint>{{custom_home_hint}}</p>
 </div>
 
-<div class=card><b>{{title_block_title}}</b>
+<div class="card settings-source" id="secContentTitle"><b>{{title_block_title}}</b>
 <label><input type=checkbox name=title_block value=1{{title_block_checked}}> {{title_block_enable}}</label>
 {{title_block_warning}}
 <label>{{title_keywords_label}}<input type=text name=title_keywords value="{{title_keywords_value}}" placeholder="{{title_keywords_placeholder}}"></label>
@@ -107,6 +118,17 @@
 <button type=submit>{{save}}</button>
 {{permissions_card}}
 {{diagnostics_card}}
+
+<div class="modal-mask" id="sectionModal">
+<div class="modal-box" style="max-width:760px;max-height:86vh;overflow:auto">
+<h2 id="sectionTitle">设置</h2>
+<div id="sectionBody"></div>
+<div class="modal-actions">
+<button type=button onclick="closeSectionModal()">取消</button>
+<button type=button class=primary onclick="saveSectionModal()">保存</button>
+</div>
+</div>
+</div>
 </form>
 
 <div class="modal-mask" id="scheduleModal">
@@ -644,6 +666,73 @@ document.addEventListener('change', function (e) {
     if (w) w.hidden = !(e.target.value === 'whitelist' && w.dataset.a11y === '0');
   }
 });
+</script>
+<script>
+(function () {
+  var SECTIONS = {
+    range: {title: '出题范围', ids: ['secRange']},
+    interval: {title: '出题间隔', ids: ['secInterval', 'secWrong']},
+    daily: {title: '每日限时', ids: ['secDaily']},
+    challenge: {title: '答题挑战', ids: ['secChallenge']},
+    online: {title: '在线题库', ids: ['secOnline']},
+    content: {title: '内容限制', ids: ['secContentApps', 'secContentTitle']}
+  };
+  var placeholders = {};
+  function hideSources() {
+    Object.keys(SECTIONS).forEach(function (key) {
+      SECTIONS[key].ids.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        if (!placeholders[id]) {
+          var ph = document.createElement('span');
+          ph.style.display = 'none';
+          el.parentNode.insertBefore(ph, el);
+          placeholders[id] = ph;
+        }
+        el.classList.add('settings-source-hidden');
+      });
+    });
+  }
+  function openSection(key) {
+    var conf = SECTIONS[key];
+    if (!conf) return;
+    var body = document.getElementById('sectionBody');
+    body.innerHTML = '';
+    document.getElementById('sectionTitle').textContent = conf.title;
+    conf.ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('settings-source-hidden');
+      body.appendChild(el);
+    });
+    document.getElementById('sectionModal').classList.add('open');
+  }
+  window.openSectionModal = openSection;
+  window.closeSectionModal = function () {
+    var body = document.getElementById('sectionBody');
+    var cards = Array.prototype.slice.call(body.children);
+    cards.forEach(function (el) {
+      var ph = placeholders[el.id];
+      if (ph) ph.parentNode.insertBefore(el, ph);
+      el.classList.add('settings-source-hidden');
+    });
+    document.getElementById('sectionModal').classList.remove('open');
+  };
+  window.saveSectionModal = function () {
+    var form = document.querySelector('form[action="/save"]');
+    if (form) form.submit();
+  };
+  var sectionButtons = document.querySelectorAll('[data-section]');
+  for (var bi = 0; bi < sectionButtons.length; bi++) {
+    (function (btn) {
+      btn.addEventListener('click', function () { openSection(btn.getAttribute('data-section')); });
+    })(sectionButtons[bi]);
+  }
+  document.getElementById('sectionModal').addEventListener('click', function (e) {
+    if (e.target === this) closeSectionModal();
+  });
+  hideSources();
+})();
 </script>
 <script src="/app-picker.js?v=2" defer></script>
 <script src="/web.js?v=3"></script>
