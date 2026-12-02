@@ -103,6 +103,22 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 
 .settings-source-hidden{display:none!important}
 
+/* 分区字段片段（服务端模板）：浮窗内统一字段间距，窄屏不横向溢出 */
+.section-fields{min-width:0}
+.section-fields label{display:block;margin:10px 0 6px;font-size:14px;color:#a8b9cc}
+.section-fields select{width:100%}
+.section-fields .sub-title{display:block;margin:14px 0 4px;font-size:16px}
+.section-fields .subject-list{margin:4px 0;min-width:0}
+.section-fields .subject{display:flex;gap:8px;align-items:center;margin:8px 0;min-width:0}
+.section-fields .subject label{flex:1 1 auto;min-width:0;margin:0;color:#e0e1dd;font-size:16px;overflow-wrap:break-word}
+.section-fields .subject select{flex:1 1 140px;min-width:0;width:auto}
+.section-fields .hint{margin:6px 0}
+@media (max-width:600px){
+  .section-fields .subject{flex-wrap:wrap}
+  .section-fields .subject label{flex:1 1 100%}
+  .section-fields .subject select{flex:1 1 100%;width:100%}
+}
+
 .section-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .section-grid .card{margin:0}
 @media (max-width:600px){.section-grid{grid-template-columns:1fr}}

@@ -149,9 +149,13 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("width:100%", css)
         self.assertIn(".row .app-picker-btn{width:auto", css)
         self.assertIn(".card .sub-title{display:block", css)
+        self.assertIn(".section-fields .sub-title{display:block", css)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        self.assertIn("<b class=sub-title>{{subject_title}}</b>", html)
         self.assertIn("<b class=sub-title>{{custom_home_title}}</b>", html)
+        # 出题范围的子标题随字段片段由服务端生成
+        java = read("WebRemoteServer.java")
+        self.assertIn("class=sub-title", java)
+        self.assertIn("R.string.web_subject_title", java)
 
     def test_local_update_via_web(self):
         """Web 设备维护卡片可上传 APK 本机升级。"""
@@ -191,7 +195,7 @@ class P2GuardsTest(unittest.TestCase):
     def test_web_settings_cards(self):
         """Web 设置页卡片化：分组顺序、提示位置、保存按钮在权限卡前。"""
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        for block in ("{{mode_title}}", "{{grade_title}}", "{{interval_title}}", "{{daily_title}}",
+        for block in ("{{mode_title}}", "{{interval_title}}", "{{daily_title}}",
                       "{{challenge_title}}", "{{wrong_title}}", "{{online_title}}",
                       "{{app_block_title}}", "{{title_block_title}}"):
             self.assertIn(block, html)
@@ -207,6 +211,27 @@ class P2GuardsTest(unittest.TestCase):
         # 设备维护卡片不再有 ADB 标题与说明
         java = read("WebRemoteServer.java")
         self.assertNotIn("web_adb_card_hint", java)
+
+    def test_web_settings_section_fragments(self):
+        """分区字段模板：出题范围不再留隐藏卡片，浮窗按分区请求服务端片段。"""
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        # 页面只保留摘要卡，出题范围整张卡片已删除
+        self.assertNotIn("id=secRange", html)
+        self.assertNotIn("{{grade_select}}", html)
+        self.assertNotIn("{{subject_rows}}", html)
+        # 浮窗按分区取片段，年级切换走同一接口
+        self.assertIn("'/settings/section/' + encodeURIComponent(name)", html)
+        self.assertIn("loadRemoteSection(conf.remote, e.target.value)", html)
+        # 关闭浮窗丢弃片段，不残留 DOM
+        self.assertIn("body.innerHTML = ''", html)
+        java = read("WebRemoteServer.java")
+        self.assertIn('path.startsWith("/settings/section/")', java)
+        self.assertIn("private String sectionFields(", java)
+        self.assertIn("private String rangeFields(", java)
+        self.assertIn('data-field-section=\\"range\\"', java)
+        # 保存仍走分区接口，只写 range 字段
+        self.assertIn('if ("range".equals(section))', java)
+        self.assertIn("applySection(section, params)", java)
 
     def test_settings_grouping(self):
         """间隔锁屏模式/白名单放在出题设置最前；关键词应用入口紧跟标题拦截开关。"""
