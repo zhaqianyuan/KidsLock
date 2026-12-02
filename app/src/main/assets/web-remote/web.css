@@ -92,6 +92,8 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 .sched-mode-wrap{display:flex;align-items:center;gap:6px;flex:1;min-width:120px}
 .sched-mode-wrap select{flex:1;min-width:80px}
 .sched-delete{white-space:nowrap}
+.sched-row-invalid{border-color:#e63946}
+.sched-day-error{color:#ff9ba6;font-size:13px;line-height:1.5;margin:6px 0 0}
 @media (max-width:600px){
   .sched-row{display:grid;grid-template-columns:1fr;gap:8px;padding:10px;width:100%;box-sizing:border-box}
   .sched-time,.sched-mode-wrap,.sched-delete{grid-column:1 / -1;width:100%;min-width:0;box-sizing:border-box}
