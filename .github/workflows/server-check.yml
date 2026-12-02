@@ -8,6 +8,7 @@ on:
       - 'tests/**'
       - 'scripts/**'
       - 'docs/server-api.yaml'
+      - '.github/workflows/**'
   push:
     branches: [main, master]
     paths:
@@ -16,6 +17,7 @@ on:
       - 'tests/**'
       - 'scripts/**'
       - 'docs/server-api.yaml'
+      - '.github/workflows/**'
 
 permissions:
   contents: read
@@ -78,6 +80,9 @@ jobs:
 
       - name: Run admin page JS smoke test
         run: python3 tests/test_admin_js_smoke.py
+
+      - name: Run schedule modal JS smoke test
+        run: python3 tests/test_schedule_js_smoke.py
 
       - name: Check daily stats reset and locking
         run: python3 tests/test_daily_stats_guard.py
