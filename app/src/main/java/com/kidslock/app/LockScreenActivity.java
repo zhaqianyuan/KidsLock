@@ -133,7 +133,8 @@ public class LockScreenActivity extends AppCompatActivity {
     private TextView tvProgress;
     private TextView tvFeedback;
     private Button btnParentUnlock;
-    private Button[] optionButtons;
+    private List<Button> optionButtons = new ArrayList<>();
+    private LinearLayout layoutOptions;
 
     // PIN
     private View layoutPin;
@@ -404,16 +405,7 @@ public class LockScreenActivity extends AppCompatActivity {
         tvFeedback = findViewById(R.id.tvFeedback);
         tvChallengeBadges = findViewById(R.id.tvChallengeBadges);
 
-        optionButtons = new Button[]{
-                findViewById(R.id.btnOption1),
-                findViewById(R.id.btnOption2),
-                findViewById(R.id.btnOption3),
-                findViewById(R.id.btnOption4)
-        };
-        for (int i = 0; i < optionButtons.length; i++) {
-            final int idx = i;
-            optionButtons[i].setOnClickListener(v -> onOptionSelected(idx));
-        }
+        layoutOptions = findViewById(R.id.layoutOptions);
 
         btnParentUnlock = findViewById(R.id.btnParentUnlock);
 
@@ -744,9 +736,71 @@ public class LockScreenActivity extends AppCompatActivity {
         }
     }
 
+    /** 竖屏一列；横屏最多 4 个/行，按 balanced 行数排列。 */
+    private void renderOptions(float textSize, boolean portrait) {
+        if (layoutOptions == null) return;
+        layoutOptions.removeAllViews();
+        optionButtons.clear();
+        int n = currentOptions == null ? 0 : currentOptions.size();
+        if (n == 0) return;
+        if (portrait) {
+            for (int i = 0; i < n; i++) {
+                Button b = createOptionButton(i, textSize, false);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+                int m = Math.round(getResources().getDisplayMetrics().density * 6f);
+                lp.setMargins(m, m, m, m);
+                layoutOptions.addView(b, lp);
+            }
+            return;
+        }
+        int rows = (n + 3) / 4;
+        int base = n / rows;
+        int extra = n % rows;
+        for (int r = 0; r < rows; r++) {
+            int cols = base + (r < extra ? 1 : 0);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER);
+            int startIndex = 0;
+            for (int k = 0; k < r; k++) {
+                startIndex += base + (k < extra ? 1 : 0);
+            }
+            for (int c = 0; c < cols; c++) {
+                Button b = createOptionButton(startIndex + c, textSize, rows >= 3);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                int m = Math.round(getResources().getDisplayMetrics().density * 6f);
+                lp.setMargins(m, m, m, m);
+                row.addView(b, lp);
+            }
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            layoutOptions.addView(row, rowLp);
+        }
+    }
+
+    private Button createOptionButton(int index, float textSize, boolean compact) {
+        Button b = new Button(this);
+        b.setText(currentOptions.get(index));
+        b.setTextSize(textSize);
+        b.setTextColor(getResources().getColor(R.color.btn_text));
+        b.setAllCaps(false);
+        b.setBackgroundResource(R.drawable.btn_option_bg);
+        b.setFocusable(true);
+        b.setClickable(true);
+        b.setMinHeight(Math.round(getResources().getDisplayMetrics().density
+                * (compact ? 44f : 56f)));
+        b.setOnClickListener(v -> onOptionSelected(index));
+        optionButtons.add(b);
+        return b;
+    }
+
     /** 让遥控器焦点始终优先落在选项上，而不是家长解锁按钮。 */
     private void focusFirstOption() {
-        if (optionButtons == null || optionButtons.length == 0) return;
+        if (optionButtons == null || optionButtons.isEmpty()) return;
         for (Button b : optionButtons) {
             if (b != null && b.getVisibility() == View.VISIBLE && b.getText() != null
                     && b.getText().length() > 0) {
@@ -765,12 +819,8 @@ public class LockScreenActivity extends AppCompatActivity {
             tvProgress.setText("");
             tvFeedback.setText("");
             tvFeedback.setVisibility(View.GONE);
-            for (Button b : optionButtons) {
-                b.setText("");
-                b.setBackgroundResource(R.drawable.btn_option_bg);
-                b.setEnabled(false);
-                b.setVisibility(View.GONE);
-            }
+            if (layoutOptions != null) layoutOptions.removeAllViews();
+            optionButtons.clear();
         } catch (Exception ignore) {
         }
     }
@@ -808,18 +858,7 @@ public class LockScreenActivity extends AppCompatActivity {
         } else {
             optTextSize = maxLen > 18 ? 17f : (maxLen > 12 ? 19f : 22f);
         }
-        for (Button b : optionButtons) b.setTextSize(optTextSize);
-
-        for (int i = 0; i < optionButtons.length && i < currentOptions.size(); i++) {
-            optionButtons[i].setVisibility(View.VISIBLE);
-            optionButtons[i].setText(currentOptions.get(i));
-            optionButtons[i].setBackgroundResource(R.drawable.btn_option_bg);
-            optionButtons[i].setEnabled(true);
-        }
-        // 判断题等只有 2 个选项时，隐藏多余的 3/4 号按钮，避免残留上一题的文字/高亮
-        for (int i = currentOptions.size(); i < optionButtons.length; i++) {
-            optionButtons[i].setVisibility(View.GONE);
-        }
+        renderOptions(optTextSize, portrait);
         updateProgress();
         tvFeedback.setVisibility(View.GONE);
         if (btnParentUnlock != null) btnParentUnlock.setFocusable(true);
@@ -859,7 +898,7 @@ public class LockScreenActivity extends AppCompatActivity {
             pref.recordAnswer(current.knowledge, false);
             finishAnswerLog("incomplete");
             optionButtons[index].setBackgroundResource(R.drawable.btn_option_wrong);
-            for (int i = 0; i < currentOptions.size() && i < optionButtons.length; i++) {
+            for (int i = 0; i < currentOptions.size() && i < optionButtons.size(); i++) {
                 if (currentOptions.get(i).equals(current.answer)) {
                     optionButtons[i].setBackgroundResource(R.drawable.btn_option_correct);
                     break;
@@ -1234,7 +1273,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
         challengeWrong++;
         optionButtons[index].setBackgroundResource(R.drawable.btn_option_wrong);
-        for (int i = 0; i < currentOptions.size() && i < optionButtons.length; i++) {
+        for (int i = 0; i < currentOptions.size() && i < optionButtons.size(); i++) {
             if (currentOptions.get(i).equals(current.answer)) {
                 optionButtons[i].setBackgroundResource(R.drawable.btn_option_correct);
                 break;

@@ -4,7 +4,8 @@
   var RULES = {
     idPattern: /^[a-z][a-z0-9_]*$/,
     subjectPrefixPattern: /^[a-z][a-z0-9_]*$/,
-    minChoiceOptions: 2
+    minChoiceOptions: 2,
+    maxChoiceOptions: 12
   };
 
   var TEXT = {
@@ -17,6 +18,7 @@
     subjectPrefixInvalid: '缩写词只能包含小写字母、数字、下划线，且以字母开头',
     answerRequired: '答案不能为空',
     choiceOptionsMin: '选择题至少需要两个选项',
+    choiceOptionsMax: '选择题最多 12 个选项',
     answerMustOption: '答案必须是选项之一',
     deletedOne: '已删除题目',
     subjectUpdated: '学科已更新',
@@ -113,7 +115,7 @@
 
   /** 按需加载的管理页模块；只在真正打开对应面板时下载。 */
   var MODULE_SRC = {
-    form: '/admin-question-form.js?v=7',
+    form: '/admin-question-form.js?v=8',
     subjects: '/admin-subject-panel.js?v=7',
     import: '/admin-import-panel.js?v=7',
     mastery: '/admin-mastery.js?v=8'

@@ -47,81 +47,15 @@
             android:layout_marginBottom="@dimen/spacing_small" />
 
         <!-- 选项按钮 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:baselineAligned="false"
-            android:gravity="center"
-            android:layout_marginHorizontal="@dimen/tv_margin_h">
+<LinearLayout
+    android:id="@+id/layoutOptions"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:layout_marginHorizontal="20dp" />
 
-            <Button
-                android:id="@+id/btnOption1"
-                android:textAllCaps="false"
-                style="@style/Widget.AppCompat.Button.Borderless"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minHeight="@dimen/btn_height"
-                android:layout_weight="1"
-                android:layout_margin="@dimen/btn_margin"
-                android:background="@drawable/btn_option_bg"
-                android:textColor="@color/btn_text"
-                android:textSize="@dimen/text_button"
-                android:focusable="true"
-                android:clickable="true"
-                android:nextFocusLeft="@id/btnOption4"
-                android:nextFocusRight="@id/btnOption2" />
-
-            <Button
-                android:id="@+id/btnOption2"
-                android:textAllCaps="false"
-                style="@style/Widget.AppCompat.Button.Borderless"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minHeight="@dimen/btn_height"
-                android:layout_weight="1"
-                android:layout_margin="@dimen/btn_margin"
-                android:background="@drawable/btn_option_bg"
-                android:textColor="@color/btn_text"
-                android:textSize="@dimen/text_button"
-                android:focusable="true"
-                android:clickable="true" />
-
-            <Button
-                android:id="@+id/btnOption3"
-                android:textAllCaps="false"
-                style="@style/Widget.AppCompat.Button.Borderless"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minHeight="@dimen/btn_height"
-                android:layout_weight="1"
-                android:layout_margin="@dimen/btn_margin"
-                android:background="@drawable/btn_option_bg"
-                android:textColor="@color/btn_text"
-                android:textSize="@dimen/text_button"
-                android:focusable="true"
-                android:clickable="true" />
-
-            <Button
-                android:id="@+id/btnOption4"
-                android:textAllCaps="false"
-                style="@style/Widget.AppCompat.Button.Borderless"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minHeight="@dimen/btn_height"
-                android:layout_weight="1"
-                android:layout_margin="@dimen/btn_margin"
-                android:background="@drawable/btn_option_bg"
-                android:textColor="@color/btn_text"
-                android:textSize="@dimen/text_button"
-                android:focusable="true"
-                android:clickable="true"
-                android:nextFocusLeft="@id/btnOption3"
-                android:nextFocusRight="@id/btnOption1" />
-
-        </LinearLayout>
-
-        <!-- 反馈文字 -->
+<!-- 反馈文字 -->
         <TextView
             android:id="@+id/tvFeedback"
             android:layout_width="wrap_content"
