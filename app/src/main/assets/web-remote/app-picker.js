@@ -172,7 +172,12 @@
       if (count) count.textContent = '（已选 ' + n + '）';
     }
   }
-  window.AppPicker = {refreshCounts: refreshCounts};
+  function prepare() {
+    if (overlay) overlay.classList.remove('open');
+    current = null;
+    refreshCounts();
+  }
+  window.AppPicker = {refreshCounts: refreshCounts, prepare: prepare};
 
   document.addEventListener('click', function (e) {
     var btn = e.target.closest && e.target.closest('.app-picker-btn');
