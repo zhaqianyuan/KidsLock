@@ -933,6 +933,20 @@ public class WebRemoteServer {
             redirect(out, "/settings");
             return;
         }
+        if ("/settings/section".equals(path) && "POST".equals(method)) {
+            if (session == null) {
+                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                return;
+            }
+            String section = value(params, "section");
+            String error = applySection(section, params);
+            if (error == null) {
+                writeJson(out, 200, "{\"ok\":true}");
+            } else {
+                writeJson(out, 400, "{\"ok\":false,\"error\":" + JSONObject.quote(error) + "}");
+            }
+            return;
+        }
         if ("/settings/mode".equals(path) && "POST".equals(method)) {
             if (session == null) {
                 writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
@@ -1582,6 +1596,116 @@ public class WebRemoteServer {
             validEditions.put(subject, bank.editionsForSubject(grade, subject));
         }
         pref.normalizeScopeForGrade(all, validEditions);
+    }
+
+    /** 分区浮窗独立保存：只写当前分区的字段。 */
+    private String applySection(String section, Map<String, String> p) {
+        if ("range".equals(section)) {
+            int grade = clamp(parseInt(value(p, "grade"), pref.getGrade()), 1, 9);
+            List<String> subjects = bank.gradeSubjects(grade);
+            List<String> chosen = new ArrayList<>();
+            for (int i = 0; i < subjects.size(); i++) {
+                if (p.containsKey("sub" + i)) chosen.add(subjects.get(i));
+            }
+            if (chosen.isEmpty() && !subjects.isEmpty()) chosen.add(subjects.get(0));
+            pref.setGrade(grade);
+            pref.setSelectedSubjects(chosen, subjects);
+            for (int i = 0; i < subjects.size(); i++) {
+                pref.setSubjectEdition(subjects.get(i), value(p, "ed" + i));
+            }
+            normalizeScopeForGrade(grade);
+            return null;
+        }
+        if ("interval".equals(section)) {
+            pref.setIntervalMinutes(clamp(parseInt(value(p, "interval"),
+                    pref.getIntervalMinutes()), 1, 120));
+            pref.setIntervalLockMode(value(p, "interval_lock_mode"));
+            pref.setWrongAdvanceMode("manual".equals(value(p, "wrong"))
+                    ? PrefManager.WRONG_ADVANCE_MANUAL : PrefManager.WRONG_ADVANCE_DELAY);
+            pref.setWrongDelaySeconds(clamp(parseInt(value(p, "wrong_sec"),
+                    pref.getWrongDelaySeconds()), 1, 60));
+            if (p.containsKey("interval_whitelist_present")) {
+                Set<String> apps = new HashSet<>();
+                for (String key : p.keySet()) {
+                    if (key != null && key.startsWith("intervalapp_")) {
+                        String pkg = key.substring("intervalapp_".length());
+                        if (!pkg.isEmpty()) apps.add(pkg);
+                    }
+                }
+                pref.setIntervalLockWhitelist(apps);
+            }
+            return null;
+        }
+        if ("daily".equals(section)) {
+            int hour = clamp(parseInt(value(p, "daily_hour"), 0), 0, 23);
+            int minute = clamp(parseInt(value(p, "daily_min"), 0), 0, 59);
+            int total = hour * 60 + minute;
+            pref.setDailyLimitMinutes(total);
+            pref.setDailyLimitEnabled(p.containsKey("daily_on") && total > 0);
+            return null;
+        }
+        if ("challenge".equals(section)) {
+            int rewardHour = clamp(parseInt(value(p, "reward_hour"), 0), 0, 23);
+            int rewardMin = clamp(parseInt(value(p, "reward_min"), 0), 0, 59);
+            int questions = clamp(parseInt(value(p, "challenge_questions"),
+                    pref.getChallengeQuestions()), 1, 100);
+            pref.setRewardMinutes(Math.max(1, Math.min(1439, rewardHour * 60 + rewardMin)));
+            pref.setChallengeEnabled(p.containsKey("challenge_on"));
+            pref.setChallengeQuestions(questions);
+            pref.setChallengeMaxWrong(clamp(parseInt(value(p, "challenge_max_wrong"),
+                    pref.getChallengeMaxWrong()), 0, Math.max(0, questions - 1)));
+            pref.setChallengeRewardLimitEnabled(p.containsKey("challenge_reward_limit_enabled"));
+            pref.setChallengeRewardLimit(clamp(parseInt(value(p, "challenge_reward_limit"),
+                    pref.getChallengeRewardLimit()), 1, 20));
+            pref.setBadgePeriod(value(p, "badge_period"));
+            pref.setChallengeBadgeVisible(p.containsKey("challenge_badge_visible"));
+            return null;
+        }
+        if ("online".equals(section)) {
+            pref.setOnline(p.containsKey("online"));
+            String serverUrl = value(p, "server_url").trim();
+            if (serverUrl.length() > MAX_LEN_URL) serverUrl = serverUrl.substring(0, MAX_LEN_URL);
+            if (!serverUrl.isEmpty() && !serverUrl.startsWith("http://")
+                    && !serverUrl.startsWith("https://")) serverUrl = "";
+            pref.setServerUrl(serverUrl);
+            String childId = value(p, "child_id").trim();
+            pref.setChildId(childId.length() > MAX_LEN_ID
+                    ? childId.substring(0, MAX_LEN_ID) : childId);
+            return null;
+        }
+        if ("content".equals(section)) {
+            boolean appBlock = p.containsKey("app_block");
+            pref.setAppBlockEnabled(appBlock);
+            Set<String> blocked = new HashSet<>();
+            for (String key : p.keySet()) {
+                if (key != null && key.startsWith("blocked_")) {
+                    String pkg = key.substring("blocked_".length());
+                    if (!pkg.isEmpty()) blocked.add(pkg);
+                }
+            }
+            String customHome = value(p, "custom_home_pkg").trim();
+            if (customHome.length() > MAX_LEN_PKG) customHome = customHome.substring(0, MAX_LEN_PKG);
+            if (!customHome.isEmpty() && !isLauncherPackage(customHome)) customHome = "";
+            if (!customHome.isEmpty()) blocked.remove(customHome);
+            pref.setCustomHomePackage(customHome);
+            pref.setBlockedApps(blocked);
+            boolean titleBlock = p.containsKey("title_block");
+            pref.setTitleBlockEnabled(titleBlock);
+            String keywords = value(p, "title_keywords");
+            if (keywords.length() > MAX_LEN_KEYWORDS) keywords = keywords.substring(0, MAX_LEN_KEYWORDS);
+            pref.setTitleBlockKeywords(keywords);
+            Set<String> titleApps = new HashSet<>();
+            for (String key : p.keySet()) {
+                if (key != null && key.startsWith("titleapp_")) {
+                    String pkg = key.substring("titleapp_".length());
+                    if (!pkg.isEmpty()) titleApps.add(pkg);
+                }
+            }
+            if (!customHome.isEmpty()) titleApps.remove(customHome);
+            pref.setTitleBlockApps(titleApps);
+            return null;
+        }
+        return "未知设置分区";
     }
 
     private String applySettings(Map<String, String> p) {

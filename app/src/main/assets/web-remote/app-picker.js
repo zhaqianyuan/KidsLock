@@ -133,6 +133,10 @@
 
   function saveAndClose() {
     if (!current) return;
+    if (current.btn.getAttribute('data-defer') === '1') {
+      close();
+      return;
+    }
     var kind = current.btn.getAttribute('data-kind') || '';
     var okBtn = overlay.querySelector('.app-picker-ok');
     okBtn.disabled = true;
