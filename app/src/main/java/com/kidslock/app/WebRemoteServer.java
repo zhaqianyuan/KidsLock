@@ -2623,6 +2623,50 @@ public class WebRemoteServer {
         return "<div>" + label + esc(context.getString(R.string.web_status_idle)) + "</div>";
     }
 
+    private String sectionCards() {
+        List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(pref.getGrade()));
+        String subjectText = subjects.isEmpty() ? "未选择" : joinText(subjects, " / ");
+        int remainingMin = (int) (pref.getDailyRemainingSeconds() / 60L);
+        String dailyText = pref.isDailyLimitEnabled()
+                ? (pref.isDailyLimitReached() ? "今日已用完" : "剩余 " + remainingMin + " 分钟")
+                : "未启用";
+        String intervalText = pref.getIntervalMinutes() + " 分钟";
+        String wrongText = "manual".equals(pref.getWrongAdvanceMode()) ? "任意键" : "延时 "
+                + pref.getWrongDelaySeconds() + " 秒";
+        String challengeText = pref.isChallengeEnabled()
+                ? pref.getChallengeQuestions() + " 题 · 奖励 " + pref.getRewardMinutes() + " 分钟"
+                : "未启用";
+        String onlineText = pref.isOnline()
+                ? (pref.getServerUrl().isEmpty() ? "已开启 · 未配置地址" : pref.getServerUrl())
+                : "未启用";
+        String contentText = "应用 " + pref.getBlockedApps().size() + " 个 · 标题限制 "
+                + (pref.isTitleBlockEnabled() ? "开" : "关")
+                + " · 关键词 " + (pref.getTitleBlockKeywords().isEmpty() ? "无" : "已设置");
+        StringBuilder sb = new StringBuilder();
+        sb.append(sectionCard("出题范围", pref.getGrade() + " 年级 · " + esc(subjectText), "range"));
+        sb.append(sectionCard("出题间隔", intervalText + " · 答错后：" + wrongText, "interval"));
+        sb.append(sectionCard("每日限时", dailyText, "daily"));
+        sb.append(sectionCard("答题挑战", challengeText, "challenge"));
+        sb.append(sectionCard("在线题库", esc(onlineText), "online"));
+        sb.append(sectionCard("内容限制", contentText, "content"));
+        return sb.toString();
+    }
+
+    private String sectionCard(String title, String summary, String key) {
+        return "<div class=card><b>" + esc(title) + "</b><div class=hint>" + summary
+                + "</div><button type=button class=btn-refresh data-section=\"" + key
+                + "\">设置</button></div>";
+    }
+
+    private static String joinText(List<String> values, String sep) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < values.size(); i++) {
+            if (i > 0) sb.append(sep);
+            sb.append(values.get(i));
+        }
+        return sb.toString();
+    }
+
     private String settingsPage(int grade, String msg, String session) {
         Map<String, String> tokens = new HashMap<>();
         token(tokens, "title", R.string.web_settings_title);
@@ -2647,6 +2691,7 @@ public class WebRemoteServer {
         tokens.put("csrf", csrfFor(session));
 
         token(tokens, "mode_title", R.string.section_mode);
+        tokens.put("section_cards", sectionCards());
         tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child),
                 PrefManager.MODE_CHILD.equals(pref.getMode()))
                 + radio("mode", "parent", context.getString(R.string.mode_parent),
