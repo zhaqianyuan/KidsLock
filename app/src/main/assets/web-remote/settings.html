@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/web.css?v=13">
+<link rel="stylesheet" href="/web.css?v=14">
 </head>
 <body>
 <h1>{{title}}</h1>
@@ -30,13 +30,6 @@
 </div>
 
 {{section_cards}}
-
-<div class="card settings-source" id="secRange"><b>{{grade_title}}</b>
-{{grade_select}}
-<b class=sub-title>{{subject_title}}</b>
-{{subject_rows}}
-{{coverage}}
-</div>
 
 <div class="card settings-source" id="secInterval"><b>{{interval_title}}</b>
 <label>{{interval_label}}<input type=number name=interval min=1 max=120 value={{interval_value}}></label>
@@ -664,8 +657,10 @@ document.addEventListener('change', function (e) {
 </script>
 <script>
 (function () {
+  // 分区字段模板：remote 分区打开/改年级时向服务端请求字段片段，
+  // 其余分区暂复用页面里的隐藏卡片（后续按同一形态迁移）。
   var SECTIONS = {
-    range: {title: '出题范围', ids: ['secRange']},
+    range: {title: '出题范围', remote: 'range'},
     interval: {title: '出题间隔', ids: ['secInterval', 'secWrong']},
     daily: {title: '每日限时', ids: ['secDaily']},
     challenge: {title: '答题挑战', ids: ['secChallenge']},
@@ -676,10 +671,13 @@ document.addEventListener('change', function (e) {
   var currentSection = '';
   var openedInputs = [];
   var sectionSaved = false;
-  var rangeOriginalHtml = '';
+  var remoteDirty = false;
+  var remoteLoaded = false;
+  var remoteSeq = 0;
+  var remoteSavedGrade = '';
   function hideSources() {
     Object.keys(SECTIONS).forEach(function (key) {
-      SECTIONS[key].ids.forEach(function (id) {
+      (SECTIONS[key].ids || []).forEach(function (id) {
         var el = document.getElementById(id);
         if (!el) return;
         if (!placeholders[id]) {
@@ -692,33 +690,88 @@ document.addEventListener('change', function (e) {
       });
     });
   }
+  function snapshotInputs(root) {
+    openedInputs = [];
+    var inputs = root.querySelectorAll('input,select,textarea');
+    for (var i = 0; i < inputs.length; i++) {
+      openedInputs.push({el: inputs[i], value: inputs[i].value, checked: inputs[i].checked});
+    }
+  }
+  function showSectionError(text) {
+    var box = document.getElementById('sectionError');
+    if (!box) return;
+    box.textContent = text || '';
+    box.style.display = text ? 'block' : 'none';
+  }
+  function loadRemoteSection(name, grade) {
+    var body = document.getElementById('sectionBody');
+    var seq = ++remoteSeq;
+    var url = '/settings/section/' + encodeURIComponent(name);
+    if (grade) url += '?grade=' + encodeURIComponent(grade);
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.onload = function () {
+      if (seq !== remoteSeq) return;
+      if (xhr.status !== 200) {
+        remoteLoaded = false;
+        body.innerHTML = '';
+        showSectionError('字段加载失败，请重试');
+        return;
+      }
+      body.innerHTML = xhr.responseText;
+      remoteLoaded = true;
+      snapshotInputs(body);
+      showSectionError('');
+      if (window.AppPicker && window.AppPicker.prepare) window.AppPicker.prepare();
+      var sel = body.querySelector('select[name=grade]');
+      if (sel) {
+        // 记住打开时的年级：切回原年级不算未保存修改。
+        if (!remoteSavedGrade) remoteSavedGrade = sel.value;
+        remoteDirty = (sel.value !== remoteSavedGrade);
+        sel.focus();
+      }
+    };
+    xhr.onerror = function () {
+      if (seq !== remoteSeq) return;
+      remoteLoaded = false;
+      body.innerHTML = '';
+      showSectionError('网络错误，字段加载失败');
+    };
+    xhr.send();
+  }
   function openSection(key) {
     var conf = SECTIONS[key];
     if (!conf) return;
     var body = document.getElementById('sectionBody');
     body.innerHTML = '';
     currentSection = key;
+    remoteDirty = false;
+    remoteLoaded = false;
+    remoteSavedGrade = '';
+    remoteSeq++;
     document.getElementById('sectionTitle').textContent = conf.title;
-    var secErr = document.getElementById('sectionError');
-    if (secErr) { secErr.style.display = 'none'; secErr.textContent = ''; }
-    conf.ids.forEach(function (id) {
+    showSectionError('');
+    sectionSaved = false;
+    openedInputs = [];
+    if (conf.remote) {
+      body.innerHTML = '<p class=hint>加载中…</p>';
+      document.getElementById('sectionModal').classList.add('open');
+      loadRemoteSection(conf.remote, '');
+      return;
+    }
+    (conf.ids || []).forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;
       el.classList.remove('settings-source-hidden');
       body.appendChild(el);
     });
-    rangeOriginalHtml = '';
-    openedInputs = [];
-    var inputs = body.querySelectorAll('input,select,textarea');
-    for (var ii = 0; ii < inputs.length; ii++) {
-      openedInputs.push({el: inputs[ii], value: inputs[ii].value, checked: inputs[ii].checked});
-    }
-    sectionSaved = false;
+    snapshotInputs(body);
     if (window.AppPicker && window.AppPicker.prepare) window.AppPicker.prepare();
     document.getElementById('sectionModal').classList.add('open');
   }
   window.openSectionModal = openSection;
   function sectionDirty() {
+    if (remoteDirty) return true;
     for (var i = 0; i < openedInputs.length; i++) {
       var item = openedInputs[i], el = item.el;
       if (el.type === 'checkbox' || el.type === 'radio') {
@@ -731,22 +784,29 @@ document.addEventListener('change', function (e) {
   }
   window.closeSectionModal = function () {
     if (!sectionSaved && sectionDirty() && !confirm('当前分区有未保存修改，确定放弃？')) return;
-    if (!sectionSaved && currentSection === 'range' && rangeOriginalHtml) {
-      var rangeCard = document.getElementById('secRange');
-      if (rangeCard) rangeCard.innerHTML = rangeOriginalHtml;
-    }
     var body = document.getElementById('sectionBody');
-    var cards = Array.prototype.slice.call(body.children);
-    cards.forEach(function (el) {
-      var ph = placeholders[el.id];
-      if (ph) ph.parentNode.insertBefore(el, ph);
-      el.classList.add('settings-source-hidden');
-    });
-    for (var i = 0; i < openedInputs.length; i++) {
-      var item = openedInputs[i];
-      if (item.el.type === 'checkbox' || item.el.type === 'radio') item.el.checked = item.checked;
-      else item.el.value = item.value;
+    var conf = SECTIONS[currentSection] || {};
+    remoteSeq++;
+    if (conf.remote) {
+      // 服务端片段：关闭即丢弃，不留在页面上。
+      body.innerHTML = '';
+    } else {
+      var cards = Array.prototype.slice.call(body.children);
+      cards.forEach(function (el) {
+        var ph = placeholders[el.id];
+        if (ph) ph.parentNode.insertBefore(el, ph);
+        el.classList.add('settings-source-hidden');
+      });
+      for (var i = 0; i < openedInputs.length; i++) {
+        var item = openedInputs[i];
+        if (item.el.type === 'checkbox' || item.el.type === 'radio') item.el.checked = item.checked;
+        else item.el.value = item.value;
+      }
     }
+    openedInputs = [];
+    remoteDirty = false;
+    remoteLoaded = false;
+    remoteSavedGrade = '';
     if (window.AppPicker && window.AppPicker.refreshCounts) window.AppPicker.refreshCounts();
     document.getElementById('sectionModal').classList.remove('open');
   };
@@ -768,11 +828,16 @@ document.addEventListener('change', function (e) {
     return parts.join('&');
   }
   window.saveSectionModal = function () {
-    var err = document.getElementById('sectionError');
-    err.style.display = 'none';
-    err.textContent = '';
+    showSectionError('');
+    var conf = SECTIONS[currentSection] || {};
+    if (conf.remote && !remoteLoaded) {
+      showSectionError('字段还没加载完成，请稍后重试');
+      return;
+    }
     var xhr = new XMLHttpRequest();
-    xhr.open('POST', '/settings/section', true);
+    // 模板化分区按 /settings/section/<分区> 保存，其余分区仍带 section 字段。
+    xhr.open('POST', conf.remote ? '/settings/section/' + encodeURIComponent(conf.remote)
+      : '/settings/section', true);
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
     xhr.onload = function () {
@@ -783,36 +848,20 @@ document.addEventListener('change', function (e) {
         closeSectionModal();
         location.reload();
       } else {
-        err.textContent = (res && res.error) ? res.error : '保存失败，请重试';
-        err.style.display = 'block';
+        showSectionError((res && res.error) ? res.error : '保存失败，请重试');
       }
     };
     xhr.onerror = function () {
-      err.textContent = '网络错误，分区未保存';
-      err.style.display = 'block';
+      showSectionError('网络错误，分区未保存');
     };
     xhr.send(collectSection());
   };
   document.getElementById('sectionBody').addEventListener('change', function (e) {
     if (!e.target || e.target.name !== 'grade') return;
-    var grade = e.target.value;
-    var card = document.getElementById('secRange');
-    if (!card) return;
-    var oldHtml = card.innerHTML;
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', '/settings/range?grade=' + encodeURIComponent(grade), true);
-    xhr.onload = function () {
-      if (xhr.status !== 200) return;
-      card.innerHTML = xhr.responseText;
-      rangeOriginalHtml = oldHtml;
-      openedInputs = [];
-      var inputs = card.querySelectorAll('input,select,textarea');
-      for (var ii = 0; ii < inputs.length; ii++) {
-        openedInputs.push({el: inputs[ii], value: inputs[ii].value, checked: inputs[ii].checked});
-      }
-      sectionSaved = false;
-    };
-    xhr.send();
+    var conf = SECTIONS[currentSection];
+    if (!conf || !conf.remote) return;
+    // 片段按新年级重新生成，是否算未保存由加载结果里的年级判定。
+    loadRemoteSection(conf.remote, e.target.value);
   });
   var sectionButtons = document.querySelectorAll('[data-section]');
   for (var bi = 0; bi < sectionButtons.length; bi++) {

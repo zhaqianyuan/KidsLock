@@ -779,13 +779,20 @@ public class WebRemoteServer {
                 writeHtml(out, 200, "OK", dashboardPage(session, takeFlash(session)));
                 return;
             }
-            if ("/settings/range".equals(path) && "GET".equals(method)) {
+            // 分区字段片段：浮窗打开/改年级时按分区生成，页面本身不再保留隐藏卡片。
+            if (path.startsWith("/settings/section/") && "GET".equals(method)) {
                 if (session == null) {
                     writeHtml(out, 401, "Unauthorized", "");
                     return;
                 }
-                int rangeGrade = clamp(parseInt(value(params, "grade"), pref.getGrade()), 1, 9);
-                writeHtml(out, 200, "OK", rangeCardInner(rangeGrade));
+                String sectionName = path.substring("/settings/section/".length());
+                String fields = sectionFields(sectionName,
+                        clamp(parseInt(value(params, "grade"), pref.getGrade()), 1, 9));
+                if (fields == null) {
+                    writeHtml(out, 404, "Not Found", "");
+                    return;
+                }
+                writeHtml(out, 200, "OK", fields);
                 return;
             }
             if ("/settings".equals(path) && "GET".equals(method)) {
@@ -793,8 +800,7 @@ public class WebRemoteServer {
                     redirect(out, "/");
                     return;
                 }
-                int grade = clamp(parseInt(value(params, "grade"), pref.getGrade()), 1, 9);
-                writeHtml(out, 200, "OK", settingsPage(grade, takeFlash(session), session));
+                writeHtml(out, 200, "OK", settingsPage(takeFlash(session), session));
                 return;
             }
             if ("/reset-reward".equals(path) && "POST".equals(method)) {
@@ -942,12 +948,16 @@ public class WebRemoteServer {
             redirect(out, "/settings");
             return;
         }
-        if ("/settings/section".equals(path) && "POST".equals(method)) {
+        // 分区保存：既支持 /settings/section（带 section 字段），也支持 /settings/section/<分区>。
+        if ((path.equals("/settings/section") || path.startsWith("/settings/section/"))
+                && "POST".equals(method)) {
             if (session == null) {
                 writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
                 return;
             }
-            String section = value(params, "section");
+            String section = path.startsWith("/settings/section/")
+                    ? path.substring("/settings/section/".length())
+                    : value(params, "section");
             String error = applySection(section, params);
             if (error == null) {
                 writeJson(out, 200, "{\"ok\":true}");
@@ -2714,16 +2724,26 @@ public class WebRemoteServer {
         return subjectRows.toString();
     }
 
-    private String rangeCardInner(int grade) {
-        List<String> subjects = bank.gradeSubjects(grade);
-        List<String> selected = pref.getSelectedSubjects(subjects);
-        return esc(context.getString(R.string.web_grade_title)) + gradeSelectHtml(grade)
-                + "<b class=sub-title>" + esc(context.getString(R.string.web_subject_title)) + "</b>"
-                + subjectRowsHtml(grade, subjects, selected)
-                + coverageBlock(grade, subjects, selected);
+    /** 分区字段模板入口：返回 null 表示该分区还没有模板化。 */
+    private String sectionFields(String name, int grade) {
+        if ("range".equals(name)) return rangeFields(grade);
+        return null;
     }
 
-    private String settingsPage(int grade, String msg, String session) {
+    /** 出题范围字段模板：年级 + 学科/教材版本 + 题库覆盖，只在这一处声明。 */
+    private String rangeFields(int grade) {
+        List<String> subjects = bank.gradeSubjects(grade);
+        List<String> selected = pref.getSelectedSubjects(subjects);
+        return "<div class=section-fields data-field-section=\"range\">"
+                + "<label>" + esc(context.getString(R.string.web_grade_title))
+                + gradeSelectHtml(grade) + "</label>"
+                + "<b class=sub-title>" + esc(context.getString(R.string.web_subject_title)) + "</b>"
+                + "<div class=subject-list>" + subjectRowsHtml(grade, subjects, selected) + "</div>"
+                + coverageBlock(grade, subjects, selected)
+                + "</div>";
+    }
+
+    private String settingsPage(String msg, String session) {
         Map<String, String> tokens = new HashMap<>();
         token(tokens, "title", R.string.web_settings_title);
         tokens.put("warning", defaultPinWarning());
@@ -2754,14 +2774,6 @@ public class WebRemoteServer {
                 PrefManager.MODE_PARENT.equals(pref.getMode()))
                 + radio("mode", "schedule", "日程模式", pref.isScheduleMode()));
         tokens.put("schedule_json", JSONObject.quote(pref.getScheduleJson()));
-
-        token(tokens, "grade_title", R.string.web_grade_title);
-        tokens.put("grade_select", gradeSelectHtml(grade));
-        List<String> subjects = bank.gradeSubjects(grade);
-        List<String> selected = pref.getSelectedSubjects(subjects);
-        token(tokens, "subject_title", R.string.web_subject_title);
-        tokens.put("subject_rows", subjectRowsHtml(grade, subjects, selected));
-        tokens.put("coverage", coverageBlock(grade, subjects, selected));
 
         token(tokens, "interval_title", R.string.web_section_interval);
         token(tokens, "interval_label", R.string.web_interval_label);
