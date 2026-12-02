@@ -3824,10 +3824,27 @@ class H(BaseHTTPRequestHandler):
             # 先逐条校验：学科/题干必填、题型与答案必须自洽，不合规的直接跳过并计数（复审 N-16）
             valid = []
             skipped_invalid = 0
+            skipped_options_high = 0
+            skipped_options_low = 0
             for q in imported:
                 subj = str(q.get("subject", "") or "").strip()
                 stem = str(q.get("stem", "") or "").strip()
-                if not subj or not stem or _question_issues(q):
+                qtype = normalize_question_type(q.get("type"))
+                if not subj or not stem:
+                    skipped_invalid += 1
+                    continue
+                if qtype != "bool":
+                    opts = [str(o).strip() for o in (q.get("options") or [])
+                            if str(o).strip()]
+                    if len(opts) < 2:
+                        skipped_options_low += 1
+                        skipped_invalid += 1
+                        continue
+                    if len(opts) > MAX_OPTIONS:
+                        skipped_options_high += 1
+                        skipped_invalid += 1
+                        continue
+                if _question_issues(q):
                     skipped_invalid += 1
                     continue
                 valid.append(q)
@@ -3898,6 +3915,8 @@ class H(BaseHTTPRequestHandler):
 
             result = {"ok": True, "added": added, "updated": updated,
                       "skipped_dup": skipped_dup, "skipped_invalid": skipped_invalid,
+                      "skipped_options_high": skipped_options_high,
+                      "skipped_options_low": skipped_options_low,
                       "count": len(new_data["questions"])}
             # 没有实际改动就不写盘，避免无谓的备份与 fsync
             return result, (added > 0 or updated > 0)
