@@ -21,11 +21,11 @@
 
 <div class=card><b>{{mode_title}}</b>
 <div class=row>{{mode_radios}}</div>
-<div class=row style="margin-top:8px;align-items:center">
+<div class=row style="margin-top:8px;align-items:center;flex-wrap:wrap">
+<button type=button class=btn-refresh onclick="openScheduleModal()">日程设置</button>
 <button type=button class=btn-refresh id=modeSaveBtn>保存运行模式</button>
 <span id=modeSaveMsg class=hint></span>
 </div>
-<button type=button class=btn-refresh style="margin-top:8px" onclick="openScheduleModal()">日程设置</button>
 <p class=hint>日程模式：按星期和时段自动切换家长/孩子；空档按默认模式。</p>
 </div>
 
@@ -55,7 +55,7 @@
 <input type=hidden name=interval_whitelist_present value=1>
 <p class=hint id=whitelistA11yWarning style="color:#e63946" data-a11y="{{interval_a11y}}" hidden>{{whitelist_a11y_warning}}</p>
 <div class=row style="align-items:center">
-<button type=button class=app-picker-btn data-kind=interval data-source=intervalApps data-title="{{interval_whitelist_title}}" data-search="{{interval_whitelist_search}}"><span class=ap-label>{{interval_whitelist_pick_label}}</span> <span class=ap-count>{{interval_whitelist_pick_count}}</span></button>
+<button type=button class=app-picker-btn data-kind=interval data-defer=1 data-source=intervalApps data-title="{{interval_whitelist_title}}" data-search="{{interval_whitelist_search}}"><span class=ap-label>{{interval_whitelist_pick_label}}</span> <span class=ap-count>{{interval_whitelist_pick_count}}</span></button>
 <button type=button class=btn-refresh style="margin:0" onclick="addForegroundApp()">{{interval_add_foreground}}</button>
 </div>
 <div id=intervalApps class=app-picker-source hidden>{{interval_whitelist_apps}}</div>
@@ -102,7 +102,7 @@
 <div class="card settings-source" id="secContentApps"><b>{{app_block_title}}</b>
 <label><input type=checkbox name=app_block value=1{{app_block_checked}}> {{app_block_enable}} <span class=hint>{{app_block_count}}</span></label>
 {{app_block_warning}}
-<button type=button class=app-picker-btn data-kind=blocked data-source=blockedApps data-title="{{app_block_title}}" data-search="{{app_block_search}}"><span class=ap-label>{{app_block_pick_label}}</span> <span class=ap-count>{{app_block_pick_count}}</span></button>
+<button type=button class=app-picker-btn data-kind=blocked data-defer=1 data-source=blockedApps data-title="{{app_block_title}}" data-search="{{app_block_search}}"><span class=ap-label>{{app_block_pick_label}}</span> <span class=ap-count>{{app_block_pick_count}}</span></button>
 <div id=blockedApps class=app-picker-source hidden>{{app_block_apps}}</div>
 <b class=sub-title>{{custom_home_title}}</b>
 <label>{{custom_home_label}}<select name=custom_home_pkg>{{custom_home_options}}</select></label>
@@ -113,13 +113,12 @@
 <label><input type=checkbox name=title_block value=1{{title_block_checked}}> {{title_block_enable}}</label>
 {{title_block_warning}}
 <label>{{title_keywords_label}}<input type=text name=title_keywords value="{{title_keywords_value}}" placeholder="{{title_keywords_placeholder}}"></label>
-<button type=button class=app-picker-btn data-kind=title data-source=titleApps data-title="{{title_apps_title}}" data-search="{{title_apps_search}}"><span class=ap-label>{{title_apps_pick_label}}</span> <span class=ap-count>{{title_apps_pick_count}}</span></button>
+<button type=button class=app-picker-btn data-kind=title data-defer=1 data-source=titleApps data-title="{{title_apps_title}}" data-search="{{title_apps_search}}"><span class=ap-label>{{title_apps_pick_label}}</span> <span class=ap-count>{{title_apps_pick_count}}</span></button>
 <div id=titleApps class=app-picker-source hidden>{{title_apps_list}}</div>
 <p class=hint>{{title_apps_hint}}</p>
 </div>
 
 {{app_mode_card}}
-<button type=submit>{{save}}</button>
 {{permissions_card}}
 {{diagnostics_card}}
 
@@ -127,6 +126,7 @@
 <div class="modal-box" style="max-width:760px;max-height:86vh;overflow:auto">
 <h2 id="sectionTitle">设置</h2>
 <div id="sectionBody"></div>
+<div class="field-error" id="sectionError" role="alert" style="display:none;margin-top:8px"></div>
 <div class="modal-actions">
 <button type=button onclick="closeSectionModal()">取消</button>
 <button type=button class=primary onclick="saveSectionModal()">保存</button>
@@ -682,6 +682,7 @@ document.addEventListener('change', function (e) {
     content: {title: '内容限制', ids: ['secContentApps', 'secContentTitle']}
   };
   var placeholders = {};
+  var currentSection = '';
   function hideSources() {
     Object.keys(SECTIONS).forEach(function (key) {
       SECTIONS[key].ids.forEach(function (id) {
@@ -702,7 +703,10 @@ document.addEventListener('change', function (e) {
     if (!conf) return;
     var body = document.getElementById('sectionBody');
     body.innerHTML = '';
+    currentSection = key;
     document.getElementById('sectionTitle').textContent = conf.title;
+    var secErr = document.getElementById('sectionError');
+    if (secErr) { secErr.style.display = 'none'; secErr.textContent = ''; }
     conf.ids.forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;
@@ -722,9 +726,47 @@ document.addEventListener('change', function (e) {
     });
     document.getElementById('sectionModal').classList.remove('open');
   };
+  function collectSection() {
+    var body = document.getElementById('sectionBody');
+    var els = body.querySelectorAll('input,select,textarea');
+    var parts = [];
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!el.name || el.disabled) continue;
+      var type = (el.type || '').toLowerCase();
+      if ((type === 'checkbox' || type === 'radio') && !el.checked) continue;
+      if (type === 'submit' || type === 'button' || type === 'file') continue;
+      parts.push(encodeURIComponent(el.name) + '=' + encodeURIComponent(el.value || ''));
+    }
+    var csrf = document.querySelector('form[action="/save"] input[name=csrf]');
+    parts.push('section=' + encodeURIComponent(currentSection));
+    parts.push('csrf=' + encodeURIComponent(csrf ? csrf.value : ''));
+    return parts.join('&');
+  }
   window.saveSectionModal = function () {
-    var form = document.querySelector('form[action="/save"]');
-    if (form) form.submit();
+    var err = document.getElementById('sectionError');
+    err.style.display = 'none';
+    err.textContent = '';
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/settings/section', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.onload = function () {
+      var res = null;
+      try { res = JSON.parse(xhr.responseText); } catch (e) {}
+      if (xhr.status === 200 && res && res.ok) {
+        closeSectionModal();
+        location.reload();
+      } else {
+        err.textContent = (res && res.error) ? res.error : '保存失败，请重试';
+        err.style.display = 'block';
+      }
+    };
+    xhr.onerror = function () {
+      err.textContent = '网络错误，分区未保存';
+      err.style.display = 'block';
+    };
+    xhr.send(collectSection());
   };
   var sectionButtons = document.querySelectorAll('[data-section]');
   for (var bi = 0; bi < sectionButtons.length; bi++) {
@@ -736,6 +778,8 @@ document.addEventListener('change', function (e) {
     if (e.target === this) closeSectionModal();
   });
   hideSources();
+  var mainForm = document.querySelector('form[action="/save"]');
+  if (mainForm) mainForm.addEventListener('submit', function (e) { e.preventDefault(); });
 })();
 </script>
 <script>
@@ -773,6 +817,6 @@ document.addEventListener('change', function (e) {
   });
 })();
 </script>
-<script src="/app-picker.js?v=2" defer></script>
+<script src="/app-picker.js?v=3" defer></script>
 <script src="/web.js?v=3"></script>
 </body></html>
