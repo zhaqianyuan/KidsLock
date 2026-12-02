@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/web.css?v=15">
+<link rel="stylesheet" href="/web.css?v=16">
 </head>
 <body>
 <h1>{{title}}</h1>
@@ -30,25 +30,6 @@
 </div>
 
 {{section_cards}}
-
-<div class="card settings-source" id="secContentApps"><b>{{app_block_title}}</b>
-<label><input type=checkbox name=app_block value=1{{app_block_checked}}> {{app_block_enable}} <span class=hint>{{app_block_count}}</span></label>
-{{app_block_warning}}
-<button type=button class=app-picker-btn data-kind=blocked data-defer=1 data-source=blockedApps data-title="{{app_block_title}}" data-search="{{app_block_search}}"><span class=ap-label>{{app_block_pick_label}}</span> <span class=ap-count>{{app_block_pick_count}}</span></button>
-<div id=blockedApps class=app-picker-source hidden>{{app_block_apps}}</div>
-<b class=sub-title>{{custom_home_title}}</b>
-<label>{{custom_home_label}}<select name=custom_home_pkg>{{custom_home_options}}</select></label>
-<p class=hint>{{custom_home_hint}}</p>
-</div>
-
-<div class="card settings-source" id="secContentTitle"><b>{{title_block_title}}</b>
-<label><input type=checkbox name=title_block value=1{{title_block_checked}}> {{title_block_enable}}</label>
-{{title_block_warning}}
-<label>{{title_keywords_label}}<input type=text name=title_keywords value="{{title_keywords_value}}" placeholder="{{title_keywords_placeholder}}"></label>
-<button type=button class=app-picker-btn data-kind=title data-defer=1 data-source=titleApps data-title="{{title_apps_title}}" data-search="{{title_apps_search}}"><span class=ap-label>{{title_apps_pick_label}}</span> <span class=ap-count>{{title_apps_pick_count}}</span></button>
-<div id=titleApps class=app-picker-source hidden>{{title_apps_list}}</div>
-<p class=hint>{{title_apps_hint}}</p>
-</div>
 
 {{app_mode_card}}
 {{permissions_card}}
@@ -601,17 +582,16 @@ document.addEventListener('change', function (e) {
 </script>
 <script>
 (function () {
-  // 分区字段模板：remote 分区打开/改年级时向服务端请求字段片段，
-  // 其余分区暂复用页面里的隐藏卡片（后续按同一形态迁移）。
+  // 分区字段模板：六个分区都在打开/改年级时向服务端请求片段，
+  // 页面本身只保留摘要卡片，不再隐藏整张分区卡片。
   var SECTIONS = {
     range: {title: '出题范围', remote: 'range'},
     interval: {title: '出题间隔', remote: 'interval'},
     daily: {title: '每日限时', remote: 'daily'},
     challenge: {title: '答题挑战', remote: 'challenge'},
     online: {title: '在线题库', remote: 'online'},
-    content: {title: '内容限制', ids: ['secContentApps', 'secContentTitle']}
+    content: {title: '内容限制', remote: 'content'}
   };
-  var placeholders = {};
   var currentSection = '';
   var openedInputs = [];
   var sectionSaved = false;
@@ -619,21 +599,6 @@ document.addEventListener('change', function (e) {
   var remoteLoaded = false;
   var remoteSeq = 0;
   var remoteSavedGrade = '';
-  function hideSources() {
-    Object.keys(SECTIONS).forEach(function (key) {
-      (SECTIONS[key].ids || []).forEach(function (id) {
-        var el = document.getElementById(id);
-        if (!el) return;
-        if (!placeholders[id]) {
-          var ph = document.createElement('span');
-          ph.style.display = 'none';
-          el.parentNode.insertBefore(ph, el);
-          placeholders[id] = ph;
-        }
-        el.classList.add('settings-source-hidden');
-      });
-    });
-  }
   function snapshotInputs(root) {
     openedInputs = [];
     var inputs = root.querySelectorAll('input,select,textarea');
@@ -697,21 +662,9 @@ document.addEventListener('change', function (e) {
     showSectionError('');
     sectionSaved = false;
     openedInputs = [];
-    if (conf.remote) {
-      body.innerHTML = '<p class=hint>加载中…</p>';
-      document.getElementById('sectionModal').classList.add('open');
-      loadRemoteSection(conf.remote, '');
-      return;
-    }
-    (conf.ids || []).forEach(function (id) {
-      var el = document.getElementById(id);
-      if (!el) return;
-      el.classList.remove('settings-source-hidden');
-      body.appendChild(el);
-    });
-    snapshotInputs(body);
-    if (window.AppPicker && window.AppPicker.prepare) window.AppPicker.prepare();
+    body.innerHTML = '<p class=hint>加载中…</p>';
     document.getElementById('sectionModal').classList.add('open');
+    loadRemoteSection(conf.remote, '');
   }
   window.openSectionModal = openSection;
   function sectionDirty() {
@@ -729,24 +682,9 @@ document.addEventListener('change', function (e) {
   window.closeSectionModal = function () {
     if (!sectionSaved && sectionDirty() && !confirm('当前分区有未保存修改，确定放弃？')) return;
     var body = document.getElementById('sectionBody');
-    var conf = SECTIONS[currentSection] || {};
     remoteSeq++;
-    if (conf.remote) {
-      // 服务端片段：关闭即丢弃，不留在页面上。
-      body.innerHTML = '';
-    } else {
-      var cards = Array.prototype.slice.call(body.children);
-      cards.forEach(function (el) {
-        var ph = placeholders[el.id];
-        if (ph) ph.parentNode.insertBefore(el, ph);
-        el.classList.add('settings-source-hidden');
-      });
-      for (var i = 0; i < openedInputs.length; i++) {
-        var item = openedInputs[i];
-        if (item.el.type === 'checkbox' || item.el.type === 'radio') item.el.checked = item.checked;
-        else item.el.value = item.value;
-      }
-    }
+    // 服务端片段：关闭即丢弃，不留在页面上。
+    body.innerHTML = '';
     openedInputs = [];
     remoteDirty = false;
     remoteLoaded = false;
@@ -774,14 +712,13 @@ document.addEventListener('change', function (e) {
   window.saveSectionModal = function () {
     showSectionError('');
     var conf = SECTIONS[currentSection] || {};
-    if (conf.remote && !remoteLoaded) {
+    if (!conf.remote || !remoteLoaded) {
       showSectionError('字段还没加载完成，请稍后重试');
       return;
     }
     var xhr = new XMLHttpRequest();
-    // 模板化分区按 /settings/section/<分区> 保存，其余分区仍带 section 字段。
-    xhr.open('POST', conf.remote ? '/settings/section/' + encodeURIComponent(conf.remote)
-      : '/settings/section', true);
+    // 分区独立保存：POST /settings/section/<分区>，只写该分区字段。
+    xhr.open('POST', '/settings/section/' + encodeURIComponent(conf.remote), true);
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
     xhr.onload = function () {
@@ -816,7 +753,6 @@ document.addEventListener('change', function (e) {
   document.getElementById('sectionModal').addEventListener('click', function (e) {
     if (e.target === this) closeSectionModal();
   });
-  hideSources();
   var mainForm = document.querySelector('form[action="/save"]');
   if (mainForm) mainForm.addEventListener('submit', function (e) { e.preventDefault(); });
 })();

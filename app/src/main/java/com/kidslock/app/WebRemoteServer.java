@@ -2734,6 +2734,7 @@ public class WebRemoteServer {
         if ("daily".equals(name)) return dailyFields();
         if ("challenge".equals(name)) return challengeFields();
         if ("online".equals(name)) return onlineFields();
+        if ("content".equals(name)) return contentFields();
         return null;
     }
 
@@ -2894,6 +2895,55 @@ public class WebRemoteServer {
         return renderTemplate("web-remote/section-online.html", tokens);
     }
 
+    /** 内容限制字段模板：应用拦截 + 桌面应用 + 标题关键词，HTML 在 assets。 */
+    private String contentFields() {
+        String homePkg = defaultHomePackage();
+        String customHome = pref.getCustomHomePackage();
+        Set<String> blockedApps = pref.getBlockedApps();
+        List<ResolveInfo> blockedList = sortedAppsForSettings(blockedApps, homePkg, customHome, true);
+        int blockedCount = countSelected(blockedList, blockedApps);
+        Set<String> titleApps = pref.getTitleBlockApps();
+        List<ResolveInfo> titleList = sortedAppsForSettings(titleApps, homePkg, customHome, true);
+        int titleCount = countSelected(titleList, titleApps);
+        Map<String, String> tokens = new HashMap<>();
+        token(tokens, "app_block_title", R.string.web_section_app_block);
+        token(tokens, "app_block_enable", R.string.web_app_block_enable);
+        tokens.put("app_block_checked", pref.isAppBlockEnabled() ? " checked" : "");
+        tokens.put("app_block_count", esc(context.getString(R.string.web_app_block_count, blockedCount)));
+        tokens.put("app_block_warning", pref.isAppBlockEnabled() && !isAccessibilityEnabled()
+                ? "<p class=hint style=\"color:#e63946\">"
+                + esc(context.getString(R.string.web_app_block_no_a11y)) + "</p>"
+                : "");
+        token(tokens, "app_block_search", R.string.web_app_block_search);
+        tokens.put("app_block_apps", appRows(blockedList, blockedApps, "blocked_", 24));
+        token(tokens, "app_block_pick_label", R.string.web_app_block_pick_label);
+        tokens.put("app_block_pick_count",
+                esc(context.getString(R.string.web_app_pick_count, blockedCount)));
+        token(tokens, "custom_home_title", R.string.web_custom_home_title);
+        token(tokens, "custom_home_label", R.string.web_custom_home_label);
+        tokens.put("custom_home_options", customHomeOptions(customHome));
+        token(tokens, "custom_home_hint", R.string.web_custom_home_hint);
+        token(tokens, "title_block_title", R.string.web_title_block_title);
+        token(tokens, "title_block_enable", R.string.web_title_block_enable);
+        tokens.put("title_block_checked", pref.isTitleBlockEnabled() ? " checked" : "");
+        tokens.put("title_block_warning",
+                pref.isTitleBlockEnabled() && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())
+                        ? "<p class=hint style=\"color:#e63946\">"
+                        + esc(context.getString(R.string.web_title_block_warning)) + "</p>"
+                        : "");
+        token(tokens, "title_keywords_label", R.string.web_title_keywords_label);
+        token(tokens, "title_keywords_placeholder", R.string.web_title_keywords_placeholder);
+        tokens.put("title_keywords_value", esc(pref.getTitleBlockKeywords()));
+        token(tokens, "title_apps_title", R.string.web_title_apps_title);
+        token(tokens, "title_apps_hint", R.string.web_title_apps_hint);
+        token(tokens, "title_apps_search", R.string.web_title_apps_search);
+        tokens.put("title_apps_list", appRows(titleList, titleApps, "titleapp_", 20));
+        token(tokens, "title_apps_pick_label", R.string.web_title_apps_pick_label);
+        tokens.put("title_apps_pick_count",
+                esc(context.getString(R.string.web_app_pick_count, titleCount)));
+        return renderTemplate("web-remote/section-content.html", tokens);
+    }
+
     private String settingsPage(String msg, String session) {
         Map<String, String> tokens = new HashMap<>();
         token(tokens, "title", R.string.web_settings_title);
@@ -2928,51 +2978,7 @@ public class WebRemoteServer {
 
         String homePkg = defaultHomePackage();
         String customHome = pref.getCustomHomePackage();
-        Set<String> blockedApps = pref.getBlockedApps();
-        List<ResolveInfo> blockedList = sortedAppsForSettings(blockedApps, homePkg, customHome, true);
-        int blockedCount = countSelected(blockedList, blockedApps);
-        token(tokens, "app_block_title", R.string.web_section_app_block);
-        token(tokens, "app_block_enable", R.string.web_app_block_enable);
-        tokens.put("app_block_checked", pref.isAppBlockEnabled() ? " checked" : "");
-        tokens.put("app_block_count", esc(context.getString(R.string.web_app_block_count, blockedCount)));
-        tokens.put("app_block_warning", pref.isAppBlockEnabled() && !isAccessibilityEnabled()
-                ? "<p class=hint style=\"color:#e63946\">"
-                + esc(context.getString(R.string.web_app_block_no_a11y)) + "</p>"
-                : "");
-        token(tokens, "app_block_search", R.string.web_app_block_search);
-        tokens.put("app_block_apps", appRows(blockedList, blockedApps, "blocked_", 24));
-        token(tokens, "app_block_pick_label", R.string.web_app_block_pick_label);
-        tokens.put("app_block_pick_count",
-                esc(context.getString(R.string.web_app_pick_count, blockedCount)));
-
         tokens.put("app_mode_card", appModeCard(homePkg, customHome));
-        token(tokens, "custom_home_title", R.string.web_custom_home_title);
-        token(tokens, "custom_home_label", R.string.web_custom_home_label);
-        tokens.put("custom_home_options", customHomeOptions(customHome));
-        token(tokens, "custom_home_hint", R.string.web_custom_home_hint);
-
-        Set<String> titleApps = pref.getTitleBlockApps();
-        List<ResolveInfo> titleList = sortedAppsForSettings(titleApps, homePkg, customHome, true);
-        int titleCount = countSelected(titleList, titleApps);
-        token(tokens, "title_block_title", R.string.web_title_block_title);
-        token(tokens, "title_block_enable", R.string.web_title_block_enable);
-        tokens.put("title_block_checked", pref.isTitleBlockEnabled() ? " checked" : "");
-        tokens.put("title_block_warning",
-                pref.isTitleBlockEnabled() && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())
-                        ? "<p class=hint style=\"color:#e63946\">"
-                        + esc(context.getString(R.string.web_title_block_warning)) + "</p>"
-                        : "");
-        token(tokens, "title_keywords_label", R.string.web_title_keywords_label);
-        token(tokens, "title_keywords_placeholder", R.string.web_title_keywords_placeholder);
-        tokens.put("title_keywords_value", esc(pref.getTitleBlockKeywords()));
-        token(tokens, "title_apps_title", R.string.web_title_apps_title);
-        tokens.put("title_apps_count", esc(context.getString(R.string.web_selected_count, titleCount)));
-        token(tokens, "title_apps_hint", R.string.web_title_apps_hint);
-        token(tokens, "title_apps_search", R.string.web_title_apps_search);
-        tokens.put("title_apps_list", appRows(titleList, titleApps, "titleapp_", 20));
-        token(tokens, "title_apps_pick_label", R.string.web_title_apps_pick_label);
-        tokens.put("title_apps_pick_count",
-                esc(context.getString(R.string.web_app_pick_count, titleCount)));
 
         tokens.put("permissions_card", permissionsCard());
         tokens.put("diagnostics_card", diagnosticsCard());

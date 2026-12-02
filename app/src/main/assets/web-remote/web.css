@@ -101,8 +101,6 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
   .sched-delete{width:100%}
 }
 
-.settings-source-hidden{display:none!important}
-
 /* 分区字段片段（服务端模板）：保留卡片外观，只做窄屏防溢出 */
 .section-fields{min-width:0}
 .section-fields label{min-width:0}
