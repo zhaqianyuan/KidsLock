@@ -329,6 +329,18 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("已看 ", body)
         self.assertIn("getDailyTotalSeconds()", body)
 
+    def test_schedule_modal_is_external_script(self):
+        """日程浮窗脚本已抽到 assets/schedule.js；每次打开从已保存日程重建。"""
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn('<script src="/schedule.js?v=1"></script>', html)
+        self.assertIn("window.__SCHEDULE__ = {{schedule_json}};", html)
+        self.assertNotIn("function copyWeekdays()", html)
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "schedule.js").read_text(encoding="utf-8")
+        self.assertIn("function copyDays(", js)
+        self.assertIn("function validate(", js)
+        self.assertIn("draft = clone(saved)", js)
+        self.assertIn("root.openScheduleModal", js)
+
     def test_settings_grouping(self):
         """间隔锁屏模式/白名单放在出题设置最前；关键词应用入口紧跟标题拦截开关。"""
         xml = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")

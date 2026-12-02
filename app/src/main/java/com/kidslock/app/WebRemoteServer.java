@@ -649,6 +649,10 @@ public class WebRemoteServer {
                 writeAsset(out, "web-remote/web.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/schedule.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "web-remote/schedule.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/admin-common.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-common.js", "application/javascript; charset=utf-8");
                 return;

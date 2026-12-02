@@ -76,6 +76,17 @@ class StaticAssetsTest(unittest.TestCase):
         self.assertIn("auth.css", java)
         self.assertIn("auth-modal.js", java)
 
+    def test_web_remote_assets_have_app_routes(self):
+        """settings.html 引用的本地脚本/样式，App 侧都必须有静态路由。"""
+        page = ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html"
+        html = page.read_text(encoding="utf-8")
+        refs = {name for name, _ in self.ASSET_REF.findall(html)}
+        self.assertTrue(refs)
+        java = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
+                / "WebRemoteServer.java").read_text(encoding="utf-8")
+        missing = sorted(name for name in refs if ('"/%s"' % name) not in java)
+        self.assertEqual([], missing, "App 缺少这些资源的静态路由：%s" % missing)
+
     def test_pages_link_local_fa_css(self):
         # 断言必须在循环内，否则只校验最后一个页面（R-04）
         for name in ("admin-page.html", "devices-page.html"):
