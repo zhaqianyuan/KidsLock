@@ -103,7 +103,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvVersion;
     private TextView tvOnline;
     private LinearLayout layoutSubjectScope;
-    private Button btnModeToggle, btnGradeDown, btnGradeUp;
+    private Button btnModeToggle, btnScheduleMode, btnGradeDown, btnGradeUp;
     private Button btnEnableChild, btnPracticeQuiz;
     private Button btnAdvanceDelay, btnAdvanceManual, btnDelayMinus, btnDelayPlus;
     private TextView tvDelaySeconds;
@@ -366,6 +366,7 @@ public class MainActivity extends AppCompatActivity {
         btnQuizOrientation = findViewById(R.id.btnQuizOrientation);
         updateQuizOrientationButton();
         btnModeToggle = findViewById(R.id.btnModeToggle);
+        btnScheduleMode = findViewById(R.id.btnScheduleMode);
         btnGradeDown = findViewById(R.id.btnGradeDown);
         btnGradeUp = findViewById(R.id.btnGradeUp);
         btnEnableChild = findViewById(R.id.btnEnableChild);
@@ -472,6 +473,13 @@ public class MainActivity extends AppCompatActivity {
                 showQuizOrientationDialog();
             });
         }
+        btnScheduleMode.setOnClickListener(v -> {
+            if (pref.isChildMode()) {
+                verifyParentPin("切换到日程模式", this::enterScheduleMode);
+            } else {
+                enterScheduleMode();
+            }
+        });
         btnModeToggle.setOnClickListener(v -> {
             if (pref.isChildMode()) {
                 verifyParentPin(getString(R.string.settings_switch_parent_pin), this::enterParentMode);
@@ -1731,6 +1739,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** 进入家长模式：解除锁屏、停止计时与守护服务。 */
+    private void enterScheduleMode() {
+        pref.setMode(PrefManager.MODE_SCHEDULE);
+        exitEditMode();
+        pref.setLocked(false);
+        pref.stopTimer();
+        startLockService();
+        updateStatus();
+        toast(getString(R.string.settings_schedule_active));
+    }
+
     private void enterParentMode() {
         pref.setMode(PrefManager.MODE_PARENT);
         exitEditMode(); // 进入家长模式后默认只读，需要再验证 PIN 才能改配置
@@ -2767,10 +2785,15 @@ public class MainActivity extends AppCompatActivity {
         refreshSubjectScopeIfChanged();
         // 模式
         boolean child = pref.isChildMode();
-        tvMode.setText(getString(R.string.mode_value, child
-                ? getString(R.string.mode_child)
-                : getString(editMode ? R.string.mode_parent_edit : R.string.mode_parent_readonly)));
+        boolean schedule = pref.isScheduleMode();
+        String modeText = schedule
+                ? getString(R.string.mode_schedule) + "（"
+                + getString(child ? R.string.mode_child : R.string.mode_parent) + "）"
+                : getString(child ? R.string.mode_child
+                : (editMode ? R.string.mode_parent_edit : R.string.mode_parent_readonly));
+        tvMode.setText(getString(R.string.mode_value, modeText));
         btnModeToggle.setText(child ? R.string.mode_toggle_parent : R.string.mode_toggle_child);
+        btnScheduleMode.setText(schedule ? R.string.settings_schedule_active : R.string.settings_schedule);
 
         // 配置项只在「设置模式」（验证 PIN 且未超时）可改，孩子/家长模式都可以进
         boolean editable = editMode;

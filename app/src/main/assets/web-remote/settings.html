@@ -21,6 +21,8 @@
 
 <div class=card><b>{{mode_title}}</b>
 <div class=row>{{mode_radios}}</div>
+<button type=button class=btn-refresh style="margin-top:8px" onclick="openScheduleModal()">日程设置</button>
+<p class=hint>日程模式：按星期和时段自动切换家长/孩子；空档按默认模式。</p>
 </div>
 
 <div class=card><b>{{grade_title}}</b>
@@ -106,6 +108,114 @@
 {{permissions_card}}
 {{diagnostics_card}}
 </form>
+
+<div class="modal-mask" id="scheduleModal">
+<div class="modal-box" style="max-width:760px;max-height:86vh;overflow:auto">
+<h2>日程设置</h2>
+<form method=post action=/settings/schedule id=schedForm>
+<input type=hidden name=csrf value="{{csrf}}">
+<label>默认模式
+<select name=schedule_default id=schedDefault>
+<option value=PARENT>家长模式</option>
+<option value=CHILD>孩子模式</option>
+</select></label>
+<p class=hint>没有配置到的时段使用默认模式；默认家长。</p>
+<div id=schedDays></div>
+<input type=hidden name=schedule_json id=schedJson>
+<div class=modal-acts>
+<button type=button onclick="closeScheduleModal()">取消</button>
+<button type=submit class=primary>保存日程</button>
+</div>
+</form>
+</div>
+</div>
+<script>
+window.__SCHEDULE__ = {{schedule_json}};
+(function () {
+  var DAYS = [['mon','周一'],['tue','周二'],['wed','周三'],['thu','周四'],['fri','周五'],['sat','周六'],['sun','周日']];
+  var state = {default:'PARENT',days:{}};
+  try { state = JSON.parse(window.__SCHEDULE__ || '{}') || state; } catch (e) {}
+  if (!state.days) state.days = {};
+  function rowHtml(t) {
+    return '<div class="sched-row" style="display:flex;gap:8px;align-items:center;margin:6px 0">' +
+      '<input type=time class=schedStart value="' + (t.start || '') + '" required style="flex:1">' +
+      '<span>—</span>' +
+      '<input type=time class=schedEnd value="' + (t.end || '') + '" required style="flex:1">' +
+      '<select class=schedMode style="flex:1"><option value=CHILD>孩子</option><option value=PARENT>家长</option></select>' +
+      '<button type=button class=btn-refresh onclick="this.parentNode.remove()">删除</button>' +
+      '</div>';
+  }
+  function render() {
+    var box = document.getElementById('schedDays');
+    box.innerHTML = '';
+    DAYS.forEach(function (d) {
+      var arr = state.days[d[0]] || [];
+      var wrap = document.createElement('div');
+      wrap.className = 'card';
+      wrap.style.margin = '8px 0';
+      wrap.innerHTML = '<b>' + d[1] + '</b><div class=schedRows></div>';
+      var rows = wrap.querySelector('.schedRows');
+      arr.forEach(function (t) {
+        var div = document.createElement('div');
+        div.innerHTML = rowHtml(t);
+        var row = div.firstChild;
+        row.querySelector('.schedMode').value = (t.mode === 'PARENT' ? 'PARENT' : 'CHILD');
+        rows.appendChild(row);
+      });
+      var add = document.createElement('button');
+      add.type = 'button'; add.className = 'btn-refresh';
+      add.textContent = '+ 添加时段';
+      add.onclick = function () {
+        var div = document.createElement('div');
+        div.innerHTML = rowHtml({start:'16:00', end:'18:00', mode:'CHILD'});
+        rows.appendChild(div.firstChild);
+      };
+      wrap.appendChild(add);
+      box.appendChild(wrap);
+    });
+    document.getElementById('schedDefault').value = state.default === 'CHILD' ? 'CHILD' : 'PARENT';
+  }
+  function collect() {
+    var out = {default: document.getElementById('schedDefault').value, days:{}};
+    var wraps = document.querySelectorAll('#schedDays > .card');
+    wraps.forEach(function (wrap, i) {
+      var key = DAYS[i][0], list = [];
+      wrap.querySelectorAll('.sched-row').forEach(function (row) {
+        var start = row.querySelector('.schedStart').value;
+        var end = row.querySelector('.schedEnd').value;
+        if (!start || !end) return;
+        list.push({start: start, end: end, mode: row.querySelector('.schedMode').value});
+      });
+      list.sort(function (a,b) { return a.start.localeCompare(b.start); });
+      out.days[key] = list;
+    });
+    return out;
+  }
+  window.openScheduleModal = function () {
+    render();
+    document.getElementById('scheduleModal').classList.add('active');
+  };
+  window.closeScheduleModal = function () {
+    document.getElementById('scheduleModal').classList.remove('active');
+  };
+  document.getElementById('schedForm').addEventListener('submit', function (e) {
+    var data = collect();
+    var keys = Object.keys(data.days);
+    for (var k = 0; k < keys.length; k++) {
+      var list = data.days[keys[k]];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].start >= list[i].end) { alert('开始时间必须早于结束时间'); e.preventDefault(); return; }
+        if (i > 0 && list[i].start < list[i-1].end) { alert('同一天时段不能重叠'); e.preventDefault(); return; }
+      }
+    }
+    document.getElementById('schedJson').value = JSON.stringify(data);
+  });
+  document.getElementById('scheduleModal').addEventListener('click', function (e) {
+    if (e.target === this) closeScheduleModal();
+  });
+})();
+</script>
+
 {{device_card}}
 <div class=card><b>{{pin_title}}</b>
 <p class=hint>{{pin_modal_hint}}</p>

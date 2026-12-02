@@ -901,7 +901,17 @@ public class WebRemoteServer {
                 handlePinChange(out, params, session, clientIp);
                 return;
             }
-            if ("/save".equals(path) && "POST".equals(method)) {
+            if ("/settings/schedule".equals(path) && "POST".equals(method)) {
+            if (session == null) {
+                redirect(out, "/");
+                return;
+            }
+            String error = saveSchedule(params);
+            setFlash(session, error == null ? "日程已保存" : error);
+            redirect(out, "/settings");
+            return;
+        }
+        if ("/save".equals(path) && "POST".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
                     return;
@@ -1539,6 +1549,7 @@ public class WebRemoteServer {
         int wrongSec = clamp(parseInt(value(p, "wrong_sec"), pref.getWrongDelaySeconds()), 1, 60);
         boolean online = p.containsKey("online");
         boolean parent = "parent".equals(value(p, "mode"));
+        boolean schedule = "schedule".equals(value(p, "mode"));
         boolean manual = "manual".equals(value(p, "wrong"));
         boolean dailyOn = p.containsKey("daily_on");
         int dailyHour = clamp(parseInt(value(p, "daily_hour"), 0), 0, 23);
@@ -1667,7 +1678,11 @@ public class WebRemoteServer {
             }
             pref.setAppFilter(desktopApps);
         }
-        applyMode(parent, wasDailyLocked);
+        if (schedule) {
+            applyScheduleMode();
+        } else {
+            applyMode(parent, wasDailyLocked);
+        }
         return warning.isEmpty() ? null : warning;
     }
 
@@ -2343,8 +2358,12 @@ public class WebRemoteServer {
         tokens.put("csrf", csrfFor(session));
 
         token(tokens, "mode_title", R.string.section_mode);
-        tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child), pref.isChildMode())
-                + radio("mode", "parent", context.getString(R.string.mode_parent), pref.isParentMode()));
+        tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child),
+                PrefManager.MODE_CHILD.equals(pref.getMode()))
+                + radio("mode", "parent", context.getString(R.string.mode_parent),
+                PrefManager.MODE_PARENT.equals(pref.getMode()))
+                + radio("mode", "schedule", "日程模式", pref.isScheduleMode()));
+        tokens.put("schedule_json", JSONObject.quote(pref.getScheduleJson()));
 
         token(tokens, "grade_title", R.string.web_grade_title);
         StringBuilder gradeOptions = new StringBuilder();

@@ -33,11 +33,18 @@ public class PrefManager {
 
     public static final String MODE_CHILD = "CHILD";
     public static final String MODE_PARENT = "PARENT";
+    public static final String MODE_SCHEDULE = "SCHEDULE";
+    private static final String KEY_SCHEDULE_JSON = "schedule_json";
+    private static final String KEY_SCHEDULE_DEFAULT = "schedule_default";
 
     private static final String PREF_NAME = "kids_lock_prefs";
     private static final String DIRECT_BOOT_PREF = "kids_lock_directboot";
     private final SharedPreferences prefs;
     private final Context appContext;
+    private String scheduleCacheJson;
+    private String scheduleCacheDay;
+    private int scheduleCacheMinute = -1;
+    private String scheduleCacheMode = MODE_PARENT;
     /**
      * 每日统计的读改写必须互斥（P-21）：PrefManager 有多个实例
      * （Activity / 各 Service / Web 服务各 new 一个），因此用静态锁。
@@ -224,15 +231,129 @@ public class PrefManager {
     }
 
     public void setMode(String mode) {
+        if (!MODE_CHILD.equals(mode) && !MODE_PARENT.equals(mode)
+                && !MODE_SCHEDULE.equals(mode)) {
+            mode = MODE_CHILD;
+        }
         prefs.edit().putString(KEY_MODE, mode).apply();
+        clearScheduleCache();
+    }
+
+    /** 明确选择的模式；SCHEDULE 表示按日程计算。 */
+    public boolean isScheduleMode() {
+        return MODE_SCHEDULE.equals(getMode());
+    }
+
+    /** 当前有效模式：日程模式下按当前时间计算。 */
+    public String getEffectiveMode() {
+        return getEffectiveMode(System.currentTimeMillis());
+    }
+
+    public String getEffectiveMode(long nowMillis) {
+        String stored = getMode();
+        if (!MODE_SCHEDULE.equals(stored)) return stored;
+        String json = getScheduleJson();
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.setTimeInMillis(nowMillis);
+        int day = cal.get(java.util.Calendar.DAY_OF_WEEK);
+        int minute = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60
+                + cal.get(java.util.Calendar.MINUTE);
+        String key = dayKey(day);
+        if (json.equals(scheduleCacheJson) && minute == scheduleCacheMinute
+                && key.equals(scheduleCacheDay)) {
+            return scheduleCacheMode;
+        }
+        String mode = evaluateSchedule(json, key, minute);
+        scheduleCacheJson = json;
+        scheduleCacheDay = key;
+        scheduleCacheMinute = minute;
+        scheduleCacheMode = mode;
+        return mode;
+    }
+
+    private String evaluateSchedule(String json, String key, int minute) {
+        String fallback = getScheduleDefaultMode();
+        try {
+            JSONObject root = new JSONObject(json == null || json.isEmpty() ? "{}" : json);
+            JSONObject days = root.optJSONObject("days");
+            JSONArray ranges = days == null ? null : days.optJSONArray(key);
+            if (ranges != null) {
+                for (int i = 0; i < ranges.length(); i++) {
+                    JSONObject r = ranges.optJSONObject(i);
+                    if (r == null) continue;
+                    int start = parseMinute(r.optString("start", ""));
+                    int end = parseMinute(r.optString("end", ""));
+                    if (start < 0 || end <= start) continue;
+                    if (minute >= start && minute < end) {
+                        String mode = r.optString("mode", MODE_CHILD);
+                        return MODE_PARENT.equals(mode) ? MODE_PARENT : MODE_CHILD;
+                    }
+                }
+            }
+        } catch (Exception ignore) {
+        }
+        return fallback;
+    }
+
+    private static int parseMinute(String value) {
+        try {
+            String[] parts = value.trim().split(":");
+            if (parts.length != 2) return -1;
+            int h = Integer.parseInt(parts[0]);
+            int m = Integer.parseInt(parts[1]);
+            if (h < 0 || h > 24 || m < 0 || m > 59) return -1;
+            return h * 60 + m;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static String dayKey(int dayOfWeek) {
+        switch (dayOfWeek) {
+            case java.util.Calendar.MONDAY: return "mon";
+            case java.util.Calendar.TUESDAY: return "tue";
+            case java.util.Calendar.WEDNESDAY: return "wed";
+            case java.util.Calendar.THURSDAY: return "thu";
+            case java.util.Calendar.FRIDAY: return "fri";
+            case java.util.Calendar.SATURDAY: return "sat";
+            default: return "sun";
+        }
+    }
+
+    public String getScheduleJson() {
+        return prefs.getString(KEY_SCHEDULE_JSON, "{}");
+    }
+
+    public void setScheduleJson(String json) {
+        prefs.edit().putString(KEY_SCHEDULE_JSON,
+                json == null || json.isEmpty() ? "{}" : json).apply();
+        clearScheduleCache();
+    }
+
+    public String getScheduleDefaultMode() {
+        String value = prefs.getString(KEY_SCHEDULE_DEFAULT, MODE_PARENT);
+        return MODE_CHILD.equals(value) ? MODE_CHILD : MODE_PARENT;
+    }
+
+    public void setScheduleDefaultMode(String mode) {
+        prefs.edit().putString(KEY_SCHEDULE_DEFAULT,
+                MODE_CHILD.equals(mode) ? MODE_CHILD : MODE_PARENT).apply();
+        clearScheduleCache();
+    }
+
+    private void clearScheduleCache() {
+        scheduleCacheJson = null;
+        scheduleCacheDay = null;
+        scheduleCacheMinute = -1;
+        scheduleCacheMode = MODE_PARENT;
     }
 
     public boolean isChildMode() {
-        return MODE_CHILD.equals(getMode());
+        return MODE_CHILD.equals(getEffectiveMode());
     }
 
     public boolean isParentMode() {
-        return MODE_PARENT.equals(getMode());
+        return MODE_PARENT.equals(getEffectiveMode());
     }
 
     // --- 防卸载（仅设备所有者时可生效）---
