@@ -2129,7 +2129,7 @@ def _adb_run_commands(addr, commands, values, timeout=15):
     return results
 
 
-def _adb_verify_once(addr, permission, action, values):
+def _adb_verify_once(addr, permission, action, values, sdk=0):
     on = action == "on"
     if permission == "accessibility":
         _, out, _ = _adb_run(["-s", addr, "shell", "settings", "get", "secure",
@@ -2150,10 +2150,20 @@ def _adb_verify_once(addr, permission, action, values):
         text = (out or "").strip()
         low = text.lower()
         if "allow" in low:
-            return on, text[:120]
-        if "deny" in low:
-            return not on, text[:120]
-        return None, text[:120]
+            app_ok = True
+        elif "deny" in low:
+            app_ok = False
+        else:
+            return None, text[:120]
+        # Android 10+ 以 appops 为准；7-9 还需要包级权限真正 granted。
+        if sdk and sdk < 29:
+            _, dump, _ = _adb_run(["-s", addr, "shell", "dumpsys", "package",
+                                   values.get("pkg") or ""], timeout=8)
+            match = re.search(r"SYSTEM_ALERT_WINDOW:\s*granted=(true|false)", dump or "")
+            if match:
+                granted = match.group(1) == "true"
+                return app_ok and granted == on, text[:100] + " / granted=" + match.group(1)
+        return app_ok, text[:120]
     if permission == "battery":
         _, out, _ = _adb_run(["-s", addr, "shell", "dumpsys", "deviceidle",
                               "whitelist"], timeout=8)
@@ -2179,12 +2189,12 @@ def _adb_verify_once(addr, permission, action, values):
     return None, ""
 
 
-def _adb_verify(addr, permission, action, values):
+def _adb_verify(addr, permission, action, values, sdk=0):
     """回读系统状态；最多重试 4 次，返回 (结果, 观察值)。"""
     last = ""
     for _ in range(4):
         try:
-            result, last = _adb_verify_once(addr, permission, action, values)
+            result, last = _adb_verify_once(addr, permission, action, values, sdk)
         except DeviceError:
             return None, last
         if result is not False:
@@ -2299,7 +2309,7 @@ def _adb_grant(record, permission, action):
             time.sleep(0.4)
             if permission in ("device_owner", "profile_owner"):
                 return sdk
-            verified, detail = _adb_verify(addr, permission, action, values)
+            verified, detail = _adb_verify(addr, permission, action, values, sdk)
             if verified is False:
                 raise DeviceError("ADB_FAILED", detail="状态未生效（%s）" % detail)
             return sdk
