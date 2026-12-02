@@ -4029,6 +4029,7 @@ public class WebRemoteServer {
                 if (imported.length() == 0) throw new ApiException(400, "IMPORT_JSON_EMPTY", "");
                 boolean updateExisting = "1".equals(params.get("update"));
                 int added = 0, updated = 0, skippedDup = 0, skippedBlankRows = 0, skippedType = 0;
+        int skippedOptionsHigh = 0, skippedOptionsLow = 0;
                 JSONArray questions = root.getJSONArray("questions");
                 Map<String, Integer> index = new HashMap<>();
                 Set<String> contentKeys = new HashSet<>();
@@ -4054,6 +4055,24 @@ public class WebRemoteServer {
                         boolOptions.put("正确");
                         boolOptions.put("错误");
                         q.put("options", boolOptions);
+                    }
+                    if (!"bool".equals(qType)) {
+                        JSONArray importOptions = q.optJSONArray("options");
+                        int validOptions = 0;
+                        if (importOptions != null) {
+                            for (int oi = 0; oi < importOptions.length(); oi++) {
+                                String opt = importOptions.optString(oi, "").trim();
+                                if (!opt.isEmpty()) validOptions++;
+                            }
+                        }
+                        if (validOptions < 2) {
+                            skippedOptionsLow++;
+                            continue;
+                        }
+                        if (validOptions > MAX_OPTIONS) {
+                            skippedOptionsHigh++;
+                            continue;
+                        }
                     }
                     ensureSubject(root, subject);
                     String qid = q.optString("id").trim();
@@ -4093,7 +4112,9 @@ public class WebRemoteServer {
                 writeJson(out, 200, "{\"ok\":true,\"added\":" + added
                         + ",\"updated\":" + updated + ",\"skipped_dup\":" + skippedDup
                         + ",\"count\":" + root.getJSONArray("questions").length()
-                        + ",\"skipped_blank_rows\":" + skippedBlankRows + ",\"skipped_type\":" + skippedType + "}");
+                        + ",\"skipped_blank_rows\":" + skippedBlankRows + ",\"skipped_type\":" + skippedType
+                        + ",\"skipped_options_high\":" + skippedOptionsHigh
+                        + ",\"skipped_options_low\":" + skippedOptionsLow + "}");
                 return;
             }
             writeJson(out, 404, "{\"ok\":false,\"error\":" + JSONObject.quote(AdminMessages.get("errors", "NOT_FOUND")) + "}");

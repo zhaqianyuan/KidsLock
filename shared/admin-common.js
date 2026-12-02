@@ -117,7 +117,7 @@
   var MODULE_SRC = {
     form: '/admin-question-form.js?v=8',
     subjects: '/admin-subject-panel.js?v=7',
-    import: '/admin-import-panel.js?v=7',
+    import: '/admin-import-panel.js?v=8',
     mastery: '/admin-mastery.js?v=8'
   };
   var moduleLoads = {};
