@@ -779,6 +779,15 @@ public class WebRemoteServer {
                 writeHtml(out, 200, "OK", dashboardPage(session, takeFlash(session)));
                 return;
             }
+            if ("/settings/range".equals(path) && "GET".equals(method)) {
+                if (session == null) {
+                    writeHtml(out, 401, "Unauthorized", "");
+                    return;
+                }
+                int rangeGrade = clamp(parseInt(value(params, "grade"), pref.getGrade()), 1, 9);
+                writeHtml(out, 200, "OK", rangeCardInner(rangeGrade));
+                return;
+            }
             if ("/settings".equals(path) && "GET".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
@@ -2667,6 +2676,51 @@ public class WebRemoteServer {
         return sb.toString();
     }
 
+    private String gradeSelectHtml(int grade) {
+        StringBuilder gradeOptions = new StringBuilder();
+        for (int g = 1; g <= 9; g++) {
+            gradeOptions.append("<option value=").append(g)
+                    .append(g == grade ? " selected" : "").append(">")
+                    .append(gradeLabel(g)).append("</option>");
+        }
+        return "<select name=grade data-grade-select>" + gradeOptions + "</select>";
+    }
+
+    private String subjectRowsHtml(int grade, List<String> subjects, List<String> selected) {
+        StringBuilder subjectRows = new StringBuilder();
+        if (subjects.isEmpty()) {
+            subjectRows.append("<p class=hint>").append(esc(context.getString(R.string.web_no_subjects))).append("</p>");
+        }
+        for (int i = 0; i < subjects.size(); i++) {
+            String subject = subjects.get(i);
+            boolean on = selected.contains(subject);
+            String edition = pref.getEditionForSubject(subject);
+            List<String> editionList = bank.editionsForSubject(grade, subject);
+            if (!edition.isEmpty() && !editionList.contains(edition)) edition = "";
+            subjectRows.append("<div class=subject><label><input type=checkbox name=sub").append(i)
+                    .append(" value=1").append(on ? " checked" : "").append("> ")
+                    .append(esc(subject)).append("</label>");
+            subjectRows.append("<select name=ed").append(i).append("><option value=\"\">")
+                    .append(esc(context.getString(R.string.web_any_edition))).append("</option>");
+            for (String ed : editionList) {
+                subjectRows.append("<option value=\"").append(esc(ed)).append("\"")
+                        .append(ed.equals(edition) ? " selected" : "").append(">")
+                        .append(esc(ed)).append("</option>");
+            }
+            subjectRows.append("</select></div>");
+        }
+        return subjectRows.toString();
+    }
+
+    private String rangeCardInner(int grade) {
+        List<String> subjects = bank.gradeSubjects(grade);
+        List<String> selected = pref.getSelectedSubjects(subjects);
+        return esc(context.getString(R.string.web_grade_title)) + gradeSelectHtml(grade)
+                + "<b class=sub-title>" + esc(context.getString(R.string.web_subject_title)) + "</b>"
+                + subjectRowsHtml(grade, subjects, selected)
+                + coverageBlock(grade, subjects, selected);
+    }
+
     private String settingsPage(int grade, String msg, String session) {
         Map<String, String> tokens = new HashMap<>();
         token(tokens, "title", R.string.web_settings_title);
@@ -2700,43 +2754,11 @@ public class WebRemoteServer {
         tokens.put("schedule_json", JSONObject.quote(pref.getScheduleJson()));
 
         token(tokens, "grade_title", R.string.web_grade_title);
-        StringBuilder gradeOptions = new StringBuilder();
-        for (int g = 1; g <= 9; g++) {
-            gradeOptions.append("<option value=").append(g)
-                    .append(g == grade ? " selected" : "").append(">")
-                    .append(gradeLabel(g)).append("</option>");
-        }
-        tokens.put("grade_select", "<select name=grade onchange=\"location='/settings?grade='+this.value\">"
-                + gradeOptions + "</select>");
-
+        tokens.put("grade_select", gradeSelectHtml(grade));
         List<String> subjects = bank.gradeSubjects(grade);
         List<String> selected = pref.getSelectedSubjects(subjects);
         token(tokens, "subject_title", R.string.web_subject_title);
-        StringBuilder subjectRows = new StringBuilder();
-        if (subjects.isEmpty()) {
-            subjectRows.append("<p class=hint>").append(esc(context.getString(R.string.web_no_subjects))).append("</p>");
-        }
-        for (int i = 0; i < subjects.size(); i++) {
-            String subject = subjects.get(i);
-            boolean on = selected.contains(subject);
-            String edition = pref.getEditionForSubject(subject);
-            List<String> editionList = bank.editionsForSubject(grade, subject);
-            if (!edition.isEmpty() && !editionList.contains(edition)) {
-                edition = "";
-            }
-            subjectRows.append("<div class=subject><label><input type=checkbox name=sub").append(i)
-                    .append(" value=1").append(on ? " checked" : "").append("> ")
-                    .append(esc(subject)).append("</label>");
-            subjectRows.append("<select name=ed").append(i).append("><option value=\"\">")
-                    .append(esc(context.getString(R.string.web_any_edition))).append("</option>");
-            for (String ed : editionList) {
-                subjectRows.append("<option value=\"").append(esc(ed)).append("\"")
-                        .append(ed.equals(edition) ? " selected" : "").append(">")
-                        .append(esc(ed)).append("</option>");
-            }
-            subjectRows.append("</select></div>");
-        }
-        tokens.put("subject_rows", subjectRows.toString());
+        tokens.put("subject_rows", subjectRowsHtml(grade, subjects, selected));
         tokens.put("coverage", coverageBlock(grade, subjects, selected));
 
         token(tokens, "interval_title", R.string.web_section_interval);

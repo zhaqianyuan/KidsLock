@@ -676,6 +676,7 @@ document.addEventListener('change', function (e) {
   var currentSection = '';
   var openedInputs = [];
   var sectionSaved = false;
+  var rangeOriginalHtml = '';
   function hideSources() {
     Object.keys(SECTIONS).forEach(function (key) {
       SECTIONS[key].ids.forEach(function (id) {
@@ -706,6 +707,7 @@ document.addEventListener('change', function (e) {
       el.classList.remove('settings-source-hidden');
       body.appendChild(el);
     });
+    rangeOriginalHtml = '';
     openedInputs = [];
     var inputs = body.querySelectorAll('input,select,textarea');
     for (var ii = 0; ii < inputs.length; ii++) {
@@ -728,6 +730,10 @@ document.addEventListener('change', function (e) {
   }
   window.closeSectionModal = function () {
     if (!sectionSaved && sectionDirty() && !confirm('当前分区有未保存修改，确定放弃？')) return;
+    if (!sectionSaved && currentSection === 'range' && rangeOriginalHtml) {
+      var rangeCard = document.getElementById('secRange');
+      if (rangeCard) rangeCard.innerHTML = rangeOriginalHtml;
+    }
     var body = document.getElementById('sectionBody');
     var cards = Array.prototype.slice.call(body.children);
     cards.forEach(function (el) {
@@ -785,6 +791,27 @@ document.addEventListener('change', function (e) {
     };
     xhr.send(collectSection());
   };
+  document.getElementById('sectionBody').addEventListener('change', function (e) {
+    if (!e.target || e.target.name !== 'grade') return;
+    var grade = e.target.value;
+    var card = document.getElementById('secRange');
+    if (!card) return;
+    var oldHtml = card.innerHTML;
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '/settings/range?grade=' + encodeURIComponent(grade), true);
+    xhr.onload = function () {
+      if (xhr.status !== 200) return;
+      card.innerHTML = xhr.responseText;
+      rangeOriginalHtml = oldHtml;
+      openedInputs = [];
+      var inputs = card.querySelectorAll('input,select,textarea');
+      for (var ii = 0; ii < inputs.length; ii++) {
+        openedInputs.push({el: inputs[ii], value: inputs[ii].value, checked: inputs[ii].checked});
+      }
+      sectionSaved = false;
+    };
+    xhr.send();
+  });
   var sectionButtons = document.querySelectorAll('[data-section]');
   for (var bi = 0; bi < sectionButtons.length; bi++) {
     (function (btn) {
