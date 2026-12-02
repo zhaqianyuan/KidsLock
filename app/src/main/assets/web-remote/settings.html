@@ -122,7 +122,7 @@
 <p class=hint>没有配置到的时段使用默认模式；默认家长。</p>
 <div id=schedDays></div>
 <input type=hidden name=schedule_json id=schedJson>
-<div class=modal-acts>
+<div class=modal-actions>
 <button type=button onclick="closeScheduleModal()">取消</button>
 <button type=submit class=primary>保存日程</button>
 </div>
@@ -138,11 +138,11 @@ window.__SCHEDULE__ = {{schedule_json}};
   if (!state.days) state.days = {};
   function rowHtml(t) {
     return '<div class="sched-row" style="display:flex;gap:8px;align-items:center;margin:6px 0">' +
-      '<input type=time class=schedStart value="' + (t.start || '') + '" required style="flex:1">' +
+      '<input type=text inputmode=numeric maxlength=5 placeholder="HH:MM" class=schedStart value="' + (t.start || '') + '" required style="flex:1">' +
       '<span>—</span>' +
-      '<input type=time class=schedEnd value="' + (t.end || '') + '" required style="flex:1">' +
+      '<input type=text inputmode=numeric maxlength=5 placeholder="HH:MM" class=schedEnd value="' + (t.end || '') + '" required style="flex:1">' +
       '<select class=schedMode style="flex:1"><option value=CHILD>孩子</option><option value=PARENT>家长</option></select>' +
-      '<button type=button class=btn-refresh onclick="this.parentNode.remove()">删除</button>' +
+      '<button type=button class=btn-refresh onclick="this.parentNode.parentNode.removeChild(this.parentNode)">删除</button>' +
       '</div>';
   }
   function render() {
@@ -178,25 +178,28 @@ window.__SCHEDULE__ = {{schedule_json}};
   function collect() {
     var out = {default: document.getElementById('schedDefault').value, days:{}};
     var wraps = document.querySelectorAll('#schedDays > .card');
-    wraps.forEach(function (wrap, i) {
-      var key = DAYS[i][0], list = [];
-      wrap.querySelectorAll('.sched-row').forEach(function (row) {
+    for (var wi = 0; wi < wraps.length; wi++) {
+      var wrap = wraps[wi];
+      var key = DAYS[wi][0], list = [];
+      var rows = wrap.querySelectorAll('.sched-row');
+      for (var ri = 0; ri < rows.length; ri++) {
+        var row = rows[ri];
         var start = row.querySelector('.schedStart').value;
         var end = row.querySelector('.schedEnd').value;
-        if (!start || !end) return;
+        if (!start || !end) continue;
         list.push({start: start, end: end, mode: row.querySelector('.schedMode').value});
-      });
+      }
       list.sort(function (a,b) { return a.start.localeCompare(b.start); });
       out.days[key] = list;
-    });
+    }
     return out;
   }
   window.openScheduleModal = function () {
     render();
-    document.getElementById('scheduleModal').classList.add('active');
+    document.getElementById('scheduleModal').classList.add('open');
   };
   window.closeScheduleModal = function () {
-    document.getElementById('scheduleModal').classList.remove('active');
+    document.getElementById('scheduleModal').classList.remove('open');
   };
   document.getElementById('schedForm').addEventListener('submit', function (e) {
     var data = collect();
