@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/web.css?v=9">
+<link rel="stylesheet" href="/web.css?v=11">
 </head>
 <body>
 <h1>{{title}}</h1>
@@ -21,6 +21,8 @@
 
 <div class=card><b>{{mode_title}}</b>
 <div class=row>{{mode_radios}}</div>
+<button type=button class=btn-refresh style="margin-top:8px" onclick="openScheduleModal()">日程设置</button>
+<p class=hint>日程模式：按星期和时段自动切换家长/孩子；空档按默认模式。</p>
 </div>
 
 <div class=card><b>{{grade_title}}</b>
@@ -106,6 +108,215 @@
 {{permissions_card}}
 {{diagnostics_card}}
 </form>
+
+<div class="modal-mask" id="scheduleModal">
+<div class="modal-box" style="max-width:760px;max-height:86vh;overflow:auto">
+<h2>日程设置</h2>
+<form method=post action=/settings/schedule id=schedForm>
+<input type=hidden name=csrf value="{{csrf}}">
+<label>默认模式
+<select name=schedule_default id=schedDefault>
+<option value=PARENT>家长模式</option>
+<option value=CHILD>孩子模式</option>
+</select></label>
+<p class=hint>没有配置到的时段使用默认模式；默认家长。</p>
+<div id=schedDays></div>
+<div class=row style="margin-top:10px">
+<button type=button class=btn-refresh id=copyWeekdaysBtn>复制周一到周五</button>
+<button type=button class=btn-refresh id=copyWeekendBtn>复制周末</button>
+</div>
+<div class=field-error id=schedError role=alert style="display:none;margin-top:8px"></div>
+<input type=hidden name=schedule_json id=schedJson>
+<div class=modal-actions>
+<button type=button onclick="closeScheduleModal()">取消</button>
+<button type=submit class=primary>保存日程</button>
+</div>
+</form>
+</div>
+</div>
+<script>
+window.__SCHEDULE__ = {{schedule_json}};
+(function () {
+  var DAYS = [['mon','周一'],['tue','周二'],['wed','周三'],['thu','周四'],['fri','周五'],['sat','周六'],['sun','周日']];
+  var DAY_NAMES = {mon:'周一',tue:'周二',wed:'周三',thu:'周四',fri:'周五',sat:'周六',sun:'周日'};
+  var state = {default:'PARENT',days:{}};
+  try { state = JSON.parse(window.__SCHEDULE__ || '{}') || state; } catch (e) {}
+  if (!state.days) state.days = {};
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function splitTime(v) {
+    var parts = String(v || '00:00').split(':');
+    var h = parseInt(parts[0], 10), m = parseInt(parts[1], 10);
+    if (isNaN(h) || h < 0 || h > 23) h = 0;
+    if (isNaN(m) || m < 0 || m > 59) m = 0;
+    return {h:h, m:m};
+  }
+  function toMin(v) { var t = splitTime(v); return t.h * 60 + t.m; }
+  function hourOptions(selected) {
+    var out = '';
+    for (var h = 0; h < 24; h++) {
+      out += '<option value="' + pad(h) + '"' + (h === selected ? ' selected' : '') + '>' + pad(h) + '</option>';
+    }
+    return out;
+  }
+  function minuteOptions(selected) {
+    var out = '';
+    for (var m = 0; m < 60; m++) {
+      out += '<option value="' + pad(m) + '"' + (m === selected ? ' selected' : '') + '>' + pad(m) + '</option>';
+    }
+    return out;
+  }
+  function rowHtml(t) {
+    var start = splitTime(t.start), end = splitTime(t.end);
+    return '<div class="sched-row">' +
+      '<div class="sched-time"><span class=sched-label>开始</span>' +
+      '<select class=schedStartHour>' + hourOptions(start.h) + '</select><span>:</span>' +
+      '<select class=schedStartMin>' + minuteOptions(start.m) + '</select></div>' +
+      '<div class="sched-time"><span class=sched-label>结束</span>' +
+      '<select class=schedEndHour>' + hourOptions(end.h) + '</select><span>:</span>' +
+      '<select class=schedEndMin>' + minuteOptions(end.m) + '</select></div>' +
+      '<div class="sched-mode-wrap"><span class=sched-label>模式</span>' +
+      '<select class=schedMode><option value=CHILD>孩子</option><option value=PARENT>家长</option></select></div>' +
+      '<button type=button class="btn-refresh sched-delete" onclick="this.parentNode.parentNode.removeChild(this.parentNode)">删除</button>' +
+      '</div>';
+  }
+  function setSchedError(msg) {
+    var box = document.getElementById('schedError');
+    box.textContent = msg || '';
+    box.style.display = msg ? 'block' : 'none';
+  }
+  function render() {
+    var box = document.getElementById('schedDays');
+    box.innerHTML = '';
+    DAYS.forEach(function (d) {
+      var arr = state.days[d[0]] || [];
+      var wrap = document.createElement('div');
+      wrap.className = 'card';
+      wrap.style.margin = '8px 0';
+      wrap.innerHTML = '<b>' + d[1] + '</b><div class=schedRows></div>';
+      var rows = wrap.querySelector('.schedRows');
+      arr.forEach(function (t) {
+        var div = document.createElement('div');
+        div.innerHTML = rowHtml(t);
+        var row = div.firstChild;
+        row.querySelector('.schedMode').value = (t.mode === 'PARENT' ? 'PARENT' : 'CHILD');
+        rows.appendChild(row);
+      });
+      var add = document.createElement('button');
+      add.type = 'button'; add.className = 'btn-refresh';
+      add.textContent = '+ 添加时段';
+      add.onclick = function () {
+        var div = document.createElement('div');
+        div.innerHTML = rowHtml({start:'16:00', end:'18:00', mode:'CHILD'});
+        rows.appendChild(div.firstChild);
+      };
+      wrap.appendChild(add);
+      box.appendChild(wrap);
+    });
+    document.getElementById('schedDefault').value = state.default === 'CHILD' ? 'CHILD' : 'PARENT';
+  }
+  function rowTime(row, which) {
+    var h = row.querySelector('.sched' + which + 'Hour').value;
+    var m = row.querySelector('.sched' + which + 'Min').value;
+    return h + ':' + m;
+  }
+  function collect() {
+    var out = {default: document.getElementById('schedDefault').value, days:{}};
+    var wraps = document.querySelectorAll('#schedDays > .card');
+    for (var wi = 0; wi < wraps.length; wi++) {
+      var wrap = wraps[wi];
+      var key = DAYS[wi][0], list = [];
+      var rows = wrap.querySelectorAll('.sched-row');
+      for (var ri = 0; ri < rows.length; ri++) {
+        var row = rows[ri];
+        list.push({start: rowTime(row, 'Start'), end: rowTime(row, 'End'),
+                   mode: row.querySelector('.schedMode').value});
+      }
+      list.sort(function (a,b) { return toMin(a.start) - toMin(b.start); });
+      out.days[key] = list;
+    }
+    return out;
+  }
+  function validateSchedule(data) {
+    for (var k = 0; k < DAYS.length; k++) {
+      var key = DAYS[k][0], name = DAY_NAMES[key], list = data.days[key] || [];
+      for (var i = 0; i < list.length; i++) {
+        if (toMin(list[i].start) >= toMin(list[i].end)) {
+          return name + '：开始时间必须早于结束时间（' + list[i].start + ' → ' + list[i].end + '）';
+        }
+        if (i > 0 && toMin(list[i].start) < toMin(list[i-1].end)) {
+          return name + '：' + list[i-1].start + '-' + list[i-1].end + ' 与 '
+            + list[i].start + '-' + list[i].end + ' 重叠';
+        }
+      }
+    }
+    return '';
+  }
+  function copyWeekdays() {
+    var data = collect();
+    var src = data.days.mon || [];
+    if (!src.length) { setSchedError('周一没有时段可复制'); return; }
+    if (!confirm('用周一的时段覆盖周二到周五？')) return;
+    data.days.tue = JSON.parse(JSON.stringify(src));
+    data.days.wed = JSON.parse(JSON.stringify(src));
+    data.days.thu = JSON.parse(JSON.stringify(src));
+    data.days.fri = JSON.parse(JSON.stringify(src));
+    state.days = data.days;
+    state.default = data.default;
+    render();
+    setSchedError('');
+  }
+  function copyWeekend() {
+    var data = collect();
+    var src = data.days.sat || [];
+    if (!src.length) { setSchedError('周六没有时段可复制'); return; }
+    if (!confirm('用周六的时段覆盖周日？')) return;
+    data.days.sun = JSON.parse(JSON.stringify(src));
+    state.days = data.days;
+    state.default = data.default;
+    render();
+    setSchedError('');
+  }
+  window.openScheduleModal = function () {
+    render();
+    setSchedError('');
+    document.getElementById('scheduleModal').classList.add('open');
+  };
+  window.closeScheduleModal = function () {
+    document.getElementById('scheduleModal').classList.remove('open');
+  };
+  document.getElementById('copyWeekdaysBtn').addEventListener('click', copyWeekdays);
+  document.getElementById('copyWeekendBtn').addEventListener('click', copyWeekend);
+  document.getElementById('schedForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var data = collect();
+    var err = validateSchedule(data);
+    if (err) { setSchedError(err); return; }
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/settings/schedule', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.onload = function () {
+      var res = null;
+      try { res = JSON.parse(xhr.responseText); } catch (e2) {}
+      if (xhr.status === 200 && res && res.ok) {
+        closeScheduleModal();
+        location.reload();
+      } else {
+        setSchedError((res && res.error) ? res.error : '保存失败，请重试');
+      }
+    };
+    xhr.onerror = function () { setSchedError('网络错误，日程未保存'); };
+    var csrf = document.querySelector('#schedForm input[name=csrf]').value;
+    xhr.send('csrf=' + encodeURIComponent(csrf)
+      + '&schedule_json=' + encodeURIComponent(JSON.stringify(data)));
+  });
+  document.getElementById('scheduleModal').addEventListener('click', function (e) {
+    if (e.target === this) closeScheduleModal();
+  });
+})();
+</script>
+
 {{device_card}}
 <div class=card><b>{{pin_title}}</b>
 <p class=hint>{{pin_modal_hint}}</p>

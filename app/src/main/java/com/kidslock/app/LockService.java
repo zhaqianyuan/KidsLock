@@ -149,6 +149,12 @@ public class LockService extends Service {
 
         String action = intent == null ? null : intent.getAction();
 
+        // 日程模式：即使当前是家长时段，服务也要保持运行以等待下一个时段边界
+        if (pref.isScheduleMode()) {
+            startScheduleTicking();
+            return START_STICKY;
+        }
+
         if (ACTION_LOCK_NOW.equals(action)) {
             if (pref.isChildMode()) {
                 triggerLock();
@@ -266,6 +272,80 @@ public class LockService extends Service {
         KeepAlive.cancelWatchdog(this);
         stopForeground(true);
         stopSelf();
+    }
+
+    // ==================== 日程模式 ====================
+
+    private Runnable scheduleRunnable;
+
+    private void startScheduleTicking() {
+        if (scheduleRunnable != null) {
+            handler.removeCallbacks(scheduleRunnable);
+        }
+        scheduleRunnable = new Runnable() {
+            @Override
+            public void run() {
+                tickSchedule();
+            }
+        };
+        handler.post(scheduleRunnable);
+    }
+
+    /** 日程模式：按当前有效模式启动/释放孩子锁屏，不重置每日已用时长。 */
+    private void tickSchedule() {
+        if (!pref.isScheduleMode()) {
+            stopEverything();
+            return;
+        }
+        boolean child = pref.isChildMode();
+        if (child) {
+            if (pref.isLocked()) {
+                startWatchdog();
+                showOverlayIfPermitted();
+                scheduleEscalation();
+            } else if (pref.isDailyLimitReached()) {
+                pref.clearReward();
+                triggerLock();
+                return;
+            } else {
+                if (!pref.isTimerActive()) {
+                    pref.startTimer(pref.getIntervalMinutes());
+                    KeepAlive.armTimerExpiry(this, pref.getTimerEndTime());
+                }
+                if (pref.isTimerExpired()) {
+                    if (!skipIntervalLockAndRestart()) triggerLock();
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                if (shouldCountDailyWatch()) {
+                    long deltaSec = (now - lastWatchTickAt) / 1000;
+                    if (deltaSec > 0) pref.addDailyWatchSeconds(deltaSec);
+                }
+                lastWatchTickAt = now;
+                touchHeartbeat(false);
+                updateNotification();
+            }
+        } else {
+            releaseScheduleParent();
+            lastWatchTickAt = System.currentTimeMillis();
+        }
+        handler.postDelayed(scheduleRunnable, child ? 1000 : 3000);
+    }
+
+    /** 家长时段：关闭孩子锁屏，但保留当天已用时长。 */
+    private void releaseScheduleParent() {
+        if (pref.isLocked()) {
+            pref.setLocked(false);
+            pref.setHomeAliasEnabled(this, false);
+            hideOverlay();
+            stopLockAlert();
+            cancelLockUiRetries();
+            releaseWakeLock();
+            KeepAlive.cancelTimerExpiry(this);
+            KeepAlive.cancelWatchdog(this);
+            LockScreenActivity.finishForScheduleParent();
+        }
+        pref.stopTimer();
     }
 
     // ==================== 计时模式 ====================

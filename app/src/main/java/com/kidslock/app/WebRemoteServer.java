@@ -124,6 +124,7 @@ public class WebRemoteServer {
     private final Context context;
     private final int port;
     private final PrefManager pref;
+    private volatile Map<String, String> requestHeaders;
     private volatile QuestionBank bank;
 
     static final class ApiException extends Exception {
@@ -408,6 +409,7 @@ public class WebRemoteServer {
             String target = parts[1];
 
             Map<String, String> headers = readHeaders(in);
+        requestHeaders = headers;
             Map<String, String> params = new HashMap<>();
 
             String path = target;
@@ -578,7 +580,17 @@ public class WebRemoteServer {
                 redirect(out, "/dashboard");
                 return;
             }
-            if ("/toggle-mode".equals(path) && "POST".equals(method)) {
+            if ("/mode/schedule".equals(path) && "POST".equals(method)) {
+            if (session == null) {
+                redirect(out, "/");
+                return;
+            }
+            applyScheduleMode();
+            setFlash(session, "已切换到日程模式");
+            redirect(out, "/dashboard");
+            return;
+        }
+        if ("/toggle-mode".equals(path) && "POST".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
                     return;
@@ -901,7 +913,27 @@ public class WebRemoteServer {
                 handlePinChange(out, params, session, clientIp);
                 return;
             }
-            if ("/save".equals(path) && "POST".equals(method)) {
+            if ("/settings/schedule".equals(path) && "POST".equals(method)) {
+            if (session == null) {
+                redirect(out, "/");
+                return;
+            }
+            String error = saveSchedule(params);
+            boolean ajax = requestHeaders != null
+                    && "xmlhttprequest".equalsIgnoreCase(requestHeaders.get("x-requested-with"));
+            if (ajax) {
+                if (error == null) {
+                    writeJson(out, 200, "{\"ok\":true}");
+                } else {
+                    writeJson(out, 400, "{\"ok\":false,\"error\":" + JSONObject.quote(error) + "}");
+                }
+                return;
+            }
+            setFlash(session, error == null ? "日程已保存" : error);
+            redirect(out, "/settings");
+            return;
+        }
+        if ("/save".equals(path) && "POST".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
                     return;
@@ -1539,6 +1571,7 @@ public class WebRemoteServer {
         int wrongSec = clamp(parseInt(value(p, "wrong_sec"), pref.getWrongDelaySeconds()), 1, 60);
         boolean online = p.containsKey("online");
         boolean parent = "parent".equals(value(p, "mode"));
+        boolean schedule = "schedule".equals(value(p, "mode"));
         boolean manual = "manual".equals(value(p, "wrong"));
         boolean dailyOn = p.containsKey("daily_on");
         int dailyHour = clamp(parseInt(value(p, "daily_hour"), 0), 0, 23);
@@ -1667,10 +1700,123 @@ public class WebRemoteServer {
             }
             pref.setAppFilter(desktopApps);
         }
-        applyMode(parent, wasDailyLocked);
+        if (schedule) {
+            applyScheduleMode();
+        } else {
+            applyMode(parent, wasDailyLocked);
+        }
         return warning.isEmpty() ? null : warning;
     }
 
+
+    /** 切到日程模式：服务保持运行，由日程 tick 计算当前时段。 */
+    private void applyScheduleMode() {
+        pref.setMode(PrefManager.MODE_SCHEDULE);
+        pref.setLocked(false);
+        pref.setHomeAliasEnabled(context, false);
+        pref.stopTimer();
+        KeepAlive.startService(context, null);
+        if (pref.isParentMode()) LockScreenActivity.finishForScheduleParent();
+    }
+
+    /** 保存日程浮窗；返回错误文案，null 表示成功。 */
+    private String saveSchedule(Map<String, String> p) {
+        String raw = value(p, "schedule_json");
+        if (raw.length() > 128 * 1024) return "日程数据过大";
+        JSONObject root;
+        try {
+            root = new JSONObject(raw);
+        } catch (Exception e) {
+            return "日程数据格式错误";
+        }
+        String defaultMode = root.optString("default", value(p, "schedule_default"));
+        if (!"CHILD".equals(defaultMode)) defaultMode = "PARENT";
+        JSONObject days = root.optJSONObject("days");
+        if (days == null) days = new JSONObject();
+        String[] keys = {"mon", "tue", "wed", "thu", "fri", "sat", "sun"};
+        JSONObject normalizedDays = new JSONObject();
+        for (String key : keys) {
+            JSONArray input = days.optJSONArray(key);
+            if (input == null) continue;
+            if (input.length() > 24) return "同一天时段不能超过 24 个";
+            List<int[]> slots = new ArrayList<>();
+            List<String> modes = new ArrayList<>();
+            for (int i = 0; i < input.length(); i++) {
+                JSONObject item = input.optJSONObject(i);
+                if (item == null) return "时段格式错误";
+                int start = scheduleMinute(item.optString("start", ""));
+                int end = scheduleMinute(item.optString("end", ""));
+                if (start < 0 || end < 0) return dayLabel(key) + "：时间必须使用 HH:mm";
+                if (end <= start) return dayLabel(key) + "：开始时间必须早于结束时间";
+                String mode = item.optString("mode", "CHILD");
+                if (!"CHILD".equals(mode) && !"PARENT".equals(mode)) return "时段模式错误";
+                slots.add(new int[]{start, end});
+                modes.add(mode);
+            }
+            List<Integer> order = new ArrayList<>();
+            for (int i = 0; i < slots.size(); i++) order.add(i);
+            Collections.sort(order, (a, b) -> Integer.compare(slots.get(a)[0], slots.get(b)[0]));
+            int lastEnd = -1;
+            JSONArray out = new JSONArray();
+            for (int idx : order) {
+                int[] slot = slots.get(idx);
+                if (slot[0] < lastEnd) return dayLabel(key) + "：同一天时段不能重叠";
+                lastEnd = slot[1];
+                JSONObject item = new JSONObject();
+                try {
+                    item.put("start", scheduleTime(slot[0]));
+                    item.put("end", scheduleTime(slot[1]));
+                    item.put("mode", modes.get(idx));
+                } catch (Exception ignore) {
+                }
+                out.put(item);
+            }
+            try {
+                normalizedDays.put(key, out);
+            } catch (Exception ignore) {
+            }
+        }
+        JSONObject normalized = new JSONObject();
+        try {
+            normalized.put("default", defaultMode);
+            normalized.put("days", normalizedDays);
+        } catch (Exception ignore) {
+        }
+        pref.setScheduleDefaultMode(defaultMode);
+        pref.setScheduleJson(normalized.toString());
+        if (pref.isScheduleMode()) {
+            KeepAlive.startService(context, null);
+            if (pref.isParentMode()) LockScreenActivity.finishForScheduleParent();
+        }
+        return null;
+    }
+
+    private static String dayLabel(String key) {
+        if ("mon".equals(key)) return "周一";
+        if ("tue".equals(key)) return "周二";
+        if ("wed".equals(key)) return "周三";
+        if ("thu".equals(key)) return "周四";
+        if ("fri".equals(key)) return "周五";
+        if ("sat".equals(key)) return "周六";
+        return "周日";
+    }
+
+    private static int scheduleMinute(String text) {
+        try {
+            String[] parts = text.trim().split(":");
+            if (parts.length != 2) return -1;
+            int h = Integer.parseInt(parts[0]);
+            int m = Integer.parseInt(parts[1]);
+            if (h < 0 || h > 23 || m < 0 || m > 59) return -1;
+            return h * 60 + m;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static String scheduleTime(int minutes) {
+        return String.format(java.util.Locale.US, "%02d:%02d", minutes / 60, minutes % 60);
+    }
 
     /** 应用运行模式切换：设置页保存与「切换模式」按钮共用。 */
     private void applyMode(boolean parent, boolean wasDailyLocked) {
@@ -2197,8 +2343,15 @@ public class WebRemoteServer {
         tokens.put("warning", defaultPinWarning());
         tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
         tokens.put("version_line", esc(context.getString(R.string.web_version_label) + versionText()));
-        tokens.put("mode_line", esc(context.getString(R.string.web_mode_label)
-                + context.getString(pref.isChildMode() ? R.string.web_mode_child : R.string.web_mode_parent)));
+        String modeText;
+        if (pref.isScheduleMode()) {
+            modeText = "当前模式：日程模式（"
+                    + (pref.isChildMode() ? "孩子时段" : "家长时段") + "）";
+        } else {
+            modeText = context.getString(R.string.web_mode_label)
+                    + context.getString(pref.isChildMode() ? R.string.web_mode_child : R.string.web_mode_parent);
+        }
+        tokens.put("mode_line", esc(modeText));
         String foregroundPkg = pref.getForegroundPackage();
         tokens.put("foreground_line", esc(context.getString(R.string.web_foreground_label)
                 + (foregroundPkg != null && !foregroundPkg.isEmpty()
@@ -2220,6 +2373,13 @@ public class WebRemoteServer {
         token(tokens, "message_placeholder", R.string.web_message_placeholder);
         token(tokens, "send_message", R.string.web_send_message);
         token(tokens, "message_hint", R.string.web_message_hint);
+        tokens.put("mode_schedule_form",
+                "<form method=post action=/mode/schedule style=\"margin:0;flex:1 1 160px\">"
+                + "<input type=hidden name=csrf value=\"" + esc(csrfFor(session)) + "\">"
+                + "<button type=submit class=btn-unlock style=\"width:100%\""
+                + (pref.isScheduleMode() ? " disabled" : "") + ">"
+                + (pref.isScheduleMode() ? "日程模式已启用" : "切换到日程模式")
+                + "</button></form>");
         tokens.put("mode_toggle_form",
                 "<form method=post action=/toggle-mode style=\"margin:0;flex:1 1 160px\">"
                         + "<input type=hidden name=csrf value=\"" + esc(csrfFor(session)) + "\">"
@@ -2343,8 +2503,12 @@ public class WebRemoteServer {
         tokens.put("csrf", csrfFor(session));
 
         token(tokens, "mode_title", R.string.section_mode);
-        tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child), pref.isChildMode())
-                + radio("mode", "parent", context.getString(R.string.mode_parent), pref.isParentMode()));
+        tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child),
+                PrefManager.MODE_CHILD.equals(pref.getMode()))
+                + radio("mode", "parent", context.getString(R.string.mode_parent),
+                PrefManager.MODE_PARENT.equals(pref.getMode()))
+                + radio("mode", "schedule", "日程模式", pref.isScheduleMode()));
+        tokens.put("schedule_json", JSONObject.quote(pref.getScheduleJson()));
 
         token(tokens, "grade_title", R.string.web_grade_title);
         StringBuilder gradeOptions = new StringBuilder();

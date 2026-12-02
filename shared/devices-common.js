@@ -85,6 +85,10 @@
   }
 
   function roleBadge(d) {
+    if (d.schedule_mode === true) {
+      return '<span class="device-badge mode-schedule">日程模式 · '
+        + (d.child_mode === true ? '孩子时段' : '家长时段') + '</span>';
+    }
     if (d.child_mode === true) return '<span class="device-badge mode-child">孩子模式</span>';
     if (d.child_mode === false) return '<span class="device-badge mode-parent">家长模式</span>';
     return '<span class="device-badge web-unknown">角色未知</span>';
@@ -159,7 +163,7 @@
       + '<span class="device-badges"><span class="device-badge ' + appClass(d) + '">'
       + Common.esc(d.device_label || d.app_label) + '</span></span></div>';
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
-      + Common.esc(d.app_version || '-') + ' ' + homeModeBadge(d) + ' ' + roleBadge(d) + '</div>';
+      + Common.esc(d.app_version || '-') + ' ' + homeModeBadge(d) + '</div>';
     if (d.last_upgrade && d.last_upgrade.at) {
       html += '<div class="device-meta">最近升级：' + Common.esc(d.last_upgrade.version || '-')
         + '（' + Common.esc(Common.formatTime(d.last_upgrade.at)) + '，'
@@ -191,9 +195,11 @@
     html += '</div>';
     var liveRows = '';
     if (d.foreground && (d.foreground.label || d.foreground.package)) {
-      var fg = d.foreground.label || d.foreground.package;
-      if (d.foreground.label && d.foreground.package) fg += ' · ' + d.foreground.package;
-      liveRows += '<div class="device-field"><label>当前前台</label><span>' + Common.esc(fg) + '</span></div>';
+      var fgName = d.foreground.label || d.foreground.package;
+      var fgPkg = d.foreground.label && d.foreground.package ? d.foreground.package : '';
+      var fgHtml = Common.esc(fgName);
+      if (fgPkg) fgHtml += '<span class="device-pkg">' + Common.esc(fgPkg) + '</span>';
+      liveRows += '<div class="device-field"><label>当前前台</label><span>' + fgHtml + '</span></div>';
     }
     if (d.playing) {
       var play = '未检测到可读标题';
@@ -204,6 +210,9 @@
     }
     if (d.status && d.status.text) {
       liveRows += '<div class="device-field"><label>当前状态</label><span>' + Common.esc(d.status.text) + '</span></div>';
+    }
+    if (d.schedule_mode === true) {
+      liveRows += '<div class="device-field"><label>当前模式</label><span>' + roleBadge(d) + '</span></div>';
     }
     if (liveRows) html += '<div class="device-grid">' + liveRows + '</div>';
     html += permissionHtml(d);

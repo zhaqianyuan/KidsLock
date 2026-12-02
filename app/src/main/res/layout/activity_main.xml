@@ -119,6 +119,19 @@
             android:focusable="true"
             android:clickable="true" />
 
+        <Button
+            android:id="@+id/btnScheduleMode"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/btn_height"
+            android:layout_marginBottom="@dimen/spacing_medium"
+            android:minWidth="300dp"
+            android:text="@string/settings_schedule"
+            android:textSize="@dimen/text_button"
+            android:background="@drawable/btn_settings_bg"
+            android:textColor="@color/btn_text"
+            android:focusable="true"
+            android:clickable="true" />
+
         <!-- ===== 操作 ===== -->
         <TextView
             android:layout_width="wrap_content"

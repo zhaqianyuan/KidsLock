@@ -115,6 +115,9 @@ public final class DeviceHeartbeat {
             body.put("adb_state", adbState());
             body.put("adb_port_5555", lastAdbPort == null ? JSONObject.NULL : lastAdbPort);
             body.put("child_mode", pref.isChildMode());
+        body.put("mode", pref.getMode());
+        body.put("schedule_mode", pref.isScheduleMode());
+        body.put("effective_mode", pref.isChildMode() ? "CHILD" : "PARENT");
             body.put("device_owner", isDeviceOwner());
             body.put("profile_owner", isProfileOwner());
             body.put("uninstall_blocked", (isDeviceOwner() || isProfileOwner()) && pref.isUninstallBlocked());

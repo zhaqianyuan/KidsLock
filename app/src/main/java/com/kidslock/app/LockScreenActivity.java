@@ -111,6 +111,7 @@ public class LockScreenActivity extends AppCompatActivity {
     private final Map<String, Integer> answerLogSubjects = new LinkedHashMap<>();
 
     private PrefManager pref;
+    private static LockScreenActivity currentInstance;
     private QuestionBank bank;
 
     // 本轮状态
@@ -146,6 +147,7 @@ public class LockScreenActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        currentInstance = this;
         pref = new PrefManager(this);
         PromptManager.registerHost(this);
         applyQuizOrientation();
@@ -1473,8 +1475,18 @@ public class LockScreenActivity extends AppCompatActivity {
         }
     }
 
+    /** 日程切到家长时段时，由 LockService 关闭残留的锁屏页。 */
+    public static void finishForScheduleParent() {
+        final LockScreenActivity activity = currentInstance;
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (!activity.isFinishing()) activity.finish();
+        });
+    }
+
     @Override
     protected void onDestroy() {
+        if (currentInstance == this) currentInstance = null;
         handler.removeCallbacksAndMessages(null);
         roundGeneration++; // 让仍在后台的取题结果失效
         finishAnswerLog("abort");
