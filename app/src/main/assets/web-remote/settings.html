@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/web.css?v=9">
+<link rel="stylesheet" href="/web.css?v=10">
 </head>
 <body>
 <h1>{{title}}</h1>
@@ -168,17 +168,16 @@ window.__SCHEDULE__ = {{schedule_json}};
   }
   function rowHtml(t) {
     var start = splitTime(t.start), end = splitTime(t.end);
-    return '<div class="sched-row" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0">' +
-      '<span class=sched-label>开始</span>' +
-      '<select class=schedStartHour style="width:64px">' + hourOptions(start.h) + '</select>' +
-      '<span>:</span>' +
-      '<select class=schedStartMin style="width:64px">' + minuteOptions(start.m) + '</select>' +
-      '<span class=sched-label>结束</span>' +
-      '<select class=schedEndHour style="width:64px">' + hourOptions(end.h) + '</select>' +
-      '<span>:</span>' +
-      '<select class=schedEndMin style="width:64px">' + minuteOptions(end.m) + '</select>' +
-      '<select class=schedMode style="flex:1;min-width:80px"><option value=CHILD>孩子</option><option value=PARENT>家长</option></select>' +
-      '<button type=button class=btn-refresh onclick="this.parentNode.parentNode.removeChild(this.parentNode)">删除</button>' +
+    return '<div class="sched-row">' +
+      '<div class="sched-time"><span class=sched-label>开始</span>' +
+      '<select class=schedStartHour>' + hourOptions(start.h) + '</select><span>:</span>' +
+      '<select class=schedStartMin>' + minuteOptions(start.m) + '</select></div>' +
+      '<div class="sched-time"><span class=sched-label>结束</span>' +
+      '<select class=schedEndHour>' + hourOptions(end.h) + '</select><span>:</span>' +
+      '<select class=schedEndMin>' + minuteOptions(end.m) + '</select></div>' +
+      '<div class="sched-mode-wrap"><span class=sched-label>模式</span>' +
+      '<select class=schedMode><option value=CHILD>孩子</option><option value=PARENT>家长</option></select></div>' +
+      '<button type=button class="btn-refresh sched-delete" onclick="this.parentNode.parentNode.removeChild(this.parentNode)">删除</button>' +
       '</div>';
   }
   function setSchedError(msg) {

@@ -207,11 +207,10 @@
       liveRows += '<div class="device-field"><label>正在播放</label><span>' + Common.esc(play) + '</span></div>';
     }
     if (d.status && d.status.text) {
-      var statusBadge = d.schedule_mode === true
-        ? ' <span class=device-mode-inline>' + roleBadge(d) + '</span>' : '';
-      liveRows += '<div class="device-field"><label>当前状态</label><span>' + Common.esc(d.status.text) + statusBadge + '</span></div>';
-    } else if (d.schedule_mode === true) {
-      liveRows += '<div class="device-field"><label>当前状态</label><span><span class=device-mode-inline>' + roleBadge(d) + '</span></span></div>';
+      liveRows += '<div class="device-field"><label>当前状态</label><span>' + Common.esc(d.status.text) + '</span></div>';
+    }
+    if (d.schedule_mode === true) {
+      liveRows += '<div class="device-field"><label>当前模式</label><span>' + roleBadge(d) + '</span></div>';
     }
     if (liveRows) html += '<div class="device-grid">' + liveRows + '</div>';
     html += permissionHtml(d);

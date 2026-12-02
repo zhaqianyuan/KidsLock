@@ -82,3 +82,19 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 .modal-actions button.modal-enable{background:#2a9d5c;color:#fff}
 .modal-actions button.modal-danger{background:#e63946;color:#fff}
 .modal-actions button:disabled{opacity:.45;cursor:not-allowed}
+
+
+/* 日程时段：桌面单行，手机竖屏 2 列 */
+.sched-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:8px;border:1px solid #415a77;border-radius:10px}
+.sched-time{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.sched-time select{width:64px;box-sizing:border-box}
+.sched-label{font-size:13px;color:#a8b9cc}
+.sched-mode-wrap{display:flex;align-items:center;gap:6px;flex:1;min-width:120px}
+.sched-mode-wrap select{flex:1;min-width:80px}
+.sched-delete{white-space:nowrap}
+@media (max-width:600px){
+  .sched-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+  .sched-time{justify-content:flex-start}
+  .sched-mode-wrap{grid-column:1 / -1}
+  .sched-delete{grid-column:1 / -1;width:100%}
+}
