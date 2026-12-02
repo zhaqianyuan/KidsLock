@@ -883,7 +883,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
         if (correct) {
             pref.recordAnswer(current.knowledge, true);
-            optionButtons[index].setBackgroundResource(R.drawable.btn_option_correct);
+            optionButtons.get(index).setBackgroundResource(R.drawable.btn_option_correct);
             tvFeedback.setText(R.string.lock_correct);
             tvFeedback.setTextColor(getResources().getColor(R.color.correct_green));
             tvFeedback.setVisibility(View.VISIBLE);
@@ -897,10 +897,10 @@ public class LockScreenActivity extends AppCompatActivity {
         } else {
             pref.recordAnswer(current.knowledge, false);
             finishAnswerLog("incomplete");
-            optionButtons[index].setBackgroundResource(R.drawable.btn_option_wrong);
+            optionButtons.get(index).setBackgroundResource(R.drawable.btn_option_wrong);
             for (int i = 0; i < currentOptions.size() && i < optionButtons.size(); i++) {
                 if (currentOptions.get(i).equals(current.answer)) {
-                    optionButtons[i].setBackgroundResource(R.drawable.btn_option_correct);
+                    optionButtons.get(i).setBackgroundResource(R.drawable.btn_option_correct);
                     break;
                 }
             }
@@ -1257,7 +1257,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     private void handleChallengeAnswer(boolean correct, int index) {
         if (correct) {
-            optionButtons[index].setBackgroundResource(R.drawable.btn_option_correct);
+            optionButtons.get(index).setBackgroundResource(R.drawable.btn_option_correct);
             tvFeedback.setText(R.string.lock_feedback_correct);
             tvFeedback.setTextColor(getResources().getColor(R.color.correct_green));
             tvFeedback.setVisibility(View.VISIBLE);
@@ -1272,10 +1272,10 @@ public class LockScreenActivity extends AppCompatActivity {
         }
 
         challengeWrong++;
-        optionButtons[index].setBackgroundResource(R.drawable.btn_option_wrong);
+        optionButtons.get(index).setBackgroundResource(R.drawable.btn_option_wrong);
         for (int i = 0; i < currentOptions.size() && i < optionButtons.size(); i++) {
             if (currentOptions.get(i).equals(current.answer)) {
-                optionButtons[i].setBackgroundResource(R.drawable.btn_option_correct);
+                optionButtons.get(i).setBackgroundResource(R.drawable.btn_option_correct);
                 break;
             }
         }
