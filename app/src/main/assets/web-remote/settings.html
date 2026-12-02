@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/web.css?v=12">
+<link rel="stylesheet" href="/web.css?v=13">
 </head>
 <body>
 <h1>{{title}}</h1>
@@ -714,6 +714,7 @@ document.addEventListener('change', function (e) {
       openedInputs.push({el: inputs[ii], value: inputs[ii].value, checked: inputs[ii].checked});
     }
     sectionSaved = false;
+    if (window.AppPicker && window.AppPicker.prepare) window.AppPicker.prepare();
     document.getElementById('sectionModal').classList.add('open');
   }
   window.openSectionModal = openSection;

@@ -102,3 +102,7 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 }
 
 .settings-source-hidden{display:none!important}
+
+.section-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.section-grid .card{margin:0}
+@media (max-width:600px){.section-grid{grid-template-columns:1fr}}

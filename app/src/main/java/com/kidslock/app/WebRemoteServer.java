@@ -2652,12 +2652,14 @@ public class WebRemoteServer {
                 + (pref.isTitleBlockEnabled() ? "开" : "关")
                 + " · 关键词 " + (pref.getTitleBlockKeywords().isEmpty() ? "无" : "已设置");
         StringBuilder sb = new StringBuilder();
+        sb.append("<div class=section-grid>");
         sb.append(sectionCard("出题范围", pref.getGrade() + " 年级 · " + esc(subjectText), "range"));
         sb.append(sectionCard("出题间隔", intervalText + " · 答错后：" + wrongText, "interval"));
         sb.append(sectionCard("每日限时", dailyText, "daily"));
         sb.append(sectionCard("答题挑战", challengeText, "challenge"));
         sb.append(sectionCard("在线题库", esc(onlineText), "online"));
         sb.append(sectionCard("内容限制", contentText, "content"));
+        sb.append("</div>");
         return sb.toString();
     }
 
