@@ -340,6 +340,13 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("function validate(", js)
         self.assertIn("draft = clone(saved)", js)
         self.assertIn("root.openScheduleModal", js)
+        # 行内文案集中到 TEXT 表，实时校验按天定位
+        self.assertIn("var TEXT = {", js)
+        self.assertIn("validateDayRows", js)
+        self.assertIn("sched-day-error", js)
+        css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
+        self.assertIn(".sched-row-invalid{border-color:#e63946}", css)
+        self.assertIn(".sched-day-error{", css)
 
     def test_settings_grouping(self):
         """间隔锁屏模式/白名单放在出题设置最前；关键词应用入口紧跟标题拦截开关。"""
