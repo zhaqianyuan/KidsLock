@@ -1687,6 +1687,105 @@ public class WebRemoteServer {
     }
 
 
+    /** 切到日程模式：服务保持运行，由日程 tick 计算当前时段。 */
+    private void applyScheduleMode() {
+        pref.setMode(PrefManager.MODE_SCHEDULE);
+        pref.setLocked(false);
+        pref.setHomeAliasEnabled(context, false);
+        pref.stopTimer();
+        KeepAlive.startService(context, null);
+        if (pref.isParentMode()) LockScreenActivity.finishForScheduleParent();
+    }
+
+    /** 保存日程浮窗；返回错误文案，null 表示成功。 */
+    private String saveSchedule(Map<String, String> p) {
+        String raw = value(p, "schedule_json");
+        if (raw.length() > 128 * 1024) return "日程数据过大";
+        JSONObject root;
+        try {
+            root = new JSONObject(raw);
+        } catch (Exception e) {
+            return "日程数据格式错误";
+        }
+        String defaultMode = root.optString("default", value(p, "schedule_default"));
+        if (!"CHILD".equals(defaultMode)) defaultMode = "PARENT";
+        JSONObject days = root.optJSONObject("days");
+        if (days == null) days = new JSONObject();
+        String[] keys = {"mon", "tue", "wed", "thu", "fri", "sat", "sun"};
+        JSONObject normalizedDays = new JSONObject();
+        for (String key : keys) {
+            JSONArray input = days.optJSONArray(key);
+            if (input == null) continue;
+            if (input.length() > 24) return "同一天时段不能超过 24 个";
+            List<int[]> slots = new ArrayList<>();
+            List<String> modes = new ArrayList<>();
+            for (int i = 0; i < input.length(); i++) {
+                JSONObject item = input.optJSONObject(i);
+                if (item == null) return "时段格式错误";
+                int start = scheduleMinute(item.optString("start", ""));
+                int end = scheduleMinute(item.optString("end", ""));
+                if (start < 0 || end < 0) return "时间必须使用 HH:mm";
+                if (end <= start) return "开始时间必须早于结束时间";
+                String mode = item.optString("mode", "CHILD");
+                if (!"CHILD".equals(mode) && !"PARENT".equals(mode)) return "时段模式错误";
+                slots.add(new int[]{start, end});
+                modes.add(mode);
+            }
+            List<Integer> order = new ArrayList<>();
+            for (int i = 0; i < slots.size(); i++) order.add(i);
+            Collections.sort(order, (a, b) -> Integer.compare(slots.get(a)[0], slots.get(b)[0]));
+            int lastEnd = -1;
+            JSONArray out = new JSONArray();
+            for (int idx : order) {
+                int[] slot = slots.get(idx);
+                if (slot[0] < lastEnd) return "同一天时段不能重叠";
+                lastEnd = slot[1];
+                JSONObject item = new JSONObject();
+                try {
+                    item.put("start", scheduleTime(slot[0]));
+                    item.put("end", scheduleTime(slot[1]));
+                    item.put("mode", modes.get(idx));
+                } catch (Exception ignore) {
+                }
+                out.put(item);
+            }
+            try {
+                normalizedDays.put(key, out);
+            } catch (Exception ignore) {
+            }
+        }
+        JSONObject normalized = new JSONObject();
+        try {
+            normalized.put("default", defaultMode);
+            normalized.put("days", normalizedDays);
+        } catch (Exception ignore) {
+        }
+        pref.setScheduleDefaultMode(defaultMode);
+        pref.setScheduleJson(normalized.toString());
+        if (pref.isScheduleMode()) {
+            KeepAlive.startService(context, null);
+            if (pref.isParentMode()) LockScreenActivity.finishForScheduleParent();
+        }
+        return null;
+    }
+
+    private static int scheduleMinute(String text) {
+        try {
+            String[] parts = text.trim().split(":");
+            if (parts.length != 2) return -1;
+            int h = Integer.parseInt(parts[0]);
+            int m = Integer.parseInt(parts[1]);
+            if (h < 0 || h > 23 || m < 0 || m > 59) return -1;
+            return h * 60 + m;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static String scheduleTime(int minutes) {
+        return String.format(java.util.Locale.US, "%02d:%02d", minutes / 60, minutes % 60);
+    }
+
     /** 应用运行模式切换：设置页保存与「切换模式」按钮共用。 */
     private void applyMode(boolean parent, boolean wasDailyLocked) {
         pref.setMode(parent ? PrefManager.MODE_PARENT : PrefManager.MODE_CHILD);

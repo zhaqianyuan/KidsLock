@@ -1475,7 +1475,6 @@ public class LockScreenActivity extends AppCompatActivity {
         }
     }
 
-    @Override
     /** 日程切到家长时段时，由 LockService 关闭残留的锁屏页。 */
     public static void finishForScheduleParent() {
         final LockScreenActivity activity = currentInstance;
@@ -1485,6 +1484,7 @@ public class LockScreenActivity extends AppCompatActivity {
         });
     }
 
+    @Override
     protected void onDestroy() {
         if (currentInstance == this) currentInstance = null;
         handler.removeCallbacksAndMessages(null);
