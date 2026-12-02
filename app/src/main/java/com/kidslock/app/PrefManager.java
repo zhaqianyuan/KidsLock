@@ -1851,6 +1851,16 @@ public class PrefManager {
         return prefs.getString(KEY_MASTERY, "{}");
     }
 
+    /** 本地选题目：最近题目与知识点轮次。 */
+    public String getSelectionJson() {
+        return prefs.getString("selection_json", "{}");
+    }
+
+    public void setSelectionJson(String value) {
+        prefs.edit().putString("selection_json",
+                value == null || value.isEmpty() ? "{}" : value).apply();
+    }
+
     /**
      * 记录一次答题结果，更新知识点掌握度(0~1)：
      * 答对 +0.15（封顶1），答错 -0.2（保底0）。

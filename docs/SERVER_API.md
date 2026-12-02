@@ -451,6 +451,9 @@ POST /api/import?type=xlsx&update=1
   "added": 10,
   "updated": 2,
   "skipped_dup": 1,
+  "skipped_invalid": 0,
+  "skipped_options_high": 0,
+  "skipped_options_low": 0,
   "count": 11,
   "skipped_blank_rows": 0
 }

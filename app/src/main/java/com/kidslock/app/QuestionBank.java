@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -102,6 +103,7 @@ public class QuestionBank {
 
     private final List<Question> all = new ArrayList<>();
     private final Random random = new Random();
+    private String lastSelectionJson = "{}";
 
     // ==================== 离线：assets ====================
 
@@ -414,56 +416,153 @@ public class QuestionBank {
      */
     public List<Question> getRound(int grade, List<String> subjects, Map<String, String> editions,
                                    int count, String masteryJson) {
+        return getRound(grade, subjects, editions, count, masteryJson, "{}");
+    }
+
+    /** 抽取一轮题目：弱项加权 + 最近题目降权 + 知识点冷却。 */
+    public List<Question> getRound(int grade, List<String> subjects, Map<String, String> editions,
+                                   int count, String masteryJson, String selectionJson) {
         JSONObject mastery = new JSONObject();
         try {
             if (masteryJson != null) mastery = new JSONObject(masteryJson);
         } catch (Exception ignore) {
         }
+        JSONObject state = new JSONObject();
+        try {
+            if (selectionJson != null) state = new JSONObject(selectionJson);
+        } catch (Exception ignore) {
+        }
+        int roundNo = state.optInt("round_seq", 0) + 1;
+        Map<String, Integer> recent = new HashMap<>();
+        JSONArray recentArr = state.optJSONArray("recent");
+        if (recentArr != null) {
+            for (int i = 0; i < recentArr.length(); i++) {
+                JSONObject item = recentArr.optJSONObject(i);
+                if (item == null) continue;
+                String id = item.optString("id", "");
+                if (!id.isEmpty()) recent.put(id, item.optInt("round", 0));
+            }
+        }
+        Map<String, Integer> knowledgeLast = new HashMap<>();
+        JSONObject klast = state.optJSONObject("knowledge_last_round");
+        if (klast != null) {
+            java.util.Iterator<String> keys = klast.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                knowledgeLast.put(key, klast.optInt(key, 0));
+            }
+        }
 
-        // 严格范围：年级 + 学科 + 版本；不足时只放宽版本，不放宽学科/年级
         List<Question> strict = filter(grade, subjects, editions);
         List<Question> relaxed = filter(grade, subjects, null);
         Set<String> pickedIds = new HashSet<>();
         List<Question> picked = new ArrayList<>();
-        pickWeighted(strict, count, mastery, pickedIds, picked);
-        if (picked.size() < count) {
-            pickWeighted(relaxed, count - picked.size(), mastery, pickedIds, picked);
+
+        // 每个学科先取 1 题
+        if (subjects != null) {
+            for (String subject : subjects) {
+                if (picked.size() >= count) break;
+                Question chosen = pickOne(strict, subject, pickedIds, mastery, recent, knowledgeLast, roundNo);
+                if (chosen == null) {
+                    chosen = pickOne(relaxed, subject, pickedIds, mastery, recent, knowledgeLast, roundNo);
+                }
+                if (chosen != null) {
+                    picked.add(chosen);
+                    pickedIds.add(questionKey(chosen));
+                    Collections.shuffle(chosen.options, random);
+                }
+            }
+        }
+        // 剩余名额：严格版本优先，再回退任意版本
+        while (picked.size() < count) {
+            Question chosen = pickOne(strict, null, pickedIds, mastery, recent, knowledgeLast, roundNo);
+            if (chosen == null) {
+                chosen = pickOne(relaxed, null, pickedIds, mastery, recent, knowledgeLast, roundNo);
+            }
+            if (chosen == null) break;
+            picked.add(chosen);
+            pickedIds.add(questionKey(chosen));
+            Collections.shuffle(chosen.options, random);
+        }
+
+        try {
+            JSONArray outRecent = new JSONArray();
+            for (Map.Entry<String, Integer> e : recent.entrySet()) {
+                JSONObject item = new JSONObject();
+                item.put("id", e.getKey());
+                item.put("round", e.getValue());
+                outRecent.put(item);
+            }
+            for (Question q : picked) {
+                String key = questionKey(q);
+                if (key.isEmpty()) continue;
+                JSONObject item = new JSONObject();
+                item.put("id", key);
+                item.put("knowledge", q.knowledge == null ? "" : q.knowledge);
+                item.put("round", roundNo);
+                outRecent.put(item);
+                knowledgeLast.put(q.knowledge == null ? "" : q.knowledge, roundNo);
+            }
+            while (outRecent.length() > 100) outRecent.remove(0);
+            state.put("round_seq", roundNo);
+            state.put("recent", outRecent);
+            JSONObject outK = new JSONObject();
+            for (Map.Entry<String, Integer> e : knowledgeLast.entrySet()) {
+                if (e.getKey() != null && !e.getKey().isEmpty()) {
+                    outK.put(e.getKey(), e.getValue());
+                }
+            }
+            state.put("knowledge_last_round", outK);
+            lastSelectionJson = state.toString();
+        } catch (Exception ignore) {
+            lastSelectionJson = "{}";
         }
         return picked;
     }
 
-    private void pickWeighted(List<Question> pool, int need, JSONObject mastery,
-                              Set<String> pickedIds, List<Question> out) {
-        if (pool == null || need <= 0) return;
+    /** 最近一次本地选题状态，调用方负责保存。 */
+    public String getLastSelectionJson() {
+        return lastSelectionJson;
+    }
+
+    private Question pickOne(List<Question> pool, String subject, Set<String> pickedIds,
+                             JSONObject mastery, Map<String, Integer> recent,
+                             Map<String, Integer> knowledgeLast, int roundNo) {
+        if (pool == null || pool.isEmpty()) return null;
         List<Question> working = new ArrayList<>();
         for (Question q : pool) {
             String key = questionKey(q);
-            if (key.isEmpty() || !pickedIds.contains(key)) working.add(q);
+            if (subject != null && !subject.equals(q.subject)) continue;
+            if (!key.isEmpty() && pickedIds.contains(key)) continue;
+            working.add(q);
         }
-        for (int n = 0; n < need && !working.isEmpty(); n++) {
-            double totalW = 0;
-            double[] weights = new double[working.size()];
-            for (int i = 0; i < working.size(); i++) {
-                Question q = working.get(i);
-                double m = mastery.optDouble(q.knowledge, 0.5);
-                weights[i] = Math.max(0.05, 1.0 - m);
-                totalW += weights[i];
+        if (working.isEmpty()) return null;
+        double[] weights = new double[working.size()];
+        double total = 0;
+        for (int i = 0; i < working.size(); i++) {
+            Question q = working.get(i);
+            double m = mastery.optDouble(q.knowledge, 0.5);
+            double w = Math.max(0.05, 1.0 - m);
+            Integer last = recent.get(questionKey(q));
+            if (last != null) {
+                int delta = roundNo - last;
+                if (delta <= 1) w *= 0.15;
+                else if (delta == 2) w *= 0.4;
+                else if (delta == 3) w *= 0.7;
             }
-            double r = random.nextDouble() * totalW;
-            int idx = working.size() - 1;
-            for (int i = 0; i < weights.length; i++) {
-                r -= weights[i];
-                if (r <= 0) {
-                    idx = i;
-                    break;
-                }
-            }
-            Question chosen = working.remove(idx);
-            String key = questionKey(chosen);
-            if (!key.isEmpty()) pickedIds.add(key);
-            Collections.shuffle(chosen.options, random);
-            out.add(chosen);
+            Integer lastK = knowledgeLast.get(q.knowledge == null ? "" : q.knowledge);
+            if (lastK != null && roundNo - lastK <= 1) w *= 0.3;
+            weights[i] = w;
+            total += w;
         }
+        if (total <= 0) return working.get(0);
+        double r = random.nextDouble() * total;
+        int idx = working.size() - 1;
+        for (int i = 0; i < weights.length; i++) {
+            r -= weights[i];
+            if (r <= 0) { idx = i; break; }
+        }
+        return working.remove(idx);
     }
 
     private static String questionKey(Question q) {

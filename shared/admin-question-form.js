@@ -209,6 +209,9 @@
       if (q.options.length < C.rules.minChoiceOptions) {
         return { field: 'aqOptList', target: 'aqAddOpt', errorId: 'aqOptionsError', action: true, msg: C.text.choiceOptionsMin };
       }
+      if (q.options.length > C.rules.maxChoiceOptions) {
+        return { field: 'aqOptList', target: 'aqAddOpt', errorId: 'aqOptionsError', action: true, msg: C.text.choiceOptionsMax };
+      }
       if (!q.answer) return { field: 'aqAnswer', msg: C.text.answerRequired };
       if (q.options.indexOf(q.answer) < 0) {
         return { field: 'aqAnswer', msg: C.text.answerMustOption + '：' + q.options.join(' / ') };
