@@ -121,6 +121,11 @@
 </select></label>
 <p class=hint>没有配置到的时段使用默认模式；默认家长。</p>
 <div id=schedDays></div>
+<div class=row style="margin-top:10px">
+<button type=button class=btn-refresh onclick="copyWeekdays()">复制周一到周五</button>
+<button type=button class=btn-refresh onclick="copyWeekend()">复制周末</button>
+</div>
+<div class=field-error id=schedError role=alert style="display:none;margin-top:8px"></div>
 <input type=hidden name=schedule_json id=schedJson>
 <div class=modal-actions>
 <button type=button onclick="closeScheduleModal()">取消</button>
@@ -144,6 +149,50 @@ window.__SCHEDULE__ = {{schedule_json}};
       '<select class=schedMode style="flex:1"><option value=CHILD>孩子</option><option value=PARENT>家长</option></select>' +
       '<button type=button class=btn-refresh onclick="this.parentNode.parentNode.removeChild(this.parentNode)">删除</button>' +
       '</div>';
+  }
+  function setSchedError(msg) {
+    var box = document.getElementById('schedError');
+    box.textContent = msg || '';
+    box.style.display = msg ? 'block' : 'none';
+  }
+  function copyWeekdays() {
+    var data = collect();
+    var src = data.days.mon || [];
+    if (!src.length) { setSchedError('周一没有时段可复制'); return; }
+    if (!confirm('用周一的时段覆盖周二到周五？')) return;
+    data.days.tue = JSON.parse(JSON.stringify(src));
+    data.days.wed = JSON.parse(JSON.stringify(src));
+    data.days.thu = JSON.parse(JSON.stringify(src));
+    data.days.fri = JSON.parse(JSON.stringify(src));
+    state.days = data.days;
+    render();
+    setSchedError('');
+  }
+  function copyWeekend() {
+    var data = collect();
+    var src = data.days.sat || [];
+    if (!src.length) { setSchedError('周六没有时段可复制'); return; }
+    if (!confirm('用周六的时段覆盖周日？')) return;
+    data.days.sun = JSON.parse(JSON.stringify(src));
+    state.days = data.days;
+    render();
+    setSchedError('');
+  }
+  function validateSchedule(data) {
+    var names = {mon:'周一',tue:'周二',wed:'周三',thu:'周四',fri:'周五',sat:'周六',sun:'周日'};
+    var keys = Object.keys(names);
+    for (var k = 0; k < keys.length; k++) {
+      var key = keys[k], list = data.days[key] || [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].start >= list[i].end) {
+          return names[key] + '：开始时间必须早于结束时间（' + list[i].start + ' → ' + list[i].end + '）';
+        }
+        if (i > 0 && list[i].start < list[i-1].end) {
+          return names[key] + '：' + list[i-1].start + '-' + list[i-1].end + ' 与 ' + list[i].start + '-' + list[i].end + ' 重叠';
+        }
+      }
+    }
+    return '';
   }
   function render() {
     var box = document.getElementById('schedDays');
@@ -202,16 +251,29 @@ window.__SCHEDULE__ = {{schedule_json}};
     document.getElementById('scheduleModal').classList.remove('open');
   };
   document.getElementById('schedForm').addEventListener('submit', function (e) {
+    e.preventDefault();
     var data = collect();
-    var keys = Object.keys(data.days);
-    for (var k = 0; k < keys.length; k++) {
-      var list = data.days[keys[k]];
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].start >= list[i].end) { alert('开始时间必须早于结束时间'); e.preventDefault(); return; }
-        if (i > 0 && list[i].start < list[i-1].end) { alert('同一天时段不能重叠'); e.preventDefault(); return; }
-      }
-    }
+    var err = validateSchedule(data);
+    if (err) { setSchedError(err); return; }
     document.getElementById('schedJson').value = JSON.stringify(data);
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/settings/schedule', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.onload = function () {
+      var res = null;
+      try { res = JSON.parse(xhr.responseText); } catch (e2) {}
+      if (xhr.status === 200 && res && res.ok) {
+        closeScheduleModal();
+        location.reload();
+      } else {
+        setSchedError((res && res.error) ? res.error : '保存失败，请重试');
+      }
+    };
+    xhr.onerror = function () { setSchedError('网络错误，日程未保存'); };
+    var csrf = document.querySelector('#schedForm input[name=csrf]').value;
+    xhr.send('csrf=' + encodeURIComponent(csrf)
+      + '&schedule_json=' + encodeURIComponent(JSON.stringify(data)));
   });
   document.getElementById('scheduleModal').addEventListener('click', function (e) {
     if (e.target === this) closeScheduleModal();

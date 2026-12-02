@@ -35,6 +35,7 @@
 <div style="font-size:12px;color:#6b8a9e">{{message_hint}}</div></div>
 
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+{{mode_schedule_form}}
 {{mode_toggle_form}}
 <form method=post action=/child-lock style="margin:0;flex:1 1 160px">
 <input type=hidden name=csrf value="{{csrf}}"><button type=submit class=btn-unlock style="width:100%">{{child_mode_now}}</button></form>

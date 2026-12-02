@@ -85,6 +85,10 @@
   }
 
   function roleBadge(d) {
+    if (d.schedule_mode === true) {
+      return '<span class="device-badge mode-schedule">日程模式 · '
+        + (d.child_mode === true ? '孩子时段' : '家长时段') + '</span>';
+    }
     if (d.child_mode === true) return '<span class="device-badge mode-child">孩子模式</span>';
     if (d.child_mode === false) return '<span class="device-badge mode-parent">家长模式</span>';
     return '<span class="device-badge web-unknown">角色未知</span>';
