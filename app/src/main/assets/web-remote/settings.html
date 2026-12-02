@@ -29,16 +29,7 @@
 <p class=hint>日程模式：按星期和时段自动切换家长/孩子；空档按默认模式。</p>
 </div>
 
-<div class=card><b>分区设置</b>
-<div class=row style="flex-wrap:wrap">
-<button type=button class=btn-refresh data-section="range">出题范围</button>
-<button type=button class=btn-refresh data-section="interval">出题间隔</button>
-<button type=button class=btn-refresh data-section="daily">每日限时</button>
-<button type=button class=btn-refresh data-section="challenge">答题挑战</button>
-<button type=button class=btn-refresh data-section="online">在线题库</button>
-<button type=button class=btn-refresh data-section="content">内容限制</button>
-</div>
-</div>
+{{section_cards}}
 
 <div class="card settings-source" id="secRange"><b>{{grade_title}}</b>
 {{grade_select}}
@@ -683,6 +674,8 @@ document.addEventListener('change', function (e) {
   };
   var placeholders = {};
   var currentSection = '';
+  var openedInputs = [];
+  var sectionSaved = false;
   function hideSources() {
     Object.keys(SECTIONS).forEach(function (key) {
       SECTIONS[key].ids.forEach(function (id) {
@@ -713,10 +706,28 @@ document.addEventListener('change', function (e) {
       el.classList.remove('settings-source-hidden');
       body.appendChild(el);
     });
+    openedInputs = [];
+    var inputs = body.querySelectorAll('input,select,textarea');
+    for (var ii = 0; ii < inputs.length; ii++) {
+      openedInputs.push({el: inputs[ii], value: inputs[ii].value, checked: inputs[ii].checked});
+    }
+    sectionSaved = false;
     document.getElementById('sectionModal').classList.add('open');
   }
   window.openSectionModal = openSection;
+  function sectionDirty() {
+    for (var i = 0; i < openedInputs.length; i++) {
+      var item = openedInputs[i], el = item.el;
+      if (el.type === 'checkbox' || el.type === 'radio') {
+        if (el.checked !== item.checked) return true;
+      } else if (el.value !== item.value) {
+        return true;
+      }
+    }
+    return false;
+  }
   window.closeSectionModal = function () {
+    if (!sectionSaved && sectionDirty() && !confirm('当前分区有未保存修改，确定放弃？')) return;
     var body = document.getElementById('sectionBody');
     var cards = Array.prototype.slice.call(body.children);
     cards.forEach(function (el) {
@@ -724,6 +735,11 @@ document.addEventListener('change', function (e) {
       if (ph) ph.parentNode.insertBefore(el, ph);
       el.classList.add('settings-source-hidden');
     });
+    for (var i = 0; i < openedInputs.length; i++) {
+      var item = openedInputs[i];
+      if (item.el.type === 'checkbox' || item.el.type === 'radio') item.el.checked = item.checked;
+      else item.el.value = item.value;
+    }
     document.getElementById('sectionModal').classList.remove('open');
   };
   function collectSection() {
@@ -755,6 +771,7 @@ document.addEventListener('change', function (e) {
       var res = null;
       try { res = JSON.parse(xhr.responseText); } catch (e) {}
       if (xhr.status === 200 && res && res.ok) {
+        sectionSaved = true;
         closeSectionModal();
         location.reload();
       } else {
