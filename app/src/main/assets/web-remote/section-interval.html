@@ -1,0 +1,23 @@
+<div class="card section-fields" data-field-section="interval">
+<b>{{interval_title}}</b>
+<label>{{interval_label}}<input type=number name=interval min=1 max=120 value={{interval_value}}></label>
+<label>{{interval_mode_label}}<select name=interval_lock_mode>{{interval_mode_options}}</select></label>
+<p class=hint>{{interval_mode_hint}}</p>
+<div id=intervalWhitelistSection {{interval_whitelist_hidden}}>
+<input type=hidden name=interval_whitelist_present value=1>
+<p class=hint id=whitelistA11yWarning style="color:#e63946" data-a11y="{{interval_a11y}}" {{a11y_warning_hidden}}>{{whitelist_a11y_warning}}</p>
+<div class=row style="align-items:center">
+<button type=button class=app-picker-btn data-kind=interval data-defer=1 data-source=intervalApps data-title="{{interval_whitelist_title}}" data-search="{{interval_whitelist_search}}"><span class=ap-label>{{interval_whitelist_pick_label}}</span> <span class=ap-count>{{interval_whitelist_pick_count}}</span></button>
+<button type=button class=btn-refresh style="margin:0" onclick="addForegroundApp()">{{interval_add_foreground}}</button>
+</div>
+<div id=intervalApps class=app-picker-source hidden>{{interval_whitelist_apps}}</div>
+<p class=hint>{{interval_whitelist_hint}}</p>
+</div>
+<label>{{unlock_label}}<input type=number name=unlock min=1 max=20 value={{unlock_value}}></label>
+</div>
+
+<div class="card section-fields" data-field-section="wrong">
+<b>{{wrong_title}}</b>
+<div class=row>{{wrong_radios}}</div>
+<label>{{wrong_seconds}}<input type=number name=wrong_sec min=1 max=60 value={{wrong_seconds_value}}></label>
+</div>
