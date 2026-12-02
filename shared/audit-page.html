@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="/common.css?v=3">
 <link rel="stylesheet" href="/admin.css?v=3">
 <link rel="stylesheet" href="/auth.css?v=1">
-<link rel="stylesheet" href="/audit.css?v=1">
-<script src="/audit.js?v=1" defer></script>
+<link rel="stylesheet" href="/audit.css?v=2">
+<script src="/audit.js?v=2" defer></script>
 <script src="/auth-modal.js?v=1" defer></script>
 </head>
 <body class="devices-page">
@@ -19,7 +19,7 @@
     <span>·</span>
     <a href="/logout">退出登录</a>
   </div>
-  <h1><i class="fas fa-clipboard-list"></i> 操作日志</h1>
+  <h1><i class="fas fa-clipboard-list"></i> 操作日志 <span id="auditVersion" class="admin-version"></span></h1>
   <div class="subhead">
     记录登录、管理操作与 ADB 授权；日志按天保存 90 天，仅管理员可查看。
   </div>
