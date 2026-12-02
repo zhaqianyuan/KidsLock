@@ -2731,6 +2731,9 @@ public class WebRemoteServer {
     private String sectionFields(String name, int grade) {
         if ("range".equals(name)) return rangeFields(grade);
         if ("interval".equals(name)) return intervalFields();
+        if ("daily".equals(name)) return dailyFields();
+        if ("challenge".equals(name)) return challengeFields();
+        if ("online".equals(name)) return onlineFields();
         return null;
     }
 
@@ -2815,38 +2818,9 @@ public class WebRemoteServer {
         return renderTemplate("web-remote/section-interval.html", tokens);
     }
 
-    private String settingsPage(String msg, String session) {
+    /** 每日限时字段模板：HTML 在 assets，Java 只组装 token。 */
+    private String dailyFields() {
         Map<String, String> tokens = new HashMap<>();
-        token(tokens, "title", R.string.web_settings_title);
-        tokens.put("warning", defaultPinWarning());
-        tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
-        token(tokens, "refresh", R.string.web_refresh);
-        token(tokens, "builtin_admin", R.string.web_builtin_admin);
-        token(tokens, "manage", R.string.web_manage);
-        token(tokens, "logs", R.string.web_logs);
-
-        token(tokens, "pin_title", R.string.web_pin_title);
-        token(tokens, "pin_open", R.string.web_pin_open);
-        token(tokens, "pin_modal_hint", R.string.web_pin_modal_hint);
-        token(tokens, "modal_cancel", R.string.action_cancel);
-        token(tokens, "reboot_pin_title", R.string.web_reboot_pin_title);
-        token(tokens, "reboot_pin_hint", R.string.web_reboot_pin_hint);
-        token(tokens, "reboot_pin_ok", R.string.web_reboot_pin_ok);
-        token(tokens, "pin_current", R.string.web_pin_current);
-        token(tokens, "pin_new", R.string.web_pin_new);
-        token(tokens, "pin_confirm", R.string.web_pin_confirm);
-        token(tokens, "pin_save", R.string.web_pin_save);
-        tokens.put("csrf", csrfFor(session));
-
-        token(tokens, "mode_title", R.string.section_mode);
-        tokens.put("section_cards", sectionCards());
-        tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child),
-                PrefManager.MODE_CHILD.equals(pref.getMode()))
-                + radio("mode", "parent", context.getString(R.string.mode_parent),
-                PrefManager.MODE_PARENT.equals(pref.getMode()))
-                + radio("mode", "schedule", "日程模式", pref.isScheduleMode()));
-        tokens.put("schedule_json", JSONObject.quote(pref.getScheduleJson()));
-
         token(tokens, "daily_title", R.string.settings_section_daily);
         token(tokens, "daily_enable", R.string.web_daily_enable);
         tokens.put("daily_checked", pref.isDailyLimitEnabled() ? " checked" : "");
@@ -2861,7 +2835,12 @@ public class WebRemoteServer {
         tokens.put("daily_status", esc(dailyStatus));
         tokens.put("daily_total", esc(context.getString(R.string.web_daily_total_prefix)
                 + formatDuration(pref.getDailyTotalSeconds())));
+        return renderTemplate("web-remote/section-daily.html", tokens);
+    }
 
+    /** 答题挑战字段模板：HTML 在 assets，Java 只组装 token。 */
+    private String challengeFields() {
+        Map<String, String> tokens = new HashMap<>();
         token(tokens, "challenge_title", R.string.settings_section_challenge);
         token(tokens, "reward_hour", R.string.web_reward_hour);
         token(tokens, "reward_min", R.string.web_reward_min);
@@ -2899,7 +2878,12 @@ public class WebRemoteServer {
                     .append(">").append(esc(option[1])).append("</option>");
         }
         tokens.put("badge_period_options", periodOptions.toString());
+        return renderTemplate("web-remote/section-challenge.html", tokens);
+    }
 
+    /** 在线题库字段模板：HTML 在 assets，Java 只组装 token。 */
+    private String onlineFields() {
+        Map<String, String> tokens = new HashMap<>();
         token(tokens, "online_title", R.string.web_section_online);
         token(tokens, "online_enable", R.string.web_online_enable);
         tokens.put("online_checked", pref.isOnline() ? " checked" : "");
@@ -2907,6 +2891,40 @@ public class WebRemoteServer {
         tokens.put("server_url_value", esc(pref.getServerUrl()));
         token(tokens, "child_id", R.string.web_child_id);
         tokens.put("child_id_value", esc(pref.getChildId()));
+        return renderTemplate("web-remote/section-online.html", tokens);
+    }
+
+    private String settingsPage(String msg, String session) {
+        Map<String, String> tokens = new HashMap<>();
+        token(tokens, "title", R.string.web_settings_title);
+        tokens.put("warning", defaultPinWarning());
+        tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
+        token(tokens, "refresh", R.string.web_refresh);
+        token(tokens, "builtin_admin", R.string.web_builtin_admin);
+        token(tokens, "manage", R.string.web_manage);
+        token(tokens, "logs", R.string.web_logs);
+
+        token(tokens, "pin_title", R.string.web_pin_title);
+        token(tokens, "pin_open", R.string.web_pin_open);
+        token(tokens, "pin_modal_hint", R.string.web_pin_modal_hint);
+        token(tokens, "modal_cancel", R.string.action_cancel);
+        token(tokens, "reboot_pin_title", R.string.web_reboot_pin_title);
+        token(tokens, "reboot_pin_hint", R.string.web_reboot_pin_hint);
+        token(tokens, "reboot_pin_ok", R.string.web_reboot_pin_ok);
+        token(tokens, "pin_current", R.string.web_pin_current);
+        token(tokens, "pin_new", R.string.web_pin_new);
+        token(tokens, "pin_confirm", R.string.web_pin_confirm);
+        token(tokens, "pin_save", R.string.web_pin_save);
+        tokens.put("csrf", csrfFor(session));
+
+        token(tokens, "mode_title", R.string.section_mode);
+        tokens.put("section_cards", sectionCards());
+        tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child),
+                PrefManager.MODE_CHILD.equals(pref.getMode()))
+                + radio("mode", "parent", context.getString(R.string.mode_parent),
+                PrefManager.MODE_PARENT.equals(pref.getMode()))
+                + radio("mode", "schedule", "日程模式", pref.isScheduleMode()));
+        tokens.put("schedule_json", JSONObject.quote(pref.getScheduleJson()));
 
         String homePkg = defaultHomePackage();
         String customHome = pref.getCustomHomePackage();

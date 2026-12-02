@@ -199,9 +199,7 @@ class P2GuardsTest(unittest.TestCase):
     def test_web_settings_cards(self):
         """Web 设置页卡片化：分组顺序、提示位置、保存按钮在权限卡前。"""
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        for block in ("{{mode_title}}", "{{daily_title}}",
-                      "{{challenge_title}}", "{{online_title}}",
-                      "{{app_block_title}}", "{{title_block_title}}"):
+        for block in ("{{mode_title}}", "{{app_block_title}}", "{{title_block_title}}"):
             self.assertIn(block, html)
         # 分区卡片在权限状态卡前，且不再有整页保存按钮
         self.assertIn("{{section_cards}}", html)
@@ -250,6 +248,16 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn('renderTemplate("web-remote/section-range.html"', java)
         self.assertIn('renderTemplate("web-remote/section-interval.html"', java)
         self.assertNotIn('class=\\"card section-fields\\"', java)
+        # 每日限时 / 答题挑战 / 在线题库同样改为片段
+        for key, sec_id in (("daily", "secDaily"), ("challenge", "secChallenge"), ("online", "secOnline")):
+            self.assertNotIn("id=" + sec_id, html)
+            self.assertIn("%s: {title: " % key, html)
+            self.assertIn("remote: '%s'" % key, html)
+        for method in ("dailyFields", "challengeFields", "onlineFields"):
+            self.assertIn("private String " + method + "(", java)
+        for tpl in ("section-daily.html", "section-challenge.html", "section-online.html"):
+            self.assertTrue((assets / tpl).is_file(), tpl)
+            self.assertIn('renderTemplate("web-remote/%s"' % tpl, java)
         # 保存仍走分区接口，只写对应分区字段
         self.assertIn('if ("range".equals(section))', java)
         self.assertIn('if ("interval".equals(section))', java)
@@ -260,7 +268,10 @@ class P2GuardsTest(unittest.TestCase):
         java = read("WebRemoteServer.java")
         assets = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         for tpl, method in (("section-range.html", "rangeFields"),
-                            ("section-interval.html", "intervalFields")):
+                            ("section-interval.html", "intervalFields"),
+                            ("section-daily.html", "dailyFields"),
+                            ("section-challenge.html", "challengeFields"),
+                            ("section-online.html", "onlineFields")):
             text = (assets / tpl).read_text(encoding="utf-8")
             names = set(re.findall(r"\{\{(\w+)\}\}", text))
             self.assertTrue(names, tpl + " 没有任何 token")
