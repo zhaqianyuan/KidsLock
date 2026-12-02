@@ -163,7 +163,7 @@
       + '<span class="device-badges"><span class="device-badge ' + appClass(d) + '">'
       + Common.esc(d.device_label || d.app_label) + '</span></span></div>';
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
-      + Common.esc(d.app_version || '-') + ' ' + homeModeBadge(d) + ' ' + roleBadge(d) + '</div>';
+      + Common.esc(d.app_version || '-') + ' ' + homeModeBadge(d) + '</div>';
     if (d.last_upgrade && d.last_upgrade.at) {
       html += '<div class="device-meta">最近升级：' + Common.esc(d.last_upgrade.version || '-')
         + '（' + Common.esc(Common.formatTime(d.last_upgrade.at)) + '，'
@@ -207,7 +207,11 @@
       liveRows += '<div class="device-field"><label>正在播放</label><span>' + Common.esc(play) + '</span></div>';
     }
     if (d.status && d.status.text) {
-      liveRows += '<div class="device-field"><label>当前状态</label><span>' + Common.esc(d.status.text) + '</span></div>';
+      var statusBadge = d.schedule_mode === true
+        ? ' <span class=device-mode-inline>' + roleBadge(d) + '</span>' : '';
+      liveRows += '<div class="device-field"><label>当前状态</label><span>' + Common.esc(d.status.text) + statusBadge + '</span></div>';
+    } else if (d.schedule_mode === true) {
+      liveRows += '<div class="device-field"><label>当前状态</label><span><span class=device-mode-inline>' + roleBadge(d) + '</span></span></div>';
     }
     if (liveRows) html += '<div class="device-grid">' + liveRows + '</div>';
     html += permissionHtml(d);

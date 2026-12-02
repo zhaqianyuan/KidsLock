@@ -585,10 +585,7 @@ public class WebRemoteServer {
                 redirect(out, "/");
                 return;
             }
-            pref.setMode(PrefManager.MODE_SCHEDULE);
-            pref.setLocked(false);
-            pref.stopTimer();
-            KeepAlive.startService(context, null);
+            applyScheduleMode();
             setFlash(session, "已切换到日程模式");
             redirect(out, "/dashboard");
             return;
