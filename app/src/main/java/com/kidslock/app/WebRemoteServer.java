@@ -933,6 +933,26 @@ public class WebRemoteServer {
             redirect(out, "/settings");
             return;
         }
+        if ("/settings/mode".equals(path) && "POST".equals(method)) {
+            if (session == null) {
+                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                return;
+            }
+            String mode = value(params, "mode");
+            boolean wasDailyLocked = pref.isLocked() && pref.isDailyLimitReached();
+            if ("schedule".equals(mode)) {
+                applyScheduleMode();
+            } else if ("parent".equals(mode)) {
+                applyMode(true, wasDailyLocked);
+            } else if ("child".equals(mode)) {
+                applyMode(false, wasDailyLocked);
+            } else {
+                writeJson(out, 400, "{\"ok\":false,\"error\":\"运行模式无效\"}");
+                return;
+            }
+            writeJson(out, 200, "{\"ok\":true}");
+            return;
+        }
         if ("/save".equals(path) && "POST".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");

@@ -21,6 +21,10 @@
 
 <div class=card><b>{{mode_title}}</b>
 <div class=row>{{mode_radios}}</div>
+<div class=row style="margin-top:8px;align-items:center">
+<button type=button class=btn-refresh id=modeSaveBtn>保存运行模式</button>
+<span id=modeSaveMsg class=hint></span>
+</div>
 <button type=button class=btn-refresh style="margin-top:8px" onclick="openScheduleModal()">日程设置</button>
 <p class=hint>日程模式：按星期和时段自动切换家长/孩子；空档按默认模式。</p>
 </div>
@@ -732,6 +736,41 @@ document.addEventListener('change', function (e) {
     if (e.target === this) closeSectionModal();
   });
   hideSources();
+})();
+</script>
+<script>
+(function () {
+  var btn = document.getElementById('modeSaveBtn');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    var checked = document.querySelector('input[name=mode]:checked');
+    var msg = document.getElementById('modeSaveMsg');
+    if (!checked) { if (msg) msg.textContent = '请选择运行模式'; return; }
+    btn.disabled = true;
+    if (msg) msg.textContent = '保存中…';
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/settings/mode', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.onload = function () {
+      var res = null;
+      try { res = JSON.parse(xhr.responseText); } catch (e) {}
+      if (xhr.status === 200 && res && res.ok) {
+        if (msg) msg.textContent = '已保存';
+        location.reload();
+      } else {
+        btn.disabled = false;
+        if (msg) msg.textContent = (res && res.error) ? res.error : '保存失败';
+      }
+    };
+    xhr.onerror = function () {
+      btn.disabled = false;
+      if (msg) msg.textContent = '网络错误，保存失败';
+    };
+    var csrf = document.querySelector('form[action="/save"] input[name=csrf]');
+    xhr.send('mode=' + encodeURIComponent(checked.value)
+      + '&csrf=' + encodeURIComponent(csrf ? csrf.value : ''));
+  });
 })();
 </script>
 <script src="/app-picker.js?v=2" defer></script>
