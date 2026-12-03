@@ -3381,6 +3381,10 @@ public class WebRemoteServer {
         }
     }
 
+    private boolean canRestartDevice() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isDeviceOwner();
+    }
+
     private String radio(String name, String value, String label, boolean checked) {
         return "<label><input type=radio name=" + name + " value=" + value
                 + (checked ? " checked" : "") + "> " + esc(label) + "</label>";
