@@ -2951,10 +2951,22 @@ def parse_json_to_questions(raw: bytes):
 
 # ---------------- HTML（前半：CSS + 弹窗结构） ----------------
 # 页面片段放 shared/partials/，server.py 只决定是否包含、填什么文本。
-ACCOUNT_ROW_HTML = read_asset(
-    "partials/account-row.html", _asset_path("partials/account-row.html")).decode("utf-8")
-AUTH_WARNING_HTML = read_asset(
-    "partials/auth-warning.html", _asset_path("partials/auth-warning.html")).decode("utf-8")
+def _load_partial(name):
+    """读取 shared/partials 片段；缺失时给出可操作的部署提示并退出。"""
+    key = "partials/" + name
+    path = _asset_path(key)
+    try:
+        return read_asset(key, path).decode("utf-8")
+    except OSError:
+        sys.stderr.write(
+            "[SHARED_ASSETS_MISSING] 缺少 %s（期望路径：%s）。\n"
+            "请把 shared/ 整目录同步到 server.py 同层（必须包含 partials/ 子目录），"
+            "或改用单文件 server.py。\n" % (key, path))
+        raise SystemExit(2)
+
+
+ACCOUNT_ROW_HTML = _load_partial("account-row.html")
+AUTH_WARNING_HTML = _load_partial("auth-warning.html")
 
 
 def render_admin_page(title):
