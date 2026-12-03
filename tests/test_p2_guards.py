@@ -118,9 +118,9 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("intervalapp_", java)
 
     def test_message_hint_is_realtime(self):
-        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
-        self.assertIn("发送的消息会实时显示在电视上", strings)
-        self.assertNotIn("答完/家长解锁后显示", strings)
+        dashboard = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn("发送的消息会实时显示在电视上", dashboard)
+        self.assertNotIn("答完/家长解锁后显示", dashboard)
 
     def test_app_picker_saves_immediately(self):
         """应用选择浮窗「完成」直接保存，不再依赖整页保存。"""
@@ -161,11 +161,11 @@ class P2GuardsTest(unittest.TestCase):
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         content_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
                        / "section-content.html").read_text(encoding="utf-8")
-        self.assertIn("<b class=sub-title>{{custom_home_title}}</b>", content_tpl)
+        self.assertIn("<b class=sub-title>自定义桌面</b>", content_tpl)
         # 出题范围的子标题在 assets 片段模板里，字号与出题年级一致（同为 <b>）
         range_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
                      / "section-range.html").read_text(encoding="utf-8")
-        self.assertIn("<b>{{subject_title}}</b>", range_tpl)
+        self.assertIn("<b>出题学科与教材版本</b>", range_tpl)
         self.assertNotIn("class=sub-title", range_tpl)
         # 出题年级与出题学科分成两张卡片
         self.assertIn('data-field-section="range"', range_tpl)
@@ -180,8 +180,7 @@ class P2GuardsTest(unittest.TestCase):
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn("id=\"updateModal\"", html)
         self.assertIn("updateInspect", html)
-        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
-        self.assertIn("web_update_title", strings)
+        self.assertIn("<b>本机升级</b>", html)
 
     def test_remote_update_client(self):
         """远程升级：权限、安装器、心跳结果上报、启动恢复检查齐全。"""
@@ -209,8 +208,8 @@ class P2GuardsTest(unittest.TestCase):
     def test_web_settings_cards(self):
         """Web 设置页卡片化：分组顺序、提示位置、保存按钮在权限卡前。"""
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        for block in ("{{mode_title}}", "{{app_mode_card}}"):
-            self.assertIn(block, html)
+        self.assertIn("<b>运行模式</b>", html)
+        self.assertIn("{{app_mode_card}}", html)
         # 分区卡片容器在权限状态卡前，且不再有整页保存按钮
         self.assertIn('id="sectionCards"', html)
         self.assertIn("{{section_cards_json}}", html)
@@ -220,11 +219,11 @@ class P2GuardsTest(unittest.TestCase):
         # 关键词提示在列表后；白名单列表/提示已移到 assets 片段模板
         content_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
                        / "section-content.html").read_text(encoding="utf-8")
-        self.assertLess(content_tpl.index("id=titleApps"), content_tpl.index("{{title_apps_hint}}"))
+        self.assertLess(content_tpl.index("id=titleApps"), content_tpl.index("仅选中的应用参与标题关键词限制"))
         interval_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
                         / "section-interval.html").read_text(encoding="utf-8")
         self.assertLess(interval_tpl.index("id=intervalApps"),
-                        interval_tpl.index("{{interval_whitelist_hint}}"))
+                        interval_tpl.index("仅白名单模式生效"))
         # 不再有「关键词限制应用」小标题
         self.assertNotIn("<h3>{{title_apps_title}}", content_tpl)
         # 设备维护卡片不再有 ADB 标题与说明
@@ -446,17 +445,17 @@ class P2GuardsTest(unittest.TestCase):
                         / "section-interval.html").read_text(encoding="utf-8")
         self.assertIn("whitelistA11yWarning", interval_tpl)
         self.assertIn("{{a11y_warning_hidden}}", interval_tpl)
-        self.assertIn("web_interval_whitelist_a11y_warning", read("WebRemoteServer.java"))
+        self.assertIn("白名单需要无障碍权限", interval_tpl)
 
     def test_interval_whitelist_add_foreground(self):
         """Web 白名单支持加入当前前台应用（含无 launcher 入口的包）。"""
         java = read("WebRemoteServer.java")
         self.assertIn("/api/foreground-app", java)
         self.assertIn("handleIntervalWhitelist", java)
-        self.assertIn("web_interval_whitelist_add_foreground", java)
+        interval_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "section-interval.html").read_text(encoding="utf-8")
+        self.assertIn("加入当前前台应用", interval_tpl)
         js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
         self.assertIn("addForegroundApp", js)
-        self.assertIn("web_interval_whitelist_add_foreground", java)
 
     def test_adb_off_restore_guard(self):
         """关闭 ADB 后仍在监听且开关为关时，自动恢复开启并提示固件不支持。"""

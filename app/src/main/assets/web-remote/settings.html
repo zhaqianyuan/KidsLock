@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{title}}</title>
+<title>儿童锁屏 · 设置</title>
 <link rel="stylesheet" href="/web.css?v=17">
 </head>
 <body>
-<h1>{{title}}</h1>
+<h1>儿童锁屏 · 设置</h1>
 {{warning}}
 <div id="flashBox" class="msg" hidden></div>
 <script>window.__FLASH__ = {{flash_json}};</script>
 <script src="/flash.js?v=1"></script>
 <div class="toolbar-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
-<button type=button class=btn-refresh onclick="location.reload()">{{refresh}}</button>
-<form method=get action=/builtin-admin style="margin:0"><button type=submit class=btn-refresh>{{builtin_admin}}</button></form>
-<a href=/dashboard class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">{{manage}}</a>
-<a href=/logs class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">{{logs}}</a>
+<button type=button class=btn-refresh onclick="location.reload()">刷新页面</button>
+<form method=get action=/builtin-admin style="margin:0"><button type=submit class=btn-refresh>内置题库</button></form>
+<a href=/dashboard class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">概览</a>
+<a href=/logs class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">日志</a>
 </div>
 <form method=post action=/save>
 <input type=hidden name=csrf value="{{csrf}}">
 
-<div class=card><b>{{mode_title}}</b>
+<div class=card><b>运行模式</b>
 <div class=row>{{mode_radios}}</div>
 <div class=row style="margin-top:8px;align-items:center;flex-wrap:wrap">
 <button type=button class=btn-refresh onclick="openScheduleModal()">日程设置</button>
@@ -83,23 +83,23 @@ window.__SCHEDULE__ = {{schedule_json}};
 <script src="/schedule.js?v=1"></script>
 
 {{device_card}}
-<div class=card><b>{{pin_title}}</b>
-<p class=hint>{{pin_modal_hint}}</p>
-<button type=button onclick="openPinModal()">{{pin_open}}</button>
+<div class=card><b>修改家长 PIN</b>
+<p class=hint>修改后已登录的 Web 会话会失效，需要重新登录。</p>
+<button type=button onclick="openPinModal()">设置新 PIN</button>
 </div>
 
 <!-- 修改 PIN 浮窗（表单在浮窗内部，兼容旧内核） -->
 <div class="modal-mask" id="pinModal">
   <div class="modal-box">
-    <b>{{pin_title}}</b>
+    <b>修改家长 PIN</b>
     <form method=post action=/settings/pin>
       <input type=hidden name=csrf value="{{csrf}}">
-      <label>{{pin_current}}<input type=password name=current_pin inputmode=numeric maxlength=4 autocomplete=off required></label>
-      <label>{{pin_new}}<input type=password name=new_pin inputmode=numeric maxlength=4 autocomplete=off required></label>
-      <label>{{pin_confirm}}<input type=password name=confirm_pin inputmode=numeric maxlength=4 autocomplete=off required></label>
+      <label>当前 PIN<input type=password name=current_pin inputmode=numeric maxlength=4 autocomplete=off required></label>
+      <label>新 PIN（4 位数字）<input type=password name=new_pin inputmode=numeric maxlength=4 autocomplete=off required></label>
+      <label>确认新 PIN<input type=password name=confirm_pin inputmode=numeric maxlength=4 autocomplete=off required></label>
       <div class=modal-actions>
-        <button type=button class=modal-cancel onclick="closePinModal()">{{modal_cancel}}</button>
-        <button type=submit class=modal-ok>{{pin_save}}</button>
+        <button type=button class=modal-cancel onclick="closePinModal()">取消</button>
+        <button type=submit class=modal-ok>修改 PIN</button>
       </div>
     </form>
   </div>
@@ -108,16 +108,16 @@ window.__SCHEDULE__ = {{schedule_json}};
 <!-- 重启二次验证浮窗 -->
 <div class="modal-mask" id="rebootModal">
   <div class="modal-box">
-    <b>{{reboot_pin_title}}</b>
-    <p class=modal-hint>{{reboot_pin_hint}}</p>
+    <b>重启需要二次验证</b>
+    <p class=modal-hint>请输入家长 PIN 确认重启，输错 5 次将锁定 1 分钟。</p>
     <form method=post action=/reboot>
       <input type=hidden name=csrf value="{{csrf}}">
       <input type=hidden name=confirm value=1>
-      <label>{{pin_current}}<input type=password name=pin inputmode=numeric maxlength=4 autocomplete=off required></label>
-      <label><input type=checkbox id=rebootConfirm onchange="document.getElementById('rebootSubmit').disabled=!this.checked"> {{reboot_confirm_label}}</label>
+      <label>当前 PIN<input type=password name=pin inputmode=numeric maxlength=4 autocomplete=off required></label>
+      <label><input type=checkbox id=rebootConfirm onchange="document.getElementById('rebootSubmit').disabled=!this.checked"> 我确认要重启设备</label>
       <div class=modal-actions>
-        <button type=button class=modal-cancel onclick="closeRebootModal()">{{modal_cancel}}</button>
-        <button type=submit id=rebootSubmit class="modal-danger" disabled>{{reboot_pin_ok}}</button>
+        <button type=button class=modal-cancel onclick="closeRebootModal()">取消</button>
+        <button type=submit id=rebootSubmit class="modal-danger" disabled>确认重启</button>
       </div>
     </form>
   </div>
@@ -126,17 +126,17 @@ window.__SCHEDULE__ = {{schedule_json}};
 <!-- 本机升级浮窗 -->
 <div class="modal-mask" id="updateModal">
   <div class="modal-box">
-    <b>{{update_title}}</b>
+    <b>本机升级</b>
     <p class=modal-hint>{{update_current_version}}</p>
     {{last_upgrade_html}}
-    <p class=modal-hint>{{update_hint}}</p>
+    <p class=modal-hint>选择 APK 后先解析版本，确认后直接安装到本机。</p>
     <input type=file id="updateFile" accept=".apk,application/vnd.android.package-archive">
-    <label><input type=checkbox id="updateForce"> {{update_force}}</label>
+    <label><input type=checkbox id="updateForce"> 允许同版本重装</label>
     <p class=modal-hint id="updateStatus"></p>
     <div class=modal-actions>
-      <button type=button class=modal-cancel onclick="closeUpdateModal()">{{modal_cancel}}</button>
-      <button type=button id="updateCheck" onclick="updateInspect()">{{update_check}}</button>
-      <button type=button id="updateInstall" class="modal-ok" disabled onclick="updateInstall()">{{update_install}}</button>
+      <button type=button class=modal-cancel onclick="closeUpdateModal()">取消</button>
+      <button type=button id="updateCheck" onclick="updateInspect()">解析 APK</button>
+      <button type=button id="updateInstall" class="modal-ok" disabled onclick="updateInstall()">确认安装</button>
     </div>
   </div>
 </div>
@@ -144,14 +144,14 @@ window.__SCHEDULE__ = {{schedule_json}};
 <!-- ADB 网络调试浮窗（异步操作，不刷新页面） -->
 <div class="modal-mask" id="adbModal">
   <div class="modal-box">
-    <b>{{adb_modal_title}}</b>
-    <p class=modal-hint id=adbStatus>{{adb_status_checking}}</p>
-    <label>{{pin_current}}<input type=password id=adbPin inputmode=numeric maxlength=4 autocomplete=off></label>
-    <label><input type=checkbox id=adbConfirm onchange="adbToggleButtons()"> {{adb_confirm_label}}</label>
+    <b>ADB 网络调试（实验性）</b>
+    <p class=modal-hint id=adbStatus>检测中…</p>
+    <label>当前 PIN<input type=password id=adbPin inputmode=numeric maxlength=4 autocomplete=off></label>
+    <label><input type=checkbox id=adbConfirm onchange="adbToggleButtons()"> 我确认要修改 ADB 调试开关</label>
     <div class=modal-actions>
-      <button type=button class=modal-cancel onclick="closeAdbModal()">{{modal_cancel}}</button>
-      <button type=button id=adbOn class="modal-enable" disabled onclick="adbSubmit('on')">{{adb_try_on}}</button>
-      <button type=button id=adbOff class="modal-danger" disabled onclick="adbSubmit('off')">{{adb_try_off}}</button>
+      <button type=button class=modal-cancel onclick="closeAdbModal()">取消</button>
+      <button type=button id=adbOn class="modal-enable" disabled onclick="adbSubmit('on')">尝试启用</button>
+      <button type=button id=adbOff class="modal-danger" disabled onclick="adbSubmit('off')">尝试关闭</button>
     </div>
   </div>
 </div>

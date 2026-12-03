@@ -22,11 +22,6 @@
     <string name="web_title">儿童锁屏 · WEB 远程管理</string>
     <string name="web_login_hint">请输入家长 PIN 登录。</string>
     <string name="web_pin_label">家长 PIN</string>
-    <string name="web_pin_title">修改家长 PIN</string>
-    <string name="web_pin_current">当前 PIN</string>
-    <string name="web_pin_new">新 PIN（4 位数字）</string>
-    <string name="web_pin_confirm">确认新 PIN</string>
-    <string name="web_pin_save">修改 PIN</string>
     <string name="web_flash_session_expired">会话已过期，请重新登录</string>
     <string name="web_flash_pin_changed">家长 PIN 已修改，请重新登录</string>
     <string name="web_flash_pin_wrong">PIN 错误</string>
@@ -42,13 +37,7 @@
     <string name="web_foreground_label">当前前台：</string>
         <string name="web_playing_label">正在播放：</string>
     <string name="web_playing_none">未检测到可读标题</string>
-    <string name="web_refresh">刷新页面</string>
-    <string name="web_builtin_admin">内置题库</string>
-    <string name="web_logs">日志</string>
     <string name="web_remote_unlock">远程家长解锁</string>
-    <string name="web_message_title">给孩子发消息</string>
-    <string name="web_message_placeholder">输入要显示给孩子的内容</string>
-    <string name="web_send_message">发送消息</string>
 
     <!-- Web Status -->
     <string name="status_label">当前状态：</string>
@@ -62,7 +51,6 @@
     <string name="web_status_idle">待命（未计时）</string>
 
     <!-- Web Statistics / Modes -->
-    <string name="web_today_title">今日统计</string>
     <string name="web_today_answered">答题：共 %1$d 题 · 对 %2$d · 错 %3$d</string>
     <string name="web_today_rounds">答题次数：锁屏 %1$d 轮 · 主动 %2$d 轮 · 限时用完 %3$d 轮 · 答题挑战 %4$d 轮</string>
     <string name="web_today_remaining_on">今日可观看剩余：%1$s</string>
@@ -78,27 +66,15 @@
     <string name="web_reward_remaining">奖励时长剩余：%1$s</string>
     <string name="mode_child">孩子模式（答题解锁）</string>
     <string name="mode_parent">家长模式（不弹题）</string>
-    <string name="web_grade_title">出题年级</string>
-    <string name="web_subject_title">出题学科与教材版本</string>
     <string name="web_no_subjects">该年级暂无内置学科题库。</string>
     <string name="web_any_edition">任意版本</string>
 
     <!-- Web Logs -->
-    <string name="web_logs_title">儿童锁屏 · 日志</string>
     <string name="web_answer_logs">答题日志</string>
     <string name="web_app_logs">应用日志</string>
-    <string name="web_manage">概览</string>
-    <string name="web_start_label">开始：</string>
-    <string name="web_end_label">结束：</string>
     <string name="web_all_apps">全部应用</string>
     <string name="web_all_types">全部类型</string>
-    <string name="web_query">查询</string>
-    <string name="web_log_settings">日志设置</string>
     <string name="web_logs_disabled">日志功能当前已关闭，不记录新的答题或应用日志。</string>
-    <string name="web_enable_logs">启用日志功能</string>
-    <string name="web_retention_days">日志保留天数（1~365）</string>
-    <string name="web_save_log_settings">保存日志设置</string>
-    <string name="web_clean_old_logs">清理 1 天以前的日志</string>
     <string name="web_retention_current">当前保留：%1$d 天</string>
 
     <!-- Answer log types -->
@@ -146,24 +122,13 @@
     <string name="web_log_wrong">错</string>
     <string name="web_log_duration">时长</string>
     <string name="web_log_result">结果</string>
-    <string name="web_adb_title">ADB 网络调试（实验性）</string>
     <string name="web_adb_requires_owner">需要设备所有者权限，当前不可用</string>
     <string name="web_adb_restore_unsupported">该设备固件不支持通过本应用设置 ADB 调试开关，需在系统设置或工厂模式中修改。已自动恢复为开启，避免 ADB 被锁死。</string>
     <string name="web_adb_restore_failed">已尝试恢复开启但失败，请立刻在系统设置或工厂模式中开启 ADB 调试。</string>
     <string name="web_update_open">本机升级 APK</string>
-    <string name="web_update_title">本机升级</string>
-    <string name="web_update_hint">选择 APK 后先解析版本，确认后直接安装到本机。</string>
-    <string name="web_update_check">解析 APK</string>
-    <string name="web_update_install">确认安装</string>
-    <string name="web_update_force">允许同版本重装</string>
     <string name="web_update_requires_owner">需要设备所有者</string>
-    <string name="web_update_waiting">正在安装，页面稍后会自动刷新…</string>
-    <string name="web_update_confirm_tv">已提交，请在电视上确认安装</string>
     <string name="web_update_current">当前版本：%1$s（%2$d）</string>
-    <string name="web_adb_try_on">尝试启用</string>
-    <string name="web_adb_try_off">尝试关闭</string>
     <string name="web_adb_open">ADB 网络调试</string>
-    <string name="web_adb_status_checking">检测中…</string>
     <string name="web_adb_pin_wrong">家长 PIN 错误</string>
     <string name="web_adb_pin_locked">PIN 错误次数过多，请稍后重试</string>
     <string name="web_adb_error_confirm">请先勾选确认后再操作</string>
@@ -171,10 +136,8 @@
     <string name="web_reboot_refresh_btn">刷新并返回设置</string>
     <string name="web_reboot_checking">正在检测 Web 服务…</string>
     <string name="web_reboot_not_ready">重启未完成，请稍后再试</string>
-    <string name="web_interval_whitelist_a11y_warning">白名单需要无障碍权限，当前未开启：会按不在白名单处理，仍会间隔锁屏。</string>
     <string name="interval_whitelist_a11y_on">无障碍：已开启（白名单生效）</string>
     <string name="interval_whitelist_a11y_off">无障碍：未开启（白名单暂不生效，仍会间隔锁屏）</string>
-    <string name="web_adb_confirm_label">我确认要修改 ADB 调试开关</string>
     <string name="web_flash_adb_not_owner">修改失败：需要设备所有者权限</string>
     <string name="web_flash_adb_failed">修改 ADB 调试失败，请查看日志</string>
     <string name="keepalive_channel_name">锁屏守护提醒</string>
@@ -203,55 +166,18 @@
     <string name="web_log_entries">%1$d 条</string>
     <string name="web_log_prev">上一页</string>
     <string name="web_log_next">下一页</string>
-    <string name="web_section_interval">出题间隔与解锁题数</string>
-    <string name="web_section_online">在线题库（可选）</string>
-    <string name="web_section_app_block">应用使用限制</string>
     <string name="web_log_empty">暂无日志</string>
-    <string name="web_interval_mode_label">间隔锁屏模式</string>
-    <string name="web_interval_mode_hint">全局关或白名单内不会间隔锁屏；每日限时、奖励时长、观看统计、应用/关键词限制和家长消息都不受影响。</string>
-    <string name="web_interval_whitelist_title">间隔锁屏白名单</string>
-    <string name="web_interval_whitelist_hint">仅白名单模式生效：在白名单应用内不弹间隔锁屏。</string>
-    <string name="web_interval_whitelist_add_foreground">加入当前前台应用</string>
     <string name="web_interval_whitelist_bad_pkg">应用包名无效</string>
     <string name="web_interval_whitelist_self">不能把儿童锁屏自己加入白名单</string>
     <string name="web_interval_whitelist_missing">应用未安装</string>
-    <string name="web_interval_whitelist_pick_label">选择白名单应用列表</string>
     <string name="web_desktop_pick_label">选择桌面应用列表</string>
-    <string name="web_app_block_pick_label">选择受限应用列表</string>
-    <string name="web_title_apps_pick_label">选择关键词限制应用列表</string>
     <string name="web_app_pick_count">（已选 %1$d）</string>
-    <string name="web_interval_label">出题间隔（分钟，1~120）</string>
-    <string name="web_unlock_label">解锁题数（1~20）</string>
-    <string name="web_daily_enable">启用每日总时长限制（0:00 = 关闭）</string>
-    <string name="web_daily_hour">小时（0~23）</string>
-    <string name="web_daily_min">分钟（0~59）</string>
     <string name="web_daily_remaining_prefix">今日可观看剩余：</string>
     <string name="web_daily_total_prefix">今日已观看总时长：</string>
-    <string name="web_reward_hour">奖励小时（0~23）</string>
-    <string name="web_reward_min">奖励分钟（0~59）</string>
-    <string name="web_challenge_enable">启用答题挑战</string>
-    <string name="web_challenge_questions">挑战题数（1~100）</string>
-    <string name="web_challenge_max_wrong">允许错题数（0~50）</string>
-    <string name="web_challenge_hint">挑战期间每轮固定取题；答完固定题数且错误不超过允许值即成功，成功或家长解锁发放奖励时长。</string>
-    <string name="web_challenge_reward_limit_toggle">限制每日奖励次数</string>
-    <string name="web_challenge_reward_limit">每日奖励次数（1~20）</string>
-    <string name="web_challenge_reward_limit_hint">关闭时不限制奖励次数；开启后超出次数的成功挑战仍会记录徽章，但不再发放奖励、也不会解锁。</string>
-    <string name="web_badge_period">集章期（只影响徽章统计）</string>
-    <string name="web_badge_period_hint">徽章按所选周期汇总：每周为日历周（周一至周日），每月为日历月；不影响每日奖励次数。</string>
-    <string name="web_challenge_badge_visible">在答题界面显示徽章</string>
-    <string name="web_challenge_badge_visible_hint">关闭后只是不显示徽章，集章统计和每日奖励不受影响。</string>
-    <string name="web_challenge_apply_hint">锁屏答题进行中时，修改题数、错题数或奖励上限不会影响当前轮次，下一轮开始时生效。</string>
     <string name="web_wrong_delay">延时自动跳转</string>
     <string name="web_wrong_manual">任意操作跳转</string>
-    <string name="web_wrong_seconds">延时秒数（1~60）</string>
-    <string name="web_online_enable">启用在线题库</string>
-    <string name="web_server_url">服务器地址</string>
-    <string name="web_child_id">孩子ID</string>
-    <string name="web_app_block_enable">启用应用使用限制</string>
     <string name="web_app_block_count">已受限应用：%1$d 个</string>
     <string name="web_app_block_no_a11y">应用使用限制已开启，但缺少无障碍权限，当前不生效；权限恢复后自动生效。</string>
-    <string name="web_app_block_search">搜索应用名称或包名</string>
-    <string name="web_save_settings">保存设置</string>
     <string name="web_reboot_title">设备维护</string>
     <string name="web_reboot_android">Android 版本</string>
     <string name="web_reboot_supported">远程重启</string>
@@ -259,14 +185,8 @@
     <string name="web_reboot_no">不支持</string>
     <string name="web_reboot_unsupported_version">系统低于 Android 7.0</string>
     <string name="web_reboot_requires_owner">需要设备所有者权限</string>
-    <string name="web_reboot_confirm">我确认要重启设备</string>
     <string name="web_reboot_button">重启盒子/电视</string>
     <string name="web_reboot_hint">重启会中断当前观看、答题和 Web 连接。</string>
-    <string name="web_reboot_pin_title">重启需要二次验证</string>
-    <string name="web_reboot_pin_hint">请输入家长 PIN 确认重启，输错 5 次将锁定 1 分钟。</string>
-    <string name="web_reboot_pin_ok">确认重启</string>
-    <string name="web_pin_modal_hint">修改后已登录的 Web 会话会失效，需要重新登录。</string>
-    <string name="web_pin_open">设置新 PIN</string>
     <string name="web_reboot_started">设备正在重启，请稍后重新连接。</string>
     <string name="web_device_ops_title">设备操作</string>
     <string name="web_reboot_last">上次重启：%1$s</string>
@@ -502,8 +422,6 @@
     <string name="status_on">已开启</string>
 
     <!-- Web 远程管理：日志/状态/诊断补充 -->
-    <string name="web_log_apps_filter_hint">只记录勾选的应用；不勾选任何应用时不记录应用使用日志。</string>
-    <string name="web_message_hint">发送的消息会实时显示在电视上。</string>
     <string name="web_permissions_card_title">权限状态</string>
     <string name="web_last_lock">上次锁屏：%1$s · %2$s</string>
     <string name="web_last_lock_none">上次锁屏：无</string>
@@ -763,24 +681,12 @@
     <string name="advance_manual_on">✓ 任意键</string>
     <string name="advance_manual_off">○ 任意键</string>
     <!-- Web 管理页：设置页与模式切换 -->
-    <string name="web_settings_title">儿童锁屏 · 设置</string>
-    <string name="web_settings">设置</string>
     <string name="web_mode_toggle_parent">切换到家长模式</string>
     <!-- Web 设置页：桌面/标题关键词区块 -->
     <string name="web_desktop_hint">仅桌面模式开启时生效；未配置时默认显示全部应用。</string>
     <string name="web_desktop_search">搜索桌面应用名称或包名</string>
-    <string name="web_custom_home_title">自定义桌面</string>
-    <string name="web_custom_home_label">作为桌面返回的应用</string>
     <string name="web_custom_home_default">使用系统默认桌面</string>
-    <string name="web_custom_home_hint">该应用会被视为桌面：不参与应用限制和标题关键词限制；拦截后优先返回它，启动失败时回退系统桌面。</string>
-    <string name="web_title_block_title">标题关键词限制</string>
-    <string name="web_title_block_enable">启用标题关键词限制（仅对选中的应用生效）</string>
     <string name="web_title_block_warning">标题关键词限制已开启，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效。</string>
-    <string name="web_title_keywords_label">限制关键词（多个用空格分隔）</string>
-    <string name="web_title_keywords_placeholder">例如：动画 游戏</string>
-    <string name="web_title_apps_title">标题关键词限制应用</string>
-    <string name="web_title_apps_hint">仅选中的应用参与标题关键词限制；未选择时该限制不生效。</string>
-    <string name="web_title_apps_search">搜索标题关键词应用名称或包名</string>
     <string name="web_scope_quota">已选 %1$d 科，每轮 %2$d 题：单轮无法覆盖所有学科，在线取题会自动轮换；可调大解锁题数。</string>
     <string name="web_bank_empty">题库该范围无题，需家长 PIN 解锁或补充题库。</string>
     <string name="web_countdown_done">时间到</string>

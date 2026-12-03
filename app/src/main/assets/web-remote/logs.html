@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{title}}</title>
+<title>儿童锁屏 · 日志</title>
 <link rel="stylesheet" href="/web.css?v=17">
 </head>
 <body>
-<h1>{{title}}</h1>
+<h1>儿童锁屏 · 日志</h1>
 {{warning}}
 <div id="flashBox" class="msg" hidden></div>
 <script>
@@ -19,36 +19,36 @@ window.__FLASH__ = {{flash_json}};
 </script>
 <script src="/flash.js?v=1"></script>
 <div class="toolbar-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
-<a href=/logs?kind=answer class=btn-refresh style="text-decoration:none;margin:0;padding:8px 18px">{{answer_logs}}</a>
-<a href=/logs?kind=app class=btn-refresh style="text-decoration:none;margin:0;padding:8px 18px">{{app_logs}}</a>
-<a href=/dashboard class=btn-refresh style="display:inline-block;text-decoration:none;margin:0;padding:8px 18px">{{manage}}</a>
-<a href=/settings class=btn-refresh style="display:inline-block;text-decoration:none;margin:0;padding:8px 18px">{{settings}}</a>
+<a href=/logs?kind=answer class=btn-refresh style="text-decoration:none;margin:0;padding:8px 18px">答题日志</a>
+<a href=/logs?kind=app class=btn-refresh style="text-decoration:none;margin:0;padding:8px 18px">应用日志</a>
+<a href=/dashboard class=btn-refresh style="display:inline-block;text-decoration:none;margin:0;padding:8px 18px">概览</a>
+<a href=/settings class=btn-refresh style="display:inline-block;text-decoration:none;margin:0;padding:8px 18px">设置</a>
 </div>
 
 {{device_ops_card}}
 
 <form method=get action=/logs class=card>
 <input type=hidden name=kind value="{{kind}}">
-<div class=row><label>{{start_label}}<input type=date name=from value="{{from}}"></label>
-<label>{{end_label}}<input type=date name=to value="{{to}}"></label>
+<div class=row><label>开始：<input type=date name=from value="{{from}}"></label>
+<label>结束：<input type=date name=to value="{{to}}"></label>
 {{filter_select}}
-<button type=submit style="width:auto;margin:0;height:42px;padding:0 24px;font-size:16px;box-sizing:border-box;flex:0 0 auto;white-space:nowrap">{{query}}</button>
+<button type=submit style="width:auto;margin:0;height:42px;padding:0 24px;font-size:16px;box-sizing:border-box;flex:0 0 auto;white-space:nowrap">查询</button>
 </div></form>
 
 {{table}}
 
-<div class=card><b>{{log_settings}}</b>
+<div class=card><b>日志设置</b>
 {{disabled_warning}}
 <form method=post action=/logs/settings>
 <input type=hidden name=csrf value="{{csrf}}">
-<label><input type=checkbox name=log_enabled value=1{{log_checked}}> {{enable_logs}}</label>
-<label>{{retention_days}}<input type=number name=retention_days min=1 max=365 value={{retention_value}}></label>
-<p class=hint>{{filter_hint}}</p>
-<input type=text placeholder="{{app_search}}" oninput="filterAppList('logApps',this.value)" style="width:100%;box-sizing:border-box;padding:8px;margin:8px 0;border:1px solid #415a77;border-radius:8px">
+<label><input type=checkbox name=log_enabled value=1{{log_checked}}> 启用日志功能</label>
+<label>日志保留天数（1~365）<input type=number name=retention_days min=1 max=365 value={{retention_value}}></label>
+<p class=hint>只记录勾选的应用；不勾选任何应用时不记录应用使用日志。</p>
+<input type=text placeholder="搜索应用名称或包名" oninput="filterAppList('logApps',this.value)" style="width:100%;box-sizing:border-box;padding:8px;margin:8px 0;border:1px solid #415a77;border-radius:8px">
 <div id=logApps style="max-height:300px;overflow:auto;border:1px solid #415a77;border-radius:8px;padding:8px">{{log_apps}}</div>
-<button type=submit>{{save_log_settings}}</button></form>
+<button type=submit>保存日志设置</button></form>
 <form method=post action=/logs/clear style="margin-top:8px">
-<input type=hidden name=csrf value="{{csrf}}"><button type=submit class=btn-refresh>{{clean_old_logs}}</button></form>
+<input type=hidden name=csrf value="{{csrf}}"><button type=submit class=btn-refresh>清理 1 天以前的日志</button></form>
 </div>
 <p class=hint>{{retention_current}}</p>
 <script src="/web.js?v=3"></script>
