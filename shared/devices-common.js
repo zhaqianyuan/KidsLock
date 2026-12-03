@@ -627,28 +627,20 @@ function renderUpgradeMethods() {
 function ensureUpgradeModal() {
   var m = document.getElementById('upgradeModal');
   if (m) return m;
-  m = document.createElement('div');
-  m.className = 'device-modal';
-  m.id = 'upgradeModal';
-  m.innerHTML = '<div class="device-modal-box">'
-    + '<h2>' + TEXT.upgradeUi.title + '</h2>'
-    + '<div class="upgrade-methods" id="upgradeMethods">'
-    + '<button type="button" class="upgrade-method" data-method="owner">' + TEXT.upgradeUi.ownerButton + '</button>'
-    + '<button type="button" class="upgrade-method" data-method="adb">' + TEXT.upgradeUi.adbButton + '</button>'
-    + '</div>'
-    + '<p class="device-modal-hint" id="upgradeHint"></p>'
-    + '<label class="upgrade-force">' + TEXT.upgradeUi.sourceLabel
-    + '<select id="upgradeSource"><option value="upload">' + TEXT.upgradeUi.uploadOption + '</option>'
-    + '<option value="existing">' + TEXT.upgradeUi.existingOption + '</option></select></label>'
-    + '<input type="file" id="upgradeFile" accept=".apk,application/vnd.android.package-archive">'
-    + '<select id="upgradeExisting" style="display:none"></select>'
-    + '<label class="upgrade-force"><input type="checkbox" id="upgradeForce"> ' + TEXT.upgradeUi.forceReinstall + '</label>'
-    + '<p class="device-modal-hint" id="upgradeStatus">' + TEXT.upgradeUi.never + '</p>'
-    + '<p class="device-modal-hint"><a id="upgradeLog" href="#" target="_blank" style="display:none">' + TEXT.upgradeUi.downloadLog + '</a></p>'
-    + '<div class="device-modal-actions">'
-    + '<button type="button" id="upgradeClose">' + TEXT.upgradeUi.close + '</button>'
-    + '<button type="button" class="primary" id="upgradeSubmit">' + TEXT.upgradeUi.submit + '</button>'
-    + '</div></div>';
+  var tpl = document.getElementById('upgradeModalTpl');
+  if (!tpl) return null;
+  m = tpl.content.firstElementChild.cloneNode(true);
+  var ui = TEXT.upgradeUi;
+  var fields = {
+    title: ui.title, ownerButton: ui.ownerButton, adbButton: ui.adbButton,
+    sourceLabel: ui.sourceLabel, uploadOption: ui.uploadOption, existingOption: ui.existingOption,
+    forceReinstall: ui.forceReinstall, downloadLog: ui.downloadLog, close: ui.close, submit: ui.submit
+  };
+  Object.keys(fields).forEach(function (key) {
+    var node = m.querySelector('[data-text="' + key + '"]');
+    if (node) node.textContent = fields[key];
+  });
+  m.querySelector('#upgradeStatus').textContent = ui.never;
   document.body.appendChild(m);
   m.querySelector('#upgradeClose').addEventListener('click', closeUpgrade);
   m.querySelector('#upgradeSubmit').addEventListener('click', submitUpgrade);
@@ -825,36 +817,32 @@ var adbGrantKey = '';
   }
 
   function ensureAdbGrantModal() {
-    var m = document.getElementById('adbGrantModal');
-    if (m) return m;
-    m = document.createElement('div');
-    m.className = 'device-modal';
-    m.id = 'adbGrantModal';
-    m.innerHTML = '<div class="device-modal-box">'
-      + '<h2>' + TEXT.buttons.adbGrant + '</h2>'
-      + '<p class="device-modal-hint">' + TEXT.upgradeUi.adbHint + '</p>'
-      + '<div id="adbGrantList"></div>'
-      + '<p class="device-modal-hint" id="adbGrantStatus"></p>'
-      + '<div class="device-modal-actions">'
-      + '<button type="button" id="adbGrantClose">' + TEXT.hints.closeAction + '</button>'
-      + '</div></div>';
-    document.body.appendChild(m);
-    m.querySelector('#adbGrantClose').addEventListener('click', closeAdbGrant);
-    m.querySelector('#adbGrantList').addEventListener('click', function (event) {
-      var btn = event.target.closest('button[data-perm]');
-      if (!btn) return;
-      adbGrant(btn.getAttribute('data-perm'), btn.getAttribute('data-act'), btn);
-    });
-    return m;
-  }
+  var m = document.getElementById('adbGrantModal');
+  if (m) return m;
+  var tpl = document.getElementById('adbGrantModalTpl');
+  if (!tpl) return null;
+  m = tpl.content.firstElementChild.cloneNode(true);
+  m.querySelector('[data-text="title"]').textContent = TEXT.buttons.adbGrant;
+  m.querySelector('[data-text="hint"]').textContent = TEXT.upgradeUi.adbHint;
+  m.querySelector('[data-text="close"]').textContent = TEXT.hints.closeAction;
+  document.body.appendChild(m);
+  m.querySelector('#adbGrantClose').addEventListener('click', closeAdbGrant);
+  m.querySelector('#adbGrantList').addEventListener('click', function (event) {
+    var btn = event.target.closest('button[data-perm]');
+    if (!btn) return;
+    adbGrant(btn.getAttribute('data-perm'), btn.getAttribute('data-act'), btn);
+  });
+  return m;
+}
 
-  function openAdbGrant(key, keepStatus) {
+function openAdbGrant(key, keepStatus) {
     var d = currentDevices.find(function (item) { return item.key === key; });
     if (!d) return;
     adbGrantKey = key;
     var m = ensureAdbGrantModal();
     var list = m.querySelector('#adbGrantList');
-    var html = '';
+    list.textContent = '';
+    var frag = document.createDocumentFragment();
     ADB_GRANTS.forEach(function (item) {
       var state = adbGrantState(d, item.key);
       var text = state === true ? TEXT.hints.enabled : (state === false ? TEXT.hints.disabled : TEXT.hints.unknown);
@@ -869,14 +857,18 @@ var adbGrantKey = '';
         action = '';
         actionText = TEXT.hints.unavailable;
       }
-      html += '<div class="adb-grant-row">'
-        + '<span class="adb-grant-name">' + Common.esc(item.label) + '</span>'
-        + '<span class="adb-grant-state">' + Common.esc(text) + '</span>'
-        + '<button type="button" data-perm="' + item.key + '" data-act="' + action + '"'
-        + (blocked ? TEXT.hints.blockedTitle : '') + '>'
-        + Common.esc(actionText) + '</button></div>';
+      var row = cloneTpl('adbGrantRowTpl');
+      if (!row) return;
+      row.querySelector('[data-field="name"]').textContent = item.label;
+      row.querySelector('[data-field="state"]').textContent = text;
+      var btn = row.querySelector('[data-field="action"]');
+      btn.setAttribute('data-perm', item.key);
+      btn.setAttribute('data-act', action);
+      btn.textContent = actionText;
+      if (blocked) btn.disabled = true;
+      frag.appendChild(row);
     });
-    list.innerHTML = html;
+    list.appendChild(frag);
     if (!keepStatus) m.querySelector('#adbGrantStatus').textContent = '';
     m.classList.add('open');
   }
@@ -887,24 +879,20 @@ var adbGrantKey = '';
   }
 
   function ensureOwnerConfirm() {
-    var m = document.getElementById('ownerConfirmModal');
-    if (m) return m;
-    m = document.createElement('div');
-    m.className = 'device-modal';
-    m.id = 'ownerConfirmModal';
-    m.innerHTML = '<div class="device-modal-box">'
-      + '<h2>' + TEXT.hints.ownerTitle + '</h2>'
-      + '<p class="device-modal-hint">' + TEXT.hints.ownerHint + '</p>'
-      + ''
-      + '<div class="device-modal-actions">'
-      + '<button type="button" id="ownerConfirmCancel">' + TEXT.hints.cancel + '</button>'
-      + '<button type="button" class="primary" id="ownerConfirmOk">' + TEXT.hints.confirmOwner + '</button>'
-      + '</div></div>';
-    document.body.appendChild(m);
-    return m;
-  }
+  var m = document.getElementById('ownerConfirmModal');
+  if (m) return m;
+  var tpl = document.getElementById('ownerConfirmTpl');
+  if (!tpl) return null;
+  m = tpl.content.firstElementChild.cloneNode(true);
+  m.querySelector('[data-text="title"]').textContent = TEXT.hints.ownerTitle;
+  m.querySelector('[data-text="hint"]').textContent = TEXT.hints.ownerHint;
+  m.querySelector('[data-text="cancel"]').textContent = TEXT.hints.cancel;
+  m.querySelector('[data-text="confirm"]').textContent = TEXT.hints.confirmOwner;
+  document.body.appendChild(m);
+  return m;
+}
 
-  function confirmOwnerEnable(permission, btn) {
+function confirmOwnerEnable(permission, btn) {
     var m = ensureOwnerConfirm();
     m.querySelector('h2').textContent = permission === 'profile_owner'
       ? TEXT.hints.profileTitle : TEXT.hints.ownerTitle;
