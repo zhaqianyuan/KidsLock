@@ -271,10 +271,12 @@ function statusText(d) {
     return tpl && tpl.content ? tpl.content.firstElementChild.cloneNode(true) : null;
   }
 
-  function fieldNode(label, value) {
+  function fieldNode(label, value, labelExtra) {
     var node = cloneTpl('deviceFieldTpl');
     if (!node) return null;
-    node.querySelector('[data-field="label"]').textContent = label;
+    var labelNode = node.querySelector('[data-field="label"]');
+    labelNode.textContent = label;
+    if (labelExtra) labelNode.appendChild(labelExtra);
     var box = node.querySelector('[data-field="value"]');
     if (value && value.nodeType) box.appendChild(value);
     else box.textContent = value == null ? '' : String(value);
@@ -440,11 +442,12 @@ function statusText(d) {
     fields.appendChild(fieldNode(TEXT.labels.webPort, port));
     var canRefresh = d.web_enabled === true && d.web_listening === true
       && d.refresh_supported === true;
-    var report = document.createElement('span');
+    var refreshBtn = null;
     if (canRefresh) {
-      report.appendChild(actionButton(TEXT.buttons.refresh, 'fa-rotate', 'refresh', key, false));
+      refreshBtn = actionButton(TEXT.buttons.refresh, 'fa-rotate', 'refresh', key, false);
+      refreshBtn.className = 'device-refresh-btn';
     }
-    fields.appendChild(fieldNode(TEXT.labels.lastReport, report));
+    fields.appendChild(fieldNode(TEXT.labels.lastReport, Common.formatTime(d.last_seen), refreshBtn));
     fields.appendChild(fieldNode(TEXT.labels.lastWebProbe, Common.formatTime(d.last_web_probe)));
     fields.appendChild(fieldNode(TEXT.labels.lastFetch, Common.formatTime(d.last_fetch)));
     var live = q('live');
