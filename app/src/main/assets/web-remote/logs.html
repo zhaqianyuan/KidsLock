@@ -9,7 +9,15 @@
 <body>
 <h1>{{title}}</h1>
 {{warning}}
-{{flash}}
+<div id="flashBox" class="msg" hidden></div>
+<script>
+window.FLASH_TEXT = {
+  LOGS_SAVED: '日志设置已保存',
+  LOGS_CLEARED: '已清理 1 天以前的日志'
+};
+window.__FLASH__ = {{flash_json}};
+</script>
+<script src="/flash.js?v=1"></script>
 <div class="toolbar-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
 <a href=/logs?kind=answer class=btn-refresh style="text-decoration:none;margin:0;padding:8px 18px">{{answer_logs}}</a>
 <a href=/logs?kind=app class=btn-refresh style="text-decoration:none;margin:0;padding:8px 18px">{{app_logs}}</a>
