@@ -10,8 +10,8 @@
 <h1>儿童锁屏 · WEB 远程管理</h1>
 <div id="defaultPinWarning" class="pin-warning" hidden>⚠ 默认PIN码：1234，请尽快修改</div>
 <div id="flashBox" class="msg" hidden></div>
-<script>window.__FLASH__ = {{flash_json}};</script>
-<script src="/flash.js?v=1"></script>
+<script type="application/json" id="flashData">{{flash_json}}</script>
+<script src="/flash.js?v=2"></script>
 <div class="toolbar-row">
 <button type=button class=btn-refresh data-action="reload">刷新页面</button>
 <form method=get action=/builtin-admin class="m-0"><button type=submit class=btn-refresh>内置题库</button></form>

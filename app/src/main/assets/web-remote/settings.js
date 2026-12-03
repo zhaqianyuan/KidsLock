@@ -261,7 +261,12 @@ window.settingsErrorText = function (res, fallback) {
 /* 摘要卡：数据在 __SECTION_CARDS__，文案在 SETTINGS_TEXT.cards。 */
 (function () {
   if (window.SettingsCards) {
-    window.SettingsCards.render(window.__SECTION_CARDS__, window.SETTINGS_TEXT, document);
+    var sectionCardsNode = document.getElementById('sectionCardsData');
+  var sectionCards = [];
+  if (sectionCardsNode) {
+    try { sectionCards = JSON.parse(sectionCardsNode.textContent || '[]') || []; } catch (e) { }
+  }
+  window.SettingsCards.render(sectionCards, window.SETTINGS_TEXT, document);
   }
 })();
 

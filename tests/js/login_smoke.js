@@ -17,7 +17,7 @@ function el(id) {
 }
 
 global.window = global;
-global.__LOGIN__ = {error: 'PIN_WRONG', notice: ''};
+el('loginData').textContent = JSON.stringify({error: 'PIN_WRONG', notice: ''});
 global.location = {hash: '', pathname: '/', search: ''};
 global.history = {replaceState: function () {}};
 global.document = {

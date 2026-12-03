@@ -10,8 +10,8 @@
 <h1>儿童锁屏 · 设置</h1>
 <div id="defaultPinWarning" class="pin-warning" hidden>⚠ 默认PIN码：1234，请尽快修改</div>
 <div id="flashBox" class="msg" hidden></div>
-<script>window.__FLASH__ = {{flash_json}};</script>
-<script src="/flash.js?v=1"></script>
+<script type="application/json" id="flashData">{{flash_json}}</script>
+<script src="/flash.js?v=2"></script>
 <div class="toolbar-row">
 <button type=button class=btn-refresh data-action="reload">刷新页面</button>
 <form method=get action=/builtin-admin class="m-0"><button type=submit class=btn-refresh>内置题库</button></form>
@@ -37,7 +37,7 @@
 
 
 <div class="section-grid" id="sectionCards"></div>
-<script>window.__SECTION_CARDS__ = {{section_cards_json}};</script>
+<script type="application/json" id="sectionCardsData">{{section_cards_json}}</script>
 
 <div class="card" id="appModeCard"><b>APP 模式</b>
 <div>当前模式：<span id="appModeValue"></span></div>
@@ -105,10 +105,8 @@
 </form>
 </div>
 </div>
-<script>
-window.__SCHEDULE__ = {{schedule_json}};
-</script>
-<script src="/schedule.js?v=1"></script>
+<script type="application/json" id="scheduleData">{{schedule_json}}</script>
+<script src="/schedule.js?v=2"></script>
 
 <div class="card"><b>设备维护</b>
 <div>Android 版本：<span id="deviceAndroid"></span></div>
@@ -208,6 +206,6 @@ window.__SCHEDULE__ = {{schedule_json}};
 <script type="application/json" id="cardsData">{{cards_json}}</script>
 <script type="application/json" id="appModeData">{{app_mode_json}}</script>
 <script src="/settings-cards.js?v=2"></script>
-<script src="/settings.js?v=12"></script>
+<script src="/settings.js?v=13"></script>
 <script src="/web.js?v=4"></script>
 </body></html>
