@@ -653,6 +653,10 @@ public class WebRemoteServer {
                 writeAsset(out, "web-remote/schedule.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/settings-cards.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "web-remote/settings-cards.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/admin-common.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-common.js", "application/javascript; charset=utf-8");
                 return;
@@ -2661,55 +2665,57 @@ public class WebRemoteServer {
         return "<div>" + label + esc(context.getString(R.string.web_status_idle)) + "</div>";
     }
 
-    private String sectionCards() {
+    /** 设置页摘要卡数据（D-34：Java 只给数据，卡片由 settings-cards.js 渲染）。 */
+    private String sectionCardsJson() {
+        JSONArray cards = new JSONArray();
         List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(pref.getGrade()));
-        String subjectText = subjects.isEmpty() ? "未选择" : joinText(subjects, " / ");
-        int remainingMin = (int) (pref.getDailyRemainingSeconds() / 60L);
-        String dailyLimitText = "限制 " + pref.getDailyLimitMinutes() + " 分钟";
-        String dailyWatchedText = "已看 " + formatDuration(pref.getDailyTotalSeconds());
-        String dailyText = pref.isDailyLimitEnabled()
-                ? (pref.isDailyLimitReached()
-                ? dailyLimitText + " · " + dailyWatchedText + " · 今日已用完"
-                : dailyLimitText + " · " + dailyWatchedText + " · 剩余 " + remainingMin + " 分钟")
-                : "未启用 · " + dailyLimitText + " · " + dailyWatchedText;
-        String intervalText = pref.getIntervalMinutes() + " 分钟";
-        String wrongText = "manual".equals(pref.getWrongAdvanceMode()) ? "任意键" : "延时 "
-                + pref.getWrongDelaySeconds() + " 秒";
-        String challengeText = pref.isChallengeEnabled()
-                ? pref.getChallengeQuestions() + " 题 · 奖励 " + pref.getRewardMinutes() + " 分钟"
-                : "未启用";
-        String onlineText = pref.isOnline()
-                ? (pref.getServerUrl().isEmpty() ? "已开启 · 未配置地址" : pref.getServerUrl())
-                : "未启用";
-        String contentText = "应用限制 " + (pref.isAppBlockEnabled() ? "开" : "关")
-                + " · " + pref.getBlockedApps().size() + " 个应用 · 标题限制 "
-                + (pref.isTitleBlockEnabled() ? "开" : "关")
-                + " · 关键词 " + (pref.getTitleBlockKeywords().isEmpty() ? "无" : "已设置");
-        StringBuilder sb = new StringBuilder();
-        sb.append("<div class=section-grid>");
-        sb.append(sectionCard("出题范围", pref.getGrade() + " 年级 · " + esc(subjectText), "range"));
-        sb.append(sectionCard("出题间隔", intervalText + " · 答错后：" + wrongText, "interval"));
-        sb.append(sectionCard("每日限时", dailyText, "daily"));
-        sb.append(sectionCard("答题挑战", challengeText, "challenge"));
-        sb.append(sectionCard("在线题库", esc(onlineText), "online"));
-        sb.append(sectionCard("内容限制", contentText, "content"));
-        sb.append("</div>");
-        return sb.toString();
+        JSONArray subjectArray = new JSONArray();
+        for (String subject : subjects) subjectArray.put(subject);
+        JSONObject range = new JSONObject();
+        put(range, "key", "range");
+        put(range, "grade", pref.getGrade());
+        put(range, "subjects", subjectArray);
+        cards.put(range);
+        JSONObject interval = new JSONObject();
+        put(interval, "key", "interval");
+        put(interval, "minutes", pref.getIntervalMinutes());
+        put(interval, "wrongMode", pref.getWrongAdvanceMode());
+        put(interval, "wrongSeconds", pref.getWrongDelaySeconds());
+        cards.put(interval);
+        JSONObject daily = new JSONObject();
+        put(daily, "key", "daily");
+        put(daily, "enabled", pref.isDailyLimitEnabled());
+        put(daily, "limitMinutes", pref.getDailyLimitMinutes());
+        put(daily, "watchedSeconds", pref.getDailyTotalSeconds());
+        put(daily, "remainingSeconds", pref.getDailyRemainingSeconds());
+        put(daily, "reached", pref.isDailyLimitReached());
+        cards.put(daily);
+        JSONObject challenge = new JSONObject();
+        put(challenge, "key", "challenge");
+        put(challenge, "enabled", pref.isChallengeEnabled());
+        put(challenge, "questions", pref.getChallengeQuestions());
+        put(challenge, "rewardMinutes", pref.getRewardMinutes());
+        cards.put(challenge);
+        JSONObject online = new JSONObject();
+        put(online, "key", "online");
+        put(online, "enabled", pref.isOnline());
+        put(online, "url", pref.getServerUrl());
+        cards.put(online);
+        JSONObject content = new JSONObject();
+        put(content, "key", "content");
+        put(content, "appBlockEnabled", pref.isAppBlockEnabled());
+        put(content, "blockedCount", pref.getBlockedApps().size());
+        put(content, "titleBlockEnabled", pref.isTitleBlockEnabled());
+        put(content, "hasKeywords", !pref.getTitleBlockKeywords().isEmpty());
+        cards.put(content);
+        return cards.toString();
     }
 
-    private String sectionCard(String title, String summary, String key) {
-        return "<div class=card><b>" + esc(title) + "</b><div class=hint>" + summary
-                + "</div><button type=button class=btn-refresh data-section=\"" + key
-                + "\">设置</button></div>";
-    }
-
-    private static String joinText(List<String> values, String sep) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < values.size(); i++) {
-            if (i > 0) sb.append(sep);
-            sb.append(values.get(i));
+    private static void put(JSONObject obj, String key, Object value) {
+        try {
+            obj.put(key, value);
+        } catch (Exception ignore) {
         }
-        return sb.toString();
     }
 
     private String gradeSelectHtml(int grade) {
@@ -2989,7 +2995,7 @@ public class WebRemoteServer {
         tokens.put("csrf", csrfFor(session));
 
         token(tokens, "mode_title", R.string.section_mode);
-        tokens.put("section_cards", sectionCards());
+        tokens.put("section_cards_json", sectionCardsJson());
         tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child),
                 PrefManager.MODE_CHILD.equals(pref.getMode()))
                 + radio("mode", "parent", context.getString(R.string.mode_parent),
