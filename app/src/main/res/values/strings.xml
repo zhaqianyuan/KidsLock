@@ -18,15 +18,7 @@
     <string name="guard_accessibility_desc">锁屏期间检测前台应用，一旦切到其他应用就自动回到答题界面。</string>
 
     <!-- Web Remote -->
-    <string name="web_title">儿童锁屏 · WEB 远程管理</string>
-    <string name="web_login_hint">请输入家长 PIN 登录。</string>
-    <string name="web_pin_label">家长 PIN</string>
-    <string name="web_flash_session_expired">会话已过期，请重新登录</string>
-    <string name="web_flash_pin_changed">家长 PIN 已修改，请重新登录</string>
-    <string name="web_flash_pin_wrong">PIN 错误</string>
-    <string name="web_flash_pin_retry">尝试次数过多，请 %1$d 秒后重试</string>
     <string name="pin_default_not_allowed">不能使用默认 PIN 1234，请换一个</string>
-    <string name="web_login">登录</string>
 
     <!-- Web Dashboard -->
 

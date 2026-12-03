@@ -502,9 +502,9 @@ public class WebRemoteServer {
                 } else {
                     String notice = "";
                     if ("1".equals(value(params, "expired"))) {
-                        notice = context.getString(R.string.web_flash_session_expired);
+                        notice = "SESSION_EXPIRED";
                     } else if ("1".equals(value(params, "pin_changed"))) {
-                        notice = context.getString(R.string.web_flash_pin_changed);
+                        notice = "PIN_CHANGED";
                     }
                     writeHtml(out, 200, "OK", loginPage("", notice));
                 }
@@ -1141,7 +1141,7 @@ public class WebRemoteServer {
         long lockRemaining = webLockRemaining(ip);
         if (lockRemaining > 0) {
             long sec = Math.max(1, lockRemaining / 1000);
-            writeHtml(out, 200, "OK", loginPage(context.getString(R.string.web_flash_pin_retry, sec)));
+            writeHtml(out, 200, "OK", loginPage("PIN_RETRY|" + sec, ""));
             return;
         }
         String pin = value(params, "pin").trim();
@@ -1162,7 +1162,7 @@ public class WebRemoteServer {
             writeHtml(out, 302, "Found", "", cookie + "Location: /dashboard\r\n");
         } else {
             recordWebFailure(ip);
-            writeHtml(out, 200, "OK", loginPage(context.getString(R.string.web_flash_pin_wrong)));
+            writeHtml(out, 200, "OK", loginPage("PIN_WRONG", ""));
         }
     }
 
@@ -2465,17 +2465,11 @@ public class WebRemoteServer {
     }
 
     private String loginPage(String error, String notice) {
+        JSONObject root = new JSONObject();
+        put(root, "error", error == null ? "" : error);
+        put(root, "notice", notice == null ? "" : notice);
         Map<String, String> tokens = new HashMap<>();
-        tokens.put("title", esc(context.getString(R.string.web_title)));
-        tokens.put("login_hint", esc(context.getString(R.string.web_login_hint)));
-        tokens.put("pin_label", esc(context.getString(R.string.web_pin_label)));
-        tokens.put("login", esc(context.getString(R.string.web_login)));
-        tokens.put("notice", notice == null || notice.isEmpty()
-                ? ""
-                : "<div class=msg>" + esc(notice) + "</div>");
-        tokens.put("error", error == null || error.isEmpty()
-                ? ""
-                : "<div class=err>" + esc(error) + "</div>");
+        tokens.put("login_json", jsonForScript(root.toString()));
         return renderTemplate("web-remote/login.html", tokens);
     }
 
