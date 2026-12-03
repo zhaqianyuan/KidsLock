@@ -2,7 +2,9 @@
   'use strict';
 
   var TEXT = {
-    pageInfo: '第 {0}/{1} 页 · 共 {2} 题',
+    pageInfo: '第 {0}/{1} 页',
+    pageRange: '第 {0}-{1} 题 · 共 {2} 题',
+    perPage: '{0} 题/页',
     prevPage: '上一页',
     nextPage: '下一页',
     deleteSelected: '删除选中',
@@ -193,22 +195,48 @@
     });
 
     if (totalShown > 0) {
+      var end = Math.min(start + pageSize, totalShown);
       var pager = document.createElement('div');
       pager.className = 'table-pager';
       var info = document.createElement('span');
-      info.textContent = fill(TEXT.pageInfo, [page, pages, totalShown]);
+      info.textContent = fill(TEXT.pageRange, [start + 1, end, totalShown]);
+      var pageInfo = document.createElement('span');
+      pageInfo.textContent = fill(TEXT.pageInfo, [page, pages]);
       var prev = document.createElement('button');
       prev.type = 'button';
       prev.textContent = TEXT.prevPage;
       prev.disabled = page <= 1;
-      prev.onclick = function () { if (page > 1) { page--; render(lastOpts); } };
+      prev.onclick = function () {
+        if (page <= 1) return;
+        page--;
+        render(Object.assign({}, lastOpts, {resetPage: false}));
+      };
       var next = document.createElement('button');
       next.type = 'button';
       next.textContent = TEXT.nextPage;
       next.disabled = page >= pages;
-      next.onclick = function () { if (page < pages) { page++; render(lastOpts); } };
+      next.onclick = function () {
+        if (page >= pages) return;
+        page++;
+        render(Object.assign({}, lastOpts, {resetPage: false}));
+      };
+      var size = document.createElement('select');
+      [50, 100, 200].forEach(function (n) {
+        var opt = document.createElement('option');
+        opt.value = String(n);
+        opt.textContent = fill(TEXT.perPage, [n]);
+        if (n === pageSize) opt.selected = true;
+        size.appendChild(opt);
+      });
+      size.onchange = function () {
+        pageSize = parseInt(size.value, 10) || 50;
+        page = 1;
+        render(Object.assign({}, lastOpts, {resetPage: false}));
+      };
       pager.appendChild(prev);
       pager.appendChild(info);
+      pager.appendChild(pageInfo);
+      pager.appendChild(size);
       pager.appendChild(next);
       if (tableBox.parentNode) tableBox.parentNode.insertBefore(pager, tableBox.nextSibling);
     }
