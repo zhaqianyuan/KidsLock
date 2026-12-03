@@ -14,6 +14,7 @@ final class BuiltinAdminPage {
         page = page.replace("{{TITLE}}", title == null ? "" : title)
                    .replace("{{MODE}}", "builtin")
                    .replace("{{ACCOUNT_ROW}}", "")
+                   .replace("{{AUTH_WARNING}}", "")
                    .replace("{{BODY_CLASS}}", "admin-builtin")
                 .replace("{{CSRF_META}}", csrfToken == null ? "" : csrfToken);
         // 内置题库没有管理员登录/改密（用家长 PIN）：剥掉 NAS 侧的鉴权资源（复审 R-06）

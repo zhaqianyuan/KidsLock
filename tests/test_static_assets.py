@@ -71,10 +71,68 @@ class StaticAssetsTest(unittest.TestCase):
         html = (SHARED / "admin-page.html").read_text(encoding="utf-8")
         self.assertIn("/auth.css?v=1", html)
         self.assertIn("/auth-modal.js?v=1", html)
+        # 账号入口与默认密码横幅是 NAS 专属，内置题库必须置空
+        self.assertIn("{{ACCOUNT_ROW}}", html)
+        self.assertIn("{{AUTH_WARNING}}", html)
         java = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
                 / "BuiltinAdminPage.java").read_text(encoding="utf-8")
         self.assertIn("auth.css", java)
         self.assertIn("auth-modal.js", java)
+        self.assertIn('"{{ACCOUNT_ROW}}", ""', java)
+        self.assertIn('"{{AUTH_WARNING}}", ""', java)
+
+    def test_builtin_admin_render_has_no_auth_entries(self):
+        """模拟 BuiltinAdminPage 的替换：内置题库页不得出现账号入口/横幅/鉴权资源。"""
+        page = (SHARED / "admin-page.html").read_text(encoding="utf-8")
+        page = (page.replace("{{TITLE}}", "t")
+                    .replace("{{MODE}}", "builtin")
+                    .replace("{{ACCOUNT_ROW}}", "")
+                    .replace("{{AUTH_WARNING}}", "")
+                    .replace("{{BODY_CLASS}}", "admin-builtin")
+                    .replace("{{CSRF_META}}", ""))
+        page = page.replace('<link rel="stylesheet" href="/auth.css?v=1">', "")
+        page = page.replace('<script src="/auth-modal.js?v=1" defer></script>', "")
+        for bad in ("/password", "/logout", "account-row", "{{AUTH_WARNING}}",
+                    "{{ACCOUNT_ROW}}"):
+            self.assertNotIn(bad, page)
+
+    def test_page_fragments_live_in_shared_partials(self):
+        """页面片段在 shared/partials/，server.py 不再拼账号入口/横幅/登录错误框。"""
+        for name in ("account-row.html", "auth-warning.html"):
+            self.assertTrue((SHARED / "partials" / name).is_file(), name)
+        source = (ROOT / "server" / "server.py").read_text(encoding="utf-8")
+        self.assertNotIn('class="account-row"', source)
+        self.assertNotIn('class="auth-error"', source)
+        self.assertIn("ACCOUNT_ROW_HTML", source)
+        self.assertIn("AUTH_WARNING_HTML", source)
+        for page in ("admin-page.html", "devices-page.html", "audit-page.html"):
+            self.assertIn("{{AUTH_WARNING}}",
+                          (SHARED / page).read_text(encoding="utf-8"), page)
+        login = (SHARED / "login.html").read_text(encoding="utf-8")
+        self.assertIn("{{ERROR_TEXT}}", login)
+        self.assertIn("{{ERROR_HIDDEN}}", login)
+        self.assertNotIn("{{ERROR}}", login)
+
+    def test_single_file_server_embeds_partials(self):
+        """单文件服务端构建必须把 shared/partials/ 也嵌进去（否则部署后 500）。"""
+        import subprocess
+        import sys
+        out = ROOT / "tests" / ".single-server-check.py"
+        try:
+            result = subprocess.run(
+                [sys.executable,
+                 str(ROOT / "scripts" / "build_single_server.py"),
+                 "--server", str(ROOT / "server" / "server.py"),
+                 "--shared", str(ROOT / "shared"),
+                 "--out", str(out)],
+                capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stderr[-800:])
+            text = out.read_text(encoding="utf-8")
+        finally:
+            if out.exists():
+                out.unlink()
+        self.assertIn('"partials/account-row.html"', text)
+        self.assertIn('"partials/auth-warning.html"', text)
 
     def test_web_remote_assets_have_app_routes(self):
         """settings.html 引用的本地脚本/样式，App 侧都必须有静态路由。"""
