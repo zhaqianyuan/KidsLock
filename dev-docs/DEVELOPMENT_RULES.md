@@ -193,6 +193,7 @@ shared/              HTML/CSS/JS 公共资源
 - 不允许口头豁免；确需新增例外时写明原因和清理计划。
 
 ### 6. 执行
-- CI 运行 `scripts/check_frontend_layering.py`（当前报告模式，后续 `--strict`）；
+- CI 运行 `scripts/check_frontend_layering.py --strict`：只要「当前值 > allowlist」就失败，债务只能降；
+- 清理完成后必须运行 `--update` 同步基线，否则上限仍是旧数字，别人加回旧数量也拦不住。
 - 改前端/文案前先跑一次，确认没有新增违规；
 - 清理批次按 allowlist 逐项销账。

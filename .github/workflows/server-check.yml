@@ -108,8 +108,8 @@ jobs:
       - name: Check copy layering (report only, D-34)
         run: python3 scripts/check_copy_layering.py
 
-      - name: Check frontend layering
-        run: python3 scripts/check_frontend_layering.py
+      - name: Check frontend layering (strict)
+        run: python3 scripts/check_frontend_layering.py --strict
 
       - name: Check Android string resources
         run: python3 tests/test_strings_resources.py
