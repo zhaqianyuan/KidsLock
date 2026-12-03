@@ -40,11 +40,14 @@
 <script>window.__SECTION_CARDS__ = {{section_cards_json}};</script>
 
 <div class="card" id="appModeCard"><b>APP 模式</b>
+<div>当前模式：<span id="appModeValue"></span></div>
+<div id="appModeDetail" hidden>
 <p class="hint">仅桌面模式开启时生效；未配置时默认显示全部应用。</p>
 <input type="hidden" name="desktop_apps_present" value="1">
 <button type="button" class="app-picker-btn" data-kind="desktop" data-defer="1" data-source="desktopApps" data-title="APP 模式" data-search="搜索桌面应用名称或包名"><span class="ap-label">选择桌面应用列表</span> <span class="ap-count"></span></button>
 <div id="desktopApps" class="app-picker-source" hidden></div>
 <div class="row" style="margin-top:8px;align-items:center"><button type="button" class="btn-refresh" id="saveDesktopApps">保存桌面应用</button><span id="desktopAppsMsg" class="hint"></span></div>
+</div>
 </div>
 <div class="card"><b>权限状态</b>
 <div>无障碍：<span id="permAccessibility"></span></div>
@@ -205,6 +208,6 @@ window.__SCHEDULE__ = {{schedule_json}};
 <script type="application/json" id="cardsData">{{cards_json}}</script>
 <script type="application/json" id="appModeData">{{app_mode_json}}</script>
 <script src="/settings-cards.js?v=2"></script>
-<script src="/settings.js?v=9"></script>
+<script src="/settings.js?v=11"></script>
 <script src="/web.js?v=3"></script>
 </body></html>

@@ -141,6 +141,8 @@ window.SETTINGS_TEXT = {
     PIN_DEFAULT_NOT_ALLOWED: '不能使用默认 PIN 1234，请换一个'
   },
   statusCards: {
+    appModeDesktop: '桌面应用',
+    appModeNormal: '普通应用',
     on: '已开启',
     off: '未开启',
     supported: '支持',
@@ -634,6 +636,15 @@ document.addEventListener('change', function (e) {
     if (!node || !box) return;
     var data;
     try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
+    var state = document.getElementById('appModeValue');
+    if (state) {
+      state.textContent = data.desktop ? SETTINGS_TEXT.statusCards.appModeDesktop
+        : SETTINGS_TEXT.statusCards.appModeNormal;
+      state.className = data.desktop ? 'status-ok' : 'status-idle';
+    }
+    var detail = document.getElementById('appModeDetail');
+    if (detail) detail.hidden = !data.desktop;
+    if (!data.desktop) return;
     box.innerHTML = '';
     var apps = data.apps || [];
     for (var i = 0; i < apps.length; i++) {
@@ -770,10 +781,10 @@ document.addEventListener('change', function (e) {
       }
       body.innerHTML = xhr.responseText;
       remoteLoaded = true;
+      renderSectionData(body);
       snapshotInputs(body);
       showSectionError('');
       if (window.AppPicker && window.AppPicker.prepare) window.AppPicker.prepare();
-      renderSectionData(body);
       var sel = body.querySelector('select[name=grade]');
       if (sel) {
         // 记住打开时的年级：切回原年级不算未保存修改。
