@@ -4,7 +4,8 @@
   var TEXT = {
     dialogTitle: '导入题库',
     fileType: '文件类型',
-    chooseFile: '选择文件',
+    chooseFile: '请选择 {0} 文件',
+    chooseFileLabel: '选择文件',
     importMode: '导入方式',
     modeNew: '仅新增（推荐）',
     modeUpdate: '新增 + 更新（按 ID 覆盖）',
@@ -42,8 +43,8 @@
       '<h2><i class="fas fa-file-import"></i> ' + TEXT.dialogTitle + '</h2>' +
       '<div class="fld" id="aiTypeBlock"><label>' + TEXT.fileType + '</label>' +
       '<div class="btn-group" id="aiTypes"></div></div>' +
-      '<div class="fld"><label>' + TEXT.chooseFile + '</label>' +
-      '<button type="button" id="aiPick" class="primary"><i class="fas fa-folder-open"></i> ' + TEXT.chooseFile + '</button>' +
+      '<div class="fld"><label>' + TEXT.chooseFileLabel + '</label>' +
+      '<button type="button" id="aiPick" class="primary"><i class="fas fa-folder-open"></i> ' + TEXT.chooseFileLabel + '</button>' +
       '<div class="hint" id="aiFile">' + TEXT.noFile + '</div>' +
       '<input type="file" id="aiFileInput" class="hidden">' +
       '</div>' +
@@ -52,7 +53,7 @@
       '<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="aiMode" value="new" checked> ' + TEXT.modeNew + '</label>' +
       '<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="aiMode" value="update"> ' + TEXT.modeUpdate + '</label>' +
       '</div></div>' +
-      '<div class="modal-acts"><button type="button" id="aiCancel">' + TEXT.cancel + '</button><button type="button" class="primary" id="aiStart">' + TEXT.start + '<i class="fas fa-upload"></i> 开始导入</button></div>' +
+      '<div class="modal-acts"><button type="button" id="aiCancel">' + TEXT.cancel + '</button><button type="button" class="primary" id="aiStart"><i class="fas fa-upload"></i> ' + TEXT.start + '</button></div>' +
       '</div></div>';
   }
 
