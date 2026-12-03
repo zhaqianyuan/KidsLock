@@ -48,7 +48,7 @@
       "style": 1
     },
     "admin-common.js": {
-      "chinese_lines": 43,
+      "chinese_lines": 29,
       "html_tags": 0,
       "style": 0
     },
@@ -103,7 +103,7 @@
       "style": 0
     },
     "devices-common.js": {
-      "chinese_lines": 155,
+      "chinese_lines": 121,
       "html_tags": 120,
       "style": 2
     }

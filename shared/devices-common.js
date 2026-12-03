@@ -1,31 +1,78 @@
-var STATUS_TEMPLATES = {
-  locked_reward: '已锁屏（剩余奖励时间 {0}）',
-  locked_daily_challenge: '已锁屏（今日观看已超 {0}，可答题挑战解锁）',
-  locked_daily_parent: '已锁屏（今日观看已超 {0}，可家长解锁）',
-  locked_daily_remaining: '已锁屏（剩余观看时间 {0}）',
-  locked_wait: '已锁屏（等待答题解锁）',
-  practice: '主动答题中（计时暂停）',
-  free: '自由观看中，距下次答题 {0}',
-  idle: '待命（未计时）'
+var TEXT = {
+  duration: {hour: '小时', minute: '分钟'},
+  status: {
+    locked_reward: '已锁屏（剩余奖励时间 {0}）',
+    locked_daily_challenge: '已锁屏（今日观看已超 {0}，可答题挑战解锁）',
+    locked_daily_parent: '已锁屏（今日观看已超 {0}，可家长解锁）',
+    locked_daily_remaining: '已锁屏（剩余观看时间 {0}）',
+    locked_wait: '已锁屏（等待答题解锁）',
+    practice: '主动答题中（计时暂停）',
+    free: '自由观看中，距下次答题 {0}',
+    idle: '待命（未计时）'
+  },
+  service: {
+    RUNNING: '运行中',
+    IDLE: '无需常驻',
+    STALE: '心跳过期',
+    STOPPED: '无心跳',
+    UNKNOWN: '未知'
+  },
+  messages: {
+    loading: '正在读取设备状态...',
+    deviceCount: '共 {0} 台设备',
+    loadFailed: '读取失败：',
+    empty: '还没有设备记录。新版 App 心跳或旧客户端取题后会自动出现。'
+  },
+  upgrade: {
+    never: '尚未下发',
+    unknown: '未知',
+    status: {
+      pending: '待设备取任务',
+      offered: '已下发，等待设备下载',
+      downloaded: '已下载（服务端已发送）',
+      downloading: '设备下载中',
+      installing: '设备安装中',
+      success: '升级成功',
+      failed: '升级失败'
+    },
+    reasons: {
+      SHA_MISMATCH: 'APK 校验失败',
+      SIGNATURE_MISMATCH: 'APK 签名不一致',
+      PACKAGE_MISMATCH: '包名不一致',
+      BAD_APK: 'APK 无法解析',
+      SAME_VERSION: '与当前版本相同',
+      DOWNGRADE_BLOCKED: '目标版本低于当前版本',
+      NOT_ALLOWED: '缺少安装权限',
+      NO_SPACE: '存储空间不足',
+      TIMEOUT: '设备超时未完成',
+      DOWNLOAD_FAILED: '下载失败',
+      SAVE_FAILED: '保存失败'
+    },
+    sources: {
+      remote: '远程升级',
+      local: '本机升级',
+      external: '外部安装'
+    }
+  }
 };
 
 function statusMinutes(totalSeconds) {
   var minutes = Math.max(0, Math.floor((totalSeconds || 0) / 60));
   var h = Math.floor(minutes / 60);
   var m = minutes % 60;
-  return h > 0 ? h + '小时' + m + '分钟' : m + '分钟';
+  return h > 0 ? h + TEXT.duration.hour + m + TEXT.duration.minute : m + TEXT.duration.minute;
 }
 
 function statusDuration(totalSeconds) {
   var minutes = Math.ceil(Math.max(0, totalSeconds || 0) / 60);
   var h = Math.floor(minutes / 60);
   var m = minutes % 60;
-  return h > 0 ? h + '小时' + m + '分钟' : m + '分钟';
+  return h > 0 ? h + TEXT.duration.hour + m + TEXT.duration.minute : m + TEXT.duration.minute;
 }
 
 function statusText(d) {
   var status = d.status || {};
-  var tpl = STATUS_TEMPLATES[status.code];
+  var tpl = TEXT.status[status.code];
   if (!tpl) return '';
   var arg;
   if (status.code === 'locked_daily_challenge' || status.code === 'locked_daily_parent') {
@@ -133,11 +180,7 @@ function statusText(d) {
   }
 
   function serviceLabel(state) {
-    if (state === 'RUNNING') return '运行中';
-    if (state === 'IDLE') return '无需常驻';
-    if (state === 'STALE') return '心跳过期';
-    if (state === 'STOPPED') return '无心跳';
-    return '未知';
+    return TEXT.service[state] || TEXT.service.UNKNOWN;
   }
 
   function adbChip(d) {
@@ -299,7 +342,7 @@ function statusText(d) {
     var list = document.getElementById('devicesList');
     var status = document.getElementById('devicesStatus');
     if (!list) return;
-    status.textContent = '正在读取设备状态...';
+    status.textContent = TEXT.messages.loading;
     try {
       var data = await Common.fetchJson('/api/devices');
       if (seq !== loadSeq) return; // 旧响应直接丢弃（复审 N-69）
@@ -310,14 +353,14 @@ function statusText(d) {
     if (af !== bf) return af - bf;
     return String(a.key || '').localeCompare(String(b.key || ''));
   });
-      status.textContent = '共 ' + currentDevices.length + ' 台设备';
+      status.textContent = TEXT.messages.deviceCount.replace('{0}', currentDevices.length);
       list.innerHTML = currentDevices.length
         ? '<div class="devices-list">' + currentDevices.map(card).join('') + '</div>'
-        : '<div class="empty">还没有设备记录。新版 App 心跳或旧客户端取题后会自动出现。</div>';
+        : '<div class="empty">' + TEXT.messages.empty + '</div>';
     } catch (e) {
       if (seq !== loadSeq) return;
       currentDevices = [];
-      status.textContent = '读取失败：' + (e.message || e);
+      status.textContent = TEXT.messages.loadFailed + (e.message || e);
       list.innerHTML = '';
     }
   }
@@ -327,36 +370,22 @@ function statusText(d) {
   var upgradeKey = '';
 
   function upgradeStatusText(u) {
-    if (!u) return '尚未下发';
-    var map = {pending: '待设备取任务', offered: '已下发，等待设备下载',
-               downloaded: '已下载（服务端已发送）',
-      downloading: '设备下载中', installing: '设备安装中',
-               success: '升级成功', failed: '升级失败'};
-    var text = map[u.status] || u.status || '未知';
-    var reasons = {
-      SHA_MISMATCH: 'APK 校验失败', SIGNATURE_MISMATCH: 'APK 签名不一致',
-      PACKAGE_MISMATCH: '包名不一致', BAD_APK: 'APK 无法解析',
-      SAME_VERSION: '与当前版本相同', DOWNGRADE_BLOCKED: '目标版本低于当前版本',
-      NOT_ALLOWED: '缺少安装权限', NO_SPACE: '存储空间不足',
-      TIMEOUT: '设备超时未完成', DOWNLOAD_FAILED: '下载失败',
-      SAVE_FAILED: '保存失败'
-    };
+    if (!u) return TEXT.upgrade.never;
+    var text = TEXT.upgrade.status[u.status] || u.status || TEXT.upgrade.unknown;
     var at = u.finished_at ? Common.formatTime(u.finished_at) : '';
     if (u.status === 'failed' && u.reason) {
-      text += (at ? ' ' + at : '') + '：' + (reasons[u.reason] || u.reason);
+      text += (at ? ' ' + at : '') + '：' + (TEXT.upgrade.reasons[u.reason] || u.reason);
     }
     if (u.status === 'success') {
-      if (u.version) text += '（' + u.version + '）';
+      if (u.version) text += '：' + u.version + '）';
       if (at) text += at;
-      text += '，' + upgradeSourceLabel(u.source);
+      text += '：' + upgradeSourceLabel(u.source);
     }
     return text;
   }
 
   function upgradeSourceLabel(source) {
-    if (source === 'remote') return '远程升级';
-    if (source === 'local') return '本机升级';
-    return '外部安装';
+    return TEXT.upgrade.sources[source] || TEXT.upgrade.sources.external;
   }
 
   var upgradeMethod = 'owner';
