@@ -2245,99 +2245,11 @@ public class WebRemoteServer {
         return jsonForScript(root.toString());
     }
 
-    private String answerResultLabel(String result) {
-        if ("complete".equals(result) || "完成".equals(result)) return context.getString(R.string.log_result_complete);
-        if ("exit".equals(result) || "退出".equals(result)) return context.getString(R.string.log_result_exit);
-        if ("success".equals(result) || "成功".equals(result)) return context.getString(R.string.log_result_success);
-        if ("fail".equals(result) || "失败".equals(result)) return context.getString(R.string.log_result_fail);
-        if ("abort".equals(result) || "中止".equals(result)) return context.getString(R.string.log_result_abort);
-        if ("parent".equals(result) || "家长解锁".equals(result)) return context.getString(R.string.log_result_parent);
-        if ("incomplete".equals(result) || "未完成".equals(result)) return context.getString(R.string.log_result_incomplete);
-        return result == null ? "" : result;
-    }
 
-    private String answerTypeLabel(String type) {
-        if (type == null || type.trim().isEmpty()) return "";
-        if ("active".equals(type)) return context.getString(R.string.log_type_active);
-        if ("interval".equals(type)) return context.getString(R.string.log_type_interval);
-        if ("timeout".equals(type)) return context.getString(R.string.log_type_timeout);
-        if ("challenge".equals(type)) return context.getString(R.string.log_type_challenge);
-        return context.getString(R.string.log_type_unknown);
-    }
 
-    private void appendLogPager(StringBuilder sb, String kind, long from, long to,
-                                String type, String pkg, int page, int total, int limit) {
-        int totalPages = Math.max(1, (total + limit - 1) / limit);
-        int startNo = total <= 0 ? 0 : Math.min(total, page * limit + 1);
-        int endNo = total <= 0 ? 0 : Math.min(total, (page + 1) * limit);
-        String range = total <= 0 ? context.getString(R.string.web_log_range_empty)
-                : context.getString(R.string.web_log_range, startNo, endNo);
-        sb.append("<div style=\"display:flex;gap:10px;margin-top:10px;align-items:center;")
-                .append("flex-wrap:nowrap;overflow-x:auto\">");
-        sb.append("<form method=get action=/logs style=\"display:flex;gap:10px;")
-                .append("align-items:center;margin:0;flex-wrap:nowrap\">");
-        sb.append("<input type=hidden name=kind value=\"").append(esc(kind)).append("\">");
-        sb.append("<input type=hidden name=from value=\"").append(logDate(from)).append("\">");
-        sb.append("<input type=hidden name=to value=\"").append(logDate(to)).append("\">");
-        sb.append("<input type=hidden name=type value=\"").append(esc(type)).append("\">");
-        sb.append("<input type=hidden name=pkg value=\"").append(esc(pkg)).append("\">");
-        sb.append("<input type=hidden name=scroll value=1>");
-        sb.append("<span class=hint style=\"white-space:nowrap\">")
-                .append(esc(context.getString(R.string.web_log_entries, total))).append(" · ")
-                .append(esc(range)).append(" · ")
-                .append(esc(context.getString(R.string.web_log_page_info, page + 1, totalPages))).append("</span>");
-        sb.append("<select name=size onchange=\"this.form.submit()\" ")
-                .append("style=\"width:auto;padding:6px\">");
-        for (int size : new int[]{20, 30, 50, 100}) {
-            sb.append("<option value=").append(size)
-                    .append(size == limit ? " selected" : "").append(">")
-                    .append(esc(context.getString(R.string.web_log_entries, size))).append("</option>");
-        }
-        sb.append("</select>");
-        if (page > 0) {
-            sb.append("<a class=btn-refresh style=text-decoration:none;padding:8px 18px href=\"")
-                    .append(logsUrl(kind, from, to, type, pkg, page - 1, limit)).append("\">").append(esc(context.getString(R.string.web_log_prev))).append("</a>");
-        }
-        if ((page + 1) * limit < total) {
-            sb.append("<a class=btn-refresh style=text-decoration:none;padding:8px 18px href=\"")
-                    .append(logsUrl(kind, from, to, type, pkg, page + 1, limit)).append("\">").append(esc(context.getString(R.string.web_log_next))).append("</a>");
-        }
-        sb.append("</form></div>");
-    }
 
-    private String logsUrl(String kind, long from, long to, String type, String pkg,
-                           int page, int limit) {
-        return "/logs?kind=" + (kind == null ? "" : kind)
-                + "&from=" + logDate(from) + "&to=" + logDate(to)
-                + "&type=" + urlEncode(type)
-                + "&pkg=" + urlEncode(pkg)
-                + "&size=" + limit
-                + "&page=" + Math.max(0, page);
-    }
 
-    private String urlEncode(String value) {
-        try {
-            return URLEncoder.encode(value == null ? "" : value, "UTF-8");
-        } catch (Exception e) {
-            return "";
-        }
-    }
 
-    private String formatSubjects(String json) {
-        try {
-            JSONObject obj = new JSONObject(json == null ? "{}" : json);
-            StringBuilder sb = new StringBuilder();
-            Iterator<String> it = obj.keys();
-            while (it.hasNext()) {
-                String key = it.next();
-                if (sb.length() > 0) sb.append(" ");
-                sb.append(key).append(" ").append(obj.optInt(key, 0));
-            }
-            return sb.toString();
-        } catch (Exception e) {
-            return json == null ? "" : json;
-        }
-    }
 
     private long parseLogDate(String text, long fallback, boolean endOfDay) {
         if (text == null || text.trim().isEmpty()) return fallback;
@@ -2353,10 +2265,6 @@ public class WebRemoteServer {
         }
     }
 
-    private String formatLogDuration(int seconds) {
-        int safe = Math.max(0, seconds);
-        return safe < 60 ? (safe + context.getString(R.string.web_unit_seconds)) : formatDuration(safe);
-    }
 
     /** 标题单元格：单标题直接显示，多标题折叠展示分段。 */
     /** 题型别名：只支持选择题与判断题，无法识别返回空串。 */
@@ -2374,81 +2282,11 @@ public class WebRemoteServer {
     }
 
     /** 1=拦截已弹出（红色标签）；2=命中但未弹出（灰色标签）；0=无。 */
-    private String blockedTag(int blocked) {
-        if (blocked == 1) {
-            return "<span class=\"tag-blocked\">"
-                    + esc(context.getString(R.string.web_log_blocked)) + "</span>";
-        }
-        if (blocked == 2) {
-            return "<span class=\"tag-blocked tag-blocked-pending\">"
-                    + esc(context.getString(R.string.web_log_blocked_pending)) + "</span>";
-        }
-        return "";
-    }
 
     /** 折叠标题的汇总标签：有已拦截优先显示「含受限」，否则「含命中未弹出」。 */
-    private String blockedSummaryTag(int blockedCount, int pendingCount) {
-        if (blockedCount > 0) {
-            return "<span class=\"tag-blocked\">"
-                    + esc(context.getString(R.string.web_log_blocked_sum)) + "</span>";
-        }
-        if (pendingCount > 0) {
-            return "<span class=\"tag-blocked tag-blocked-pending\">"
-                    + esc(context.getString(R.string.web_log_blocked_pending_sum)) + "</span>";
-        }
-        return "";
-    }
 
-    private String appTitleCell(LogStore.AppLog r) {
-        if (r.titles == null || r.titles.isEmpty()) {
-            return esc(r.title == null ? "" : r.title);
-        }
-        if (r.titles.size() == 1) {
-            LogStore.AppTitle only = r.titles.get(0);
-            return esc(only.title == null ? "" : only.title) + blockedTag(only.blocked);
-        }
-        int blockedCount = 0;
-        int pendingCount = 0;
-        for (LogStore.AppTitle t : r.titles) {
-            if (t.blocked == 1) blockedCount++;
-            else if (t.blocked == 2) pendingCount++;
-        }
-        StringBuilder sb = new StringBuilder();
-        sb.append("<details><summary>")
-                .append(esc(context.getString(R.string.web_log_title_count, r.titles.size())))
-                .append(blockedSummaryTag(blockedCount, pendingCount))
-                .append("</summary><div style=\"font-size:12px;line-height:1.7;white-space:normal;word-break:break-word\">");
-        for (LogStore.AppTitle t : r.titles) {
-            String start = formatLogClock(t.startedAt);
-            String end = t.endedAt == null
-                    ? context.getString(R.string.web_log_in_progress)
-                    : formatLogClock(t.endedAt);
-            sb.append("<div>")
-                    .append(esc(context.getString(R.string.web_log_title_segment,
-                            start, end, t.title == null ? "" : t.title,
-                            formatLogDuration(t.durationSeconds))))
-                    .append(blockedTag(t.blocked))
-                    .append("</div>");
-        }
-        sb.append("</div></details>");
-        return sb.toString();
-    }
 
-    private String formatLogTimeShort(long time) {
-        try {
-            return new SimpleDateFormat("MM-dd HH:mm:ss", Locale.CHINA).format(new Date(time));
-        } catch (Exception e) {
-            return "";
-        }
-    }
 
-    private String formatLogClock(long time) {
-        try {
-            return new SimpleDateFormat("HH:mm:ss", Locale.CHINA).format(new Date(time));
-        } catch (Exception e) {
-            return "";
-        }
-    }
 
     private String logDate(long time) {
         try {
@@ -2752,41 +2590,7 @@ public class WebRemoteServer {
         }
     }
 
-    private String gradeSelectHtml(int grade) {
-        StringBuilder gradeOptions = new StringBuilder();
-        for (int g = 1; g <= 9; g++) {
-            gradeOptions.append("<option value=").append(g)
-                    .append(g == grade ? " selected" : "").append(">")
-                    .append(gradeLabel(g)).append("</option>");
-        }
-        return "<select name=grade data-grade-select>" + gradeOptions + "</select>";
-    }
 
-    private String subjectRowsHtml(int grade, List<String> subjects, List<String> selected) {
-        StringBuilder subjectRows = new StringBuilder();
-        if (subjects.isEmpty()) {
-            subjectRows.append("<p class=hint>").append(esc(context.getString(R.string.web_no_subjects))).append("</p>");
-        }
-        for (int i = 0; i < subjects.size(); i++) {
-            String subject = subjects.get(i);
-            boolean on = selected.contains(subject);
-            String edition = pref.getEditionForSubject(subject);
-            List<String> editionList = bank.editionsForSubject(grade, subject);
-            if (!edition.isEmpty() && !editionList.contains(edition)) edition = "";
-            subjectRows.append("<div class=subject><label><input type=checkbox name=sub").append(i)
-                    .append(" value=1").append(on ? " checked" : "").append("> ")
-                    .append(esc(subject)).append("</label>");
-            subjectRows.append("<select name=ed").append(i).append("><option value=\"\">")
-                    .append(esc(context.getString(R.string.web_any_edition))).append("</option>");
-            for (String ed : editionList) {
-                subjectRows.append("<option value=\"").append(esc(ed)).append("\"")
-                        .append(ed.equals(edition) ? " selected" : "").append(">")
-                        .append(esc(ed)).append("</option>");
-            }
-            subjectRows.append("</select></div>");
-        }
-        return subjectRows.toString();
-    }
 
     /** 分区字段模板入口：返回 null 表示该分区还没有模板化。 */
     private String sectionFields(String name, int grade) {
@@ -3144,46 +2948,7 @@ public class WebRemoteServer {
         return jsonForScript(root.toString());
     }
 
-    private String appRows(List<ResolveInfo> apps, Set<String> selected, String prefix, int iconSize) {
-        StringBuilder sb = new StringBuilder();
-        for (ResolveInfo info : apps) {
-            String pkg = info.activityInfo.packageName;
-            String label = appLabel(pkg);
-            String searchText = (label + " " + pkg).toLowerCase(Locale.ROOT);
-            sb.append("<label data-name=\"").append(esc(searchText))
-                    .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=")
-                    .append(prefix).append(esc(pkg)).append(" value=1")
-                    .append(selected.contains(pkg) ? " checked" : "")
-                    .append("> <img src=\"/app-icon?pkg=").append(esc(pkg))
-                    .append("&v=").append(appIconVersion(pkg))
-                    .append("\" loading=lazy style=\"width:").append(iconSize)
-                    .append("px;height:").append(iconSize)
-                    .append("px;vertical-align:middle;border-radius:4px;margin-right:6px\"> ")
-                    .append(esc(label)).append("</label>");
-        }
-        return sb.toString();
-    }
 
-    private String customHomeOptions(String customHome) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("<option value=\"\">").append(esc(context.getString(R.string.web_custom_home_default)))
-                .append("</option>");
-        boolean customFound = false;
-        for (ResolveInfo info : webLauncherApps()) {
-            if (info.activityInfo == null) continue;
-            String pkg = info.activityInfo.packageName;
-            if (pkg.equals(context.getPackageName())) continue;
-            if (pkg.equals(customHome)) customFound = true;
-            sb.append("<option value=\"").append(esc(pkg)).append("\"")
-                    .append(pkg.equals(customHome) ? " selected" : "").append(">")
-                    .append(esc(appLabel(pkg))).append(" (").append(esc(pkg)).append(")</option>");
-        }
-        if (!customHome.isEmpty() && !customFound) {
-            sb.append("<option value=\"").append(esc(customHome)).append("\" selected>")
-                    .append(esc(appLabel(customHome))).append(" (").append(esc(customHome)).append(")</option>");
-        }
-        return sb.toString();
-    }
 
     private boolean isDeviceOwner() {
         try {
@@ -3578,23 +3343,8 @@ public class WebRemoteServer {
         }
     }
 
-    private String formatDuration(long seconds) {
-        long total = Math.max(0, seconds);
-        long hours = total / 3600;
-        long minutes = (total % 3600) / 60;
-        return hours > 0 ? (hours + context.getString(R.string.web_unit_hours) + minutes + context.getString(R.string.web_unit_minutes)) : (minutes + context.getString(R.string.web_unit_minutes));
-    }
 
     /** 剩余时长向上取整到分钟。 */
-    private String gradeLabel(int grade) {
-        if (grade <= 6) return context.getString(R.string.web_grade_primary) + grade + context.getString(R.string.web_grade_suffix);
-        switch (grade) {
-            case 7: return context.getString(R.string.web_grade_j1);
-            case 8: return context.getString(R.string.web_grade_j2);
-            case 9: return context.getString(R.string.web_grade_j3);
-            default: return grade + context.getString(R.string.web_grade_suffix);
-        }
-    }
 
     // ==================== 工具 ====================
 

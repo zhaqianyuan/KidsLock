@@ -37,17 +37,11 @@
     <string name="web_today_total">今日已观看总时长：%1$s</string>
     <string name="mode_child">孩子模式（答题解锁）</string>
     <string name="mode_parent">家长模式（不弹题）</string>
-    <string name="web_no_subjects">该年级暂无内置学科题库。</string>
     <string name="web_any_edition">任意版本</string>
 
     <!-- Web Logs -->
 
     <!-- Answer log types -->
-    <string name="log_type_active">主动答题</string>
-    <string name="log_type_interval">间隔答题</string>
-    <string name="log_type_timeout">超时答题</string>
-    <string name="log_type_challenge">挑战答题</string>
-    <string name="log_type_unknown">其他</string>
 
     <!-- Lock screen batch -->
     <string name="lock_prompt_app_block">应用受限</string>
@@ -95,31 +89,11 @@
     <string name="join_separator_list">、</string>
     <string name="mark_selected">✓\u0020</string>
     <string name="mark_unselected">○\u0020</string>
-    <string name="web_log_blocked">受限</string>
-    <string name="web_log_blocked_pending">命中未弹出</string>
-    <string name="web_log_blocked_sum">含受限</string>
-    <string name="web_log_blocked_pending_sum">含命中未弹出</string>
-    <string name="web_log_in_progress">进行中</string>
-    <string name="web_log_title_count">%1$d 个标题</string>
-    <string name="web_log_title_segment">%1$s–%2$s　%3$s　%4$s</string>
-    <string name="web_log_range_empty">当前 0 条</string>
-    <string name="web_log_range">当前 %1$d-%2$d 条</string>
-    <string name="web_log_page_info">当前第 %1$d 页 · 共 %2$d 页</string>
-    <string name="web_log_entries">%1$d 条</string>
-    <string name="web_log_prev">上一页</string>
-    <string name="web_log_next">下一页</string>
     <string name="web_interval_whitelist_bad_pkg">应用包名无效</string>
     <string name="web_interval_whitelist_self">不能把儿童锁屏自己加入白名单</string>
     <string name="web_interval_whitelist_missing">应用未安装</string>
     <string name="web_wrong_delay">延时自动跳转</string>
     <string name="web_wrong_manual">任意操作跳转</string>
-    <string name="log_result_complete">完成</string>
-    <string name="log_result_exit">退出</string>
-    <string name="log_result_success">成功</string>
-    <string name="log_result_fail">失败</string>
-    <string name="log_result_abort">中止</string>
-    <string name="log_result_parent">家长解锁</string>
-    <string name="log_result_incomplete">未完成</string>
 
     <!-- Settings batch -->
     <string name="settings_switch_parent_pin">切换到家长模式（需验证PIN）</string>
@@ -270,7 +244,6 @@
     <string name="settings_off">已关闭</string>
 
     <!-- Web 远程管理：状态/日志/诊断文案 -->
-    <string name="web_unit_seconds">秒</string>
     <string name="web_bank_count_label">题库数：</string>
     <string name="web_fallback_builtin_any">(回退内置题库·同科任意版本)</string>
     <string name="web_fallback_builtin">(回退内置题库)</string>
@@ -293,8 +266,6 @@
     <string name="web_lock_surface_overlay">悬浮窗覆盖</string>
     <string name="web_lock_surface_activity">直接拉起答题页</string>
     <string name="web_lock_surface_shown">已显示</string>
-    <string name="web_grade_primary">小学</string>
-    <string name="web_grade_suffix">年级</string>
     <string name="web_grade_j1">初一</string>
     <string name="web_grade_j2">初二</string>
     <string name="web_grade_j3">初三</string>
@@ -568,7 +539,6 @@
     <string name="advance_manual_off">○ 任意键</string>
     <!-- Web 管理页：设置页与模式切换 -->
     <!-- Web 设置页：桌面/标题关键词区块 -->
-    <string name="web_custom_home_default">使用系统默认桌面</string>
     <!-- Web 远程管理：flash / 登录提示（原 dashboard-messages.json） -->
     <string name="restricted_settings_title">受限制的设置</string>
     <string name="restricted_settings_prompt">将打开系统无障碍设置。\n如果开关灰色或提示「受限制」，需要先允许受限制的设置。</string>
