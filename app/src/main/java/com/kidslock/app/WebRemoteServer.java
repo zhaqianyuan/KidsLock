@@ -2947,49 +2947,52 @@ public class WebRemoteServer {
     }
 
     private String contentFields() {
+        Map<String, String> tokens = new HashMap<>();
+        tokens.put("content_json", contentJson());
+        return renderTemplate("web-remote/section-content.html", tokens);
+    }
+
+    private String contentJson() {
         String homePkg = defaultHomePackage();
         String customHome = pref.getCustomHomePackage();
-        Set<String> blockedApps = pref.getBlockedApps();
-        List<ResolveInfo> blockedList = sortedAppsForSettings(blockedApps, homePkg, customHome, true);
-        int blockedCount = countSelected(blockedList, blockedApps);
-        Set<String> titleApps = pref.getTitleBlockApps();
-        List<ResolveInfo> titleList = sortedAppsForSettings(titleApps, homePkg, customHome, true);
-        int titleCount = countSelected(titleList, titleApps);
-        Map<String, String> tokens = new HashMap<>();
-        
-        
-        tokens.put("app_block_checked", pref.isAppBlockEnabled() ? " checked" : "");
-        tokens.put("app_block_count", esc(context.getString(R.string.web_app_block_count, blockedCount)));
-        tokens.put("app_block_warning", pref.isAppBlockEnabled() && !isAccessibilityEnabled()
-                ? "<p class=hint style=\"color:#e63946\">"
-                + esc(context.getString(R.string.web_app_block_no_a11y)) + "</p>"
-                : "");
-        
-        tokens.put("app_block_apps", appRows(blockedList, blockedApps, "blocked_", 24));
-        
+        Set<String> blocked = pref.getBlockedApps();
+        Set<String> title = pref.getTitleBlockApps();
+        JSONObject root = new JSONObject();
+        put(root, "appBlock", pref.isAppBlockEnabled());
+        put(root, "a11y", isAccessibilityEnabled());
+        put(root, "notificationAccess", isNotificationAccessEnabled());
+        put(root, "blocked", appListJson(sortedAppsForSettings(blocked, homePkg, customHome, true), blocked));
+        put(root, "titleBlock", pref.isTitleBlockEnabled());
+        put(root, "titleKeywords", pref.getTitleBlockKeywords());
+        put(root, "titleApps", appListJson(sortedAppsForSettings(title, homePkg, customHome, true), title));
+        put(root, "customHome", customHome);
+        JSONArray homes = new JSONArray();
+        for (ResolveInfo info : webLauncherApps()) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            if (pkg.equals(context.getPackageName())) continue;
+            JSONObject item = new JSONObject();
+            put(item, "pkg", pkg);
+            put(item, "label", appLabel(pkg));
+            homes.put(item);
+        }
+        put(root, "homeOptions", homes);
+        return jsonForScript(root.toString());
+    }
 
-        
-        
-        tokens.put("custom_home_options", customHomeOptions(customHome));
-        
-        
-        
-        tokens.put("title_block_checked", pref.isTitleBlockEnabled() ? " checked" : "");
-        tokens.put("title_block_warning",
-                pref.isTitleBlockEnabled() && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())
-                        ? "<p class=hint style=\"color:#e63946\">"
-                        + esc(context.getString(R.string.web_title_block_warning)) + "</p>"
-                        : "");
-        
-        
-        tokens.put("title_keywords_value", esc(pref.getTitleBlockKeywords()));
-        
-        
-        
-        tokens.put("title_apps_list", appRows(titleList, titleApps, "titleapp_", 20));
-        
-
-        return renderTemplate("web-remote/section-content.html", tokens);
+    private JSONArray appListJson(List<ResolveInfo> apps, Set<String> selected) {
+        JSONArray list = new JSONArray();
+        for (ResolveInfo info : apps) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            JSONObject item = new JSONObject();
+            put(item, "pkg", pkg);
+            put(item, "label", appLabel(pkg));
+            put(item, "version", appIconVersion(pkg));
+            put(item, "selected", selected.contains(pkg));
+            list.put(item);
+        }
+        return list;
     }
 
     private String settingsPage(String msg, String session) {

@@ -190,6 +190,9 @@ window.SETTINGS_TEXT = {
       overlay_exception: '悬浮窗创建异常'
     }
   },
+  content: {
+    blockedCount: '已受限应用：{0} 个'
+  },
   range: {
     primary: '小学', suffix: '年级',
     j1: '初一', j2: '初二', j3: '初三',
@@ -511,11 +514,89 @@ document.addEventListener('change', function (e) {
     if (child) child.value = data.childId || '';
   }
 
+  function renderAppList(box, apps, prefix) {
+    box.innerHTML = '';
+    for (var i = 0; i < apps.length; i++) {
+      var app = apps[i];
+      var label = document.createElement('label');
+      label.setAttribute('data-name', (app.label + ' ' + app.pkg).toLowerCase());
+      label.style.display = 'block';
+      label.style.padding = '4px 0';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.name = prefix + app.pkg;
+      cb.value = '1';
+      cb.checked = !!app.selected;
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(' '));
+      var img = document.createElement('img');
+      img.src = '/app-icon?pkg=' + encodeURIComponent(app.pkg) + '&v=' + (app.version || 0);
+      img.loading = 'lazy';
+      img.style.cssText = 'width:24px;height:24px;vertical-align:middle;border-radius:4px;margin-right:6px';
+      label.appendChild(img);
+      label.appendChild(document.createTextNode(' ' + app.label));
+      box.appendChild(label);
+    }
+  }
+
+  function renderContent(body) {
+    var node = body.querySelector('#contentData');
+    if (!node) return;
+    var data;
+    try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
+    var appBlock = body.querySelector('[name=app_block]');
+    if (appBlock) appBlock.checked = !!data.appBlock;
+    var titleBlock = body.querySelector('[name=title_block]');
+    if (titleBlock) titleBlock.checked = !!data.titleBlock;
+    var count = body.querySelector('#blockedCount');
+    if (count) count.textContent = fill(SETTINGS_TEXT.content.blockedCount, [(data.blocked || []).length]);
+    var appWarn = body.querySelector('#appBlockWarning');
+    if (appWarn) appWarn.hidden = !(data.appBlock && !data.a11y);
+    var titleWarn = body.querySelector('#titleBlockWarning');
+    if (titleWarn) titleWarn.hidden = !(data.titleBlock && (!data.a11y || !data.notificationAccess));
+    var keywords = body.querySelector('[name=title_keywords]');
+    if (keywords) keywords.value = data.titleKeywords || '';
+    var blockedBox = body.querySelector('#blockedApps');
+    if (blockedBox) renderAppList(blockedBox, data.blocked || [], 'blocked_');
+    var titleBox = body.querySelector('#titleApps');
+    if (titleBox) renderAppList(titleBox, data.titleApps || [], 'titleapp_');
+    var home = body.querySelector('[name=custom_home_pkg]');
+    if (home) {
+      home.innerHTML = '';
+      var def = document.createElement('option');
+      def.value = '';
+      def.textContent = '使用系统默认桌面';
+      home.appendChild(def);
+      var options = data.homeOptions || [];
+      for (var i = 0; i < options.length; i++) {
+        var opt = document.createElement('option');
+        opt.value = options[i].pkg;
+        opt.textContent = options[i].label + ' (' + options[i].pkg + ')';
+        home.appendChild(opt);
+      }
+      if (data.customHome) {
+        var found = false;
+        for (var j = 0; j < home.options.length; j++) {
+          if (home.options[j].value === data.customHome) found = true;
+        }
+        if (!found) {
+          var extra = document.createElement('option');
+          extra.value = data.customHome;
+          extra.textContent = data.customHome;
+          home.appendChild(extra);
+        }
+        home.value = data.customHome;
+      }
+    }
+    if (window.AppPicker && window.AppPicker.prepare) window.AppPicker.prepare();
+  }
+
   function renderSectionData(body) {
     renderRange(body);
     renderInterval(body);
     renderChallenge(body);
     renderOnline(body);
+    renderContent(body);
     renderCoverage(body);
     renderDaily(body);
   }
