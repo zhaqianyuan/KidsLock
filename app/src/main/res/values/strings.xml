@@ -30,13 +30,6 @@
     <string name="web_login">登录</string>
 
     <!-- Web Dashboard -->
-    <string name="web_version_label">版本：</string>
-    <string name="web_mode_label">当前模式：</string>
-    <string name="web_mode_child">孩子模式</string>
-    <string name="web_mode_parent">家长模式</string>
-    <string name="web_foreground_label">当前前台：</string>
-        <string name="web_playing_label">正在播放：</string>
-    <string name="web_playing_none">未检测到可读标题</string>
     <string name="web_remote_unlock">远程家长解锁</string>
 
     <!-- Web Status -->
@@ -51,19 +44,7 @@
     <string name="web_status_idle">待命（未计时）</string>
 
     <!-- Web Statistics / Modes -->
-    <string name="web_today_answered">答题：共 %1$d 题 · 对 %2$d · 错 %3$d</string>
-    <string name="web_today_rounds">答题次数：锁屏 %1$d 轮 · 主动 %2$d 轮 · 限时用完 %3$d 轮 · 答题挑战 %4$d 轮</string>
-    <string name="web_today_remaining_on">今日可观看剩余：%1$s</string>
-    <string name="web_today_remaining_off">今日可观看剩余：未启用</string>
     <string name="web_today_total">今日已观看总时长：%1$s</string>
-    <string name="web_today_badge">集章：%1$s 奖励 %2$d 次 / 成功 %3$d 次</string>
-    <string name="web_badge_period_day">今日</string>
-    <string name="web_badge_period_week">本周</string>
-    <string name="web_badge_period_month">本月</string>
-    <string name="web_today_reward">今日奖励时长：%1$s</string>
-    <string name="web_today_run">运行记录：启动 %1$s（已用 %2$s）· 最后活动 %3$s（已用 %4$s）</string>
-    <string name="web_today_run_none">运行记录：暂无</string>
-    <string name="web_reward_remaining">奖励时长剩余：%1$s</string>
     <string name="mode_child">孩子模式（答题解锁）</string>
     <string name="mode_parent">家长模式（不弹题）</string>
     <string name="web_no_subjects">该年级暂无内置学科题库。</string>
@@ -349,7 +330,6 @@
 
     <!-- Web 远程管理：状态/日志/诊断文案 -->
     <string name="web_unit_seconds">秒</string>
-    <string name="web_ui_fallback_tag">界面识别</string>
     <string name="web_bank_count_label">题库数：</string>
     <string name="web_fallback_builtin_any">(回退内置题库·同科任意版本)</string>
     <string name="web_fallback_builtin">(回退内置题库)</string>
