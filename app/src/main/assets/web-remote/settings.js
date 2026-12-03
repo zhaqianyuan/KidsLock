@@ -473,9 +473,49 @@ document.addEventListener('change', function (e) {
     if (window.AppPicker && window.AppPicker.prepare) window.AppPicker.prepare();
   }
 
+  function renderChallenge(body) {
+    var node = body.querySelector('#challengeData');
+    if (!node) return;
+    var data;
+    try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
+    function val(name, value) {
+      var el = body.querySelector('[name=' + name + ']');
+      if (el) el.value = value;
+    }
+    function check(name, on) {
+      var el = body.querySelector('[name=' + name + ']');
+      if (el) el.checked = !!on;
+    }
+    val('reward_hour', Math.floor((data.rewardMinutes || 0) / 60));
+    val('reward_min', (data.rewardMinutes || 0) % 60);
+    check('challenge_on', data.enabled);
+    val('challenge_questions', data.questions);
+    val('challenge_max_wrong', data.maxWrong);
+    check('challenge_reward_limit_enabled', data.rewardLimitEnabled);
+    val('challenge_reward_limit', data.rewardLimit);
+    var period = body.querySelector('[name=badge_period]');
+    if (period) period.value = data.badgePeriod || 'day';
+    check('challenge_badge_visible', data.badgeVisible);
+  }
+
+  function renderOnline(body) {
+    var node = body.querySelector('#onlineData');
+    if (!node) return;
+    var data;
+    try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
+    var on = body.querySelector('[name=online]');
+    if (on) on.checked = !!data.enabled;
+    var url = body.querySelector('[name=server_url]');
+    if (url) url.value = data.url || '';
+    var child = body.querySelector('[name=child_id]');
+    if (child) child.value = data.childId || '';
+  }
+
   function renderSectionData(body) {
     renderRange(body);
     renderInterval(body);
+    renderChallenge(body);
+    renderOnline(body);
     renderCoverage(body);
     renderDaily(body);
   }

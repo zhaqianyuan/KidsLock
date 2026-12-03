@@ -1,16 +1,17 @@
 <div class="card section-fields" data-field-section="challenge">
 <b>答题挑战</b>
-<div class=row><label>奖励小时（0~23）<input type=number name=reward_hour min=0 max=23 value={{reward_hour_value}}></label>
-<label>奖励分钟（0~59）<input type=number name=reward_min min=0 max=59 value={{reward_min_value}}></label></div>
-<label><input type=checkbox name=challenge_on value=1{{challenge_checked}}> 启用答题挑战</label>
-<label>挑战题数（1~100）<input type=number name=challenge_questions min=1 max=100 value={{challenge_questions_value}}></label>
-<label>允许错题数（0~50）<input type=number name=challenge_max_wrong min=0 max=50 value={{challenge_wrong_value}}></label>
-<label><input type=checkbox name=challenge_reward_limit_enabled value=1{{challenge_reward_limit_checked}}> 限制每日奖励次数</label>
+<script type="application/json" id="challengeData">{{challenge_json}}</script>
+<div class=row><label>奖励小时（0~23）<input type=number name=reward_hour min=0 max=23></label>
+<label>奖励分钟（0~59）<input type=number name=reward_min min=0 max=59></label></div>
+<label><input type=checkbox name=challenge_on value=1> 启用答题挑战</label>
+<label>挑战题数（1~100）<input type=number name=challenge_questions min=1 max=100></label>
+<label>允许错题数（0~50）<input type=number name=challenge_max_wrong min=0 max=50></label>
+<label><input type=checkbox name=challenge_reward_limit_enabled value=1> 限制每日奖励次数</label>
 <p class=hint>关闭时不限制奖励次数；开启后超出次数的成功挑战仍会记录徽章，但不再发放奖励、也不会解锁。</p>
-<label>每日奖励次数（1~20）<input type=number name=challenge_reward_limit min=1 max=20 value={{challenge_reward_limit_value}}></label>
-<label>集章期（只影响徽章统计）<select name=badge_period>{{badge_period_options}}</select></label>
+<label>每日奖励次数（1~20）<input type=number name=challenge_reward_limit min=1 max=20></label>
+<label>集章期（只影响徽章统计）<select name=badge_period><option value="day">今日</option><option value="week">本周</option><option value="month">本月</option></select></label>
 <p class=hint>徽章按所选周期汇总：每周为日历周（周一至周日），每月为日历月；不影响每日奖励次数。</p>
-<label><input type=checkbox name=challenge_badge_visible value=1 {{challenge_badge_visible_checked}}> 在答题界面显示徽章</label>
+<label><input type=checkbox name=challenge_badge_visible value=1> 在答题界面显示徽章</label>
 <p class=hint>关闭后只是不显示徽章，集章统计和每日奖励不受影响。</p>
 <p class=hint>锁屏答题进行中时，修改题数、错题数或奖励上限不会影响当前轮次，下一轮开始时生效。</p>
 <p class=hint>挑战期间每轮固定取题；答完固定题数且错误不超过允许值即成功，成功或家长解锁发放奖励时长。</p>

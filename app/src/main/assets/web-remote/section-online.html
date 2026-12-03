@@ -1,6 +1,7 @@
 <div class="card section-fields" data-field-section="online">
 <b>在线题库（可选）</b>
-<label><input type=checkbox name=online value=1{{online_checked}}> 启用在线题库</label>
-<label>服务器地址<input type=text name=server_url value="{{server_url_value}}" placeholder="http://192.168.1.10:8000"></label>
-<label>孩子ID<input type=text name=child_id value="{{child_id_value}}"></label>
+<script type="application/json" id="onlineData">{{online_json}}</script>
+<label><input type=checkbox name=online value=1> 启用在线题库</label>
+<label>服务器地址<input type=text name=server_url value="" placeholder="http://192.168.1.10:8000"></label>
+<label>孩子ID<input type=text name=child_id value=""></label>
 </div>
