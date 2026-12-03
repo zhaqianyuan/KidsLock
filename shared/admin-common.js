@@ -125,10 +125,10 @@
 
   /** 按需加载的管理页模块；只在真正打开对应面板时下载。 */
   var MODULE_SRC = {
-    form: '/admin-question-form.js?v=8',
-    subjects: '/admin-subject-panel.js?v=7',
-    import: '/admin-import-panel.js?v=8',
-    mastery: '/admin-mastery.js?v=8'
+    form: '/admin-question-form.js?v=9',
+    subjects: '/admin-subject-panel.js?v=8',
+    import: '/admin-import-panel.js?v=9',
+    mastery: '/admin-mastery.js?v=9'
   };
   var moduleLoads = {};
 

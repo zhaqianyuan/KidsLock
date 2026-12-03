@@ -1,6 +1,14 @@
 (function (global) {
   'use strict';
 
+  var TEXT = {
+    summary: '共 {0} 题 · 显示 {1} 题',
+    filtered: '（已筛选）',
+    boolAnswerInvalid: '判断题答案只能是「正确」或「错误」',
+    noOptions: '没有选项',
+    answerEmpty: '答案为空'
+  };
+
   var Common = global.AdminCommon;
 
   function keyOf(q, options) {
@@ -156,7 +164,8 @@
 
   function statsHtml(o) {
     o = o || {};
-    var s = '共 ' + (o.total || 0) + ' 题 · 显示 ' + (o.shown || 0) + ' 题' + (o.hasFilter ? '（已筛选）' : '');
+    var s = TEXT.summary.replace('{0}', o.total || 0).replace('{1}', o.shown || 0)
+      + (o.hasFilter ? TEXT.filtered : '');
     if (o.totalBad > 0) s += '<span class="bad"><i class="fas fa-triangle-exclamation"></i> ' + o.totalBad + ' 道答案异常</span>';
     if (o.totalDup > 0) s += '<span class="bad"><i class="fas fa-copy"></i> ' + o.totalDup + ' 道疑似重复</span>';
     return s;
@@ -172,12 +181,12 @@
     var ans = String(q.answer == null ? '' : q.answer).trim();
     var opts = (q.options || []).map(function (o) { return String(o).trim(); });
     if (type === 'bool') {
-      if (ans !== '正确' && ans !== '错误') return '判断题答案只能是「正确」或「错误」';
+      if (ans !== '正确' && ans !== '错误') return TEXT.boolAnswerInvalid;
       return null;
     }
     if (type === 'choice' || type === '' || type === undefined) {
-      if (opts.length === 0) return '没有选项';
-      if (!ans) return '答案为空';
+      if (opts.length === 0) return TEXT.noOptions;
+      if (!ans) return TEXT.answerEmpty;
       if (opts.indexOf(ans) < 0) return '答案「' + ans + '」不在选项中';
       return null;
     }

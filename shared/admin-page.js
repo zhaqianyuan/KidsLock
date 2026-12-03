@@ -1,6 +1,20 @@
 (function (global) {
   'use strict';
 
+  var TEXT = {
+    allSubjects: '全部学科',
+    allTypes: '全部题型',
+    loadFailed: '加载失败',
+    deleteFailed: '删除失败',
+    saved: '已保存',
+    generatingExcel: '正在生成 Excel 下载...',
+    generatingJson: '正在生成 JSON 下载...',
+    loaded: '已加载题库',
+    updated: '题目已更新',
+    added: '题目已新增',
+    panelFailed: '面板加载失败'
+  };
+
 
 
   function fillSelect(id, values, allText, current, labelFn) {
@@ -25,11 +39,11 @@
     var subjects = (data.subjects || []).map(function (s) { return s.name; });
     qs.forEach(function (q) { if (q.subject && subjects.indexOf(q.subject) < 0) subjects.push(q.subject); });
 
-    fillSelect('filterSubject', subjects, '全部学科', f.subject);
+    fillSelect('filterSubject', subjects, TEXT.allSubjects, f.subject);
     fillSelect('filterGrade', Array.from(new Set(qs.map(function (q) { return q.grade; }))).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; }), '全部年级', f.grade);
     var types = ['choice', 'bool'];
     qs.forEach(function (q) { if (q.type && types.indexOf(q.type) < 0) types.push(q.type); });
-    fillSelect('filterType', types, '全部题型', f.type, function (v) { return (o.typeLabel || {})[v] || v; });
+    fillSelect('filterType', types, TEXT.allTypes, f.type, function (v) { return (o.typeLabel || {})[v] || v; });
     fillSelect('filterUnit', Array.from(new Set(qs.map(function (q) { return q.unit; }).filter(Boolean))).sort(function (a, b) { return String(a).localeCompare(String(b), 'zh'); }), '全部单元', f.unit);
     fillSelect('filterKnowledge', Array.from(new Set(qs.map(function (q) { return q.knowledge; }).filter(Boolean))).sort(function (a, b) { return String(a).localeCompare(String(b), 'zh'); }), '全部知识点', f.knowledge);
 
@@ -66,9 +80,9 @@
     try {
       return await adapter.loadBank();
     } catch (e) {
-      var msg = global.AdminCommon ? global.AdminCommon.errorText(e) : (e && e.message ? e.message : '加载失败');
+      var msg = global.AdminCommon ? global.AdminCommon.errorText(e) : (e && e.message ? e.message : TEXT.loadFailed);
       if (global.AdminShell) {
-        global.AdminShell.showPageWarn('加载失败：' + msg);
+        global.AdminShell.showPageWarn(TEXT.loadFailed + '：' + msg);
       }
       if (opts.onError) opts.onError(e);
       return null;
@@ -83,7 +97,7 @@
       if (opts.success) opts.success();
       return true;
     } catch (e) {
-      var msg = global.AdminCommon ? global.AdminCommon.errorText(e) : (e && e.message ? e.message : '删除失败');
+      var msg = global.AdminCommon ? global.AdminCommon.errorText(e) : (e && e.message ? e.message : TEXT.deleteFailed);
       if (global.AdminShell) {
         global.AdminShell.toast(msg, true);
       }
@@ -97,7 +111,7 @@
     try {
       await opts.adapter.saveQuestion(opts.question);
       if (opts.reload) await opts.reload();
-      if (global.AdminShell) global.AdminShell.setStatus('saved', '已保存');
+      if (global.AdminShell) global.AdminShell.setStatus('saved', TEXT.saved);
       if (opts.success) opts.success();
       return true;
     } catch (e) {
@@ -206,7 +220,7 @@
 
   function exportFile(kind, adapter) {
     var isExcel = kind === 'excel';
-    global.AdminShell.toast(isExcel ? '正在生成 Excel 下载...' : '正在生成 JSON 下载...', false);
+    global.AdminShell.toast(isExcel ? TEXT.generatingExcel : TEXT.generatingJson, false);
     setTimeout(function () {
       window.location.href = adapter.exportUrl(kind);
     }, 300);
@@ -295,7 +309,7 @@
     });
     if (o.render) o.render();
     if (o.onLoaded) o.onLoaded(bank);
-    if (!o.silent) global.AdminShell.setStatus('saved', '已加载题库');
+    if (!o.silent) global.AdminShell.setStatus('saved', TEXT.loaded);
     return bank;
   }
 
@@ -364,7 +378,7 @@
                 question: q,
                 reload: o.reload,
                 success: function () {
-                  var text = o.successText ? o.successText(isEdit) : (isEdit ? '题目已更新' : '题目已新增');
+                  var text = o.successText ? o.successText(isEdit) : (isEdit ? TEXT.updated : TEXT.added);
                   notify(text, false);
                 }
               });
