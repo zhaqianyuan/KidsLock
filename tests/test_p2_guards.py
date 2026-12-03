@@ -233,15 +233,16 @@ class P2GuardsTest(unittest.TestCase):
     def test_web_settings_section_fragments(self):
         """分区字段模板：出题范围不再留隐藏卡片，浮窗按分区请求服务端片段。"""
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
         # 页面只保留摘要卡，出题范围整张卡片已删除
         self.assertNotIn("id=secRange", html)
         self.assertNotIn("{{grade_select}}", html)
         self.assertNotIn("{{subject_rows}}", html)
         # 浮窗按分区取片段，年级切换走同一接口
-        self.assertIn("'/settings/section/' + encodeURIComponent(name)", html)
-        self.assertIn("loadRemoteSection(conf.remote, e.target.value)", html)
+        self.assertIn("'/settings/section/' + encodeURIComponent(name)", js)
+        self.assertIn("loadRemoteSection(conf.remote, e.target.value)", js)
         # 关闭浮窗丢弃片段，不残留 DOM
-        self.assertIn("body.innerHTML = ''", html)
+        self.assertIn("body.innerHTML = ''", js)
         java = read("WebRemoteServer.java")
         self.assertIn('path.startsWith("/settings/section/")', java)
         self.assertIn("private String sectionFields(", java)
@@ -249,7 +250,7 @@ class P2GuardsTest(unittest.TestCase):
         # 出题间隔同样改为片段（间隔 + 答错后两张卡），页面不再有对应卡片
         self.assertNotIn("id=secInterval", html)
         self.assertNotIn("id=secWrong", html)
-        self.assertIn("interval: {title: SETTINGS_TEXT.sections.interval, remote: 'interval'}", html)
+        self.assertIn("interval: {title: SETTINGS_TEXT.sections.interval, remote: 'interval'}", js)
         self.assertIn("private String intervalFields(", java)
         self.assertIn("intervalapp_", java)
         # 片段 HTML 回到 assets，Java 只组装 token（同一套 {{token}} 机制）
@@ -265,8 +266,8 @@ class P2GuardsTest(unittest.TestCase):
         # 每日限时 / 答题挑战 / 在线题库同样改为片段
         for key, sec_id in (("daily", "secDaily"), ("challenge", "secChallenge"), ("online", "secOnline")):
             self.assertNotIn("id=" + sec_id, html)
-            self.assertIn("%s: {title: " % key, html)
-            self.assertIn("remote: '%s'" % key, html)
+            self.assertIn("%s: {title: " % key, js)
+            self.assertIn("remote: '%s'" % key, js)
         for method in ("dailyFields", "challengeFields", "onlineFields"):
             self.assertIn("private String " + method + "(", java)
         for tpl in ("section-daily.html", "section-challenge.html", "section-online.html"):
@@ -275,7 +276,7 @@ class P2GuardsTest(unittest.TestCase):
         # 内容限制：应用拦截 + 标题关键词两张卡
         for sec_id in ("secContentApps", "secContentTitle"):
             self.assertNotIn("id=" + sec_id, html)
-        self.assertIn("content: {title: SETTINGS_TEXT.sections.content, remote: 'content'}", html)
+        self.assertIn("content: {title: SETTINGS_TEXT.sections.content, remote: 'content'}", js)
         self.assertIn("private String contentFields(", java)
         self.assertTrue((assets / "section-content.html").is_file())
         self.assertIn('renderTemplate("web-remote/section-content.html"', java)
@@ -325,9 +326,9 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("dailyLimitPrefix", js)
         self.assertIn("watchedPrefix", js)
         self.assertIn("remainingSeconds", js)
-        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        settings_js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
         for key in ("appBlockPrefix:", "dailyLimitPrefix:", "watchedPrefix:"):
-            self.assertIn(key, html)
+            self.assertIn(key, settings_js)
         java = read("WebRemoteServer.java")
         self.assertNotIn("private String sectionCards()", java)
         self.assertIn("sectionCardsJson", java)
@@ -366,18 +367,33 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("UNKNOWN_SECTION", java)
 
     def test_web_remote_copy_text_tables(self):
-        """D-34：设置页与选择器文案集中在页面/组件 TEXT 表。"""
-        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        self.assertIn("window.SETTINGS_TEXT = {", html)
-        for key in ("errors", "adb", "foreground", "update", "section", "mode", "sections"):
-            self.assertIn("  " + key + ": {", html)
-        self.assertIn("SETTINGS_TEXT.adb.checking", html)
-        self.assertIn("SETTINGS_TEXT.update.sameVersionHint", html)
-        self.assertIn("SETTINGS_TEXT.sections.range", html)
+        """D-34：设置页与选择器文案集中在页面/组件 TEXT 表（页面 JS 里）。"""
+        settings_js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
+        self.assertIn("window.SETTINGS_TEXT = {", settings_js)
+        for key in ("errors", "adb", "foreground", "update", "section", "mode", "sections", "flash"):
+            self.assertIn("  " + key + ": {", settings_js)
+        self.assertIn("SETTINGS_TEXT.adb.checking", settings_js)
+        self.assertIn("SETTINGS_TEXT.update.sameVersionHint", settings_js)
+        self.assertIn("SETTINGS_TEXT.sections.range", settings_js)
         picker = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "app-picker.js").read_text(encoding="utf-8")
         self.assertIn("var PICKER_TEXT = {", picker)
         self.assertIn("PICKER_TEXT.saveFailedPrefix", picker)
         self.assertIn("PICKER_TEXT.countPrefix", picker)
+
+    def test_settings_logic_is_external(self):
+        """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
+        pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
+        html = (pages / "settings.html").read_text(encoding="utf-8")
+        self.assertIn('<script src="/settings.js?v=1"></script>', html)
+        script_lines = 0
+        for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
+            script_lines += len([line for line in block.splitlines() if line.strip()])
+        self.assertLessEqual(script_lines, 6, "settings.html 只允许数据注入脚本")
+        js = (pages / "settings.js").read_text(encoding="utf-8")
+        for fn in ("openPinModal", "openRebootModal", "openAdbModal", "openUpdateModal",
+                   "openSectionModal", "loadRemoteSection"):
+            self.assertIn(fn, js)
+        self.assertNotIn("function openPinModal()", html)
 
     def test_flash_uses_codes(self):
         """D-34：flash 只传 code；页面用 FLASH_TEXT 渲染，不再由服务端拼 HTML。"""
@@ -388,9 +404,9 @@ class P2GuardsTest(unittest.TestCase):
             self.assertIn("{{flash_json}}", html, name)
             self.assertIn("/flash.js?v=1", html, name)
             self.assertNotIn("{{flash}}", html, name)
-        settings = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn("flash: {", settings)
-        self.assertIn("PIN_DEFAULT_NOT_ALLOWED", settings)
+        settings_js = (pages / "settings.js").read_text(encoding="utf-8")
+        self.assertIn("  flash: {", settings_js)
+        self.assertIn("PIN_DEFAULT_NOT_ALLOWED", settings_js)
         java = read("WebRemoteServer.java")
         self.assertNotIn('tokens.put("flash"', java)
         self.assertIn('tokens.put("flash_json"', java)
@@ -412,7 +428,8 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("/api/debug/adb", java)
         self.assertIn("handleAdbAction", java)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        self.assertIn("openAdbModal", html)
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
+        self.assertIn("openAdbModal", js)
         self.assertIn("adbConfirm", html)
         self.assertIn("rebootConfirm", html)
         self.assertLess(html.index("id=adbPin"), html.index("id=adbConfirm"))
@@ -437,8 +454,8 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("/api/foreground-app", java)
         self.assertIn("handleIntervalWhitelist", java)
         self.assertIn("web_interval_whitelist_add_foreground", java)
-        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        self.assertIn("addForegroundApp", html)
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
+        self.assertIn("addForegroundApp", js)
         self.assertIn("web_interval_whitelist_add_foreground", java)
 
     def test_adb_off_restore_guard(self):
@@ -447,8 +464,8 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("listeningBefore", java)
         self.assertIn("web_adb_restore_unsupported", java)
         self.assertIn("web_adb_restore_failed", java)
-        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        self.assertIn("j.restored", html)
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
+        self.assertIn("j.restored", js)
         strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
         self.assertIn("web_adb_restore_unsupported", strings)
         self.assertIn("web_adb_restore_failed", strings)

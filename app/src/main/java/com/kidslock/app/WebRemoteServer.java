@@ -658,6 +658,10 @@ public class WebRemoteServer {
                 writeAsset(out, "web-remote/flash.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/settings.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "web-remote/settings.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/admin-common.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-common.js", "application/javascript; charset=utf-8");
                 return;
