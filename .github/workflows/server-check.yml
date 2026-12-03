@@ -93,6 +93,9 @@ jobs:
       - name: Run login page JS smoke test
         run: python3 tests/test_login_js_smoke.py
 
+      - name: Run DOM stub smoke test
+        run: python3 tests/test_dom_stub.py
+
       - name: Check daily stats reset and locking
         run: python3 tests/test_daily_stats_guard.py
 
