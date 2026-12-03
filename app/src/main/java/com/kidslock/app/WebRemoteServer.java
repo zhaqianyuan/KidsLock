@@ -2915,60 +2915,37 @@ public class WebRemoteServer {
     /** 答题挑战字段模板：HTML 在 assets，Java 只组装 token。 */
     private String challengeFields() {
         Map<String, String> tokens = new HashMap<>();
-        
-        
-        
-        tokens.put("reward_hour_value", String.valueOf(pref.getRewardMinutes() / 60));
-        tokens.put("reward_min_value", String.valueOf(pref.getRewardMinutes() % 60));
-        
-        tokens.put("challenge_checked", pref.isChallengeEnabled() ? " checked" : "");
-        
-        tokens.put("challenge_questions_value", String.valueOf(pref.getChallengeQuestions()));
-        
-        tokens.put("challenge_wrong_value", String.valueOf(pref.getChallengeMaxWrong()));
-        
-        
-        
-        
-        
-        tokens.put("challenge_reward_limit_checked",
-                pref.isChallengeRewardLimitEnabled() ? " checked" : "");
-        tokens.put("challenge_reward_limit_value",
-                String.valueOf(pref.getChallengeRewardLimit()));
-        
-        
-        
-        
-        tokens.put("challenge_badge_visible_checked",
-                pref.isChallengeBadgeVisible() ? "checked" : "");
-        String currentPeriod = pref.getBadgePeriod();
-        StringBuilder periodOptions = new StringBuilder();
-        for (String[] option : new String[][]{
-                {PrefManager.BADGE_PERIOD_DAY, context.getString(R.string.badge_period_day)},
-                {PrefManager.BADGE_PERIOD_WEEK, context.getString(R.string.badge_period_week)},
-                {PrefManager.BADGE_PERIOD_MONTH, context.getString(R.string.badge_period_month)}}) {
-            periodOptions.append("<option value=\"").append(option[0]).append("\"")
-                    .append(option[0].equals(currentPeriod) ? " selected" : "")
-                    .append(">").append(esc(option[1])).append("</option>");
-        }
-        tokens.put("badge_period_options", periodOptions.toString());
+        tokens.put("challenge_json", challengeJson());
         return renderTemplate("web-remote/section-challenge.html", tokens);
     }
 
-    /** 在线题库字段模板：HTML 在 assets，Java 只组装 token。 */
+    private String challengeJson() {
+        JSONObject root = new JSONObject();
+        put(root, "rewardMinutes", pref.getRewardMinutes());
+        put(root, "enabled", pref.isChallengeEnabled());
+        put(root, "questions", pref.getChallengeQuestions());
+        put(root, "maxWrong", pref.getChallengeMaxWrong());
+        put(root, "rewardLimitEnabled", pref.isChallengeRewardLimitEnabled());
+        put(root, "rewardLimit", pref.getChallengeRewardLimit());
+        put(root, "badgePeriod", pref.getBadgePeriod());
+        put(root, "badgeVisible", pref.isChallengeBadgeVisible());
+        return jsonForScript(root.toString());
+    }
+
     private String onlineFields() {
         Map<String, String> tokens = new HashMap<>();
-        
-        
-        tokens.put("online_checked", pref.isOnline() ? " checked" : "");
-        
-        tokens.put("server_url_value", esc(pref.getServerUrl()));
-        
-        tokens.put("child_id_value", esc(pref.getChildId()));
+        tokens.put("online_json", onlineJson());
         return renderTemplate("web-remote/section-online.html", tokens);
     }
 
-    /** 内容限制字段模板：应用拦截 + 桌面应用 + 标题关键词，HTML 在 assets。 */
+    private String onlineJson() {
+        JSONObject root = new JSONObject();
+        put(root, "enabled", pref.isOnline());
+        put(root, "url", pref.getServerUrl());
+        put(root, "childId", pref.getChildId());
+        return jsonForScript(root.toString());
+    }
+
     private String contentFields() {
         String homePkg = defaultHomePackage();
         String customHome = pref.getCustomHomePackage();
