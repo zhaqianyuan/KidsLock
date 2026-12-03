@@ -2,6 +2,9 @@
   'use strict';
 
   var TEXT = {
+    pageInfo: '第 {0}/{1} 页 · 共 {2} 题',
+    prevPage: '上一页',
+    nextPage: '下一页',
     deleteSelected: '删除选中',
     bankFile: '题库文件：',
     questionsUnit: ' 题 · ',
@@ -124,9 +127,24 @@
     }
   }
 
+  function fill(tpl, values) {
+    return String(tpl).replace(/\{(\d+)\}/g, function (m, i) { return values[i] == null ? '' : values[i]; });
+  }
+
+  var lastOpts = null;
+  var page = 1;
+  var pageSize = 50;
+
   function render(opts) {
+    lastOpts = opts;
+    if (opts.resetPage) page = 1;
     var list = opts.list || [];
     var total = opts.total || 0;
+    var totalShown = list.length;
+    var pages = Math.max(1, Math.ceil(totalShown / pageSize));
+    if (page > pages) page = pages;
+    var start = (page - 1) * pageSize;
+    var pageList = list.slice(start, start + pageSize);
     var selected = opts.selected || new Set();
     var tableBox = opts.tableBox;
     var statsText = opts.statsText;
@@ -171,6 +189,27 @@
     tableBox.querySelectorAll('.delBtn').forEach(function (b) {
       b.onclick = function () { if (opts.onDelete) opts.onDelete(b.dataset.id); };
     });
+
+    if (pages > 1) {
+      var pager = document.createElement('div');
+      pager.className = 'table-pager';
+      var info = document.createElement('span');
+      info.textContent = fill(TEXT.pageInfo, [page, pages, totalShown]);
+      var prev = document.createElement('button');
+      prev.type = 'button';
+      prev.textContent = TEXT.prevPage;
+      prev.disabled = page <= 1;
+      prev.onclick = function () { if (page > 1) { page--; render(lastOpts); } };
+      var next = document.createElement('button');
+      next.type = 'button';
+      next.textContent = TEXT.nextPage;
+      next.disabled = page >= pages;
+      next.onclick = function () { if (page < pages) { page++; render(lastOpts); } };
+      pager.appendChild(prev);
+      pager.appendChild(info);
+      pager.appendChild(next);
+      tableBox.appendChild(pager);
+    }
 
     var all = tableBox.querySelectorAll('.rowCk');
     var selAll = tableBox.querySelector('#selAll');
@@ -271,6 +310,7 @@
     });
 
     render({
+      resetPage: true,
       tableBox: document.getElementById('tableBox'),
       statsText: document.getElementById('statsText'),
       list: result.list,
