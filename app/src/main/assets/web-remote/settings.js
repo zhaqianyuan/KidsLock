@@ -190,6 +190,12 @@ window.SETTINGS_TEXT = {
       overlay_exception: '悬浮窗创建异常'
     }
   },
+  range: {
+    primary: '小学', suffix: '年级',
+    j1: '初一', j2: '初二', j3: '初三',
+    anyEdition: '任意版本',
+    noSubjects: '该年级暂无内置学科题库。'
+  },
   coverage: {
     bankLabel: '题库数：',
     unit: ' 题',
@@ -357,7 +363,75 @@ document.addEventListener('change', function (e) {
       + durationText(parseInt(total.getAttribute('data-total'), 10));
   }
 
+  function gradeLabel(grade) {
+    if (grade <= 6) return SETTINGS_TEXT.range.primary + grade + SETTINGS_TEXT.range.suffix;
+    if (grade === 7) return SETTINGS_TEXT.range.j1;
+    if (grade === 8) return SETTINGS_TEXT.range.j2;
+    if (grade === 9) return SETTINGS_TEXT.range.j3;
+    return grade + SETTINGS_TEXT.range.suffix;
+  }
+
+  function renderRange(body) {
+    var node = body.querySelector('#rangeData');
+    if (!node) return;
+    var data;
+    try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
+    var select = body.querySelector('select[name=grade]');
+    if (select) {
+      select.innerHTML = '';
+      for (var g = 1; g <= 9; g++) {
+        var option = document.createElement('option');
+        option.value = g;
+        option.textContent = gradeLabel(g);
+        select.appendChild(option);
+      }
+      select.value = String(data.grade || 1);
+    }
+    var box = body.querySelector('#subjectRows');
+    if (!box) return;
+    box.innerHTML = '';
+    var subjects = data.subjects || [];
+    if (!subjects.length) {
+      var empty = document.createElement('p');
+      empty.className = 'hint';
+      empty.textContent = SETTINGS_TEXT.range.noSubjects;
+      box.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < subjects.length; i++) {
+      var subject = subjects[i];
+      var row = document.createElement('div');
+      row.className = 'subject';
+      var label = document.createElement('label');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.name = 'sub' + i;
+      cb.value = '1';
+      cb.checked = !!subject.selected;
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(' ' + subject.name));
+      row.appendChild(label);
+      var ed = document.createElement('select');
+      ed.name = 'ed' + i;
+      var any = document.createElement('option');
+      any.value = '';
+      any.textContent = SETTINGS_TEXT.range.anyEdition;
+      ed.appendChild(any);
+      var editions = subject.editions || [];
+      for (var e = 0; e < editions.length; e++) {
+        var opt = document.createElement('option');
+        opt.value = editions[e];
+        opt.textContent = editions[e];
+        opt.selected = editions[e] === subject.edition;
+        ed.appendChild(opt);
+      }
+      row.appendChild(ed);
+      box.appendChild(row);
+    }
+  }
+
   function renderSectionData(body) {
+    renderRange(body);
     renderCoverage(body);
     renderDaily(body);
   }

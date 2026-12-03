@@ -2805,9 +2805,8 @@ public class WebRemoteServer {
         List<String> selected = pref.getSelectedSubjects(subjects);
         Map<String, String> tokens = new HashMap<>();
         
-        tokens.put("grade_select", gradeSelectHtml(grade));
         
-        tokens.put("subject_rows", subjectRowsHtml(grade, subjects, selected));
+        tokens.put("range_json", rangeJson(grade, subjects, selected));
         tokens.put("coverage_json", coverageData(grade, subjects, selected));
         return renderTemplate("web-remote/section-range.html", tokens);
     }
@@ -3033,6 +3032,28 @@ public class WebRemoteServer {
         
         
         return renderTemplate("web-remote/settings.html", tokens);
+    }
+
+    /** 出题范围数据（D-35）：年级/学科/教材版本，文案在 settings.js。 */
+    private String rangeJson(int grade, List<String> subjects, List<String> selected) {
+        JSONObject root = new JSONObject();
+        put(root, "grade", grade);
+        JSONArray list = new JSONArray();
+        for (String subject : subjects) {
+            JSONObject item = new JSONObject();
+            put(item, "name", subject);
+            put(item, "selected", selected.contains(subject));
+            String edition = pref.getEditionForSubject(subject);
+            List<String> editions = bank.editionsForSubject(grade, subject);
+            if (!edition.isEmpty() && !editions.contains(edition)) edition = "";
+            put(item, "edition", edition);
+            JSONArray arr = new JSONArray();
+            for (String ed : editions) arr.put(ed);
+            put(item, "editions", arr);
+            list.put(item);
+        }
+        put(root, "subjects", list);
+        return jsonForScript(root.toString());
     }
 
     /** 出题范围覆盖率：只返回数据，文案由 settings.js 的 SETTINGS_TEXT.coverage 渲染。 */
