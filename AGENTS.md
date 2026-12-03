@@ -12,3 +12,4 @@
 - **兼容与发布**：保持 `/api/next`、`/api/submit` 等旧接口兼容；发版检查详见开发规则 §6–§7。
 - **代码习惯**：不直接改 `main`，除非用户明确要求；大范围重构先给清单；详见开发规则 §8。
 - **前端文案**：题库前端静态文案可留在 JS/HTML；App 原生文案统一 `strings.xml`，不在 Java 中硬编码；不再使用 `shared/ui-messages.json`（详见开发规则文末）。
+- **前端与文案分层**：后端只回数据/code，不拼 HTML；HTML 不写内联 script/style/事件；`strings.xml` 只放原生文案，App Web 文案在前端 `TEXT` 表；NAS 消息沿用 `shared/*-messages.json`。详见 `dev-docs/DEVELOPMENT_RULES.md`「前端与文案分层」，存量债务见 allowlist。

@@ -2640,15 +2640,6 @@ public class WebRemoteServer {
 
     private String intervalFields() {
         String intervalMode = pref.getIntervalLockMode();
-        StringBuilder modeOptions = new StringBuilder();
-        for (String[] option : new String[][]{
-                {PrefManager.INTERVAL_MODE_ALL, context.getString(R.string.interval_lock_mode_all)},
-                {PrefManager.INTERVAL_MODE_OFF, context.getString(R.string.interval_lock_mode_off)},
-                {PrefManager.INTERVAL_MODE_WHITELIST, context.getString(R.string.interval_lock_mode_whitelist)}}) {
-            modeOptions.append("<option value=\"").append(option[0]).append("\"")
-                    .append(option[0].equals(intervalMode) ? " selected" : "")
-                    .append(">").append(esc(option[1])).append("</option>");
-        }
         String homePkg = defaultHomePackage();
         String customHome = pref.getCustomHomePackage();
         Set<String> intervalApps = pref.getIntervalLockWhitelist();
@@ -2670,9 +2661,6 @@ public class WebRemoteServer {
             intervalList.add(ri);
             shown.add(extra);
         }
-        int intervalCount = countSelected(intervalList, intervalApps);
-        boolean whitelist = PrefManager.INTERVAL_MODE_WHITELIST.equals(intervalMode);
-        boolean showA11yWarning = whitelist && !isAccessibilityEnabled();
         Map<String, String> tokens = new HashMap<>();
         
         

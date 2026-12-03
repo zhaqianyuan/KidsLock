@@ -1,0 +1,111 @@
+{
+  "app": {
+    "inline_script": 6,
+    "inline_style": 0,
+    "inline_events": 0,
+    "strings_web": 0,
+    "webremote_html": 0,
+    "webremote_style": 0,
+    "webremote_events": 0,
+    "server_html": 0
+  },
+  "shared_html": {
+    "admin-page.html": {
+      "inline_script": 1,
+      "inline_style": 0,
+      "inline_events": 0
+    },
+    "audit-page.html": {
+      "inline_script": 0,
+      "inline_style": 0,
+      "inline_events": 2
+    },
+    "devices-page.html": {
+      "inline_script": 0,
+      "inline_style": 0,
+      "inline_events": 2
+    },
+    "login.html": {
+      "inline_script": 0,
+      "inline_style": 0,
+      "inline_events": 0
+    },
+    "password.html": {
+      "inline_script": 1,
+      "inline_style": 2,
+      "inline_events": 0
+    }
+  },
+  "shared_js": {
+    "admin-api.js": {
+      "chinese_lines": 1,
+      "html_tags": 0,
+      "style": 0
+    },
+    "admin-boot.js": {
+      "chinese_lines": 9,
+      "html_tags": 4,
+      "style": 1
+    },
+    "admin-common.js": {
+      "chinese_lines": 43,
+      "html_tags": 0,
+      "style": 0
+    },
+    "admin-core.js": {
+      "chinese_lines": 14,
+      "html_tags": 53,
+      "style": 17
+    },
+    "admin-import-panel.js": {
+      "chinese_lines": 23,
+      "html_tags": 23,
+      "style": 4
+    },
+    "admin-mastery.js": {
+      "chinese_lines": 15,
+      "html_tags": 48,
+      "style": 14
+    },
+    "admin-page.js": {
+      "chinese_lines": 16,
+      "html_tags": 4,
+      "style": 1
+    },
+    "admin-question-form.js": {
+      "chinese_lines": 33,
+      "html_tags": 76,
+      "style": 4
+    },
+    "admin-shell.js": {
+      "chinese_lines": 30,
+      "html_tags": 75,
+      "style": 6
+    },
+    "admin-subject-panel.js": {
+      "chinese_lines": 22,
+      "html_tags": 40,
+      "style": 7
+    },
+    "audit.js": {
+      "chinese_lines": 8,
+      "html_tags": 12,
+      "style": 0
+    },
+    "auth-modal.js": {
+      "chinese_lines": 9,
+      "html_tags": 12,
+      "style": 0
+    },
+    "common.js": {
+      "chinese_lines": 1,
+      "html_tags": 0,
+      "style": 0
+    },
+    "devices-common.js": {
+      "chinese_lines": 155,
+      "html_tags": 120,
+      "style": 2
+    }
+  }
+}
