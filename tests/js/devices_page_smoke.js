@@ -103,6 +103,16 @@ check('强制刷新按钮使用 device-refresh-btn 样式', !!refreshBtn && refr
 const portCard = Devices.card(Object.assign({}, renamed, {can_edit_port: true}));
 check('可编辑端口时显示修改端口按钮', !!portCard.querySelector('[data-action="port"]'));
 
+// ---------- 升级弹窗默认隐藏（D-36：不用内联 style） ----------
+const upgradeTpl = global.document.templates.upgradeModalTpl
+  && global.document.templates.upgradeModalTpl.content;
+const upgradeExisting = upgradeTpl && upgradeTpl.querySelector('#upgradeExisting');
+const upgradeLog = upgradeTpl && upgradeTpl.querySelector('#upgradeLog');
+check('升级弹窗：已有 APK 下拉默认 hidden 类',
+  !!upgradeExisting && upgradeExisting.classList.contains('hidden'));
+check('升级弹窗：日志链接默认 hidden 类',
+  !!upgradeLog && upgradeLog.classList.contains('hidden'));
+
 if (failures.length) {
   console.log('\nFAILED: ' + failures.join(', '));
   process.exit(1);

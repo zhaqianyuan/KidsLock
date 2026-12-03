@@ -649,14 +649,14 @@ function ensureUpgradeModal() {
     btn.addEventListener('click', function () {
       upgradeMethod = btn.getAttribute('data-method');
       var log = document.getElementById('upgradeLog');
-      if (log) log.style.display = 'none';
+      if (log) log.classList.add('hidden');
       renderUpgradeMethods();
     });
   });
   m.querySelector('#upgradeSource').addEventListener('change', function () {
     var existing = this.value === 'existing';
-    m.querySelector('#upgradeFile').style.display = existing ? 'none' : '';
-    m.querySelector('#upgradeExisting').style.display = existing ? '' : 'none';
+    m.querySelector('#upgradeFile').classList.toggle('hidden', existing);
+    m.querySelector('#upgradeExisting').classList.toggle('hidden', !existing);
   });
   return m;
 }
@@ -672,10 +672,10 @@ function openUpgrade(key) {
   m.querySelector('#upgradeFile').value = '';
   m.querySelector('#upgradeForce').checked = false;
   m.querySelector('#upgradeSource').value = 'upload';
-  m.querySelector('#upgradeFile').style.display = '';
-  m.querySelector('#upgradeExisting').style.display = 'none';
+  m.querySelector('#upgradeFile').classList.remove('hidden');
+  m.querySelector('#upgradeExisting').classList.add('hidden');
   m.querySelector('#upgradeStatus').textContent = '';
-  m.querySelector('#upgradeLog').style.display = 'none';
+  m.querySelector('#upgradeLog').classList.add('hidden');
   m.querySelector('#upgradeSubmit').disabled = false;
   upgradeMethod = upgradeMethodAvailable(device, 'owner') ? 'owner' : 'adb';
   renderUpgradeMethods();
@@ -759,14 +759,14 @@ async function submitUpgrade() {
   status.textContent = isAdb ? TEXT.hints.installingAdb
     : (mode === 'existing' ? TEXT.hints.creatingTask : TEXT.hints.uploading);
   m.querySelector('#upgradeSubmit').disabled = true;
-  log.style.display = 'none';
+  log.classList.add('hidden');
   try {
     var res = await fetch(url, {method: 'POST', body: body, headers: headers});
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok || !data.ok) {
       if (data.log_url) {
         log.href = data.log_url;
-        log.style.display = '';
+        log.classList.remove('hidden');
       }
       throw new Error(data.error || data.code || ('HTTP ' + res.status));
     }

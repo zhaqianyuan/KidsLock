@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="/devices.css?v=13">
 <link rel="stylesheet" href="/auth.css?v=1">
 <script src="/common.js?v=6"></script>
-<script src="/devices-common.js?v=26" defer></script>
+<script src="/devices-common.js?v=27" defer></script>
 </head>
 <body class="devices-page">
 <div class="app">{{AUTH_WARNING}}
@@ -94,10 +94,10 @@
         </select>
       </label>
       <input type="file" id="upgradeFile" accept=".apk,application/vnd.android.package-archive">
-      <select id="upgradeExisting" style="display:none"></select>
+      <select id="upgradeExisting" class="hidden"></select>
       <label class="upgrade-force"><input type="checkbox" id="upgradeForce"> <span data-text="forceReinstall"></span></label>
       <p class="device-modal-hint" id="upgradeStatus"></p>
-      <p class="device-modal-hint"><a id="upgradeLog" href="#" target="_blank" style="display:none" data-text="downloadLog"></a></p>
+      <p class="device-modal-hint"><a id="upgradeLog" href="#" target="_blank" class="hidden" data-text="downloadLog"></a></p>
       <div class="device-modal-actions">
         <button type="button" id="upgradeClose" data-text="close"></button>
         <button type="button" class="primary" id="upgradeSubmit" data-text="submit"></button>
