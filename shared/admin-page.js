@@ -160,6 +160,8 @@
     }
 
     if (!tableBox) return;
+    var oldPager = document.querySelector('.table-pager');
+    if (oldPager) oldPager.remove();
 
     if (list.length === 0) {
       tableBox.innerHTML = global.AdminCore.emptyHtml(opts.hasFilter);
@@ -208,7 +210,7 @@
       pager.appendChild(prev);
       pager.appendChild(info);
       pager.appendChild(next);
-      tableBox.appendChild(pager);
+      if (tableBox.parentNode) tableBox.parentNode.insertBefore(pager, tableBox.nextSibling);
     }
 
     var all = tableBox.querySelectorAll('.rowCk');
