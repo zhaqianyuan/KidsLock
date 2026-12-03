@@ -1,8 +1,28 @@
 (function (global) {
   'use strict';
 
+  function fill(tpl, values) {
+    return String(tpl).replace(/\{(\d+)\}/g, function (m, i) {
+      return values[i] == null ? '' : values[i];
+    });
+  }
+
   var TEXT = {
     summary: '共 {0} 题 · 显示 {1} 题',
+    cols: {
+      id: 'ID', subject: '学科', grade: '年级', edition: '版本', type: '题型',
+      unitKnowledge: '单元 / 知识点', stem: '题目', answer: '选项/答案', actions: '操作'
+    },
+    appUnavailable: 'App当前不可选',
+    duplicateTitle: '与其他题目内容重复',
+    edit: '编辑',
+    delete: '删除',
+    badAnswers: ' 道答案异常',
+    dupQuestions: ' 道疑似重复',
+    noMatch: '没有匹配的题目',
+    clearFilterHint: '（试试清空筛选）',
+    answerNotInOptions: '答案「{0}」不在选项中',
+
     filtered: '（已筛选）',
     boolAnswerInvalid: '判断题答案只能是「正确」或「错误」',
     noOptions: '没有选项',
@@ -118,7 +138,7 @@
 
     var h = '<table><colgroup><col style="width:34px"><col style="width:96px"><col style="width:64px"><col style="width:48px"><col style="width:84px"><col style="width:74px"><col style="width:130px"><col style="width:220px"><col style="width:260px"><col style="width:84px"></colgroup><thead><tr>' +
       '<th style="width:34px"><input type="checkbox" id="selAll"></th>' +
-      '<th>ID</th><th>学科</th><th>年级</th><th>版本</th><th>题型</th><th>单元 / 知识点</th><th>题目</th><th>选项/答案</th><th>操作</th>' +
+      '<th>' + TEXT.cols.id + '</th><th>' + TEXT.cols.subject + '</th><th>' + TEXT.cols.grade + '</th><th>' + TEXT.cols.edition + '</th><th>' + TEXT.cols.type + '</th><th>' + TEXT.cols.unitKnowledge + '</th><th>' + TEXT.cols.stem + '</th><th>' + TEXT.cols.answer + '</th><th>' + TEXT.cols.actions + '</th>' +
       '</tr></thead><tbody>';
 
     (list || []).forEach(function (q) {
@@ -135,9 +155,9 @@
         var optCls = 'opt' + (isAnswer ? (ansBad ? ' ans ans-bad' : ' ans') : '');
         return '<span class="' + optCls + '" title="' + attr(o) + '">' + esc(o) + '</span>';
       }).join('');
-      var appWarn = !ok ? '<br><span class="warn-tag"><i class="fas fa-triangle-exclamation"></i> App当前不可选</span>' : '';
+      var appWarn = !ok ? '<br><span class="warn-tag"><i class="fas fa-triangle-exclamation"></i> ' + TEXT.appUnavailable + '</span>' : '';
       var probIcon = prob ? '<span class="warn-tag" title="' + attr(prob) + '"><i class="fas fa-triangle-exclamation"></i></span>' : '';
-      var dupIcon = dup ? '<span class="warn-tag" style="color:#8a6d1b" title="与其他题目内容重复"><i class="fas fa-copy"></i></span>' : '';
+      var dupIcon = dup ? '<span class="warn-tag" style="color:#8a6d1b" title="' + TEXT.duplicateTitle + '"><i class="fas fa-copy"></i></span>' : '';
       var ansTitle = prob || q.answer || '';
 
       h += '<tr data-id="' + attr(q.id) + '" class="' + rowCls + '">' +
@@ -152,8 +172,8 @@
         '<td style="max-width:300px">' + esc(q.stem) + appWarn + '</td>' +
         '<td title="' + attr(ansTitle) + '"><div class="opts">' + probIcon + dupIcon + (optsHtml || '<span style="color:#9ab0c0">—</span>') + '</div></td>' +
         '<td><div class="acts">' +
-        '<button class="icon-btn editBtn" data-id="' + attr(q.id) + '" title="编辑"><i class="fas fa-pen"></i></button>' +
-        '<button class="icon-btn danger delBtn" data-id="' + attr(q.id) + '" title="删除"><i class="fas fa-trash"></i></button>' +
+        '<button class="icon-btn editBtn" data-id="' + attr(q.id) + '" title="' + TEXT.edit + '"><i class="fas fa-pen"></i></button>' +
+        '<button class="icon-btn danger delBtn" data-id="' + attr(q.id) + '" title="' + TEXT.delete + '"><i class="fas fa-trash"></i></button>' +
         '</div></td></tr>';
     });
 
@@ -166,13 +186,13 @@
     o = o || {};
     var s = TEXT.summary.replace('{0}', o.total || 0).replace('{1}', o.shown || 0)
       + (o.hasFilter ? TEXT.filtered : '');
-    if (o.totalBad > 0) s += '<span class="bad"><i class="fas fa-triangle-exclamation"></i> ' + o.totalBad + ' 道答案异常</span>';
-    if (o.totalDup > 0) s += '<span class="bad"><i class="fas fa-copy"></i> ' + o.totalDup + ' 道疑似重复</span>';
+    if (o.totalBad > 0) s += '<span class="bad"><i class="fas fa-triangle-exclamation"></i> ' + o.totalBad + TEXT.badAnswers + '</span>';
+    if (o.totalDup > 0) s += '<span class="bad"><i class="fas fa-copy"></i> ' + o.totalDup + TEXT.dupQuestions + '</span>';
     return s;
   }
 
   function emptyHtml(hasFilter) {
-    return '<div class="empty"><i class="fas fa-inbox"></i> 没有匹配的题目' + (hasFilter ? '（试试清空筛选）' : '') + '</div>';
+    return '<div class="empty"><i class="fas fa-inbox"></i> ' + TEXT.noMatch + (hasFilter ? TEXT.clearFilterHint : '') + '</div>';
   }
 
 
@@ -187,7 +207,7 @@
     if (type === 'choice' || type === '' || type === undefined) {
       if (opts.length === 0) return TEXT.noOptions;
       if (!ans) return TEXT.answerEmpty;
-      if (opts.indexOf(ans) < 0) return '答案「' + ans + '」不在选项中';
+      if (opts.indexOf(ans) < 0) return fill(TEXT.answerNotInOptions, [ans]);
       return null;
     }
     return null;

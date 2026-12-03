@@ -2,6 +2,11 @@
   'use strict';
 
   var TEXT = {
+    deleteSelected: '删除选中',
+    bankFile: '题库文件：',
+    questionsUnit: ' 题 · ',
+    subjectsUnit: ' 学科 · ',
+    autoSave: '修改立即保存',
     allSubjects: '全部学科',
     allTypes: '全部题型',
     loadFailed: '加载失败',
@@ -193,7 +198,7 @@
     var btn = document.getElementById('delSelBtn');
     if (!btn) return;
     btn.disabled = !selected || selected.size === 0;
-    btn.innerHTML = '<i class="fas fa-trash-alt"></i> 删除选中' +
+    btn.innerHTML = '<i class="fas fa-trash-alt"></i> ' + TEXT.deleteSelected +
       (selected && selected.size ? ' (' + selected.size + ')' : '');
   }
 
@@ -320,8 +325,8 @@
     var oldStatus = document.getElementById('saveStatus');
     // 不把 saveStatus 的 innerHTML 读出来再拼回去，避免 HTML round-trip
     var statusNode = oldStatus ? oldStatus.cloneNode(true) : null;
-    el.innerHTML = '<i class="fas fa-database"></i> 题库文件：<code style="background:#fff;padding:1px 6px;border-radius:6px">' + esc(o.path) + '</code> · ' +
-      (o.questions || 0) + ' 题 · ' + (o.subjects || 0) + ' 学科 · 修改立即保存 <span class="status" id="saveStatus"></span>';
+    el.innerHTML = '<i class="fas fa-database"></i> ' + TEXT.bankFile + '<code style="background:#fff;padding:1px 6px;border-radius:6px">' + esc(o.path) + '</code> · ' +
+      (o.questions || 0) + TEXT.questionsUnit + (o.subjects || 0) + TEXT.subjectsUnit + TEXT.autoSave + ' <span class="status" id="saveStatus"></span>';
     var slot = document.getElementById('saveStatus');
     if (slot && statusNode) slot.parentNode.replaceChild(statusNode, slot);
   }

@@ -48,7 +48,7 @@
       "style": 0
     },
     "admin-core.js": {
-      "chinese_lines": 11,
+      "chinese_lines": 2,
       "html_tags": 53,
       "style": 17
     },
@@ -58,12 +58,12 @@
       "style": 4
     },
     "admin-mastery.js": {
-      "chinese_lines": 8,
+      "chinese_lines": 0,
       "html_tags": 48,
       "style": 14
     },
     "admin-page.js": {
-      "chinese_lines": 7,
+      "chinese_lines": 4,
       "html_tags": 4,
       "style": 1
     },
