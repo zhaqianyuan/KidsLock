@@ -2533,42 +2533,8 @@ public class WebRemoteServer {
     private String dashboardPage(String session, String msg) {
         Map<String, String> tokens = new HashMap<>();
         tokens.put("csrf", esc(csrfFor(session)));
-        
-        tokens.put("warning", defaultPinWarning());
         tokens.put("flash_json", msg == null || msg.isEmpty() ? "null" : JSONObject.quote(msg));
-        tokens.put("status_html", dashboardStatusHtml());
         tokens.put("dashboard_json", dashboardJson());
-        
-        
-        
-        
-        String csrfField = "<input type=hidden name=csrf value=\"" + esc(csrfFor(session)) + "\">";
-        tokens.put("unlock_form", pref.isLocked()
-                ? "<form method=post action=/unlock style=\"margin:10px 0\">" + csrfField
-                + "<button type=submit class=btn-unlock>"
-                + esc(context.getString(R.string.web_remote_unlock)) + "</button></form>"
-                : "");
-        
-        
-        
-        
-        tokens.put("mode_schedule_form",
-                "<form method=post action=/mode/schedule style=\"margin:0;flex:1 1 160px\">"
-                + "<input type=hidden name=csrf value=\"" + esc(csrfFor(session)) + "\">"
-                + "<button type=submit class=btn-unlock style=\"width:100%\""
-                + (pref.isScheduleMode() ? " disabled" : "") + ">"
-                + (pref.isScheduleMode() ? "日程模式已启用" : "切换到日程模式")
-                + "</button></form>");
-        tokens.put("mode_toggle_form",
-                "<form method=post action=/toggle-mode style=\"margin:0;flex:1 1 160px\">"
-                        + "<input type=hidden name=csrf value=\"" + esc(csrfFor(session)) + "\">"
-                        + "<button type=submit class=btn-unlock style=\"width:100%\">"
-                        + esc(context.getString(pref.isChildMode()
-                        ? R.string.web_mode_toggle_parent : R.string.mode_toggle_child))
-                        + "</button></form>");
-        
-        
-        tokens.put("logout", logoutForm(session));
         return renderTemplate("web-remote/dashboard.html", tokens);
     }
 
@@ -2576,6 +2542,20 @@ public class WebRemoteServer {
     private String dashboardJson() {
         JSONObject root = new JSONObject();
         put(root, "version", versionText());
+        put(root, "defaultPin", pref.isUsingDefaultPin());
+        JSONObject status = new JSONObject();
+        put(status, "locked", pref.isLocked());
+        put(status, "rewardActive", pref.isRewardActive());
+        put(status, "rewardRemainingSeconds", pref.getRewardRemainingMillis() / 1000L);
+        put(status, "dailyReached", pref.isDailyLimitReached());
+        put(status, "challengeEnabled", pref.isChallengeEnabled());
+        put(status, "dailyEnabled", pref.isDailyLimitEnabled());
+        put(status, "dailyRemainingSeconds", pref.getDailyRemainingSeconds());
+        put(status, "dailyLimitMinutes", pref.getDailyLimitMinutes());
+        put(status, "paused", pref.isTimerPaused());
+        put(status, "timerActive", pref.isTimerActive());
+        put(status, "remainingSeconds", pref.getRemainingMillis() / 1000L);
+        put(root, "status", status);
         JSONObject mode = new JSONObject();
         put(mode, "schedule", pref.isScheduleMode());
         put(mode, "child", pref.isChildMode());
@@ -2645,39 +2625,6 @@ public class WebRemoteServer {
         put(reward, "remainingSeconds", pref.getRewardRemainingMillis() / 1000L);
         put(root, "reward", reward);
         return jsonForScript(root.toString());
-    }
-
-    private String dashboardStatusHtml() {
-        String label = esc(context.getString(R.string.status_label));
-        if (pref.isLocked()) {
-            if (pref.isRewardActive()) {
-                return "<div>" + label + esc(context.getString(R.string.web_status_locked_reward,
-                        formatRemaining(pref.getRewardRemainingMillis() / 1000L))) + "</div>";
-            }
-            if (pref.isDailyLimitReached()) {
-                String exceeded = formatExceededMinutes(pref.getDailyLimitMinutes());
-                return "<div>" + label + esc(context.getString(pref.isChallengeEnabled()
-                        ? R.string.web_status_locked_daily_challenge
-                        : R.string.web_status_locked_daily_parent, exceeded)) + "</div>";
-            }
-            if (pref.isDailyLimitEnabled()) {
-                return "<div>" + label + esc(context.getString(R.string.web_status_locked_daily_remaining,
-                        formatRemaining(pref.getDailyRemainingSeconds()))) + "</div>";
-            }
-            return "<div>" + label + esc(context.getString(R.string.web_status_locked_wait)) + "</div>";
-        }
-        if (pref.isTimerPaused()) {
-            return "<div>" + label + esc(context.getString(R.string.web_status_practice)) + "</div>";
-        }
-        if (pref.isTimerActive()) {
-            long remain = Math.max(0, pref.getRemainingMillis() / 1000);
-            String text = String.format(Locale.CHINA, "%02d:%02d", remain / 60, remain % 60);
-            return "<div>" + label + esc(context.getString(R.string.web_status_free_prefix))
-                    + "<span id=countdown data-remain=" + remain
-                    + " data-done=\"" + esc(context.getString(R.string.web_countdown_done)) + "\">"
-                    + text + "</span></div>";
-        }
-        return "<div>" + label + esc(context.getString(R.string.web_status_idle)) + "</div>";
     }
 
     /** 设置页三张状态卡的数据（D-35）：Java 只给枚举/时间，文案在 settings.html / settings.js。 */

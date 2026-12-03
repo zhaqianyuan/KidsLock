@@ -25,7 +25,6 @@
     "web_builtin_editor_title",
     "web_builtin_loading",
     "web_builtin_no_excel",
-    "web_countdown_done",
     "web_custom_home_default",
     "web_desktop_hint",
     "web_desktop_pick_label",
@@ -98,7 +97,6 @@
     "web_login_hint",
     "web_logout",
     "web_logs_disabled",
-    "web_mode_toggle_parent",
     "web_need_change_pin",
     "web_no_subjects",
     "web_pin_label",
@@ -117,7 +115,6 @@
     "web_reboot_started",
     "web_reboot_title",
     "web_reboot_wait_refresh",
-    "web_remote_unlock",
     "web_retention_current",
     "web_start_failed_off",
     "web_start_failed_port",
@@ -150,6 +147,6 @@
     "web_wrong_delay",
     "web_wrong_manual"
   ],
-  "webremote_cjk_lines": 38,
+  "webremote_cjk_lines": 37,
   "note": "D-34 基线：Web 页面不得新增 web_*；WebRemoteServer 不得新增中文字面量。"
 }

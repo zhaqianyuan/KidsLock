@@ -123,3 +123,5 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 .status-ok{color:#2a9d5c}
 .status-bad{color:#e63946}
 .status-idle{color:#607d8b}
+
+.pin-warning{background:#e0a800;color:#1b263b;padding:10px;border-radius:8px;margin:12px 0;font-weight:bold}

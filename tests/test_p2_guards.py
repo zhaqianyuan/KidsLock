@@ -438,7 +438,10 @@ class P2GuardsTest(unittest.TestCase):
         assets = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (assets / "dashboard.html").read_text(encoding="utf-8")
         self.assertIn('id="dashboardData"', html)
-        self.assertIn("/dashboard.js?v=3", html)
+        self.assertIn("/dashboard.js?v=4", html)
+        self.assertIn('id="dashStatus"', html)
+        self.assertIn('id="unlockForm"', html)
+        self.assertIn('id="defaultPinWarning"', html)
         js = (assets / "dashboard.js").read_text(encoding="utf-8")
         for key in ("todayAnswered", "todayRounds", "dashVersion", "FLASH_TEXT",
                     "TEXT.mode + fill(TEXT.schedule"):
