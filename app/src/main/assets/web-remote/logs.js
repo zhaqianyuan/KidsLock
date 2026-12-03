@@ -54,5 +54,9 @@
     }
   }
 
-  render();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', render);
+  } else {
+    render();
+  }
 })();
