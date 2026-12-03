@@ -3120,6 +3120,12 @@ public class WebRemoteServer {
     /** 桌面应用卡数据（D-35）：App 列表由 settings.js 渲染。 */
     private String appModeJson(String homePkg, String customHome) {
         Set<String> selected = pref.getAppFilter();
+        if (!pref.isAppFilterConfigured()) {
+            selected = new HashSet<>();
+            for (ResolveInfo info : webLauncherApps()) {
+                if (info.activityInfo != null) selected.add(info.activityInfo.packageName);
+            }
+        }
         List<ResolveInfo> apps = sortedAppsForSettings(selected, homePkg, customHome, true);
         JSONArray list = new JSONArray();
         for (ResolveInfo info : apps) {
@@ -3133,6 +3139,7 @@ public class WebRemoteServer {
             list.put(item);
         }
         JSONObject root = new JSONObject();
+        put(root, "desktop", pref.isHomeModeEnabled());
         put(root, "apps", list);
         return jsonForScript(root.toString());
     }
