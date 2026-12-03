@@ -422,6 +422,7 @@ class P2GuardsTest(unittest.TestCase):
         js = (assets / "logs.js").read_text(encoding="utf-8")
         self.assertIn("TEXT.lastRebootNone", js)
         self.assertIn("if (!reboot)", js)
+        self.assertIn("DOMContentLoaded", js)
 
     def test_status_cards_client_side(self):
         """D-35：权限/诊断/设备卡状态由 settings.js 渲染，Java 不再拼卡片。"""
