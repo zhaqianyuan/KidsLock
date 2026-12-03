@@ -98,7 +98,7 @@
   .subj-meta{font-size:12.5px;color:#6b8a9e;margin-top:2px}
   .subj-prefix{background:#e8f0f7;color:#1d6f9c;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding:2px 8px;border-radius:8px;display:inline-block}
   .subj-count{background:#e1ddf7;color:#3c2b6b;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap}
-  .subj-actions{display:flex;gap:6px}
+  .subj-actions{display:flex;gap:6px;align-items:center}
   .warn{background:#fff8e6;border:1px solid #f0d58c;color:#8a6d1b;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px;line-height:1.5}
   @media(max-width:720px){.grid{grid-template-columns:1fr}.fld.full{grid-column:auto}.m-row{grid-template-columns:minmax(100px,1.4fr) 1.4fr 48px}}
 .toolbar>div:last-child{flex-wrap:nowrap!important}
@@ -325,3 +325,24 @@
 .cell-answer{max-width:260px}
 .opt-empty{color:#9ab0c0}
 .warn-tag.dup{color:#8a6d1b}
+
+/* ===== 学科/导入/掌握度面板（模板化） ===== */
+.subj-toolbar{margin-bottom:14px}
+.modal-raised{z-index:1100}
+.modal-box-sm{max-width:480px}
+.modal-box-import{max-width:520px}
+.modal-box-wide{max-width:900px}
+.form-stack{display:flex;flex-direction:column;gap:14px}
+.radio-stack{display:flex;flex-direction:column;gap:10px}
+.radio-row{display:flex;gap:8px;align-items:center}
+.mastery-path{margin-left:auto;font-size:12px;font-weight:400;color:#7f9eb3;word-break:break-all}
+.mastery-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.mastery-actions button{padding:7px 14px;font-size:13px}
+.mastery-body{min-height:120px}
+.m-empty-error{color:#b13e3e}
+.m-val-empty{color:#a8bccb}
+.lv-excellent{background:#4caf7d}
+.lv-good{background:#8fbe4a}
+.lv-fair{background:#e6b23c}
+.lv-weak{background:#e07a5f}
+.lv-none{background:#e6eef5}

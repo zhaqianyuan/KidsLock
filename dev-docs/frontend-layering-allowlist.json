@@ -47,16 +47,6 @@
       "html_tags": 6,
       "style": 0
     },
-    "admin-import-panel.js": {
-      "chinese_lines": 1,
-      "html_tags": 23,
-      "style": 4
-    },
-    "admin-mastery.js": {
-      "chinese_lines": 0,
-      "html_tags": 48,
-      "style": 14
-    },
     "admin-page.js": {
       "chinese_lines": 4,
       "html_tags": 4,
@@ -71,11 +61,6 @@
       "chinese_lines": 2,
       "html_tags": 75,
       "style": 6
-    },
-    "admin-subject-panel.js": {
-      "chinese_lines": 1,
-      "html_tags": 40,
-      "style": 7
     },
     "audit.js": {
       "chinese_lines": 0,

@@ -7,10 +7,10 @@
 <title>{{TITLE}}</title>
 <link rel="stylesheet" href="fa.css?v=1">
 <link rel="stylesheet" href="/common.css?v=4">
-<link rel="stylesheet" href="/admin.css?v=9">
+<link rel="stylesheet" href="/admin.css?v=10">
 <link rel="stylesheet" href="/auth.css?v=1">
 <script src="/common.js?v=6"></script>
-<script src="/admin-common.js?v=8"></script>
+<script src="/admin-common.js?v=9"></script>
 <script src="/admin-core.js?v=11"></script>
 <script src="/admin-api.js?v=9"></script>
 <script src="/admin-page.js?v=15"></script>
@@ -91,6 +91,125 @@
   <div class="opt-row">
     <input class="aqOpt" data-placeholder="optPlaceholder">
     <button type="button" class="icon-btn danger aqDelOpt" data-title="delete"><i class="fas fa-times"></i></button>
+  </div>
+</template>
+
+<template id="subjectPanelTpl">
+  <div class="modal" id="asModal">
+    <div class="modal-box">
+      <h2><i class="fas fa-tags"></i><span data-text="manageTitle"></span></h2>
+      <div class="btn-group subj-toolbar">
+        <button type="button" class="primary" id="asAdd"><i class="fas fa-plus"></i> <span data-text="addSubject"></span></button>
+        <button type="button" id="asRefresh"><i class="fas fa-rotate"></i> <span data-text="refresh"></span></button>
+      </div>
+      <div id="asList" class="subj-list"></div>
+      <div class="modal-acts"><button type="button" id="asClose" data-text="close"></button></div>
+    </div>
+  </div>
+</template>
+
+<template id="subjectFormTpl">
+  <div class="modal modal-raised" id="asEditModal">
+    <div class="modal-box modal-box-sm">
+      <h2 id="asFormTitle"></h2>
+      <form id="asForm" novalidate>
+        <div class="form-stack">
+          <div class="fld"><label data-text="nameLabel"></label><input id="asName" required data-placeholder="namePlaceholder"><div class="field-error" id="asNameError" role="alert"></div></div>
+          <div class="fld"><label data-text="prefixLabel"></label><input id="asPrefix" required data-placeholder="prefixPlaceholder" data-title="prefixTitle" pattern="[a-z][a-z0-9_]*"><div class="hint"><span data-text="prefixHint"></span><code>math_g5_q1</code></div><div class="field-error" id="asPrefixError" role="alert"></div></div>
+        </div>
+        <div class="warn hidden" id="asEditWarn"></div>
+        <div class="modal-acts"><button type="button" id="asCancel" data-text="cancel"></button><button type="submit" class="primary" id="asSave"><i class="fas fa-save"></i> <span data-text="save"></span></button></div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<template id="subjectRowTpl">
+  <div class="subj-row">
+    <div class="subj-row-main">
+      <div class="subj-name" data-field="name"></div>
+      <div class="subj-meta"><span data-text="prefixMeta"></span><span class="subj-prefix" data-field="prefix"></span> · <span data-field="count"></span><span data-field="unit"></span></div>
+    </div>
+    <div class="subj-actions">
+      <button type="button" class="icon-btn asEdit" data-title="editBtnTitle"><i class="fas fa-pen"></i></button>
+      <button type="button" class="icon-btn danger asDelete" data-title="deleteTitle"><i class="fas fa-trash"></i></button>
+    </div>
+  </div>
+</template>
+
+<template id="importModalTpl">
+  <div class="modal" id="aiModal">
+    <div class="modal-box modal-box-import">
+      <h2><i class="fas fa-file-import"></i><span data-text="dialogTitle"></span></h2>
+      <div class="fld" id="aiTypeBlock"><label data-text="fileType"></label><div class="btn-group" id="aiTypes"></div></div>
+      <div class="fld"><label data-text="chooseFileLabel"></label>
+        <button type="button" id="aiPick" class="primary"><i class="fas fa-folder-open"></i> <span data-text="chooseFileLabel"></span></button>
+        <div class="hint" id="aiFile"></div>
+        <input type="file" id="aiFileInput" class="hidden">
+      </div>
+      <div class="fld"><label data-text="importMode"></label>
+        <div class="radio-stack">
+          <label class="radio-row"><input type="radio" name="aiMode" id="aiModeNew" value="new" checked> <span data-text="modeNew"></span></label>
+          <label class="radio-row"><input type="radio" name="aiMode" id="aiModeUpdate" value="update"> <span data-text="modeUpdate"></span></label>
+        </div>
+      </div>
+      <div class="modal-acts"><button type="button" id="aiCancel" data-text="cancel"></button><button type="button" class="primary" id="aiStart"><i class="fas fa-upload"></i> <span data-text="start"></span></button></div>
+    </div>
+  </div>
+</template>
+
+<template id="masteryModalTpl">
+  <div class="modal" id="masteryModal">
+    <div class="modal-box modal-box-wide">
+      <h2><i class="fas fa-chart-simple"></i><span data-text="title"></span><span class="mastery-path" id="masteryPath"></span></h2>
+      <div class="mastery-actions">
+        <button id="masteryRefreshBtn" type="button"><i class="fas fa-rotate"></i> <span data-text="refresh"></span></button>
+        <button id="masteryResetAllBtn" type="button" class="danger"><i class="fas fa-trash-can"></i> <span data-text="resetAll"></span></button>
+      </div>
+      <div id="masteryBody" class="mastery-body"></div>
+      <div class="modal-acts"><button type="button" id="masteryCloseBtn" data-text="close"></button></div>
+    </div>
+  </div>
+</template>
+
+<template id="masteryLegendTpl">
+  <div class="m-legend">
+    <span><i class="lv-excellent"></i> <span data-text="legendExcellent"></span></span>
+    <span><i class="lv-good"></i> <span data-text="legendGood"></span></span>
+    <span><i class="lv-fair"></i> <span data-text="legendFair"></span></span>
+    <span><i class="lv-weak"></i> <span data-text="legendWeak"></span></span>
+    <span><i class="lv-none"></i> <span data-text="legendNone"></span></span>
+  </div>
+</template>
+
+<template id="masteryChildTpl">
+  <details class="m-child">
+    <summary class="m-child-head">
+      <div class="m-child-summary">
+        <div class="m-child-info">
+          <div class="m-child-name"><span class="dot"></span><span data-field="name"></span></div>
+          <div class="m-child-meta">
+            <div class="m-child-progress" data-field="progress"></div>
+            <div class="m-child-today" data-field="today"></div>
+          </div>
+        </div>
+        <div class="m-child-side">
+          <span class="m-avg" data-field="avg"></span>
+          <div class="m-child-actions">
+            <button type="button" class="icon-btn danger resetChildBtn" data-title="resetChild"><i class="fas fa-trash-can"></i></button>
+          </div>
+        </div>
+      </div>
+    </summary>
+    <div class="m-list" data-field="list"></div>
+  </details>
+</template>
+
+<template id="masteryRowTpl">
+  <div class="m-row">
+    <div class="m-k" data-field="key"></div>
+    <div class="m-bar"><i data-field="bar"></i></div>
+    <div class="m-val" data-field="value"></div>
   </div>
 </template>
 

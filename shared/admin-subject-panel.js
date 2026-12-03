@@ -11,12 +11,13 @@
     prefixLabel: '缩写词（小写字母/数字/下划线，字母开头）',
     prefixPlaceholder: '如 math',
     prefixTitle: '只能包含小写字母、数字、下划线，且以字母开头',
+    prefixHint: '用于自动生成题目 ID，如 ',
     cancel: '取消',
     save: '保存',
     empty: '暂无学科，点击「新增学科」添加',
     prefixMeta: '缩写词：',
     questionUnit: ' 道题目',
-    editTitle: '编辑',
+    editBtnTitle: '编辑',
     deleteTitle: '删除',
     editTitle: '编辑学科',
     addTitle: '新增学科',
@@ -39,36 +40,10 @@
 
   var modal = null, editModal = null, opts = null, editing = null;
   var C = global.AdminCommon;
-
-  var esc = global.AdminCommon.escapeHtml;
   var touched = false;
 
-  function byId(id) { return document.getElementById(id); }
-
-  function html() {
-    return '' +
-      '<div class="modal" id="asModal">' +
-      '<div class="modal-box">' +
-      '<h2><i class="fas fa-tags"></i> ' + TEXT.manageTitle + '</h2>' +
-      '<div class="btn-group" style="margin-bottom:14px">' +
-      '<button type="button" class="primary" id="asAdd"><i class="fas fa-plus"></i> ' + TEXT.addSubject + '</button>' +
-      '<button type="button" id="asRefresh"><i class="fas fa-rotate"></i> ' + TEXT.refresh + '</button>' +
-      '</div>' +
-      '<div id="asList" style="display:flex;flex-direction:column;gap:10px"></div>' +
-      '<div class="modal-acts"><button type="button" id="asClose">' + TEXT.close + '</button></div>' +
-      '</div></div>' +
-      '<div class="modal" id="asEditModal" style="z-index:1100">' +
-      '<div class="modal-box" style="max-width:480px">' +
-      '<h2 id="asFormTitle">' + TEXT.addSubject + '</h2>' +
-      '<form id="asForm" novalidate>' +
-      '<div style="display:flex;flex-direction:column;gap:14px">' +
-      '<div class="fld"><label>' + TEXT.nameLabel + '</label><input id="asName" required placeholder="' + TEXT.namePlaceholder + '"><div class="field-error" id="asNameError" role="alert"></div></div>' +
-      '<div class="fld"><label>' + TEXT.prefixLabel + '</label><input id="asPrefix" required placeholder="' + TEXT.prefixPlaceholder + '" pattern="[a-z][a-z0-9_]*" title="' + TEXT.prefixTitle + '"><div class="hint">用于自动生成题目 ID，如 <code>math_g5_q1</code></div><div class="field-error" id="asPrefixError" role="alert"></div></div>' +
-      '</div>' +
-      '<div class="warn" id="asEditWarn" style="display:none"></div>' +
-      '<div class="modal-acts"><button type="button" id="asCancel">' + TEXT.cancel + '</button><button type="submit" class="primary" id="asSave"><i class="fas fa-save"></i> ' + TEXT.save + '</button></div>' +
-      '</form></div></div>';
-  }
+  function inModal(id) { return modal ? modal.querySelector('#' + id) : null; }
+  function inForm(id) { return editModal ? editModal.querySelector('#' + id) : null; }
 
   function notify(msg, isError) {
     if (opts.notify) opts.notify(msg, !!isError);
@@ -78,7 +53,7 @@
     if (global.AdminShell && global.AdminShell.showFormError) {
       global.AdminShell.showFormError('asEditWarn', msg);
     } else {
-      var w = byId('asEditWarn');
+      var w = inForm('asEditWarn');
       if (w) { w.style.display = 'block'; w.textContent = msg; }
     }
   }
@@ -87,7 +62,7 @@
     if (global.AdminShell && global.AdminShell.clearFieldErrors) {
       global.AdminShell.clearFieldErrors('#asForm');
     }
-    var w = byId('asEditWarn');
+    var w = inForm('asEditWarn');
     if (w) { w.style.display = 'none'; w.textContent = ''; }
   }
 
@@ -103,39 +78,51 @@
     return (opts.getQuestions() || []).filter(function (q) { return q.subject === name; }).length;
   }
 
+  function emptyState() {
+    var box = document.createElement('div');
+    box.className = 'm-empty';
+    var icon = document.createElement('i');
+    icon.className = 'fas fa-tags';
+    box.appendChild(icon);
+    box.appendChild(document.createTextNode(' ' + TEXT.empty));
+    return box;
+  }
+
   function render() {
     var list = opts.getSubjects() || [];
-    var box = byId('asList');
+    var box = inModal('asList');
+    if (!box) return;
+    box.textContent = '';
     if (!list.length) {
-      box.innerHTML = '<div class="m-empty"><i class="fas fa-tags"></i> ' + TEXT.empty + '</div>';
+      box.appendChild(emptyState());
       return;
     }
-    box.innerHTML = list.map(function (s) {
+    var frag = document.createDocumentFragment();
+    list.forEach(function (s) {
+      var row = C.cloneTpl('subjectRowTpl');
+      if (!row) return;
+      C.applyText(row, TEXT);
       var n = count(s.name);
-      return '<div class="subj-row" data-name="' + esc(s.name) + '">' +
-        '<div class="subj-row-main"><div class="subj-name">' + esc(s.name) + '</div>' +
-        '<div class="subj-meta">' + TEXT.prefixMeta + '<span class="subj-prefix">' + esc(s.prefix || '') + '</span> · ' + n + TEXT.questionUnit + '</div></div>' +
-        '<div style="display:flex;gap:6px;align-items:center">' +
-        '<button type="button" class="icon-btn asEdit" data-name="' + esc(s.name) + '" title="' + TEXT.editTitle + '"><i class="fas fa-pen"></i></button>' +
-        '<button type="button" class="icon-btn danger asDelete" data-name="' + esc(s.name) + '" title="' + TEXT.deleteTitle + '"><i class="fas fa-trash"></i></button>' +
-        '</div></div>';
-    }).join('');
-    box.querySelectorAll('.asEdit').forEach(function (b) {
-      b.onclick = function () { openEdit(b.dataset.name); };
+      row.querySelector('[data-field="name"]').textContent = s.name;
+      row.querySelector('[data-field="prefix"]').textContent = s.prefix || '';
+      row.querySelector('[data-field="count"]').textContent = String(n);
+      row.querySelector('[data-field="unit"]').textContent = TEXT.questionUnit;
+      row.querySelector('.asEdit').onclick = function () { openEdit(s.name); };
+      row.querySelector('.asDelete').onclick = function () { del(s.name); };
+      frag.appendChild(row);
     });
-    box.querySelectorAll('.asDelete').forEach(function (b) {
-      b.onclick = function () { del(b.dataset.name); };
-    });
+    box.appendChild(frag);
   }
 
   function openForm(s) {
     editing = s || null;
-    touched = false; clearEditErrors();
-    byId('asFormTitle').textContent = editing ? TEXT.editTitle : TEXT.addTitle;
-    byId('asName').value = editing ? editing.name : '';
-    byId('asPrefix').value = editing ? (editing.prefix || '') : '';
+    touched = false;
+    clearEditErrors();
+    inForm('asFormTitle').textContent = editing ? TEXT.editTitle : TEXT.addTitle;
+    inForm('asName').value = editing ? editing.name : '';
+    inForm('asPrefix').value = editing ? (editing.prefix || '') : '';
     editModal.classList.add('active');
-    setTimeout(function () { byId('asName').focus(); }, 50);
+    setTimeout(function () { inForm('asName').focus(); }, 50);
   }
 
   function closeForm() {
@@ -176,8 +163,8 @@
   async function save(e) {
     e.preventDefault();
     clearEditErrors();
-    var name = byId('asName').value.trim();
-    var prefix = byId('asPrefix').value.trim().toLowerCase();
+    var name = inForm('asName').value.trim();
+    var prefix = inForm('asPrefix').value.trim().toLowerCase();
     if (!name) { touched = true; fieldError('asName', C.text.subjectNameEmpty); return; }
     if (!C.isValidSubjectPrefix(prefix)) { touched = true; fieldError('asPrefix', C.text.subjectPrefixInvalid); return; }
     if (editing) {
@@ -207,13 +194,14 @@
   function liveCheck() {
     if (!touched) return;
     clearEditErrors();
-    var name = byId('asName').value.trim();
-    var prefix = byId('asPrefix').value.trim().toLowerCase();
+    var name = inForm('asName').value.trim();
+    var prefix = inForm('asPrefix').value.trim().toLowerCase();
     if (!name) { fieldError('asName', C.text.subjectNameEmpty, false); return; }
     if (!C.isValidSubjectPrefix(prefix)) { fieldError('asPrefix', C.text.subjectPrefixInvalid, false); }
   }
 
   function open() {
+    if (!modal) return;
     render();
     modal.classList.add('active');
   }
@@ -221,16 +209,20 @@
   function init(options) {
     opts = options;
     if (modal) return;
-    document.body.insertAdjacentHTML('beforeend', html());
-    modal = byId('asModal');
-    editModal = byId('asEditModal');
-    byId('asAdd').onclick = function () { openForm(null); };
-    byId('asRefresh').onclick = refresh;
-    byId('asClose').onclick = function () { modal.classList.remove('active'); };
-    byId('asCancel').onclick = closeForm;
-    byId('asForm').addEventListener('submit', save);
-    byId('asForm').addEventListener('input', liveCheck);
-    byId('asForm').addEventListener('change', liveCheck);
+    modal = C.cloneTpl('subjectPanelTpl');
+    editModal = C.cloneTpl('subjectFormTpl');
+    if (!modal || !editModal) return;
+    C.applyText(modal, TEXT);
+    C.applyText(editModal, TEXT);
+    document.body.appendChild(modal);
+    document.body.appendChild(editModal);
+    inModal('asAdd').onclick = function () { openForm(null); };
+    inModal('asRefresh').onclick = refresh;
+    inModal('asClose').onclick = function () { modal.classList.remove('active'); };
+    inForm('asCancel').onclick = closeForm;
+    inForm('asForm').addEventListener('submit', save);
+    inForm('asForm').addEventListener('input', liveCheck);
+    inForm('asForm').addEventListener('change', liveCheck);
     modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('active'); });
     editModal.addEventListener('click', function (e) { if (e.target === editModal) closeForm(); });
   }
