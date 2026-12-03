@@ -119,3 +119,7 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 .section-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .section-grid .card{margin:0}
 @media (max-width:600px){.section-grid{grid-template-columns:1fr}}
+
+.status-ok{color:#2a9d5c}
+.status-bad{color:#e63946}
+.status-idle{color:#607d8b}
