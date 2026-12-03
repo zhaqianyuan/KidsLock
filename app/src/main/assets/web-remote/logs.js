@@ -37,8 +37,13 @@
     if (warn) warn.hidden = !data.defaultPin;
     var line = document.getElementById('lastRebootLine');
     var err = document.getElementById('lastRebootError');
+    if (!line) return;
     var reboot = data.lastReboot;
-    if (!line || !reboot) return;
+    if (!reboot) {
+      line.textContent = TEXT.lastRebootNone;
+      if (err) err.hidden = true;
+      return;
+    }
     var suffix = reboot.source ? ' \u00b7 ' + reboot.source : '';
     if (reboot.result === 'requested') suffix += TEXT.resultRequested;
     else if (reboot.result === 'failed') suffix += TEXT.resultFailed;
