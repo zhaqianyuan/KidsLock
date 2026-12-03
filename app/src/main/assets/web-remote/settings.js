@@ -140,6 +140,55 @@ window.SETTINGS_TEXT = {
     PIN_SAME: '新 PIN 不能与当前 PIN 相同',
     PIN_DEFAULT_NOT_ALLOWED: '不能使用默认 PIN 1234，请换一个'
   },
+  statusCards: {
+    on: '已开启',
+    off: '未开启',
+    supported: '支持',
+    unsupported: '不支持',
+    reasonVersion: '（系统低于 Android 7.0）',
+    reasonOwner: '（需要设备所有者权限）',
+    lastRebootNone: '上次重启：无',
+    lastReboot: '上次重启：{0}{1}',
+    rebootError: '失败原因：{0}',
+    resultRequested: ' · 请求已发送',
+    resultFailed: ' · 重启失败',
+    prompt: {
+      none: '尚未拉起',
+      failed: '拉起失败',
+      inline: '内嵌提示',
+      activity: '锁屏页拉起',
+      notification: '通知兜底'
+    },
+    service: {
+      running: '运行中（最近心跳 {0}）',
+      stale: '未运行/心跳过期（最近 {0}）',
+      stopped: '未运行（无心跳记录）',
+      idle: '当前无需常驻（未锁屏、未计时）'
+    },
+    battery: {
+      ignored: '已忽略（后台更稳）',
+      not_ignored: '未忽略（可能被系统清理）',
+      unsupported: '系统不支持（Android 6 以下）',
+      unknown: '无法读取'
+    },
+    lastLockNone: '上次锁屏：无',
+    lastLock: '上次锁屏：{0} · {1}',
+    lockError: '上次锁屏失败：{0}',
+    surface: {
+      shown: '已显示',
+      overlay: '悬浮窗覆盖',
+      activity: '直接拉起答题页',
+      denied: '覆盖被系统拒绝',
+      activity_unavailable: '锁屏界面未启动',
+      not_shown: '未显示（缺悬浮窗或无障碍）'
+    },
+    lockErrorText: {
+      overlay_denied: '创维系统拒绝悬浮窗',
+      accessibility_unavailable: '无障碍服务不可用',
+      activity_unavailable: '后台启动锁屏界面被拒绝',
+      overlay_exception: '悬浮窗创建异常'
+    }
+  },
   coverage: {
     bankLabel: '题库数：',
     unit: ' 题',
@@ -310,6 +359,89 @@ document.addEventListener('change', function (e) {
   function renderSectionData(body) {
     renderCoverage(body);
     renderDaily(body);
+  }
+
+  function clock(ms) {
+    if (!ms) return '-';
+    var d = new Date(ms);
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' '
+      + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function cardText(id, value) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = value == null ? '' : value;
+  }
+
+  function cardShow(id, visible) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    if (visible) el.removeAttribute('hidden');
+    else el.setAttribute('hidden', 'hidden');
+  }
+
+  function renderCards() {
+    var node = document.getElementById('cardsData');
+    if (!node) return;
+    var data;
+    try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
+    var t = SETTINGS_TEXT.statusCards;
+    var onOff = function (v) { return v ? t.on : t.off; };
+
+    var d = data.device || {};
+    cardText('deviceAndroid', d.android);
+    cardText('deviceRebootState', d.rebootSupported ? t.supported : t.unsupported);
+    cardText('deviceRebootReason', d.rebootSupported ? ''
+      : (d.rebootReason === 'version' ? t.reasonVersion : t.reasonOwner));
+    var reboot = d.lastReboot;
+    if (!reboot) {
+      cardText('lastRebootLine', t.lastRebootNone);
+    } else {
+      var suffix = reboot.source ? ' \u00b7 ' + reboot.source : '';
+      if (reboot.result === 'requested') suffix += t.resultRequested;
+      else if (reboot.result === 'failed') suffix += t.resultFailed;
+      cardText('lastRebootLine', fill(t.lastReboot, [clock(reboot.at), suffix]));
+      cardText('lastRebootError', reboot.error ? fill(t.rebootError, [reboot.error]) : '');
+      cardShow('lastRebootError', !!reboot.error);
+    }
+    cardText('deviceAdbState', d.owner ? t.supported : t.unsupported);
+    cardText('deviceAdbReason', d.owner ? '' : t.reasonOwner);
+    cardText('deviceUpdateState', d.owner ? t.supported : t.unsupported);
+    cardText('deviceUpdateReason', d.owner ? '' : t.reasonOwner);
+    cardShow('btnReboot', !!d.rebootSupported);
+    cardShow('rebootHint', !!d.rebootSupported);
+    cardShow('btnAdb', !!d.owner);
+    cardShow('btnUpdate', !!d.owner);
+
+    var p = data.permissions || {};
+    cardText('permAccessibility', onOff(p.accessibility));
+    cardText('permOverlay', onOff(p.overlay));
+    cardShow('permFullScreenRow', p.fullScreen !== null && p.fullScreen !== undefined);
+    cardText('permFullScreen', onOff(p.fullScreen));
+    cardText('permNotifications', onOff(p.notifications));
+    cardText('permLastPrompt', t.prompt[p.lastPrompt] || '');
+    cardText('permNotificationAccess', onOff(p.notificationAccess));
+    cardText('permDeviceOwner', onOff(p.deviceOwner));
+    cardText('permProfileOwner', onOff(p.profileOwner));
+    cardText('permUninstallBlock', onOff(p.uninstallBlocked));
+
+    var g = data.diagnostics || {};
+    var service = g.service || {};
+    var serviceTpl = t.service[service.state];
+    cardText('diagnosticService', serviceTpl
+      ? fill(serviceTpl, [clock(service.heartbeat)]) : '');
+    cardText('diagnosticBattery', t.battery[g.battery] || '');
+    var lock = g.lastLock;
+    if (!lock) {
+      cardText('lastLockLine', t.lastLockNone);
+    } else {
+      cardText('lastLockLine', fill(t.lastLock,
+        [clock(lock.at), t.surface[lock.surface] || '']));
+    }
+    cardText('lockErrorLine', g.lockError
+      ? fill(t.lockError, [t.lockErrorText[g.lockError] || g.lockError]) : '');
+    cardShow('lockErrorLine', !!g.lockError);
   }
 
   function loadRemoteSection(name, grade) {
@@ -767,3 +899,5 @@ document.addEventListener('keydown', function (e) {
 document.addEventListener('DOMContentLoaded', function () {
   if (window.AppPicker && window.AppPicker.refreshCounts) window.AppPicker.refreshCounts();
 });
+
+renderCards();

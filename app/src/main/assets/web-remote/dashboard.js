@@ -94,7 +94,8 @@
     setText('dashVersion', TEXT.version + (data.version || ''));
     var mode = data.mode || {};
     if (mode.schedule) {
-      setText('dashMode', fill(TEXT.schedule, [mode.child ? TEXT.scheduleChild : TEXT.scheduleParent]));
+      setText('dashMode', TEXT.mode + fill(TEXT.schedule,
+        [mode.child ? TEXT.scheduleChild : TEXT.scheduleParent]));
     } else {
       setText('dashMode', TEXT.mode + (mode.child ? TEXT.modeChild : TEXT.modeParent));
     }

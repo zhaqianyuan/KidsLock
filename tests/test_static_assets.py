@@ -135,15 +135,16 @@ class StaticAssetsTest(unittest.TestCase):
         self.assertIn('"partials/auth-warning.html"', text)
 
     def test_web_remote_assets_have_app_routes(self):
-        """settings.html 引用的本地脚本/样式，App 侧都必须有静态路由。"""
-        page = ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html"
-        html = page.read_text(encoding="utf-8")
-        refs = {name for name, _ in self.ASSET_REF.findall(html)}
-        self.assertTrue(refs)
+        """settings/dashboard 引用的本地脚本/样式，App 侧都必须有静态路由。"""
+        pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         java = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
                 / "WebRemoteServer.java").read_text(encoding="utf-8")
-        missing = sorted(name for name in refs if ('"/%s"' % name) not in java)
-        self.assertEqual([], missing, "App 缺少这些资源的静态路由：%s" % missing)
+        for name in ("settings.html", "dashboard.html"):
+            html = (pages / name).read_text(encoding="utf-8")
+            refs = {ref for ref, _ in self.ASSET_REF.findall(html)}
+            self.assertTrue(refs, name)
+            missing = sorted(ref for ref in refs if ('"/%s"' % ref) not in java)
+            self.assertEqual([], missing, "%s 缺少这些资源的静态路由：%s" % (name, missing))
 
     def test_copy_layering_report_runs(self):
         """D-34 文案分层护栏可运行（报告模式恒成功）。"""

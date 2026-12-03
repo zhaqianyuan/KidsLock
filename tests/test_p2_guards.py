@@ -176,8 +176,8 @@ class P2GuardsTest(unittest.TestCase):
         java = read("WebRemoteServer.java")
         self.assertIn("/api/update/inspect", java)
         self.assertIn("handleUpdateInspect", java)
-        self.assertIn("web_update_open", java)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn('id="btnUpdate"', html)
         self.assertIn("id=\"updateModal\"", html)
         self.assertIn("updateInspect", html)
         self.assertIn("<b>本机升级</b>", html)
@@ -213,7 +213,7 @@ class P2GuardsTest(unittest.TestCase):
         # 分区卡片容器在权限状态卡前，且不再有整页保存按钮
         self.assertIn('id="sectionCards"', html)
         self.assertIn("{{section_cards_json}}", html)
-        self.assertLess(html.index('id="sectionCards"'), html.index("{{permissions_card}}"))
+        self.assertLess(html.index('id="sectionCards"'), html.index('id="permAccessibility"'))
         self.assertNotIn("{{section_cards}}", html)
         self.assertNotIn("{{save}}", html)
         # 关键词提示在列表后；白名单列表/提示已移到 assets 片段模板
@@ -414,6 +414,21 @@ class P2GuardsTest(unittest.TestCase):
         for fn in ("renderCoverage", "renderDaily", "SETTINGS_TEXT.coverage", "SETTINGS_TEXT.daily"):
             self.assertIn(fn, js)
 
+    def test_status_cards_client_side(self):
+        """D-35：权限/诊断/设备卡状态由 settings.js 渲染，Java 不再拼卡片。"""
+        java = read("WebRemoteServer.java")
+        self.assertIn("cardsJson", java)
+        for method in ("deviceCard", "permissionsCard", "diagnosticsCard"):
+            self.assertNotIn("private String " + method + "(", java)
+        assets = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
+        html = (assets / "settings.html").read_text(encoding="utf-8")
+        self.assertIn('id="cardsData"', html)
+        for key in ('id="permAccessibility"', 'id="diagnosticService"', 'id="deviceRebootState"'):
+            self.assertIn(key, html)
+        js = (assets / "settings.js").read_text(encoding="utf-8")
+        for key in ("renderCards", "SETTINGS_TEXT.statusCards", "cardShow"):
+            self.assertIn(key, js)
+
     def test_dashboard_text_is_client_side(self):
         """D-35：概览页今日/状态句子由 dashboard.js 渲染，Java 只给数据。"""
         java = read("WebRemoteServer.java")
@@ -423,10 +438,12 @@ class P2GuardsTest(unittest.TestCase):
         assets = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (assets / "dashboard.html").read_text(encoding="utf-8")
         self.assertIn('id="dashboardData"', html)
-        self.assertIn("/dashboard.js?v=1", html)
+        self.assertIn("/dashboard.js?v=3", html)
         js = (assets / "dashboard.js").read_text(encoding="utf-8")
-        for key in ("todayAnswered", "todayRounds", "dashVersion", "FLASH_TEXT"):
+        for key in ("todayAnswered", "todayRounds", "dashVersion", "FLASH_TEXT",
+                    "TEXT.mode + fill(TEXT.schedule"):
             self.assertIn(key, js)
+        self.assertNotIn("schedule: '当前模式：", js)
 
     def test_flash_uses_codes(self):
         """D-34：flash 只传 code；页面用 FLASH_TEXT 渲染，不再由服务端拼 HTML。"""
@@ -506,8 +523,8 @@ class P2GuardsTest(unittest.TestCase):
     def test_device_card_merged(self):
         """ADB 合并进设备维护卡片；浮窗按钮为「尝试启用/尝试关闭」并按状态着色。"""
         java = read("WebRemoteServer.java")
-        self.assertIn("device_card", java)
-        self.assertNotIn('tokens.put("adb_card"', java)
+        self.assertIn("cardsJson", java)
+        self.assertNotIn('tokens.put("device_card"', java)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertNotIn("{{adb_card}}", html)
         self.assertIn("modal-enable", html)

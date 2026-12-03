@@ -36,8 +36,23 @@
 <script>window.__SECTION_CARDS__ = {{section_cards_json}};</script>
 
 {{app_mode_card}}
-{{permissions_card}}
-{{diagnostics_card}}
+<div class="card"><b>权限状态</b>
+<div>无障碍：<span id="permAccessibility"></span></div>
+<div>悬浮窗：<span id="permOverlay"></span></div>
+<div id="permFullScreenRow" hidden>全屏通知：<span id="permFullScreen"></span></div>
+<div>允许通知栏：<span id="permNotifications"></span></div>
+<div>最近提示拉起：<span id="permLastPrompt"></span></div>
+<div>通知使用权：<span id="permNotificationAccess"></span></div>
+<div>设备所有者：<span id="permDeviceOwner"></span></div>
+<div>配置文件所有者：<span id="permProfileOwner"></span></div>
+<div>禁止卸载：<span id="permUninstallBlock"></span></div>
+</div>
+<div class="card"><b>自启动与后台（诊断）</b>
+<div>后台服务：<span id="diagnosticService"></span></div>
+<div>电池优化：<span id="diagnosticBattery"></span></div>
+<div id="lastLockLine"></div>
+<div id="lockErrorLine" style="color:#e63946" hidden></div>
+</div>
 
 <div class="modal-mask" id="sectionModal">
 <div class="modal-box" style="max-width:760px;max-height:86vh;overflow:auto">
@@ -82,7 +97,20 @@ window.__SCHEDULE__ = {{schedule_json}};
 </script>
 <script src="/schedule.js?v=1"></script>
 
-{{device_card}}
+<div class="card"><b>设备维护</b>
+<div>Android 版本：<span id="deviceAndroid"></span></div>
+<div>远程重启：<span id="deviceRebootState"></span><span id="deviceRebootReason" class="hint"></span></div>
+<div id="lastRebootLine"></div>
+<div id="lastRebootError" class="hint" hidden></div>
+<div>ADB 网络调试：<span id="deviceAdbState"></span><span id="deviceAdbReason" class="hint"></span></div>
+<div>本机升级 APK：<span id="deviceUpdateState"></span><span id="deviceUpdateReason" class="hint"></span></div>
+<button type="button" id="btnReboot" hidden onclick="openRebootModal()">重启盒子/电视</button>
+<p class="hint" id="rebootHint" hidden>重启会中断当前观看、答题和 Web 连接。</p>
+<hr style="border:0;border-top:1px solid #2a3f55;margin:14px 0">
+<button type="button" id="btnAdb" hidden onclick="openAdbModal()">ADB 网络调试</button>
+<hr style="border:0;border-top:1px solid #2a3f55;margin:14px 0">
+<button type="button" id="btnUpdate" hidden onclick="openUpdateModal()">本机升级 APK</button>
+</div>
 <div class=card><b>修改家长 PIN</b>
 <p class=hint>修改后已登录的 Web 会话会失效，需要重新登录。</p>
 <button type=button onclick="openPinModal()">设置新 PIN</button>
@@ -164,6 +192,7 @@ window.__SCHEDULE__ = {{schedule_json}};
 
 
 <script src="/app-picker.js?v=5" defer></script>
+<script type="application/json" id="cardsData">{{cards_json}}</script>
 <script src="/settings-cards.js?v=2"></script>
 <script src="/settings.js?v=1"></script>
 <script src="/web.js?v=3"></script>
