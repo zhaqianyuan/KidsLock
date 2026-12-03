@@ -9,7 +9,7 @@
 <p class="hint text-danger" id=whitelistA11yWarning hidden>白名单需要无障碍权限，当前未开启：会按不在白名单处理，仍会间隔锁屏。</p>
 <div class="row row-center">
 <button type=button class=app-picker-btn data-kind=interval data-defer=1 data-source=intervalApps data-title="间隔锁屏白名单" data-search="搜索应用名称或包名"><span class=ap-label>选择白名单应用列表</span> <span class=ap-count></span></button>
-<button type=button class="btn-refresh m-0" onclick="addForegroundApp()">加入当前前台应用</button>
+<button type=button class="btn-refresh m-0" data-action="addForegroundApp">加入当前前台应用</button>
 </div>
 <div id=intervalApps class=app-picker-source hidden></div>
 <p class=hint>仅白名单模式生效：在白名单应用内不弹间隔锁屏。</p>

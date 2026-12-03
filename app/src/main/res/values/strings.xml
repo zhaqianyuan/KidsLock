@@ -92,8 +92,6 @@
     <string name="web_interval_whitelist_bad_pkg">应用包名无效</string>
     <string name="web_interval_whitelist_self">不能把儿童锁屏自己加入白名单</string>
     <string name="web_interval_whitelist_missing">应用未安装</string>
-    <string name="web_wrong_delay">延时自动跳转</string>
-    <string name="web_wrong_manual">任意操作跳转</string>
 
     <!-- Settings batch -->
     <string name="settings_switch_parent_pin">切换到家长模式（需验证PIN）</string>
