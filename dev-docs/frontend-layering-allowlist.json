@@ -37,18 +37,13 @@
     }
   },
   "shared_js": {
-    "admin-api.js": {
-      "chinese_lines": 1,
-      "html_tags": 0,
-      "style": 0
-    },
     "admin-boot.js": {
       "chinese_lines": 9,
       "html_tags": 4,
       "style": 1
     },
     "admin-common.js": {
-      "chinese_lines": 29,
+      "chinese_lines": 3,
       "html_tags": 0,
       "style": 0
     },
@@ -78,7 +73,7 @@
       "style": 4
     },
     "admin-shell.js": {
-      "chinese_lines": 30,
+      "chinese_lines": 27,
       "html_tags": 75,
       "style": 6
     },
@@ -93,13 +88,8 @@
       "style": 0
     },
     "auth-modal.js": {
-      "chinese_lines": 9,
+      "chinese_lines": 7,
       "html_tags": 12,
-      "style": 0
-    },
-    "common.js": {
-      "chinese_lines": 1,
-      "html_tags": 0,
       "style": 0
     },
     "devices-common.js": {

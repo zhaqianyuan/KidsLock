@@ -1,4 +1,6 @@
 (function (global) {
+  var TEXT = {payloadTooLarge: '请求内容过大，请减小文件或拆分后重试'};
+
   'use strict';
 
   async function call(url, options) {
@@ -13,7 +15,7 @@
       var message = j.error || ('HTTP ' + r.status);
       if (r.status === 413) {
         message = j.error && String(j.error).indexOf('<') < 0
-          ? j.error : '请求内容过大，请减小文件或拆分后重试';
+          ? j.error : TEXT.payloadTooLarge;
       }
       var e = new Error(message);
       e.code = r.status === 413 ? 'PAYLOAD_TOO_LARGE' : (j.code || (r.ok ? 'API_ERROR' : 'HTTP_' + r.status));

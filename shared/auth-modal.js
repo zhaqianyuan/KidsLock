@@ -1,4 +1,6 @@
 (function () {
+  var TEXT = {passwordChanged: '密码已修改，请重新登录。', changeFailed: '修改失败'};
+
   'use strict';
 
   if (document.getElementById('authPasswordModal')) return;
@@ -68,11 +70,11 @@
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
       msg.className = 'auth-ok';
-      msg.textContent = '密码已修改，请重新登录。';
+      msg.textContent = TEXT.passwordChanged;
       setTimeout(function () { location.href = '/login'; }, 900);
     } catch (err) {
       msg.className = 'auth-error';
-      msg.textContent = err.message || '修改失败';
+      msg.textContent = err.message || TEXT.changeFailed;
     }
   });
 })();
