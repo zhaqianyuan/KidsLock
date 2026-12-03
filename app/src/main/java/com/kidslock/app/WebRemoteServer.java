@@ -2763,6 +2763,7 @@ public class WebRemoteServer {
         Set<String> title = pref.getTitleBlockApps();
         JSONObject root = new JSONObject();
         put(root, "appBlock", pref.isAppBlockEnabled());
+        put(root, "blockedCount", blocked.size());
         put(root, "a11y", isAccessibilityEnabled());
         put(root, "notificationAccess", isNotificationAccessEnabled());
         put(root, "blocked", appListJson(sortedAppsForSettings(blocked, homePkg, customHome, true), blocked));

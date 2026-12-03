@@ -94,7 +94,7 @@
     var box = document.getElementById('logFilter');
     if (!box) return;
     var select = document.createElement('select');
-    select.style.cssText = 'width:auto;flex:1 1 220px;min-width:0';
+    select.className = 'log-filter-select';
     var all = document.createElement('option');
     all.value = '';
     all.textContent = data.kind === 'app' ? TEXT.allApps : TEXT.allTypes;
@@ -130,7 +130,7 @@
     var wrap = document.createElement('div');
     wrap.style.overflow = 'auto';
     var table = document.createElement('table');
-    table.style.cssText = 'width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed';
+    table.className = 'log-table';
     var colgroup = document.createElement('colgroup');
     var widths = data.kind === 'app' ? [15, 15, 18, 0, 8] : [14, 14, 9, 7, 25, 6, 6, 8, 11];
     for (var w = 0; w < widths.length; w++) {
@@ -246,7 +246,7 @@
     var startNo = total <= 0 ? 0 : Math.min(total, page * limit + 1);
     var endNo = total <= 0 ? 0 : Math.min(total, (page + 1) * limit);
     var box = document.createElement('div');
-    box.style.cssText = 'display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:nowrap;overflow-x:auto';
+    box.className = 'log-pager';
     var info = document.createElement('span');
     info.className = 'hint';
     info.textContent = fill(TEXT.entries, [total]) + ' \u00b7 '
@@ -254,7 +254,7 @@
       + fill(TEXT.pageInfo, [page + 1, totalPages]);
     box.appendChild(info);
     var size = document.createElement('select');
-    size.style.cssText = 'width:auto;padding:6px';
+    size.className = 'log-pager-size';
     var sizes = [20, 30, 50, 100];
     for (var i = 0; i < sizes.length; i++) {
       var option = document.createElement('option');
@@ -273,7 +273,7 @@
   function pagerLink(text, href) {
     var a = document.createElement('a');
     a.className = 'btn-refresh';
-    a.style.cssText = 'text-decoration:none;padding:8px 18px';
+    a.className = 'btn-refresh';
     a.href = href;
     a.textContent = text;
     return a;
@@ -298,7 +298,7 @@
       var app = apps[i];
       var label = document.createElement('label');
       label.setAttribute('data-name', (app.label + ' ' + app.pkg).toLowerCase());
-      label.style.cssText = 'display:block;padding:4px 0';
+      label.className = 'app-list-row';
       var cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.name = 'logapp_' + app.pkg;
@@ -309,7 +309,7 @@
       var img = document.createElement('img');
       img.src = '/app-icon?pkg=' + encodeURIComponent(app.pkg) + '&v=' + (app.version || 0);
       img.loading = 'lazy';
-      img.style.cssText = 'width:24px;height:24px;vertical-align:middle;border-radius:4px;margin-right:6px';
+      img.className = 'app-list-icon';
       label.appendChild(img);
       label.appendChild(document.createTextNode(' ' + app.label + ' '));
       var hint = document.createElement('span');
