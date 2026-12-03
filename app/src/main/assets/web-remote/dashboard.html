@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>儿童锁屏 · WEB 远程管理</title>
-<link rel="stylesheet" href="/web.css?v=18">
+<link rel="stylesheet" href="/web.css?v=19">
 </head>
 <body>
 <h1>儿童锁屏 · WEB 远程管理</h1>
-{{warning}}
+<div id="defaultPinWarning" class="pin-warning" hidden>⚠ 默认PIN码：1234，请尽快修改</div>
 <div id="flashBox" class="msg" hidden></div>
 <script>window.__FLASH__ = {{flash_json}};</script>
 <script src="/flash.js?v=1"></script>
@@ -24,10 +24,12 @@
 <div id="dashMode"></div>
 <div id="dashForeground"></div>
 <div id="dashPlaying"></div>
-{{status_html}}
+<div id="dashStatus"></div>
 </div>
 
-{{unlock_form}}
+<form id="unlockForm" method="post" action="/unlock" hidden>
+<input type="hidden" name="csrf" value="{{csrf}}">
+<button type="submit" class="btn-unlock">远程家长解锁</button></form>
 
 <div class=card><b>给孩子发消息</b>
 <form method=post action=/message>
@@ -37,10 +39,15 @@
 <div style="font-size:12px;color:#6b8a9e">发送的消息会实时显示在电视上。</div></div>
 
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
-{{mode_schedule_form}}
-{{mode_toggle_form}}
-<form method=post action=/child-lock style="margin:0;flex:1 1 160px">
-<input type=hidden name=csrf value="{{csrf}}"><button type=submit class=btn-unlock style="width:100%">立即锁屏</button></form>
+<form method="post" action="/mode/schedule">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<button type="submit" class="btn-unlock" id="btnSchedule">切换到日程模式</button></form>
+<form method="post" action="/toggle-mode">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<button type="submit" class="btn-unlock" id="btnToggle">切换到孩子模式</button></form>
+<form method="post" action="/child-lock">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<button type="submit" class="btn-unlock">立即锁屏</button></form>
 </div>
 
 <div class=card><b>今日统计</b>
@@ -56,8 +63,10 @@
 
 <form method=post action=/reset-reward style="margin:10px 0">
 <input type=hidden name=csrf value="{{csrf}}"><button type=submit class=btn-unlock>重置剩余奖励时长</button></form>
-{{logout}}
+<form method="post" action="/logout">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<button type="submit" class="btn-refresh">退出登录</button></form>
 <script type="application/json" id="dashboardData">{{dashboard_json}}</script>
-<script src="/dashboard.js?v=3"></script>
+<script src="/dashboard.js?v=4"></script>
 <script src="/web.js?v=3"></script>
 </body></html>

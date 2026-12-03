@@ -23,6 +23,20 @@
     modeChild: '孩子模式',
     modeParent: '家长模式',
     schedule: '日程模式（{0}）',
+    statusLabel: '当前状态：',
+    lockedReward: '已锁屏（剩余奖励时间 {0}）',
+    lockedDailyChallenge: '已锁屏（今日观看已超 {0}，可答题挑战解锁）',
+    lockedDailyParent: '已锁屏（今日观看已超 {0}，可家长解锁）',
+    lockedDailyRemaining: '已锁屏（剩余观看时间 {0}）',
+    lockedWait: '已锁屏（等待答题解锁）',
+    practice: '主动答题中（计时暂停）',
+    free: '自由观看中，距下次答题 ',
+    idle: '待命（未计时）',
+    countdownDone: '时间到',
+    scheduleStart: '切换到日程模式',
+    scheduleOn: '日程模式已启用',
+    toggleParent: '切换到家长模式',
+    toggleChild: '切换到孩子模式',
     scheduleChild: '孩子时段',
     scheduleParent: '家长时段',
     foreground: '当前前台：',
@@ -63,6 +77,14 @@
     return hours > 0 ? (hours + TEXT.hour + mins + TEXT.minute) : (mins + TEXT.minute);
   }
 
+
+  function exceeded(minutes) {
+    var safe = Math.max(0, minutes || 0);
+    var hours = Math.floor(safe / 60);
+    var mins = safe % 60;
+    return hours > 0 ? (hours + TEXT.hour + mins + TEXT.minute) : (mins + TEXT.minute);
+  }
+
   function pad(n) {
     return n < 10 ? '0' + n : '' + n;
   }
@@ -90,6 +112,56 @@
     if (!node) return;
     var data;
     try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
+
+    var status = data.status || {};
+    var mode = data.mode || {};
+    var statusEl = document.getElementById('dashStatus');
+    if (statusEl) {
+      statusEl.textContent = '';
+      var line = TEXT.statusLabel;
+      var countdown = false;
+      if (status.locked) {
+        if (status.rewardActive) {
+          line += fill(TEXT.lockedReward, [duration(status.rewardRemainingSeconds, true)]);
+        } else if (status.dailyReached) {
+          line += fill(status.challengeEnabled ? TEXT.lockedDailyChallenge : TEXT.lockedDailyParent,
+            [exceeded(status.dailyLimitMinutes)]);
+        } else if (status.dailyEnabled) {
+          line += fill(TEXT.lockedDailyRemaining, [duration(status.dailyRemainingSeconds, true)]);
+        } else {
+          line += TEXT.lockedWait;
+        }
+      } else if (status.paused) {
+        line += TEXT.practice;
+      } else if (status.timerActive) {
+        line += TEXT.free;
+        countdown = true;
+      } else {
+        line += TEXT.idle;
+      }
+      statusEl.appendChild(document.createTextNode(line));
+      if (countdown) {
+        var remain = Math.max(0, status.remainingSeconds || 0);
+        var span = document.createElement('span');
+        span.id = 'countdown';
+        span.setAttribute('data-remain', remain);
+        span.setAttribute('data-done', TEXT.countdownDone);
+        span.textContent = (remain < 600 ? '0' : '') + Math.floor(remain / 60)
+          + ':' + (remain % 60 < 10 ? '0' : '') + (remain % 60);
+        statusEl.appendChild(span);
+      }
+    }
+    var unlock = document.getElementById('unlockForm');
+    if (unlock) unlock.hidden = !status.locked;
+    var scheduleBtn = document.getElementById('btnSchedule');
+    if (scheduleBtn) {
+      scheduleBtn.disabled = !!mode.schedule;
+      scheduleBtn.textContent = mode.schedule ? TEXT.scheduleOn : TEXT.scheduleStart;
+    }
+    var toggleBtn = document.getElementById('btnToggle');
+    if (toggleBtn) toggleBtn.textContent = mode.child ? TEXT.toggleParent : TEXT.toggleChild;
+    var warn = document.getElementById('defaultPinWarning');
+    if (warn) warn.hidden = !data.defaultPin;
 
     setText('dashVersion', TEXT.version + (data.version || ''));
     var mode = data.mode || {};
@@ -144,9 +216,5 @@
     }
   }
 
-  if (root.document.readyState === 'loading') {
-    root.document.addEventListener('DOMContentLoaded', render);
-  } else {
-    render();
-  }
+  render();
 })(typeof window !== 'undefined' ? window : null);
