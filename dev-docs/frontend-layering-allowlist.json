@@ -38,14 +38,9 @@
   },
   "shared_js": {
     "admin-boot.js": {
-      "chinese_lines": 1,
+      "chinese_lines": 0,
       "html_tags": 4,
       "style": 1
-    },
-    "admin-common.js": {
-      "chinese_lines": 3,
-      "html_tags": 0,
-      "style": 0
     },
     "admin-core.js": {
       "chinese_lines": 2,
@@ -78,12 +73,12 @@
       "style": 6
     },
     "admin-subject-panel.js": {
-      "chinese_lines": 12,
+      "chinese_lines": 1,
       "html_tags": 40,
       "style": 7
     },
     "audit.js": {
-      "chinese_lines": 8,
+      "chinese_lines": 0,
       "html_tags": 12,
       "style": 0
     },

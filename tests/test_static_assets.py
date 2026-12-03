@@ -58,7 +58,7 @@ class StaticAssetsTest(unittest.TestCase):
         """
         html = (SHARED / "admin-page.html").read_text(encoding="utf-8")
         html = html.replace('<link rel="stylesheet" href="/auth.css?v=1">', "")
-        html = html.replace('<script src="/auth-modal.js?v=2" defer></script>', "")
+        html = html.replace('<script src="/auth-modal.js?v=3" defer></script>', "")
         refs = {name for name, _ in self.ASSET_REF.findall(html)}
         self.assertTrue(refs)
         java = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
@@ -70,7 +70,7 @@ class StaticAssetsTest(unittest.TestCase):
         """R-06：App 内置题库没有登录/改密，渲染时必须剥掉 NAS 的鉴权资源。"""
         html = (SHARED / "admin-page.html").read_text(encoding="utf-8")
         self.assertIn("/auth.css?v=1", html)
-        self.assertIn("/auth-modal.js?v=2", html)
+        self.assertIn("/auth-modal.js?v=3", html)
         # 账号入口与默认密码横幅是 NAS 专属，内置题库必须置空
         self.assertIn("{{ACCOUNT_ROW}}", html)
         self.assertIn("{{AUTH_WARNING}}", html)
@@ -91,7 +91,7 @@ class StaticAssetsTest(unittest.TestCase):
                     .replace("{{BODY_CLASS}}", "admin-builtin")
                     .replace("{{CSRF_META}}", ""))
         page = page.replace('<link rel="stylesheet" href="/auth.css?v=1">', "")
-        page = page.replace('<script src="/auth-modal.js?v=2" defer></script>', "")
+        page = page.replace('<script src="/auth-modal.js?v=3" defer></script>', "")
         for bad in ("/password", "/logout", "account-row", "{{AUTH_WARNING}}",
                     "{{ACCOUNT_ROW}}"):
             self.assertNotIn(bad, page)
