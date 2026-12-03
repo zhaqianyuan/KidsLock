@@ -96,6 +96,4 @@
   var api = {format: format, duration: duration, render: render};
   if (root && root.document) root.SettingsCards = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  if (!root || !root.document) return;
-  render(root.__SECTION_CARDS__, root.SETTINGS_TEXT, root.document);
 })(typeof window !== 'undefined' ? window : null);
