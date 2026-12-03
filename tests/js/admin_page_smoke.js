@@ -136,6 +136,127 @@ function loadScriptFile(name) {
   (0, eval)(code);
 }
 
+// ---------- 题目表单模板（D-35 / D-36） ----------
+// 表单已改成从 admin-page.html 的模板克隆；这里补上 dom_stub 缺失的事件/移除能力，
+// 并用真实模板验证 init/open 的 DOM 结构，避免只靠静态检查。
+function patchDomStub(NodeProto) {
+  if (!NodeProto.addEventListener) {
+    NodeProto.addEventListener = function (type, fn) {
+      (this._listeners || (this._listeners = [])).push({ type: type, fn: fn });
+    };
+  }
+  if (!NodeProto.removeChild) {
+    NodeProto.removeChild = function (child) {
+      const i = this.children.indexOf(child);
+      if (i >= 0) this.children.splice(i, 1);
+      if (child) child.parentNode = null;
+      return child;
+    };
+  }
+  if (!NodeProto.remove) {
+    NodeProto.remove = function () {
+      if (this.parentNode) this.parentNode.removeChild(this);
+    };
+  }
+  if (!NodeProto.focus) NodeProto.focus = function () {};
+}
+
+function templateDocument() {
+  const domStub = require('./dom_stub.js');
+  const pageHtml = fs.readFileSync(path.join(SHARED, 'admin-page.html'), 'utf8');
+  const doc = domStub.createDocument(pageHtml);
+  patchDomStub(domStub.Node.prototype);
+  doc.getElementById = function (id) {
+    if (doc.templates[id]) return doc.templates[id];
+    let found = null;
+    (function walk(node) {
+      (node.children || []).forEach(function (child) {
+        if (found || child.nodeType === 3) return;
+        if (child.getAttribute && child.getAttribute('id') === id) { found = child; return; }
+        walk(child);
+      });
+    })(doc.body);
+    return found;
+  };
+  doc.querySelector = function () { return null; };
+  doc.querySelectorAll = function () { return []; };
+  return doc;
+}
+
+function runQuestionFormDomChecks() {
+  const doc = templateDocument();
+  check('题库页含题目表单模板',
+    !!doc.templates.questionFormTpl && !!doc.templates.questionOptionTpl);
+
+  global.document = doc;
+  delete global.AdminQuestionForm;
+  loadScriptFile('admin-question-form.js');
+  const Form = global.AdminQuestionForm;
+  check('题目表单模块导出 init/open',
+    !!Form && typeof Form.init === 'function' && typeof Form.open === 'function');
+
+  const source = fs.readFileSync(path.join(SHARED, 'admin-question-form.js'), 'utf8');
+  check('题目表单模块不再内联 HTML 标签',
+    !/<(?:div|span|button|input|select|label|textarea)\b/i.test(source));
+
+  Form.init({
+    getSubjects: function () { return [{ name: '数学' }, { name: '语文' }]; },
+    getQuestions: function () { return []; },
+    onSave: function () { return Promise.resolve(); }
+  });
+
+  const modal = doc.getElementById('aqModal');
+  check('init 从模板克隆 modal', !!modal && !!doc.getElementById('aqForm'));
+  const idPlaceholder = doc.getElementById('aqId').getAttribute('placeholder');
+  check('模板标签占位由 TEXT 填充', idPlaceholder === '如 math_g5_q1', String(idPlaceholder));
+  check('年级下拉由 TEXT.grades 生成',
+    doc.getElementById('aqGrade').querySelectorAll('option').length === 9);
+  check('题型选项来自模板并填充',
+    doc.getElementById('aqType').textContent.indexOf('选择题') >= 0);
+  check('错误条默认隐藏', doc.getElementById('aqWarn').classList.contains('hidden'));
+  check('判断题块默认隐藏', doc.getElementById('aqBoolBlock').classList.contains('hidden'));
+  check('选项列表带 opt-list 类', doc.getElementById('aqOptList').classList.contains('opt-list'));
+  check('添加选项按钮带 form-add-opt 类',
+    doc.getElementById('aqAddOpt').classList.contains('form-add-opt'));
+
+  Form.open(null);
+  check('新增时 modal 激活', modal.classList.contains('active'));
+  check('新增标题', doc.getElementById('aqTitleText').textContent === '新增题目',
+    doc.getElementById('aqTitleText').textContent);
+  check('新增默认两个空选项行',
+    doc.getElementById('aqOptList').querySelectorAll('.opt-row').length === 2);
+  const firstOpt = doc.getElementById('aqOptList').querySelectorAll('.aqOpt')[0];
+  check('选项行占位来自 TEXT',
+    !!firstOpt && firstOpt.getAttribute('placeholder') === '选项内容');
+  check('新增时显示自动生成提示',
+    doc.getElementById('aqIdAuto').textContent === '自动生成' &&
+    doc.getElementById('aqIdManual').textContent === '，或手动填写');
+  check('学科下拉来自 getSubjects',
+    doc.getElementById('aqSubject').querySelectorAll('option').length === 2);
+
+  Form.open({
+    id: 'q1', subject: '数学', grade: 5, type: 'choice',
+    options: ['A', 'B', 'C'], answer: 'B', stem: 's', difficulty: 2
+  });
+  check('编辑选择题重建选项行',
+    doc.getElementById('aqOptList').querySelectorAll('.aqOpt').length === 3);
+  check('编辑标题', doc.getElementById('aqTitleText').textContent === '编辑题目');
+  check('编辑时标题图标切换', doc.getElementById('aqTitleIcon').classList.contains('fa-pen'));
+
+  Form.open({
+    id: 'q2', subject: '数学', grade: 5, type: 'bool',
+    answer: '正确', stem: 's', difficulty: 1
+  });
+  check('判断题显示 bool 块', !doc.getElementById('aqBoolBlock').classList.contains('hidden'));
+  check('判断题隐藏选择题块', doc.getElementById('aqOptionsBlock').classList.contains('hidden'));
+  const trueBtn = doc.getElementById('aqBoolBlock').querySelectorAll('.bool-choice')
+    .filter(function (b) { return b.getAttribute('data-answer') === '正确'; })[0];
+  check('判断题答案按钮高亮', !!trueBtn && trueBtn.classList.contains('selected-true'));
+
+  doc.getElementById('aqCancel').onclick();
+  check('取消关闭 modal', !modal.classList.contains('active'));
+}
+
 ['common.js', 'admin-common.js', 'admin-core.js', 'admin-api.js',
  'admin-page.js', 'admin-boot.js', 'admin-shell.js'].forEach(loadScriptFile);
 
@@ -201,6 +322,8 @@ global.AdminCommon.ensureModule('form').then(function () {
 }).then(function () {
   check('pickJson 加载并打开导入面板',
     global.AdminImportPanel && global.AdminImportPanel.inited && global.AdminImportPanel.openedWith === 'json');
+}).then(function () {
+  runQuestionFormDomChecks();
 }).then(function () {
   if (failures.length) {
     console.log('\nFAILED: ' + failures.length + ' check(s): ' + failures.join(', '));

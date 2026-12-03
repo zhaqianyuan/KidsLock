@@ -33,21 +33,13 @@
     optPlaceholder: '选项内容',
     delete: '删除',
     autoGenerate: '自动生成',
-    manualFill: '手动填写',
+    manualFill: '，或手动填写',
     editingHint: '正在编辑已有题目，修改不可与其他ID重复',
     difficultyInvalid: '难度必须是 1-5 的整数',
     stemEmpty: '题目不能为空',
     boolAnswerInvalid: '判断题答案只能是「正确」或「错误」',
     duplicate: '题目内容与已有题目 {0} 重复（学科/题目/选项相同）'
   };
-
-  function gradeOptions() {
-    var out = '';
-    for (var i = 0; i < TEXT.grades.length; i++) {
-      out += '<option value="' + (i + 1) + '">' + TEXT.grades[i] + '</option>';
-    }
-    return out;
-  }
 
   function fill(tpl, values) {
     return String(tpl).replace(/\{(\d+)\}/g, function (m, i) {
@@ -60,34 +52,39 @@
   var boolAnswer = '正确';
   var touched = false;
 
-  var esc = global.AdminCommon.escapeHtml;
+  function byId(id) {
+    return modal ? modal.querySelector('#' + id) : null;
+  }
 
-  function byId(id) { return document.getElementById(id); }
+  function cloneTpl(id) {
+    var tpl = document.getElementById(id);
+    return tpl && tpl.content ? tpl.content.firstElementChild.cloneNode(true) : null;
+  }
 
-  function html() {
-    return '' +
-      '<div class="modal" id="aqModal">' +
-      '<div class="modal-box">' +
-      '<h2 id="aqTitle"><i class="fas fa-plus-circle"></i> ' + TEXT.titleAdd + '</h2>' +
-      '<form id="aqForm" novalidate>' +
-      '<div class="grid">' +
-      '<div class="fld"><label>' + TEXT.idLabel + '</label><input id="aqId" placeholder="' + TEXT.idPlaceholder + '" pattern="[a-z][a-z0-9_]*" title="' + TEXT.idTitle + '"><div class="hint" id="aqIdHint"><span class="auto">自动生成</span>，或手动填写</div><div class="field-error" id="aqIdError" role="alert"></div></div>' +
-      '<div class="fld"><label>' + TEXT.subject + '</label><select id="aqSubject"></select><div class="field-error" id="aqSubjectError" role="alert"></div></div>' +
-      '<div class="fld"><label>' + TEXT.grade + '</label><select id="aqGrade">' + gradeOptions() + '</select></div>' +
-      '<div class="fld"><label>' + TEXT.edition + '</label><input id="aqEdition" placeholder="' + TEXT.editionPlaceholder + '"></div>' +
-      '<div class="fld"><label>' + TEXT.unit + '</label><input id="aqUnit" placeholder="' + TEXT.unitPlaceholder + '"></div>' +
-      '<div class="fld"><label>' + TEXT.knowledge + '</label><input id="aqKnowledge" placeholder="' + TEXT.knowledgePlaceholder + '"></div>' +
-      '<div class="fld"><label>' + TEXT.type + '</label><select id="aqType"><option value="choice">' + TEXT.typeChoice + '</option><option value="bool">' + TEXT.typeBool + '</option></select></div>' +
-      '<div class="fld"><label>' + TEXT.difficulty + '</label><input id="aqDifficulty" type="number" min="1" max="5" value="1"><div class="field-error" id="aqDifficultyError" role="alert"></div></div>' +
-      '<div class="fld full"><label>' + TEXT.stem + '</label><textarea id="aqStem" required placeholder="' + TEXT.stemPlaceholder + '"></textarea><div class="field-error" id="aqStemError" role="alert"></div></div>' +
-      '<div class="fld full" id="aqOptionsBlock"><label>' + TEXT.options + '</label><div id="aqOptList"></div><button type="button" id="aqAddOpt" class="btn ghost" style="margin-top:8px"><i class="fas fa-plus"></i> ' + TEXT.addOption + '</button><div class="field-error" id="aqOptionsError" role="alert"></div></div>' +
-      '<div class="fld full" id="aqBoolBlock" style="display:none"><label>' + TEXT.answer + '</label><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="bool-choice" data-answer="正确">正确</button><button type="button" class="bool-choice" data-answer="错误">错误</button></div><div class="field-error" id="aqBoolError" role="alert"></div></div>' +
-      '<div class="fld" id="aqAnswerBlock"><label>' + TEXT.answer + '</label><input id="aqAnswer" placeholder="' + TEXT.answerPlaceholder + '"><div class="field-error" id="aqAnswerError" role="alert"></div></div>' +
-      '<div class="fld full"><label>' + TEXT.explanation + '</label><textarea id="aqExplanation" placeholder="' + TEXT.explanationPlaceholder + '"></textarea></div>' +
-      '</div>' +
-      '<div class="warn" id="aqWarn" style="display:none"></div>' +
-      '<div class="modal-acts"><button type="button" id="aqCancel">' + TEXT.cancel + '</button><button type="submit" class="primary" id="aqSave"><i class="fas fa-save"></i> ' + TEXT.save + '</button></div>' +
-      '</form></div></div>';
+  /** 模板里的静态标签/占位/提示由 TEXT 表填充（D-36 文案归前端资源）。 */
+  function fillText(root) {
+    root.querySelectorAll('[data-text]').forEach(function (el) {
+      var value = TEXT[el.getAttribute('data-text')];
+      if (value != null) el.textContent = value;
+    });
+    root.querySelectorAll('[data-placeholder]').forEach(function (el) {
+      var value = TEXT[el.getAttribute('data-placeholder')];
+      if (value != null) el.setAttribute('placeholder', value);
+    });
+    root.querySelectorAll('[data-title]').forEach(function (el) {
+      var value = TEXT[el.getAttribute('data-title')];
+      if (value != null) el.setAttribute('title', value);
+    });
+  }
+
+  function fillGrades(sel) {
+    if (!sel) return;
+    TEXT.grades.forEach(function (name, i) {
+      var o = document.createElement('option');
+      o.value = String(i + 1);
+      o.textContent = name;
+      sel.appendChild(o);
+    });
   }
 
   function clearBad() {
@@ -97,7 +94,10 @@
       ['aqId', 'aqSubject', 'aqStem', 'aqAnswer', 'aqOptList', 'aqAddOpt'].forEach(function (id) {
         var el = byId(id); if (el) el.classList.remove('bad-input', 'bad-action');
       });
-      document.querySelectorAll('#aqOptList .aqOpt').forEach(function (el) { el.classList.remove('bad-input'); });
+      var list = byId('aqOptList');
+      if (list) list.querySelectorAll('.aqOpt').forEach(function (el) {
+        el.classList.remove('bad-input');
+      });
     }
     var w = byId('aqWarn');
     if (w) { w.style.display = 'none'; w.textContent = ''; }
@@ -143,7 +143,7 @@
 
   function renderSubjects(selected) {
     var sel = byId('aqSubject');
-    sel.innerHTML = '';
+    sel.textContent = '';
     (opts.getSubjects() || []).forEach(function (s) {
       var o = document.createElement('option');
       o.value = s.name; o.textContent = s.name;
@@ -152,55 +152,66 @@
     });
   }
 
-  function addOption(value) {
-    var row = document.createElement('div');
-    row.className = 'opt-row';
-    row.innerHTML = '<input class="aqOpt" placeholder="' + TEXT.optPlaceholder + '"><button type="button" class="icon-btn danger aqDelOpt" title="' + TEXT.delete + '"><i class="fas fa-times"></i></button>';
-    row.querySelector('input').value = value || '';
+  function optionRow(value) {
+    var row = cloneTpl('questionOptionTpl');
+    if (!row) return null;
+    fillText(row);
+    row.querySelector('.aqOpt').value = value || '';
     row.querySelector('.aqDelOpt').onclick = function () { row.remove(); };
-    byId('aqOptList').appendChild(row);
+    return row;
+  }
+
+  function addOption(value) {
+    var row = optionRow(value);
+    if (row) byId('aqOptList').appendChild(row);
   }
 
   function renderOptions(values) {
     var box = byId('aqOptList');
-    box.innerHTML = '';
-    (values || []).forEach(addOption);
-    if (!values || values.length === 0) { addOption(''); addOption(''); }
+    box.textContent = '';
+    var list = values && values.length ? values : ['', ''];
+    var frag = document.createDocumentFragment();
+    list.forEach(function (value) {
+      var row = optionRow(value);
+      if (row) frag.appendChild(row);
+    });
+    box.appendChild(frag);
   }
 
   function setBoolAnswer(ans) {
     boolAnswer = ans;
     if (touched) liveCheck();
-    document.querySelectorAll('#aqBoolBlock .bool-choice').forEach(function (b) {
-      b.classList.toggle('selected-true', b.dataset.answer === ans && ans === '正确');
-      b.classList.toggle('selected-false', b.dataset.answer === ans && ans === '错误');
+    var box = byId('aqBoolBlock');
+    box.querySelectorAll('.bool-choice').forEach(function (b) {
+      var on = b.getAttribute('data-answer') === ans;
+      b.classList.toggle('selected-true', on && ans === '正确');
+      b.classList.toggle('selected-false', on && ans === '错误');
     });
   }
 
   function updateType() {
     var isBool = byId('aqType').value === 'bool';
-    byId('aqOptionsBlock').style.display = isBool ? 'none' : '';
-    byId('aqAnswerBlock').style.display = isBool ? 'none' : '';
-    byId('aqBoolBlock').style.display = isBool ? '' : 'none';
+    byId('aqOptionsBlock').classList.toggle('hidden', isBool);
+    byId('aqAnswerBlock').classList.toggle('hidden', isBool);
+    byId('aqBoolBlock').classList.toggle('hidden', !isBool);
     if (isBool && boolAnswer !== '正确' && boolAnswer !== '错误') {
       setBoolAnswer('正确');
     }
   }
 
   function open(q) {
+    if (!modal) return;
     editing = q || null;
-    boolAnswer = editing && editing.type === 'bool' && (editing.answer === '正确' || editing.answer === '错误') ? editing.answer : '正确';
+    var isBool = !!editing && editing.type === 'bool';
+    boolAnswer = isBool && (editing.answer === '正确' || editing.answer === '错误') ? editing.answer : '正确';
     touched = false;
     clearBad();
-    byId('aqWarn').style.display = 'none';
-    byId('aqTitle').innerHTML = editing
-      ? '<i class="fas fa-pen"></i> ' + TEXT.titleEdit + ''
-      : '<i class="fas fa-plus-circle"></i> ' + TEXT.titleAdd;
+    byId('aqTitleIcon').className = editing ? 'fas fa-pen' : 'fas fa-plus-circle';
+    byId('aqTitleText').textContent = editing ? TEXT.titleEdit : TEXT.titleAdd;
     byId('aqId').required = !!editing;
     byId('aqId').value = editing ? editing.id : '';
-    byId('aqIdHint').innerHTML = editing
-      ? TEXT.editingHint
-      : '<span class="auto">' + TEXT.autoGenerate + '</span>，' + TEXT.manualFill + '';
+    byId('aqIdAuto').textContent = editing ? '' : TEXT.autoGenerate;
+    byId('aqIdManual').textContent = editing ? TEXT.editingHint : TEXT.manualFill;
     renderSubjects(editing ? editing.subject : ((opts.getSubjects()[0] || {}).name || ''));
     byId('aqGrade').value = String(editing ? editing.grade : 5);
     byId('aqEdition').value = editing ? (editing.edition || '') : '';
@@ -211,20 +222,22 @@
     byId('aqStem').value = editing ? (editing.stem || '') : '';
     byId('aqAnswer').value = editing ? (editing.answer || '') : '';
     byId('aqExplanation').value = editing ? (editing.explanation || '') : '';
-    renderOptions(editing && editing.type !== 'bool' ? (editing.options || []) : []);
+    renderOptions(isBool ? [] : (editing ? (editing.options || []) : []));
     updateType();
-    if (editing && editing.type === 'bool') setBoolAnswer(boolAnswer);
+    if (isBool) setBoolAnswer(boolAnswer);
     modal.classList.add('active');
     setTimeout(function () { byId('aqStem').focus(); }, 50);
   }
 
-  function close() { modal.classList.remove('active'); }
+  function close() {
+    if (modal) modal.classList.remove('active');
+  }
 
   function collect() {
     var type = byId('aqType').value;
     var options = [];
     if (type === 'choice') {
-      document.querySelectorAll('#aqOptList .aqOpt').forEach(function (i) {
+      byId('aqOptList').querySelectorAll('.aqOpt').forEach(function (i) {
         var v = i.value.trim(); if (v) options.push(v);
       });
     }
@@ -318,10 +331,17 @@
   function init(options) {
     opts = options;
     if (modal) return;
-    document.body.insertAdjacentHTML('beforeend', html());
-    modal = byId('aqModal');
-    form = byId('aqForm');
-    byId('aqAddOpt').onclick = function () { byId('aqAddOpt').classList.remove('bad-action'); addOption(''); if (touched) liveCheck(); };
+    modal = cloneTpl('questionFormTpl');
+    if (!modal) return;
+    fillText(modal);
+    fillGrades(modal.querySelector('#aqGrade'));
+    document.body.appendChild(modal);
+    form = modal.querySelector('#aqForm');
+    byId('aqAddOpt').onclick = function () {
+      byId('aqAddOpt').classList.remove('bad-action');
+      addOption('');
+      if (touched) liveCheck();
+    };
     byId('aqType').addEventListener('change', function () {
       if (byId('aqType').value === 'bool') {
         renderOptions([]);
@@ -331,8 +351,8 @@
       }
       updateType();
     });
-    document.querySelectorAll('#aqBoolBlock .bool-choice').forEach(function (b) {
-      b.onclick = function () { setBoolAnswer(b.dataset.answer); };
+    byId('aqBoolBlock').querySelectorAll('.bool-choice').forEach(function (b) {
+      b.onclick = function () { setBoolAnswer(b.getAttribute('data-answer')); };
     });
     byId('aqCancel').onclick = close;
     form.addEventListener('submit', submit);

@@ -7,10 +7,10 @@
 <title>{{TITLE}}</title>
 <link rel="stylesheet" href="fa.css?v=1">
 <link rel="stylesheet" href="/common.css?v=4">
-<link rel="stylesheet" href="/admin.css?v=7">
+<link rel="stylesheet" href="/admin.css?v=8">
 <link rel="stylesheet" href="/auth.css?v=1">
 <script src="/common.js?v=6"></script>
-<script src="/admin-common.js?v=7"></script>
+<script src="/admin-common.js?v=8"></script>
 <script src="/admin-core.js?v=11"></script>
 <script src="/admin-api.js?v=9"></script>
 <script src="/admin-page.js?v=15"></script>
@@ -59,6 +59,40 @@
 </template>
 
 <template id="adminOptTpl"><span class="opt"></span></template>
+
+<template id="questionFormTpl">
+  <div class="modal" id="aqModal">
+    <div class="modal-box">
+      <h2 id="aqTitle"><i class="fas fa-plus-circle" id="aqTitleIcon"></i><span id="aqTitleText"></span></h2>
+      <form id="aqForm" novalidate>
+        <div class="grid">
+          <div class="fld"><label data-text="idLabel"></label><input id="aqId" data-placeholder="idPlaceholder" pattern="[a-z][a-z0-9_]*" data-title="idTitle"><div class="hint" id="aqIdHint"><span class="auto" id="aqIdAuto"></span><span id="aqIdManual"></span></div><div class="field-error" id="aqIdError" role="alert"></div></div>
+          <div class="fld"><label data-text="subject"></label><select id="aqSubject"></select><div class="field-error" id="aqSubjectError" role="alert"></div></div>
+          <div class="fld"><label data-text="grade"></label><select id="aqGrade"></select></div>
+          <div class="fld"><label data-text="edition"></label><input id="aqEdition" data-placeholder="editionPlaceholder"></div>
+          <div class="fld"><label data-text="unit"></label><input id="aqUnit" data-placeholder="unitPlaceholder"></div>
+          <div class="fld"><label data-text="knowledge"></label><input id="aqKnowledge" data-placeholder="knowledgePlaceholder"></div>
+          <div class="fld"><label data-text="type"></label><select id="aqType"><option value="choice" data-text="typeChoice"></option><option value="bool" data-text="typeBool"></option></select></div>
+          <div class="fld"><label data-text="difficulty"></label><input id="aqDifficulty" type="number" min="1" max="5" value="1"><div class="field-error" id="aqDifficultyError" role="alert"></div></div>
+          <div class="fld full"><label data-text="stem"></label><textarea id="aqStem" required data-placeholder="stemPlaceholder"></textarea><div class="field-error" id="aqStemError" role="alert"></div></div>
+          <div class="fld full" id="aqOptionsBlock"><label data-text="options"></label><div id="aqOptList" class="opt-list"></div><button type="button" id="aqAddOpt" class="btn ghost form-add-opt"><i class="fas fa-plus"></i> <span data-text="addOption"></span></button><div class="field-error" id="aqOptionsError" role="alert"></div></div>
+          <div class="fld full hidden" id="aqBoolBlock"><label data-text="answer"></label><div class="bool-row"><button type="button" class="bool-choice" data-answer="正确">正确</button><button type="button" class="bool-choice" data-answer="错误">错误</button></div><div class="field-error" id="aqBoolError" role="alert"></div></div>
+          <div class="fld" id="aqAnswerBlock"><label data-text="answer"></label><input id="aqAnswer" data-placeholder="answerPlaceholder"><div class="field-error" id="aqAnswerError" role="alert"></div></div>
+          <div class="fld full"><label data-text="explanation"></label><textarea id="aqExplanation" data-placeholder="explanationPlaceholder"></textarea></div>
+        </div>
+        <div class="warn hidden" id="aqWarn"></div>
+        <div class="modal-acts"><button type="button" id="aqCancel" data-text="cancel"></button><button type="submit" class="primary" id="aqSave"><i class="fas fa-save"></i> <span data-text="save"></span></button></div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<template id="questionOptionTpl">
+  <div class="opt-row">
+    <input class="aqOpt" data-placeholder="optPlaceholder">
+    <button type="button" class="icon-btn danger aqDelOpt" data-title="delete"><i class="fas fa-times"></i></button>
+  </div>
+</template>
 
 </body>
 </html>
