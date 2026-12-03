@@ -117,9 +117,10 @@
     var icon = safeClass(c.headerIcon, 'fa-pen-to-square');
     var color = safeColor(c.headerIconColor);
     var subIcon = c.subtitleIcon === undefined ? 'fa-database' : safeClass(c.subtitleIcon, '');
-    var title = esc(c.title || '题库后台 · 编辑器');
+    var builtin = c.mode === 'builtin';
+    var title = esc(c.title || (builtin ? '内置题库 · 编辑器' : '题库后台 · 编辑器'));
     var version = c.version ? ' <span class="admin-version">' + esc(c.version) + '</span>' : '';
-    var subtitle = esc(c.subtitle || '正在读取题库文件...');
+    var subtitle = esc(c.subtitle || (builtin ? '正在读取内置题库...' : '正在读取题库文件...'));
     var box = document.getElementById('adminHeader');
     if (box) {
       box.innerHTML = '<h1><i class="fas ' + icon + '" style="color:' + color + '"></i> ' + title + version + '</h1>' +
@@ -145,7 +146,7 @@
 
   function mountFooter(config) {
     var c = config || {};
-    var note = esc(c.footerNote || '');
+    var note = esc(c.footerNote || (c.mode === 'builtin' ? '内置题库暂不支持 Excel / 在线掌握度' : ''));
     var box = document.getElementById('adminFooter');
     if (box) {
     box.innerHTML = note ? '<div class="footer"><span class="muted" style="margin-left:auto">' + note + '</span></div>' : '';
