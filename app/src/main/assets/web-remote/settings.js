@@ -444,6 +444,8 @@ document.addEventListener('change', function (e) {
     cardShow('lockErrorLine', !!g.lockError);
   }
 
+  renderCards();
+
   function loadRemoteSection(name, grade) {
     var body = document.getElementById('sectionBody');
     var seq = ++remoteSeq;
@@ -900,4 +902,3 @@ document.addEventListener('DOMContentLoaded', function () {
   if (window.AppPicker && window.AppPicker.refreshCounts) window.AppPicker.refreshCounts();
 });
 
-renderCards();
