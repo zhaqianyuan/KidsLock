@@ -246,9 +246,6 @@
     <string name="grade_j1">初一</string>
     <string name="grade_j2">初二</string>
     <string name="grade_j3">初三</string>
-    <string name="builtin_editor_title">内置题库 · 编辑器</string>
-    <string name="builtin_loading">正在读取内置题库...</string>
-    <string name="builtin_no_excel">内置题库暂不支持 Excel / 在线掌握度</string>
 
     <!-- 文案去重后的统一键 -->
     <string name="default_pin_warning">⚠ 默认PIN码：1234，请尽快修改</string>

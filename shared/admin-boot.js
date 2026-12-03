@@ -173,7 +173,7 @@
       try { await global.AdminCommon.ensureModule('mastery'); }
       catch (e) { if (global.console && console.warn) console.warn(e); }
     }
-    var pageTitle = b.title || '';
+    var pageTitle = b.title || (b.mode === 'builtin' ? '内置题库 · 编辑器' : '');
     if (b.version) pageTitle += ' ' + b.version;
     if (pageTitle) document.title = pageTitle;
     document.body.className = 'admin-' + b.mode;

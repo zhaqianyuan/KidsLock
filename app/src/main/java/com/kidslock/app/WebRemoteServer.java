@@ -3527,10 +3527,11 @@ public class WebRemoteServer {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
             writeHtml(out, 200, "OK", BuiltinAdminPage.html(readAssetText("admin-page.html"),
-                    "", context.getString(R.string.builtin_editor_title),
-                    session == null ? "" : csrfFor(session)));
+                    "", "", session == null ? "" : csrfFor(session)));
         } catch (Exception e) {
-            writeHtml(out, 500, "Error", "<html><body>" + esc(AdminMessages.get("errors", "BUILTIN_PAGE_LOAD_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage())) + "</body></html>");
+            writeJson(out, 500, errorJson("BUILTIN_PAGE_LOAD_FAILED", "",
+                    AdminMessages.get("errors", "BUILTIN_PAGE_LOAD_FAILED",
+                            "detail", e.getMessage() == null ? "" : e.getMessage())));
         }
     }
 
@@ -3607,12 +3608,9 @@ public class WebRemoteServer {
                 JSONObject outJson = new JSONObject();
                 outJson.put("ok", true);
                 outJson.put("mode", "builtin");
-                outJson.put("title", context.getString(R.string.builtin_editor_title));
                 outJson.put("version", versionText());
                 outJson.put("headerIcon", "fa-book");
-                outJson.put("subtitle", context.getString(R.string.builtin_loading));
                 outJson.put("subtitleIcon", "");
-                outJson.put("footerNote", context.getString(R.string.builtin_no_excel));
                 outJson.put("path", BuiltinBank.file(context).getName());
                 outJson.put("bank", root);
                 outJson.put("meta", meta);
