@@ -3118,7 +3118,7 @@ public class WebRemoteServer {
 
 
     private String appLabel(String pkg) {
-        if (pkg == null || pkg.isEmpty()) return context.getString(R.string.web_app_unknown);
+        if (pkg == null || pkg.isEmpty()) return context.getString(R.string.app_unknown);
         try {
             return context.getPackageManager()
                     .getApplicationLabel(context.getPackageManager().getApplicationInfo(pkg, 0))
@@ -3527,7 +3527,7 @@ public class WebRemoteServer {
         try {
             JSONObject root = BuiltinBank.loadRoot(context);
             writeHtml(out, 200, "OK", BuiltinAdminPage.html(readAssetText("admin-page.html"),
-                    "", context.getString(R.string.web_builtin_editor_title),
+                    "", context.getString(R.string.builtin_editor_title),
                     session == null ? "" : csrfFor(session)));
         } catch (Exception e) {
             writeHtml(out, 500, "Error", "<html><body>" + esc(AdminMessages.get("errors", "BUILTIN_PAGE_LOAD_FAILED", "detail", e.getMessage() == null ? "" : e.getMessage())) + "</body></html>");
@@ -3607,12 +3607,12 @@ public class WebRemoteServer {
                 JSONObject outJson = new JSONObject();
                 outJson.put("ok", true);
                 outJson.put("mode", "builtin");
-                outJson.put("title", context.getString(R.string.web_builtin_editor_title));
+                outJson.put("title", context.getString(R.string.builtin_editor_title));
                 outJson.put("version", versionText());
                 outJson.put("headerIcon", "fa-book");
-                outJson.put("subtitle", context.getString(R.string.web_builtin_loading));
+                outJson.put("subtitle", context.getString(R.string.builtin_loading));
                 outJson.put("subtitleIcon", "");
-                outJson.put("footerNote", context.getString(R.string.web_builtin_no_excel));
+                outJson.put("footerNote", context.getString(R.string.builtin_no_excel));
                 outJson.put("path", BuiltinBank.file(context).getName());
                 outJson.put("bank", root);
                 outJson.put("meta", meta);

@@ -133,9 +133,9 @@ public class WebRemoteService extends Service {
         if (!pref.isWebRemoteEnabled()) {
             text = getString(R.string.status_off);
         } else if (server != null) {
-            text = getString(R.string.web_svc_addr, NetUtils.webUrl(pref.getWebPort()));
+            text = getString(R.string.svc_addr, NetUtils.webUrl(pref.getWebPort()));
         } else {
-            text = getString(R.string.web_svc_port_busy, pref.getWebPort());
+            text = getString(R.string.svc_port_busy, pref.getWebPort());
         }
 
         Intent openIntent = new Intent(this, LaunchGateActivity.class);
@@ -145,7 +145,7 @@ public class WebRemoteService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle(getString(R.string.web_svc_title))
+                .setContentTitle(getString(R.string.svc_title))
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setOngoing(true)
@@ -160,9 +160,9 @@ public class WebRemoteService extends Service {
         if (nm == null) return;
         NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID,
-                getString(R.string.web_svc_channel),
+                getString(R.string.svc_channel),
                 NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription(getString(R.string.web_svc_channel_desc));
+        channel.setDescription(getString(R.string.svc_channel_desc));
         nm.createNotificationChannel(channel);
     }
 
