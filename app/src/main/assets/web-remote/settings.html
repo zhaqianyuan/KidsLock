@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>儿童锁屏 · 设置</title>
-<link rel="stylesheet" href="/web.css?v=22">
+<link rel="stylesheet" href="/web.css?v=23">
 </head>
 <body>
 <h1>儿童锁屏 · 设置</h1>
@@ -14,7 +14,7 @@
 <script src="/flash.js?v=1"></script>
 <div class="toolbar-row">
 <button type=button class=btn-refresh onclick="location.reload()">刷新页面</button>
-<form method=get action=/builtin-admin style="margin:0"><button type=submit class=btn-refresh>内置题库</button></form>
+<form method=get action=/builtin-admin class="m-0"><button type=submit class=btn-refresh>内置题库</button></form>
 <a href=/dashboard class=btn-refresh>概览</a>
 <a href=/logs class=btn-refresh>日志</a>
 </div>
@@ -27,7 +27,7 @@
 <label><input type="radio" name="mode" value="parent" id="modeParent"> 家长模式（不弹题）</label>
 <label><input type="radio" name="mode" value="schedule" id="modeSchedule"> 日程模式</label>
 </div></div>
-<div class=row style="margin-top:8px;align-items:center;flex-wrap:wrap">
+<div class="row row-tight">
 <button type=button class=btn-refresh onclick="openScheduleModal()">日程设置</button>
 <button type=button class=btn-refresh id=modeSaveBtn>保存运行模式</button>
 <span id=modeSaveMsg class=hint></span>
@@ -46,7 +46,7 @@
 <input type="hidden" name="desktop_apps_present" value="1">
 <button type="button" class="app-picker-btn" data-kind="desktop" data-defer="1" data-source="desktopApps" data-title="APP 模式" data-search="搜索桌面应用名称或包名"><span class="ap-label">选择桌面应用列表</span> <span class="ap-count"></span></button>
 <div id="desktopApps" class="app-picker-source" hidden></div>
-<div class="row" style="margin-top:8px;align-items:center"><button type="button" class="btn-refresh" id="saveDesktopApps">保存桌面应用</button><span id="desktopAppsMsg" class="hint"></span></div>
+<div class="row row-tight3"><button type="button" class="btn-refresh" id="saveDesktopApps">保存桌面应用</button><span id="desktopAppsMsg" class="hint"></span></div>
 </div>
 </div>
 <div class="card"><b>权限状态</b>
@@ -64,14 +64,14 @@
 <div>后台服务：<span id="diagnosticService"></span></div>
 <div>电池优化：<span id="diagnosticBattery"></span></div>
 <div id="lastLockLine"></div>
-<div id="lockErrorLine" style="color:#e63946" hidden></div>
+<div id="lockErrorLine" class="text-danger" hidden></div>
 </div>
 
 <div class="modal-mask" id="sectionModal">
-<div class="modal-box" style="max-width:760px;max-height:86vh;overflow:auto">
+<div class="modal-box modal-box-wide">
 <h2 id="sectionTitle">设置</h2>
 <div id="sectionBody"></div>
-<div class="field-error" id="sectionError" role="alert" style="display:none;margin-top:8px"></div>
+<div class="field-error" id="sectionError" role="alert" hidden></div>
 <div class="modal-actions">
 <button type=button onclick="closeSectionModal()">取消</button>
 <button type=button class=primary onclick="saveSectionModal()">保存</button>
@@ -81,7 +81,7 @@
 </form>
 
 <div class="modal-mask" id="scheduleModal">
-<div class="modal-box" style="max-width:760px;max-height:86vh;overflow:auto">
+<div class="modal-box modal-box-wide">
 <h2>日程设置</h2>
 <form method=post action=/settings/schedule id=schedForm>
 <input type=hidden name=csrf value="{{csrf}}">
@@ -92,11 +92,11 @@
 </select></label>
 <p class=hint>没有配置到的时段使用默认模式；默认家长。</p>
 <div id=schedDays></div>
-<div class=row style="margin-top:10px">
+<div class="row mt-10">
 <button type=button class=btn-refresh id=copyWeekdaysBtn>复制周一到周五</button>
 <button type=button class=btn-refresh id=copyWeekendBtn>复制周末</button>
 </div>
-<div class=field-error id=schedError role=alert style="display:none;margin-top:8px"></div>
+<div class=field-error id=schedError role=alert hidden></div>
 <input type=hidden name=schedule_json id=schedJson>
 <div class=modal-actions>
 <button type=button onclick="closeScheduleModal()">取消</button>
@@ -119,9 +119,9 @@ window.__SCHEDULE__ = {{schedule_json}};
 <div>本机升级 APK：<span id="deviceUpdateState"></span><span id="deviceUpdateReason" class="hint"></span></div>
 <button type="button" id="btnReboot" hidden onclick="openRebootModal()">重启盒子/电视</button>
 <p class="hint" id="rebootHint" hidden>重启会中断当前观看、答题和 Web 连接。</p>
-<hr style="border:0;border-top:1px solid #2a3f55;margin:14px 0">
+<hr class=divider>
 <button type="button" id="btnAdb" hidden onclick="openAdbModal()">ADB 网络调试</button>
-<hr style="border:0;border-top:1px solid #2a3f55;margin:14px 0">
+<hr class=divider>
 <button type="button" id="btnUpdate" hidden onclick="openUpdateModal()">本机升级 APK</button>
 </div>
 <div class=card><b>修改家长 PIN</b>

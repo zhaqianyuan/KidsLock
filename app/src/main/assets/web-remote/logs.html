@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>儿童锁屏 · 日志</title>
-<link rel="stylesheet" href="/web.css?v=22">
+<link rel="stylesheet" href="/web.css?v=23">
 </head>
 <body>
 <h1>儿童锁屏 · 日志</h1>
@@ -31,7 +31,7 @@
 <div class=row><label>开始：<input type=date name=from id="logFrom" value=""></label>
 <label>结束：<input type=date name=to id="logTo" value=""></label>
 <div id="logFilter"></div>
-<button type=submit style="width:auto;margin:0;height:42px;padding:0 24px;font-size:16px;box-sizing:border-box;flex:0 0 auto;white-space:nowrap">查询</button>
+<button type=submit class="query-btn">查询</button>
 </div></form>
 
 <div id="logsTable"></div>
@@ -43,10 +43,10 @@
 <label><input type=checkbox name=log_enabled id="logEnabled" value=1> 启用日志功能</label>
 <label>日志保留天数（1~365）<input type=number name=retention_days min=1 max=365 id="retentionDays"></label>
 <p class=hint>只记录勾选的应用；不勾选任何应用时不记录应用使用日志。</p>
-<input type=text placeholder="搜索应用名称或包名" oninput="filterAppList('logApps',this.value)" style="width:100%;box-sizing:border-box;padding:8px;margin:8px 0;border:1px solid #415a77;border-radius:8px">
+<input type=text placeholder="搜索应用名称或包名" oninput="filterAppList('logApps',this.value)" class="search-input">
 <div class="app-list-box"><div id="logApps"></div></div>
 <button type=submit>保存日志设置</button></form>
-<form method=post action=/logs/clear style="margin-top:8px">
+<form method=post action=/logs/clear class="mt-8">
 <input type=hidden name=csrf value="{{csrf}}"><button type=submit class=btn-refresh>清理 1 天以前的日志</button></form>
 </div>
 <p class=hint><span id="retentionCurrent"></span></p>
