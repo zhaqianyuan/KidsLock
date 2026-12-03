@@ -52,4 +52,9 @@
 
   global.Common = {esc: esc, escapeAttr: escapeAttr, formatTime: formatTime,
     fetchJson: fetchJson, csrfToken: csrfToken};
+
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-href]') : null;
+    if (el) location.href = el.getAttribute('data-href');
+  });
 })(window);

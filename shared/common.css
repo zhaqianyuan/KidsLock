@@ -25,3 +25,6 @@
   button.danger:hover:not(:disabled){background:#ffe5e2;border-color:#e0857c}
   .admin-version{display:inline-block;font-size:12px;font-weight:500;color:#54738a;background:#eef5fa;padding:2px 8px;border-radius:20px;margin-left:8px;vertical-align:middle;white-space:nowrap}
   @media(max-width:720px){.admin-version{font-size:11px;padding:1px 7px;margin-left:6px}}
+
+.auth-logout-hint{margin-top:14px;margin-bottom:0}
+.auth-logout-hint .auth-link{color:#1d6f9c}
