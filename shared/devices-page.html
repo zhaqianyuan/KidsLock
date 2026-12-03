@@ -48,5 +48,34 @@
 </div>
 <div id="adminToast" class="toast"></div>
 <script src="/auth-modal.js?v=4" defer></script>
+
+<template id="deviceCardTpl">
+  <div class="device-card">
+    <div class="device-head">
+      <div>
+        <div class="device-name"><i class="fas fa-tv"></i> <span data-field="name"></span><span data-field="rename"></span></div>
+        <div class="device-sub">Android <span data-field="os"></span></div>
+      </div>
+      <span class="device-badges" data-field="appBadge"></span>
+    </div>
+    <div class="device-meta"><span data-field="ip"></span> · App <span data-field="appVersion"></span> <span data-field="mode"></span></div>
+    <div class="device-meta" data-field="upgrade" hidden></div>
+    <div class="device-grid" data-field="fields"></div>
+    <div class="device-grid" data-field="live" hidden></div>
+    <div data-field="permissions"></div>
+    <div class="device-actions" data-field="actions"></div>
+  </div>
+</template>
+
+<template id="deviceFieldTpl">
+  <div class="device-field"><label data-field="label"></label><span data-field="value"></span></div>
+</template>
+
+<template id="permChipTpl">
+  <span class="perm"><span data-field="mark"></span><span data-field="label"></span></span>
+</template>
+
+<template id="permRowTpl"><div class="perm-row"></div></template>
+
 </body>
 </html>
