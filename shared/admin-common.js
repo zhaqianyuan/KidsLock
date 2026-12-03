@@ -22,7 +22,34 @@
     answerMustOption: '答案必须是选项之一',
     deletedOne: '已删除题目',
     subjectUpdated: '学科已更新',
-    subjectAdded: '学科已新增'
+    subjectAdded: '学科已新增',
+    deletedBatch: '已删除 {0} 道题目',
+    confirmDeleteOne: '确定删除题目 {0} 吗？',
+    subjectInUse: '学科「{0}」下仍有 {1} 道题目，不能删除。请先删除或迁移这些题目。',
+    subjectDeleteConfirm: '确定删除学科 {0} 吗？',
+    defaultError: '操作失败',
+    readFileFailed: '读取文件失败',
+    errors: {
+      BAD_JSON: '数据格式错误',
+      BAD_PARAMS: '参数错误',
+      ANSWER_INVALID: '答案校验失败',
+      DUPLICATE_QUESTION: '题目重复',
+      SAVE_FAILED: '保存失败',
+      SUBJECT_ERROR: '学科操作失败',
+      UNKNOWN_ACTION: '未知操作',
+      IMPORT_PARSE_FAILED: '文件解析失败',
+      IMPORT_EMPTY: '文件中没有有效题目',
+      IMPORT_FAILED: '导入失败',
+      OPENPYXL_MISSING: '缺少 Excel 解析组件',
+      PAYLOAD_TOO_LARGE: '请求内容过大，请减小文件或拆分后重试',
+      HEADERS_TOO_LARGE: '请求头过大',
+      LENGTH_REQUIRED: '请求缺少 Content-Length',
+      BAD_CONTENT_LENGTH: 'Content-Length 无效',
+      NOT_FOUND: '接口不存在',
+      UNAUTHORIZED: '未登录',
+      API_ERROR: '操作失败',
+      NETWORK_ERROR: '网络请求失败'
+    }
   };
 
   function normText(s) {
@@ -42,49 +69,32 @@
     return String(q.grade == null ? 0 : q.grade) + '||' + dupKey(q);
   }
 
+  function fill(tpl, values) {
+    return String(tpl).replace(/\{(\d+)\}/g, function (m, i) {
+      return values[i] == null ? '' : values[i];
+    });
+  }
+
   function deletedBatch(n) {
-    return '已删除 ' + n + ' 道题目';
+    return fill(TEXT.deletedBatch, [n]);
   }
 
   function confirmDeleteOne(id) {
-    return '确定删除题目 ' + id + ' 吗？';
+    return fill(TEXT.confirmDeleteOne, [id]);
   }
 
   function subjectInUse(name, count) {
-    return '学科「' + name + '」下仍有 ' + count + ' 道题目，不能删除。请先删除或迁移这些题目。';
+    return fill(TEXT.subjectInUse, [name, count]);
   }
 
   function subjectDeleteConfirm(name) {
-    return '确定删除学科 ' + name + ' 吗？';
+    return fill(TEXT.subjectDeleteConfirm, [name]);
   }
 
-
-  var ERROR_TEXT = {
-    BAD_JSON: '数据格式错误',
-    BAD_PARAMS: '参数错误',
-    ANSWER_INVALID: '答案校验失败',
-    DUPLICATE_QUESTION: '题目重复',
-    SAVE_FAILED: '保存失败',
-    SUBJECT_ERROR: '学科操作失败',
-    UNKNOWN_ACTION: '未知操作',
-    IMPORT_PARSE_FAILED: '文件解析失败',
-    IMPORT_EMPTY: '文件中没有有效题目',
-    IMPORT_FAILED: '导入失败',
-    OPENPYXL_MISSING: '缺少 Excel 解析组件',
-  PAYLOAD_TOO_LARGE: '请求内容过大，请减小文件或拆分后重试',
-  HEADERS_TOO_LARGE: '请求头过大',
-  LENGTH_REQUIRED: '请求缺少 Content-Length',
-  BAD_CONTENT_LENGTH: 'Content-Length 无效',
-    NOT_FOUND: '接口不存在',
-    UNAUTHORIZED: '未登录',
-    API_ERROR: '操作失败',
-    NETWORK_ERROR: '网络请求失败'
-  };
-
   function errorText(e) {
-    if (!e) return '操作失败';
-    if (e.code && ERROR_TEXT[e.code] && !e.message) return ERROR_TEXT[e.code];
-    return e.message || (e.code && ERROR_TEXT[e.code]) || '操作失败';
+    if (!e) return TEXT.defaultError;
+    if (e.code && TEXT.errors[e.code] && !e.message) return TEXT.errors[e.code];
+    return e.message || (e.code && TEXT.errors[e.code]) || TEXT.defaultError;
   }
 
 
@@ -92,7 +102,7 @@
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onload = function () { resolve(reader.result); };
-      reader.onerror = function () { reject(reader.error || new Error('读取文件失败')); };
+      reader.onerror = function () { reject(reader.error || new Error(TEXT.readFileFailed)); };
       if (mode === 'text') reader.readAsText(file, 'utf-8');
       else reader.readAsArrayBuffer(file);
     });

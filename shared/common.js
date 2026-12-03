@@ -1,4 +1,6 @@
 (function (global) {
+  var TEXT = {payloadTooLarge: '请求内容过大，请减小文件或拆分后重试'};
+
   'use strict';
 
   function esc(value) {
@@ -41,7 +43,7 @@
       var message = data.error || ('HTTP ' + res.status);
       if (res.status === 413) {
         message = data.error && String(data.error).indexOf('<') < 0
-          ? data.error : '请求内容过大，请减小文件或拆分后重试';
+          ? data.error : TEXT.payloadTooLarge;
       }
       var err = new Error(message);
       err.code = res.status === 413 ? 'PAYLOAD_TOO_LARGE' : (data.code || '');
