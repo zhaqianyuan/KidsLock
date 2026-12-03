@@ -38,9 +38,33 @@ def scan_html(path):
     return result
 
 
+
+def strip_text_table(text):
+    """排除页面 TEXT 表本身；表内文案是允许的集中管理区。"""
+    match = re.search(r"var\s+TEXT\s*=\s*\{", text)
+    if not match:
+        return text
+    start = match.start()
+    brace = text.index("{", match.start())
+    depth = 0
+    i = brace
+    while i < len(text):
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+            if depth == 0:
+                end = i + 1
+                if end < len(text) and text[end] == ";":
+                    end += 1
+                return text[:start] + text[end:]
+        i += 1
+    return text
+
 def scan_js(path):
     text = path.read_text(encoding="utf-8")
-    lines = [line for line in text.splitlines() if CJK_LITERAL.search(line)]
+    scannable = strip_text_table(text)
+    lines = [line for line in scannable.splitlines() if CJK_LITERAL.search(line)]
     return {"chinese_lines": len(lines),
             "html_tags": len(HTML_TAG.findall(text)),
             "style": len(STYLE_ATTR.findall(text))}
