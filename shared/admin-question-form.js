@@ -2,6 +2,36 @@
   'use strict';
 
   var TEXT = {
+    titleAdd: '新增题目',
+    titleEdit: '编辑题目',
+    idLabel: 'ID（唯一标识）',
+    idPlaceholder: '如 math_g5_q1',
+    idTitle: '只能包含小写字母、数字、下划线，且以字母开头',
+    subject: '学科',
+    grade: '年级',
+    edition: '版本',
+    editionPlaceholder: '人教版 / 译林版',
+    unit: '单元',
+    unitPlaceholder: '小数乘法',
+    knowledge: '知识点',
+    knowledgePlaceholder: '小数乘小数',
+    type: '题型',
+    typeChoice: '选择题',
+    typeBool: '判断题',
+    difficulty: '难度（1-5）',
+    stem: '题目',
+    stemPlaceholder: '题目内容',
+    options: '选项（每行一个）',
+    answer: '答案',
+    answerPlaceholder: '选择题填写选项内容',
+    explanation: '解析',
+    explanationPlaceholder: '可选',
+    cancel: '取消',
+    save: '保存',
+    optPlaceholder: '选项内容',
+    delete: '删除',
+    autoGenerate: '自动生成',
+    manualFill: '手动填写',
     editingHint: '正在编辑已有题目，修改不可与其他ID重复',
     difficultyInvalid: '难度必须是 1-5 的整数',
     stemEmpty: '题目不能为空',
@@ -28,25 +58,25 @@
     return '' +
       '<div class="modal" id="aqModal">' +
       '<div class="modal-box">' +
-      '<h2 id="aqTitle"><i class="fas fa-plus-circle"></i> 新增题目</h2>' +
+      '<h2 id="aqTitle"><i class="fas fa-plus-circle"></i> ' + TEXT.titleAdd + '</h2>' +
       '<form id="aqForm" novalidate>' +
       '<div class="grid">' +
-      '<div class="fld"><label>ID（唯一标识）</label><input id="aqId" placeholder="如 math_g5_q1" pattern="[a-z][a-z0-9_]*" title="只能包含小写字母、数字、下划线，且以字母开头"><div class="hint" id="aqIdHint"><span class="auto">自动生成</span>，或手动填写</div><div class="field-error" id="aqIdError" role="alert"></div></div>' +
-      '<div class="fld"><label>学科</label><select id="aqSubject"></select><div class="field-error" id="aqSubjectError" role="alert"></div></div>' +
-      '<div class="fld"><label>年级</label><select id="aqGrade"><option value="1">小学1年级</option><option value="2">小学2年级</option><option value="3">小学3年级</option><option value="4">小学4年级</option><option value="5">小学5年级</option><option value="6">小学6年级</option><option value="7">初一</option><option value="8">初二</option><option value="9">初三</option></select></div>' +
-      '<div class="fld"><label>版本</label><input id="aqEdition" placeholder="人教版 / 译林版"></div>' +
-      '<div class="fld"><label>单元</label><input id="aqUnit" placeholder="小数乘法"></div>' +
-      '<div class="fld"><label>知识点</label><input id="aqKnowledge" placeholder="小数乘小数"></div>' +
-      '<div class="fld"><label>题型</label><select id="aqType"><option value="choice">选择题</option><option value="bool">判断题</option></select></div>' +
-      '<div class="fld"><label>难度（1-5）</label><input id="aqDifficulty" type="number" min="1" max="5" value="1"><div class="field-error" id="aqDifficultyError" role="alert"></div></div>' +
-      '<div class="fld full"><label>题目</label><textarea id="aqStem" required placeholder="题目内容"></textarea><div class="field-error" id="aqStemError" role="alert"></div></div>' +
-      '<div class="fld full" id="aqOptionsBlock"><label>选项（每行一个）</label><div id="aqOptList"></div><button type="button" id="aqAddOpt" class="btn ghost" style="margin-top:8px"><i class="fas fa-plus"></i> 添加选项</button><div class="field-error" id="aqOptionsError" role="alert"></div></div>' +
-      '<div class="fld full" id="aqBoolBlock" style="display:none"><label>答案</label><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="bool-choice" data-answer="正确">正确</button><button type="button" class="bool-choice" data-answer="错误">错误</button></div><div class="field-error" id="aqBoolError" role="alert"></div></div>' +
-      '<div class="fld" id="aqAnswerBlock"><label>答案</label><input id="aqAnswer" placeholder="选择题填写选项内容"><div class="field-error" id="aqAnswerError" role="alert"></div></div>' +
-      '<div class="fld full"><label>解析</label><textarea id="aqExplanation" placeholder="可选"></textarea></div>' +
+      '<div class="fld"><label>' + TEXT.idLabel + '</label><input id="aqId" placeholder="' + TEXT.idPlaceholder + '" pattern="[a-z][a-z0-9_]*" title="' + TEXT.idTitle + '"><div class="hint" id="aqIdHint"><span class="auto">自动生成</span>，或手动填写</div><div class="field-error" id="aqIdError" role="alert"></div></div>' +
+      '<div class="fld"><label>' + TEXT.subject + '</label><select id="aqSubject"></select><div class="field-error" id="aqSubjectError" role="alert"></div></div>' +
+      '<div class="fld"><label>' + TEXT.grade + '</label><select id="aqGrade"><option value="1">小学1年级</option><option value="2">小学2年级</option><option value="3">小学3年级</option><option value="4">小学4年级</option><option value="5">小学5年级</option><option value="6">小学6年级</option><option value="7">初一</option><option value="8">初二</option><option value="9">初三</option></select></div>' +
+      '<div class="fld"><label>' + TEXT.edition + '</label><input id="aqEdition" placeholder="' + TEXT.editionPlaceholder + '"></div>' +
+      '<div class="fld"><label>' + TEXT.unit + '</label><input id="aqUnit" placeholder="' + TEXT.unitPlaceholder + '"></div>' +
+      '<div class="fld"><label>' + TEXT.knowledge + '</label><input id="aqKnowledge" placeholder="' + TEXT.knowledgePlaceholder + '"></div>' +
+      '<div class="fld"><label>' + TEXT.type + '</label><select id="aqType"><option value="choice">' + TEXT.typeChoice + '</option><option value="bool">' + TEXT.typeBool + '</option></select></div>' +
+      '<div class="fld"><label>' + TEXT.difficulty + '</label><input id="aqDifficulty" type="number" min="1" max="5" value="1"><div class="field-error" id="aqDifficultyError" role="alert"></div></div>' +
+      '<div class="fld full"><label>' + TEXT.stem + '</label><textarea id="aqStem" required placeholder="' + TEXT.stemPlaceholder + '"></textarea><div class="field-error" id="aqStemError" role="alert"></div></div>' +
+      '<div class="fld full" id="aqOptionsBlock"><label>' + TEXT.options + '</label><div id="aqOptList"></div><button type="button" id="aqAddOpt" class="btn ghost" style="margin-top:8px"><i class="fas fa-plus"></i> 添加选项</button><div class="field-error" id="aqOptionsError" role="alert"></div></div>' +
+      '<div class="fld full" id="aqBoolBlock" style="display:none"><label>' + TEXT.answer + '</label><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="bool-choice" data-answer="正确">正确</button><button type="button" class="bool-choice" data-answer="错误">错误</button></div><div class="field-error" id="aqBoolError" role="alert"></div></div>' +
+      '<div class="fld" id="aqAnswerBlock"><label>答案</label><input id="aqAnswer" placeholder="' + TEXT.answerPlaceholder + '"><div class="field-error" id="aqAnswerError" role="alert"></div></div>' +
+      '<div class="fld full"><label>' + TEXT.explanation + '</label><textarea id="aqExplanation" placeholder="' + TEXT.explanationPlaceholder + '"></textarea></div>' +
       '</div>' +
       '<div class="warn" id="aqWarn" style="display:none"></div>' +
-      '<div class="modal-acts"><button type="button" id="aqCancel">取消</button><button type="submit" class="primary" id="aqSave"><i class="fas fa-save"></i> 保存</button></div>' +
+      '<div class="modal-acts"><button type="button" id="aqCancel">' + TEXT.cancel + '</button><button type="submit" class="primary" id="aqSave"><i class="fas fa-save"></i> ' + TEXT.save + '</button></div>' +
       '</form></div></div>';
   }
 
@@ -115,7 +145,7 @@
   function addOption(value) {
     var row = document.createElement('div');
     row.className = 'opt-row';
-    row.innerHTML = '<input class="aqOpt" placeholder="选项内容"><button type="button" class="icon-btn danger aqDelOpt" title="删除"><i class="fas fa-times"></i></button>';
+    row.innerHTML = '<input class="aqOpt" placeholder="' + TEXT.optPlaceholder + '"><button type="button" class="icon-btn danger aqDelOpt" title="' + TEXT.delete + '"><i class="fas fa-times"></i></button>';
     row.querySelector('input').value = value || '';
     row.querySelector('.aqDelOpt').onclick = function () { row.remove(); };
     byId('aqOptList').appendChild(row);
@@ -154,13 +184,13 @@
     clearBad();
     byId('aqWarn').style.display = 'none';
     byId('aqTitle').innerHTML = editing
-      ? '<i class="fas fa-pen"></i> 编辑题目'
-      : '<i class="fas fa-plus-circle"></i> 新增题目';
+      ? '<i class="fas fa-pen"></i> ' + TEXT.titleEdit + ''
+      : '<i class="fas fa-plus-circle"></i> ' + TEXT.titleAdd;
     byId('aqId').required = !!editing;
     byId('aqId').value = editing ? editing.id : '';
     byId('aqIdHint').innerHTML = editing
       ? TEXT.editingHint
-      : '<span class="auto">自动生成</span>，或手动填写';
+      : '<span class="auto">' + TEXT.autoGenerate + '</span>，' + TEXT.manualFill + '';
     renderSubjects(editing ? editing.subject : ((opts.getSubjects()[0] || {}).name || ''));
     byId('aqGrade').value = String(editing ? editing.grade : 5);
     byId('aqEdition').value = editing ? (editing.edition || '') : '';
