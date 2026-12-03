@@ -9,7 +9,24 @@
 <body>
 <h1>{{title}}</h1>
 {{warning}}
-{{flash}}
+<div id="flashBox" class="msg" hidden></div>
+<script>
+window.FLASH_TEXT = {
+  MESSAGE_EMPTY: '消息内容不能为空',
+  MESSAGE_QUEUED: '消息已发送，电视上会立即显示',
+  MESSAGE_SENT: '消息已发送',
+  CHILD_MODE_ON: '已切换到孩子模式并立即锁屏',
+  SCHEDULE_MODE_ON: '已切换到日程模式',
+  MODE_PARENT: '已切换到家长模式',
+  MODE_CHILD: '已切换到孩子模式',
+  REMOTE_UNLOCKED: '已远程解锁，进入自由观看',
+  NOT_LOCKED: '当前未锁屏，无需解锁',
+  REWARD_RESET: '奖励时长已重置',
+  REWARD_RESET_LOCKED: '奖励时长已重置，已进入锁屏'
+};
+window.__FLASH__ = {{flash_json}};
+</script>
+<script src="/flash.js?v=1"></script>
 <div class="toolbar-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
 <button type=button class=btn-refresh onclick="location.reload()">{{refresh}}</button>
 <form method=get action=/builtin-admin style="margin:0"><button type=submit class=btn-refresh>{{builtin_admin}}</button></form>

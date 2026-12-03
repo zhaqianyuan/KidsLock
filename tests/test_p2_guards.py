@@ -379,6 +379,24 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("PICKER_TEXT.saveFailedPrefix", picker)
         self.assertIn("PICKER_TEXT.countPrefix", picker)
 
+    def test_flash_uses_codes(self):
+        """D-34：flash 只传 code；页面用 FLASH_TEXT 渲染，不再由服务端拼 HTML。"""
+        pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
+        for name in ("settings.html", "dashboard.html", "logs.html"):
+            html = (pages / name).read_text(encoding="utf-8")
+            self.assertIn('id="flashBox"', html, name)
+            self.assertIn("{{flash_json}}", html, name)
+            self.assertIn("/flash.js?v=1", html, name)
+            self.assertNotIn("{{flash}}", html, name)
+        settings = (pages / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("flash: {", settings)
+        self.assertIn("PIN_DEFAULT_NOT_ALLOWED", settings)
+        java = read("WebRemoteServer.java")
+        self.assertNotIn('tokens.put("flash"', java)
+        self.assertIn('tokens.put("flash_json"', java)
+        self.assertIn('"PIN_RETRY|"', java)
+        self.assertNotIn("web_flash_saved", java)
+
     def test_settings_grouping(self):
         """间隔锁屏模式/白名单放在出题设置最前；关键词应用入口紧跟标题拦截开关。"""
         xml = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")

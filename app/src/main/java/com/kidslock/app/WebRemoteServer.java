@@ -557,15 +557,13 @@ public class WebRemoteServer {
                 }
                 String text = value(params, "message").trim();
                 if (text.isEmpty()) {
-                    setFlash(session, context.getString(R.string.web_flash_message_empty));
+                    setFlash(session, "MESSAGE_EMPTY");
                 } else {
                     if (text.length() > 500) text = text.substring(0, 500);
                     Log.d(TAG, "message received len=" + text.length()
                             + ", locked=" + pref.isLocked());
                     PromptManager.showMessage(context, text);
-                    setFlash(session, pref.isLocked()
-                            ? context.getString(R.string.web_flash_message_queued)
-                            : context.getString(R.string.web_flash_message_sent));
+                    setFlash(session, pref.isLocked() ? "MESSAGE_QUEUED" : "MESSAGE_SENT");
                 }
                 redirect(out, "/dashboard");
                 return;
@@ -576,7 +574,7 @@ public class WebRemoteServer {
                     return;
                 }
                 remoteChildLock();
-                setFlash(session, context.getString(R.string.web_flash_child_mode_on));
+                setFlash(session, "CHILD_MODE_ON");
                 redirect(out, "/dashboard");
                 return;
             }
@@ -586,7 +584,7 @@ public class WebRemoteServer {
                 return;
             }
             applyScheduleMode();
-            setFlash(session, "已切换到日程模式");
+            setFlash(session, "SCHEDULE_MODE_ON");
             redirect(out, "/dashboard");
             return;
         }
@@ -597,8 +595,7 @@ public class WebRemoteServer {
                 }
                 boolean toParent = pref.isChildMode();
                 applyMode(toParent, pref.isLocked() && pref.isDailyLimitReached());
-                setFlash(session, context.getString(toParent
-                        ? R.string.web_flash_mode_parent : R.string.web_flash_mode_child));
+                setFlash(session, toParent ? "MODE_PARENT" : "MODE_CHILD");
                 redirect(out, "/dashboard");
                 return;
             }
@@ -609,10 +606,10 @@ public class WebRemoteServer {
                 }
                 if (pref.isLocked()) {
                     remoteUnlock();
-                    setFlash(session, context.getString(R.string.web_flash_remote_unlocked));
+                    setFlash(session, "REMOTE_UNLOCKED");
                     redirect(out, "/dashboard");
                 } else {
-                    setFlash(session, context.getString(R.string.web_flash_not_locked));
+                    setFlash(session, "NOT_LOCKED");
                     redirect(out, "/dashboard");
                 }
                 return;
@@ -655,6 +652,10 @@ public class WebRemoteServer {
             }
             if ("/settings-cards.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "web-remote/settings-cards.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/flash.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "web-remote/flash.js", "application/javascript; charset=utf-8");
                 return;
             }
             if ("/admin-common.js".equals(path) && "GET".equals(method)) {
@@ -821,7 +822,7 @@ public class WebRemoteServer {
                 if (locked) {
                     LockService.requestLockNow(context);
                 }
-                setFlash(session, locked ? context.getString(R.string.web_flash_reward_reset_locked) : context.getString(R.string.web_flash_reward_reset));
+                setFlash(session, locked ? "REWARD_RESET_LOCKED" : "REWARD_RESET");
                 redirect(out, "/dashboard");
                 return;
             }
@@ -854,7 +855,7 @@ public class WebRemoteServer {
                 }
                 pref.setLoggedApps(logApps);
                 LogStore.get(context).cleanup(days);
-                setFlash(session, context.getString(R.string.web_flash_logs_saved));
+                setFlash(session, "LOGS_SAVED");
                 redirect(out, "/logs");
                 return;
             }
@@ -864,7 +865,7 @@ public class WebRemoteServer {
                     return;
                 }
                 LogStore.get(context).cleanup(1);
-                setFlash(session, context.getString(R.string.web_flash_logs_cleared));
+                setFlash(session, "LOGS_CLEARED");
                 redirect(out, "/logs");
                 return;
             }
@@ -874,37 +875,37 @@ public class WebRemoteServer {
                     return;
                 }
                 if (!csrfFor(session).equals(value(params, "csrf"))) {
-                    setFlash(session, context.getString(R.string.web_flash_pin_csrf));
+                    setFlash(session, "PIN_CSRF");
                     redirect(out, "/settings");
                     return;
                 }
                 if (!"1".equals(value(params, "confirm"))) {
-                    setFlash(session, context.getString(R.string.web_flash_reboot_confirm));
+                    setFlash(session, "REBOOT_CONFIRM");
                     redirect(out, "/settings");
                     return;
                 }
                 String rebootIp = clientIp == null || clientIp.isEmpty() ? "unknown" : clientIp;
                 if (rebootPinLocked(rebootIp)) {
-                    setFlash(session, context.getString(R.string.web_flash_reboot_pin_locked));
+                    setFlash(session, "PIN_LOCKED");
                     redirect(out, "/settings");
                     return;
                 }
                 if (!value(params, "pin").trim().equals(pref.getParentPin())) {
                     recordRebootPinFailure(rebootIp);
-                    setFlash(session, context.getString(R.string.web_flash_reboot_pin_wrong));
+                    setFlash(session, "PIN_WRONG");
                     redirect(out, "/settings");
                     return;
                 }
                 resetRebootPinFailures(rebootIp);
                 if (!canRestartDevice()) {
-                    setFlash(session, context.getString(R.string.web_flash_reboot_unsupported));
+                    setFlash(session, "REBOOT_UNSUPPORTED");
                     redirect(out, "/settings");
                     return;
                 }
                 android.app.admin.DevicePolicyManager dpm =
                         (android.app.admin.DevicePolicyManager) context.getSystemService(Context.DEVICE_POLICY_SERVICE);
                 if (dpm == null) {
-                    setFlash(session, context.getString(R.string.web_flash_reboot_unsupported));
+                    setFlash(session, "REBOOT_UNSUPPORTED");
                     redirect(out, "/settings");
                     return;
                 }
@@ -999,12 +1000,12 @@ public class WebRemoteServer {
                     if (params.containsKey("sub" + i)) { hasSubject = true; break; }
                 }
                 if (!hasSubject) {
-                    setFlash(session, context.getString(R.string.web_flash_subject_required));
+                    setFlash(session, "SUBJECT_REQUIRED");
                     redirect(out, "/settings");
                     return;
                 }
                 String warning = applySettings(params);
-                setFlash(session, warning == null ? context.getString(R.string.web_flash_saved) : warning);
+                setFlash(session, warning == null ? "SAVED" : warning);
                 redirect(out, "/settings");
                 return;
             }
@@ -1510,13 +1511,13 @@ public class WebRemoteServer {
         long lockRemaining = webLockRemaining(ip);
         if (lockRemaining > 0) {
             long sec = Math.max(1, lockRemaining / 1000);
-            setFlash(session, context.getString(R.string.web_flash_pin_retry, sec));
+            setFlash(session, "PIN_RETRY|" + sec);
             redirect(out, "/settings");
             return;
         }
         String csrf = value(params, "csrf");
         if (!csrfFor(session).equals(csrf)) {
-            setFlash(session, context.getString(R.string.web_flash_pin_csrf));
+            setFlash(session, "PIN_CSRF");
             redirect(out, "/settings");
             return;
         }
@@ -1525,27 +1526,27 @@ public class WebRemoteServer {
         String confirm = value(params, "confirm_pin").trim();
         if (!current.equals(pref.getParentPin())) {
             recordWebFailure(ip);
-            setFlash(session, context.getString(R.string.web_flash_pin_wrong));
+            setFlash(session, "PIN_WRONG");
             redirect(out, "/settings");
             return;
         }
         if (!newPin.matches("\\d{4}")) {
-            setFlash(session, context.getString(R.string.web_flash_pin_invalid));
+            setFlash(session, "PIN_INVALID");
             redirect(out, "/settings");
             return;
         }
         if (!newPin.equals(confirm)) {
-            setFlash(session, context.getString(R.string.web_flash_pin_mismatch));
+            setFlash(session, "PIN_MISMATCH");
             redirect(out, "/settings");
             return;
         }
         if (newPin.equals(pref.getParentPin())) {
-            setFlash(session, context.getString(R.string.web_flash_pin_same));
+            setFlash(session, "PIN_SAME");
             redirect(out, "/settings");
             return;
         }
         if (PrefManager.isDefaultPinValue(newPin)) {
-            setFlash(session, context.getString(R.string.pin_default_not_allowed));
+            setFlash(session, "PIN_DEFAULT_NOT_ALLOWED");
             redirect(out, "/settings");
             return;
         }
@@ -1813,7 +1814,7 @@ public class WebRemoteServer {
         String warning = "";
         boolean appBlock = p.containsKey("app_block");
         if (appBlock && !isAccessibilityEnabled()) {
-            warning = context.getString(R.string.web_warn_app_block_saved);
+            warning = "WARN_APP_BLOCK";
         }
         pref.setAppBlockEnabled(appBlock);
         Set<String> blocked = new HashSet<>();
@@ -1827,8 +1828,7 @@ public class WebRemoteServer {
         pref.setBlockedApps(blocked);
         boolean titleBlock = p.containsKey("title_block");
         if (titleBlock && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())) {
-            String missing = context.getString(R.string.web_warn_title_block_saved);
-            warning = warning.isEmpty() ? missing : warning + "；" + missing;
+            warning = warning.isEmpty() ? "WARN_TITLE_BLOCK" : warning + ",WARN_TITLE_BLOCK";
         }
         pref.setTitleBlockEnabled(titleBlock);
         String keywords = value(p, "title_keywords");
@@ -2111,7 +2111,7 @@ public class WebRemoteServer {
         token(tokens, "title", R.string.web_logs_title);
         tokens.put("warning", defaultPinWarning());
         String flash = takeFlash(session);
-        tokens.put("flash", flash.isEmpty() ? "" : "<div class=msg>" + esc(flash) + "</div>");
+        tokens.put("flash_json", flash.isEmpty() ? "null" : JSONObject.quote(flash));
         token(tokens, "answer_logs", R.string.web_answer_logs);
         token(tokens, "app_logs", R.string.web_app_logs);
         token(tokens, "manage", R.string.web_manage);
@@ -2527,7 +2527,7 @@ public class WebRemoteServer {
         tokens.put("csrf", esc(csrfFor(session)));
         token(tokens, "title", R.string.web_title);
         tokens.put("warning", defaultPinWarning());
-        tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
+        tokens.put("flash_json", msg == null || msg.isEmpty() ? "null" : JSONObject.quote(msg));
         tokens.put("version_line", esc(context.getString(R.string.web_version_label) + versionText()));
         String modeText;
         if (pref.isScheduleMode()) {
@@ -2975,7 +2975,7 @@ public class WebRemoteServer {
         Map<String, String> tokens = new HashMap<>();
         token(tokens, "title", R.string.web_settings_title);
         tokens.put("warning", defaultPinWarning());
-        tokens.put("flash", msg == null || msg.isEmpty() ? "" : "<div class=msg>" + esc(msg) + "</div>");
+        tokens.put("flash_json", msg == null || msg.isEmpty() ? "null" : JSONObject.quote(msg));
         token(tokens, "refresh", R.string.web_refresh);
         token(tokens, "builtin_admin", R.string.web_builtin_admin);
         token(tokens, "manage", R.string.web_manage);

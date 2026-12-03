@@ -9,7 +9,9 @@
 <body>
 <h1>{{title}}</h1>
 {{warning}}
-{{flash}}
+<div id="flashBox" class="msg" hidden></div>
+<script>window.__FLASH__ = {{flash_json}};</script>
+<script src="/flash.js?v=1"></script>
 <div class="toolbar-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
 <button type=button class=btn-refresh onclick="location.reload()">{{refresh}}</button>
 <form method=get action=/builtin-admin style="margin:0"><button type=submit class=btn-refresh>{{builtin_admin}}</button></form>
@@ -150,6 +152,22 @@ window.SETTINGS_TEXT = {
     keywordPrefix: ' · 关键词 ',
     keywordSet: '已设置',
     keywordNone: '无'
+  },
+  flash: {
+    PIN_CSRF: '页面已过期，请刷新后重试',
+    REBOOT_CONFIRM: '请先勾选确认',
+    PIN_LOCKED: 'PIN 尝试次数过多，请稍后再试',
+    PIN_WRONG: '家长 PIN 错误，已取消重启',
+    REBOOT_UNSUPPORTED: '当前设备不支持远程重启',
+    SUBJECT_REQUIRED: '请至少选择一个学科',
+    SAVED: '已保存，设置立即生效',
+    WARN_APP_BLOCK: '应用使用限制已保存，但缺少无障碍权限，当前不生效；权限恢复后自动生效',
+    WARN_TITLE_BLOCK: '标题关键词限制已保存，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效',
+    PIN_RETRY: '尝试次数过多，请 {0} 秒后重试',
+    PIN_INVALID: '新 PIN 必须是 4 位数字',
+    PIN_MISMATCH: '两次输入的新 PIN 不一致',
+    PIN_SAME: '新 PIN 不能与当前 PIN 相同',
+    PIN_DEFAULT_NOT_ALLOWED: '不能使用默认 PIN 1234，请换一个'
   },
   sections: {
     range: '出题范围',
