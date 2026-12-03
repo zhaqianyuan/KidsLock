@@ -2,6 +2,14 @@
   'use strict';
 
   var TEXT = {
+    loading: '加载中...',
+    empty: '暂无掌握度数据（孩子答题后自动生成）',
+    emptyId: '(空ID)',
+    resetChild: '清空该孩子掌握度',
+    title: '掌握度数据',
+    refresh: '刷新',
+    resetAll: '清空全部',
+    close: '关闭',
     noData: '今日暂无答题数据',
     clearedChild: '已清空该孩子掌握度',
     failed: '操作失败: ',
@@ -22,7 +30,7 @@
   function masteryColor(v){ if(v>=0.8) return '#4caf7d'; if(v>=0.6) return '#8fbe4a'; if(v>=0.4) return '#e6b23c'; return '#e07a5f'; }
   async function openMastery(){ masteryModal.classList.add('active'); await loadMastery(); }
   async function loadMastery(){
-    masteryBody.innerHTML = '<div class="m-empty"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>';
+    masteryBody.innerHTML = '<div class="m-empty"><i class="fas fa-spinner fa-spin"></i> ' + TEXT.loading + '</div>';
     try{
       const r = await fetch('/api/mastery', {cache:'no-store'});
       const j = await r.json();
@@ -36,7 +44,7 @@
   function renderMastery(mastery, allKnowledge, stats, today){
     const kids = Object.keys(mastery).sort();
     if(kids.length === 0){
-      masteryBody.innerHTML = '<div class="m-empty"><i class="fas fa-user-slash"></i> 暂无掌握度数据（孩子答题后自动生成）</div>';
+      masteryBody.innerHTML = '<div class="m-empty"><i class="fas fa-user-slash"></i> ' + TEXT.empty + '</div>';
       return;
     }
     const legend = `<div class="m-legend">
@@ -64,7 +72,7 @@
         <summary class="m-child-head">
           <div class="m-child-summary">
             <div class="m-child-info">
-              <div class="m-child-name"><span class="dot"></span>${AdminCommon.escapeHtml(cid || '(空ID)')}</div>
+              <div class="m-child-name"><span class="dot"></span>${AdminCommon.escapeHtml(cid || TEXT.emptyId)}</div>
               <div class="m-child-meta">
                 <div class="m-child-progress">已练习 ${vals.length} 个知识点 / 题库共 ${allKeys.length} 个</div>
                 <div class="m-child-today">${todayLine}</div>
@@ -73,7 +81,7 @@
             <div class="m-child-side">
               <span class="m-avg">平均 ${(avg*100).toFixed(0)}%</span>
               <div class="m-child-actions">
-                <button class="icon-btn danger resetChildBtn" data-cid="${safeId}" title="清空该孩子掌握度"><i class="fas fa-trash-can"></i></button>
+                <button class="icon-btn danger resetChildBtn" data-cid="${safeId}" title="' + TEXT.resetChild + '"><i class="fas fa-trash-can"></i></button>
               </div>
             </div>
           </div>
@@ -127,15 +135,15 @@
     var html = '' +
       '<div class="modal" id="masteryModal">' +
       '<div class="modal-box" style="max-width:900px">' +
-      '<h2><i class="fas fa-chart-simple"></i> 掌握度数据' +
+      '<h2><i class="fas fa-chart-simple"></i> ' + TEXT.title +
       '<span style="margin-left:auto;font-size:12px;font-weight:400;color:#7f9eb3;word-break:break-all" id="masteryPath"></span>' +
       '</h2>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">' +
-      '<button id="masteryRefreshBtn" type="button" style="padding:7px 14px;font-size:13px"><i class="fas fa-rotate"></i> 刷新</button>' +
-      '<button id="masteryResetAllBtn" type="button" class="danger" style="padding:7px 14px;font-size:13px"><i class="fas fa-trash-can"></i> 清空全部</button>' +
+      '<button id="masteryRefreshBtn" type="button" style="padding:7px 14px;font-size:13px"><i class="fas fa-rotate"></i> ' + TEXT.refresh + '</button>' +
+      '<button id="masteryResetAllBtn" type="button" class="danger" style="padding:7px 14px;font-size:13px"><i class="fas fa-trash-can"></i> ' + TEXT.resetAll + '</button>' +
       '</div>' +
       '<div id="masteryBody" style="min-height:120px"></div>' +
-      '<div class="modal-acts"><button type="button" id="masteryCloseBtn">关闭</button></div>' +
+      '<div class="modal-acts"><button type="button" id="masteryCloseBtn">' + TEXT.close + '</button></div>' +
       '</div></div>';
     document.body.insertAdjacentHTML('beforeend', html);
   }
