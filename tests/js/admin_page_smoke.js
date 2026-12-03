@@ -218,6 +218,12 @@ function runQuestionFormDomChecks() {
   check('选项列表带 opt-list 类', doc.getElementById('aqOptList').classList.contains('opt-list'));
   check('添加选项按钮带 form-add-opt 类',
     doc.getElementById('aqAddOpt').classList.contains('form-add-opt'));
+  const css = fs.readFileSync(path.join(SHARED, 'admin.css'), 'utf8');
+  check('admin.css 用 .fld.hidden 覆盖 common.css 的 .hidden',
+    /\.fld\.hidden\s*\{[^}]*display\s*:\s*none/.test(css));
+  check('判断题块是 fld 且默认 hidden',
+    doc.getElementById('aqBoolBlock').classList.contains('fld') &&
+    doc.getElementById('aqBoolBlock').classList.contains('hidden'));
 
   Form.open(null);
   check('新增时 modal 激活', modal.classList.contains('active'));
@@ -233,6 +239,25 @@ function runQuestionFormDomChecks() {
     doc.getElementById('aqIdManual').textContent === '，或手动填写');
   check('学科下拉来自 getSubjects',
     doc.getElementById('aqSubject').querySelectorAll('option').length === 2);
+
+  const typeEl = doc.getElementById('aqType');
+  function fireTypeChange() {
+    (typeEl._listeners || []).forEach(function (l) {
+      if (l.type === 'change') l.fn.call(typeEl, { target: typeEl });
+    });
+  }
+  typeEl.value = 'bool';
+  fireTypeChange();
+  check('切到判断题隐藏选项与答案输入',
+    doc.getElementById('aqOptionsBlock').classList.contains('hidden') &&
+    doc.getElementById('aqAnswerBlock').classList.contains('hidden'));
+  check('切到判断题显示正确/错误', !doc.getElementById('aqBoolBlock').classList.contains('hidden'));
+  typeEl.value = 'choice';
+  fireTypeChange();
+  check('切回选择题恢复选项与答案输入',
+    !doc.getElementById('aqOptionsBlock').classList.contains('hidden') &&
+    !doc.getElementById('aqAnswerBlock').classList.contains('hidden') &&
+    doc.getElementById('aqBoolBlock').classList.contains('hidden'));
 
   Form.open({
     id: 'q1', subject: '数学', grade: 5, type: 'choice',
