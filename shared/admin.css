@@ -47,6 +47,8 @@
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
   .fld{display:flex;flex-direction:column;gap:5px}
   .fld.full{grid-column:span 2}
+  /* common.css 的 .hidden 先加载，会被 .fld 的 display:flex 覆盖，这里提高优先级 */
+  .fld.hidden{display:none}
   .fld label{font-size:12.5px;font-weight:600;color:#2b5c76;letter-spacing:.2px}
   .fld input,.fld select,.fld textarea{padding:9px 13px;border:1px solid #cbdae6;border-radius:14px;font-size:14px;background:#fbfdff;transition:.15s;font-family:inherit}
   .fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid #a4cfeb;border-color:#2f8fbb;background:#fff}
