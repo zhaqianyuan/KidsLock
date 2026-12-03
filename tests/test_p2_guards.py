@@ -383,7 +383,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=11"></script>', html)
+        self.assertIn('<script src="/settings.js?v=12"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -532,13 +532,12 @@ class P2GuardsTest(unittest.TestCase):
         """关闭 ADB 后仍在监听且开关为关时，自动恢复开启并提示固件不支持。"""
         java = read("WebRemoteServer.java")
         self.assertIn("listeningBefore", java)
-        self.assertIn("web_adb_restore_unsupported", java)
-        self.assertIn("web_adb_restore_failed", java)
+        self.assertIn("ADB_RESTORE_UNSUPPORTED", java)
+        self.assertIn("ADB_RESTORE_FAILED", java)
         js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
         self.assertIn("j.restored", js)
-        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
-        self.assertIn("web_adb_restore_unsupported", strings)
-        self.assertIn("web_adb_restore_failed", strings)
+        self.assertIn("ADB_RESTORE_UNSUPPORTED", js)
+        self.assertIn("ADB_RESTORE_FAILED", js)
 
     def test_device_card_merged(self):
         """ADB 合并进设备维护卡片；浮窗按钮为「尝试启用/尝试关闭」并按状态着色。"""

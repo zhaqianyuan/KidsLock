@@ -3062,7 +3062,7 @@ public class WebRemoteServer {
     /** 本机升级：上传 APK 并解析版本/签名，供浮窗展示。 */
     private void handleUpdateInspect(OutputStream out, byte[] body) throws IOException {
         if (!isDeviceOwner()) {
-            writeJson(out, 403, jsonError(context.getString(R.string.web_update_requires_owner)));
+            writeJson(out, 403, jsonErrorCode("UPDATE_NOT_OWNER"));
             return;
         }
         if (body.length == 0) {
@@ -3091,7 +3091,7 @@ public class WebRemoteServer {
     /** 本机升级：确认后安装。 */
     private void handleUpdateInstall(OutputStream out, byte[] body) throws IOException {
         if (!isDeviceOwner()) {
-            writeJson(out, 403, jsonError(context.getString(R.string.web_update_requires_owner)));
+            writeJson(out, 403, jsonErrorCode("UPDATE_NOT_OWNER"));
             return;
         }
         boolean force = false;
@@ -3355,55 +3355,55 @@ public class WebRemoteServer {
         }
         String ip = clientIp == null || clientIp.isEmpty() ? "unknown" : clientIp;
         if (!json.optBoolean("confirm", false)) {
-            writeJson(out, 400, jsonError(context.getString(R.string.web_adb_error_confirm)));
+            writeJson(out, 400, jsonErrorCode("ADB_CONFIRM_REQUIRED"));
             return;
         }
         if (rebootPinLocked(ip)) {
-            writeJson(out, 400, jsonError(context.getString(R.string.web_adb_pin_locked)));
+            writeJson(out, 400, jsonErrorCode("ADB_PIN_LOCKED"));
             return;
         }
         if (!json.optString("pin", "").trim().equals(pref.getParentPin())) {
             recordRebootPinFailure(ip);
-            writeJson(out, 400, jsonError(context.getString(R.string.web_adb_pin_wrong)));
+            writeJson(out, 400, jsonErrorCode("ADB_PIN_WRONG"));
             return;
         }
         resetRebootPinFailures(ip);
         if (!isDeviceOwner()) {
-            writeJson(out, 400, jsonError(context.getString(R.string.web_flash_adb_not_owner)));
+            writeJson(out, 400, jsonErrorCode("ADB_NOT_OWNER"));
             return;
         }
         boolean wantOn = "on".equals(json.optString("action", ""));
         Boolean listeningBefore = isAdbPortListening();
         Boolean result = setAdbEnabled(wantOn);
         if (result == null) {
-            writeJson(out, 400, jsonError(context.getString(R.string.web_flash_adb_not_owner)));
+            writeJson(out, 400, jsonErrorCode("ADB_NOT_OWNER"));
             return;
         }
         if (!result) {
-            writeJson(out, 400, jsonError(context.getString(R.string.web_flash_adb_failed)));
+            writeJson(out, 400, jsonErrorCode("ADB_TOGGLE_FAILED"));
             return;
         }
         int enabled = adbEnabledValue();
         Boolean listening = isAdbPortListening();
         boolean restored = false;
-        String warning = null;
+        String warningCode = null;
         // 固件不受控：开关已写成关但端口仍在监听，自动恢复为开，避免重启后 ADB 被锁死
         if (!wantOn && Boolean.TRUE.equals(listeningBefore)
                 && Boolean.TRUE.equals(listening) && enabled == 0) {
             Boolean back = setAdbEnabled(true);
             if (back == null || !back) {
-                writeJson(out, 400, jsonError(context.getString(R.string.web_adb_restore_failed)));
+                writeJson(out, 400, jsonErrorCode("ADB_RESTORE_FAILED"));
                 return;
             }
             restored = true;
             enabled = adbEnabledValue();
-            warning = context.getString(R.string.web_adb_restore_unsupported);
+            warningCode = "ADB_RESTORE_UNSUPPORTED";
         }
         StringBuilder adbJson = new StringBuilder();
         adbJson.append("{\"ok\":true,\"enabled\":").append(enabled)
                 .append(",\"listening\":").append(listening);
         if (restored) {
-            adbJson.append(",\"restored\":true,\"warning\":").append(JSONObject.quote(warning));
+            adbJson.append(",\"restored\":true,\"warningCode\":").append(JSONObject.quote(warningCode));
         }
         adbJson.append("}");
         writeJson(out, 200, adbJson.toString());
@@ -3411,6 +3411,11 @@ public class WebRemoteServer {
 
     private String jsonError(String text) {
         return "{\"ok\":false,\"error\":" + JSONObject.quote(text) + "}";
+    }
+
+    /** 错误码：前端 TEXT 映射，后端不传中文。 */
+    private String jsonErrorCode(String code) {
+        return "{\"ok\":false,\"code\":" + JSONObject.quote(code) + "}";
     }
 
     /** 应用选择浮窗「完成」时只保存目标列表，避免整表提交覆盖其它设置。 */
@@ -3441,17 +3446,17 @@ public class WebRemoteServer {
             return;
         }
         if (pkg.isEmpty() || pkg.length() > 200 || !pkg.matches("[A-Za-z0-9_.]+")) {
-            writeJson(out, 400, jsonError(context.getString(R.string.web_interval_whitelist_bad_pkg)));
+            writeJson(out, 400, jsonErrorCode("INTERVAL_BAD_PACKAGE"));
             return;
         }
         if (pkg.equals(context.getPackageName())) {
-            writeJson(out, 400, jsonError(context.getString(R.string.web_interval_whitelist_self)));
+            writeJson(out, 400, jsonErrorCode("INTERVAL_SELF"));
             return;
         }
         Set<String> set = new HashSet<>(pref.getIntervalLockWhitelist());
         if ("add".equals(action)) {
             if (!isInstalledPackage(pkg)) {
-                writeJson(out, 400, jsonError(context.getString(R.string.web_interval_whitelist_missing)));
+                writeJson(out, 400, jsonErrorCode("INTERVAL_APP_MISSING"));
                 return;
             }
             set.add(pkg);

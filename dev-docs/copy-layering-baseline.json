@@ -1,10 +1,5 @@
 {
   "web_string_keys": [
-    "web_adb_error_confirm",
-    "web_adb_pin_locked",
-    "web_adb_pin_wrong",
-    "web_adb_restore_failed",
-    "web_adb_restore_unsupported",
     "web_any_edition",
     "web_any_edition_same_subject",
     "web_app_unknown",
@@ -17,14 +12,9 @@
     "web_builtin_no_excel",
     "web_fallback_builtin",
     "web_fallback_builtin_any",
-    "web_flash_adb_failed",
-    "web_flash_adb_not_owner",
     "web_grade_j1",
     "web_grade_j2",
     "web_grade_j3",
-    "web_interval_whitelist_bad_pkg",
-    "web_interval_whitelist_missing",
-    "web_interval_whitelist_self",
     "web_last_fetch_builtin",
     "web_last_fetch_builtin_empty",
     "web_last_fetch_empty",
@@ -63,8 +53,7 @@
     "web_today_total",
     "web_toggle",
     "web_unit_hours",
-    "web_unit_minutes",
-    "web_update_requires_owner"
+    "web_unit_minutes"
   ],
   "webremote_cjk_lines": 28,
   "note": "D-34 基线：Web 页面不得新增 web_*；WebRemoteServer 不得新增中文字面量。"
