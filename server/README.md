@@ -41,6 +41,10 @@ python3 server.py          # 默认 8000 端口
 python3 server.py 8080     # 指定端口
 ```
 
+> `shared/` 必须**整目录同步**，包含 `partials/` 子目录；只复制顶层 `*.html`（例如 `cp shared/*.html`）
+> 会在启动时报 `SHARED_ASSETS_MISSING`（缺少账号入口 / 默认密码横幅片段）。
+> Docker 挂载目录同理：宿主机目录里的 `shared/` 也要带 `partials/`。
+
 单文件包里的 `server.py` 已内嵌 `shared/` 资源，单独一个文件即可运行。
 
 发布包会在 `server.py` 同目录附带 `VERSION` 文件，用于页面标题显示发布版本；开发环境缺少该文件时显示 `dev`。
@@ -88,6 +92,7 @@ docker compose logs -f python-kidslock
 - 不需要构建镜像
 - 每次启动重新安装 `openpyxl`、`ping3`，启动较慢
 - 默认**没有 adb**，设备页的「ADB 权限」点击会返回 `ADB_BINARY_MISSING`
+- 挂载目录里的 `shared/` 必须包含 `partials/`（整目录同步；缺了会启动报 `SHARED_ASSETS_MISSING`）
 
 #### 1.1 需要 ADB：启动时安装
 
