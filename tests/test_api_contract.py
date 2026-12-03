@@ -35,6 +35,7 @@ class AdminApiContractTest(unittest.TestCase):
         shutil.copy(ROOT / "shared" / "admin-page.html", cls.dir / "admin-page.html")
         shutil.copy(ROOT / "shared" / "devices-page.html", cls.dir / "devices-page.html")
         shutil.copy(ROOT / "shared" / "login.html", cls.dir / "login.html")
+        shutil.copytree(ROOT / "shared" / "partials", cls.dir / "partials")
         shutil.copy(ROOT / "shared" / "admin-messages.json", cls.dir / "admin-messages.json")
         shutil.copy(ROOT / "shared" / "devices-messages.json", cls.dir / "devices-messages.json")
         (cls.dir / "questions.json").write_text(

@@ -25,9 +25,11 @@ def main():
     source = source.replace(version_marker, "VERSION = " + json.dumps(args.version), 1)
 
     assets = []
-    for path in sorted(shared.iterdir()):
+    for path in sorted(shared.rglob("*")):
         if path.is_file() and path.suffix in (".js", ".css", ".html", ".json", ".woff2"):
-            assets.append((path.name, path.read_bytes()))
+            # 用相对 shared/ 的 posix 路径作为 key，partials/ 子目录也能被嵌入
+            key = path.relative_to(shared).as_posix()
+            assets.append((key, path.read_bytes()))
 
     if not assets:
         print("no shared assets found", file=sys.stderr)

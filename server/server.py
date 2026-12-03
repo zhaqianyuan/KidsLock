@@ -15,6 +15,7 @@ import json, random, os, sys, threading, tempfile, io, re, base64, time, datetim
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
+from html import escape as _html_escape
 
 try:
     import openpyxl
@@ -2949,28 +2950,29 @@ def parse_json_to_questions(raw: bytes):
     return questions, meta, subjects_hint, skipped_blank, skipped_type
 
 # ---------------- HTML（前半：CSS + 弹窗结构） ----------------
-ADMIN_ACCOUNT_ROW = (
-    '  <div class="account-row">\n'
-    '    <a href="/password" data-auth-password="1">修改密码</a>\n'
-    '    <span>·</span>\n'
-    '    <a href="/logout">退出登录</a>\n'
-    '  </div>'
-)
+# 页面片段放 shared/partials/，server.py 只决定是否包含、填什么文本。
+ACCOUNT_ROW_HTML = read_asset(
+    "partials/account-row.html", _asset_path("partials/account-row.html")).decode("utf-8")
+AUTH_WARNING_HTML = read_asset(
+    "partials/auth-warning.html", _asset_path("partials/auth-warning.html")).decode("utf-8")
 
 
-def render_admin_page(mode, title):
-    """用共享模板渲染管理页面。"""
+def render_admin_page(title):
+    """用共享模板渲染 NAS 管理页面。
+
+    内置题库（App 内）由 BuiltinAdminPage.java 渲染：不需要账号入口、不显示
+    默认密码横幅，它会自行把 {{ACCOUNT_ROW}} / {{AUTH_WARNING}} 替换为空。
+    """
     template = read_asset("admin-page.html", ADMIN_PAGE_HTML).decode("utf-8")
-    account_row = "" if mode == "builtin" else ADMIN_ACCOUNT_ROW
     return (template
             .replace("{{TITLE}}", title)
-            .replace("{{MODE}}", mode)
-            .replace("{{ACCOUNT_ROW}}", account_row)
-            .replace("{{BODY_CLASS}}", "admin-" + mode)
-        .replace("{{CSRF_META}}", ""))
+            .replace("{{MODE}}", "online")
+            .replace("{{ACCOUNT_ROW}}", ACCOUNT_ROW_HTML)
+            .replace("{{BODY_CLASS}}", "admin-online")
+            .replace("{{CSRF_META}}", ""))
 
 
-ADMIN_HTML = render_admin_page("online", admin_msg("status", "PAGE_TITLE"))
+ADMIN_HTML = render_admin_page(admin_msg("status", "PAGE_TITLE"))
 
 
 # ---------------- HTTP 处理器 ----------------
@@ -3275,8 +3277,11 @@ class H(BaseHTTPRequestHandler):
 
     def _send_login_page(self, error=""):
         html = read_asset("login.html", LOGIN_HTML).decode("utf-8")
-        notice = ('<div class="auth-error">' + error + '</div>') if error else ""
-        self._send_html(200, html.replace("{{ERROR}}", notice))
+        error_text = error or ""
+        html = (html
+                .replace("{{ERROR_TEXT}}", _html_escape(error_text))
+                .replace("{{ERROR_HIDDEN}}", "" if error_text else " hidden"))
+        self._send_html(200, html)
 
     def _send_password_page(self):
         html = read_asset("password.html", PASSWORD_HTML).decode("utf-8")
@@ -3426,13 +3431,12 @@ class H(BaseHTTPRequestHandler):
         return False
 
     def _with_auth_warning(self, html):
-        if not _must_change_password():
-            return html
-        banner = ('<div style="margin:12px 0;padding:10px 14px;border:1px solid #e6b800;'
-                  'background:#fff8d6;color:#6b4e00;border-radius:8px;font-size:14px">'
-                  + admin_msg("status", "DEFAULT_PASSWORD_WARNING")
-                  + ' <a href="/password" data-auth-password="1" style="color:#1d6f9c">修改密码</a></div>')
-        return html.replace('<div class="app">', '<div class="app">' + banner, 1)
+        banner = ""
+        if _must_change_password():
+            banner = AUTH_WARNING_HTML.replace(
+                "{{WARNING_TEXT}}",
+                _html_escape(admin_msg("status", "DEFAULT_PASSWORD_WARNING")))
+        return html.replace("{{AUTH_WARNING}}", banner)
 
     def do_GET(self):
         """处理管理页面、静态资源、题库查询和导出。"""
