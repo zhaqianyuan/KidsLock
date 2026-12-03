@@ -662,6 +662,10 @@ public class WebRemoteServer {
                 writeAsset(out, "web-remote/settings.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/dashboard.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "web-remote/dashboard.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/admin-common.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-common.js", "application/javascript; charset=utf-8");
                 return;
@@ -2532,23 +2536,8 @@ public class WebRemoteServer {
         
         tokens.put("warning", defaultPinWarning());
         tokens.put("flash_json", msg == null || msg.isEmpty() ? "null" : JSONObject.quote(msg));
-        tokens.put("version_line", esc(context.getString(R.string.web_version_label) + versionText()));
-        String modeText;
-        if (pref.isScheduleMode()) {
-            modeText = "当前模式：日程模式（"
-                    + (pref.isChildMode() ? "孩子时段" : "家长时段") + "）";
-        } else {
-            modeText = context.getString(R.string.web_mode_label)
-                    + context.getString(pref.isChildMode() ? R.string.web_mode_child : R.string.web_mode_parent);
-        }
-        tokens.put("mode_line", esc(modeText));
-        String foregroundPkg = pref.getForegroundPackage();
-        tokens.put("foreground_line", esc(context.getString(R.string.web_foreground_label)
-                + (foregroundPkg != null && !foregroundPkg.isEmpty()
-                ? appLabel(foregroundPkg) + " · " + foregroundPkg
-                : context.getString(R.string.value_unknown))));
-        tokens.put("playing_line", playingLine());
         tokens.put("status_html", dashboardStatusHtml());
+        tokens.put("dashboard_json", dashboardJson());
         
         
         
@@ -2579,37 +2568,26 @@ public class WebRemoteServer {
                         + "</button></form>");
         
         
-        tokens.put("today_answered", esc(context.getString(R.string.web_today_answered,
-                pref.getDailyAnswered(), pref.getDailyCorrectCount(), pref.getDailyWrongCount())));
-        tokens.put("today_rounds", esc(context.getString(R.string.web_today_rounds,
-                pref.getDailyLockRounds(), pref.getDailyPracticeRounds(),
-                pref.getDailyLimitRounds(), pref.getDailyChallengeRounds())));
-        tokens.put("today_remaining", esc(pref.isDailyLimitEnabled()
-                ? context.getString(R.string.web_today_remaining_on, formatRemaining(pref.getDailyRemainingSeconds()))
-                : context.getString(R.string.web_today_remaining_off)));
-        tokens.put("today_total", esc(context.getString(R.string.web_today_total,
-                formatDuration(pref.getDailyTotalSeconds()))));
-        int[] badgeCounts = pref.getBadgeCounts();
-        String badgePeriod = pref.getBadgePeriod();
-        String badgePeriodLabel = context.getString(
-                PrefManager.BADGE_PERIOD_WEEK.equals(badgePeriod) ? R.string.web_badge_period_week
-                        : (PrefManager.BADGE_PERIOD_MONTH.equals(badgePeriod)
-                        ? R.string.web_badge_period_month : R.string.web_badge_period_day));
-        tokens.put("today_badge", esc(context.getString(R.string.web_today_badge,
-                badgePeriodLabel, badgeCounts[0], badgeCounts[1])));
-        tokens.put("today_reward", esc(context.getString(R.string.web_today_reward,
-                formatDuration(pref.getDailyRewardSeconds()))));
-        tokens.put("today_run", esc(runSnapshotText(pref)));
-        tokens.put("reward_remaining", esc(context.getString(R.string.web_reward_remaining,
-                pref.isRewardActive()
-                        ? formatRemaining(pref.getRewardRemainingMillis() / 1000L)
-                        : context.getString(R.string.value_none))));
-        
         tokens.put("logout", logoutForm(session));
         return renderTemplate("web-remote/dashboard.html", tokens);
     }
 
-    private String playingLine() {
+    /** 概览页数据（D-35）：服务端只给数据，句子由 dashboard.js 按 TEXT 拼。 */
+    private String dashboardJson() {
+        JSONObject root = new JSONObject();
+        put(root, "version", versionText());
+        JSONObject mode = new JSONObject();
+        put(mode, "schedule", pref.isScheduleMode());
+        put(mode, "child", pref.isChildMode());
+        put(root, "mode", mode);
+        String fgPkg = pref.getForegroundPackage();
+        if (fgPkg != null && !fgPkg.isEmpty()) {
+            JSONObject fg = new JSONObject();
+            put(fg, "pkg", fgPkg);
+            put(fg, "label", appLabel(fgPkg));
+            put(root, "foreground", fg);
+        }
+        JSONObject playing = new JSONObject();
         boolean nowPlayingFresh = pref.isNowPlayingFresh();
         String title = nowPlayingFresh ? pref.getNowPlayingTitle() : "";
         String artist = nowPlayingFresh ? pref.getNowPlayingArtist() : "";
@@ -2626,14 +2604,48 @@ public class WebRemoteServer {
             uiFallback = true;
         }
         if (title == null || title.trim().isEmpty()) {
-            return esc(context.getString(R.string.web_playing_label)
-                    + esc(context.getString(R.string.web_playing_none)));
+            put(playing, "none", true);
+        } else {
+            put(playing, "none", false);
+            put(playing, "title", title);
+            put(playing, "artist", artist == null ? "" : artist);
+            put(playing, "label", pkg == null || pkg.isEmpty() ? "" : appLabel(pkg));
+            put(playing, "uiFallback", uiFallback);
         }
-        StringBuilder sb = new StringBuilder(context.getString(R.string.web_playing_label)).append(title);
-        if (artist != null && !artist.trim().isEmpty()) sb.append(" · ").append(artist);
-        if (pkg != null && !pkg.isEmpty()) sb.append(" · ").append(appLabel(pkg));
-        if (uiFallback) sb.append(" · ").append(context.getString(R.string.web_ui_fallback_tag));
-        return esc(sb.toString());
+        put(root, "playing", playing);
+        JSONObject today = new JSONObject();
+        put(today, "answered", pref.getDailyAnswered());
+        put(today, "correct", pref.getDailyCorrectCount());
+        put(today, "wrong", pref.getDailyWrongCount());
+        put(today, "lockRounds", pref.getDailyLockRounds());
+        put(today, "practiceRounds", pref.getDailyPracticeRounds());
+        put(today, "limitRounds", pref.getDailyLimitRounds());
+        put(today, "challengeRounds", pref.getDailyChallengeRounds());
+        put(today, "enabled", pref.isDailyLimitEnabled());
+        put(today, "remainingSeconds", pref.getDailyRemainingSeconds());
+        put(today, "totalSeconds", pref.getDailyTotalSeconds());
+        put(today, "limitMinutes", pref.getDailyLimitMinutes());
+        put(today, "badgePeriod", pref.getBadgePeriod());
+        int[] badgeCounts = pref.getBadgeCounts();
+        put(today, "badgeReward", badgeCounts[0]);
+        put(today, "badgeSuccess", badgeCounts[1]);
+        put(today, "rewardSeconds", pref.getDailyRewardSeconds());
+        put(root, "today", today);
+        long startAt = pref.getServiceStartAt();
+        long aliveAt = pref.getServiceLastAliveAt();
+        if (startAt > 0 || aliveAt > 0) {
+            JSONObject run = new JSONObject();
+            put(run, "startAt", startAt);
+            put(run, "startUsed", pref.getServiceStartUsedSeconds());
+            put(run, "aliveAt", aliveAt);
+            put(run, "aliveUsed", pref.getServiceLastAliveUsedSeconds());
+            put(root, "run", run);
+        }
+        JSONObject reward = new JSONObject();
+        put(reward, "active", pref.isRewardActive());
+        put(reward, "remainingSeconds", pref.getRewardRemainingMillis() / 1000L);
+        put(root, "reward", reward);
+        return jsonForScript(root.toString());
     }
 
     private String dashboardStatusHtml() {
@@ -3821,33 +3833,6 @@ public class WebRemoteServer {
         int hours = safe / 60;
         int mins = safe % 60;
         return hours > 0 ? (hours + context.getString(R.string.web_unit_hours) + mins + context.getString(R.string.web_unit_minutes)) : (mins + context.getString(R.string.web_unit_minutes));
-    }
-
-    /** 运行记录：启动时与最后活动时的今日已用时长，用来核对关机前后是否连贯。 */
-    private String runSnapshotText(PrefManager pref) {
-        long startAt = pref.getServiceStartAt();
-        long aliveAt = pref.getServiceLastAliveAt();
-        if (startAt <= 0 && aliveAt <= 0) {
-            return context.getString(R.string.web_today_run_none);
-        }
-        String startText = startAt <= 0 ? "-" : formatClock(startAt);
-        String aliveText = aliveAt <= 0 ? "-" : formatClock(aliveAt);
-        long startUsed = pref.getServiceStartUsedSeconds();
-        long aliveUsed = pref.getServiceLastAliveUsedSeconds();
-        return context.getString(R.string.web_today_run, startText, formatUsedForRun(startUsed),
-                aliveText, formatUsedForRun(aliveUsed));
-    }
-
-    private String formatUsedForRun(long usedSeconds) {
-        if (usedSeconds <= 0) return formatDuration(0);
-        long limit = pref.getDailyLimitMinutes() * 60L;
-        long remaining = Math.max(0L, limit - usedSeconds);
-        return formatDuration(usedSeconds) + " / 剩 " + formatDuration(remaining);
-    }
-
-    private String formatClock(long millis) {
-        return new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
-                .format(new java.util.Date(millis));
     }
 
     private String formatRemaining(long seconds) {

@@ -414,6 +414,20 @@ class P2GuardsTest(unittest.TestCase):
         for fn in ("renderCoverage", "renderDaily", "SETTINGS_TEXT.coverage", "SETTINGS_TEXT.daily"):
             self.assertIn(fn, js)
 
+    def test_dashboard_text_is_client_side(self):
+        """D-35：概览页今日/状态句子由 dashboard.js 渲染，Java 只给数据。"""
+        java = read("WebRemoteServer.java")
+        self.assertIn("dashboardJson", java)
+        self.assertNotIn("web_today_answered", java)
+        self.assertNotIn("web_playing_label", java)
+        assets = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
+        html = (assets / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn('id="dashboardData"', html)
+        self.assertIn("/dashboard.js?v=1", html)
+        js = (assets / "dashboard.js").read_text(encoding="utf-8")
+        for key in ("todayAnswered", "todayRounds", "dashVersion", "FLASH_TEXT"):
+            self.assertIn(key, js)
+
     def test_flash_uses_codes(self):
         """D-34：flash 只传 code；页面用 FLASH_TEXT 渲染，不再由服务端拼 HTML。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
