@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>儿童锁屏 · 日志</title>
-<link rel="stylesheet" href="/web.css?v=20">
+<link rel="stylesheet" href="/web.css?v=22">
 </head>
 <body>
 <h1>儿童锁屏 · 日志</h1>
@@ -14,11 +14,11 @@
 <script type="application/json" id="logsData">{{logs_json}}</script>
 <script src="/logs.js?v=4"></script>
 <script src="/flash.js?v=1"></script>
-<div class="toolbar-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
-<a href=/logs?kind=answer class=btn-refresh style="text-decoration:none;margin:0;padding:8px 18px">答题日志</a>
-<a href=/logs?kind=app class=btn-refresh style="text-decoration:none;margin:0;padding:8px 18px">应用日志</a>
-<a href=/dashboard class=btn-refresh style="display:inline-block;text-decoration:none;margin:0;padding:8px 18px">概览</a>
-<a href=/settings class=btn-refresh style="display:inline-block;text-decoration:none;margin:0;padding:8px 18px">设置</a>
+<div class="toolbar-row">
+<a href=/logs?kind=answer class=btn-refresh>答题日志</a>
+<a href=/logs?kind=app class=btn-refresh>应用日志</a>
+<a href=/dashboard class=btn-refresh>概览</a>
+<a href=/settings class=btn-refresh>设置</a>
 </div>
 
 <div class="card" id="deviceOps"><b>设备操作</b>
@@ -44,7 +44,7 @@
 <label>日志保留天数（1~365）<input type=number name=retention_days min=1 max=365 id="retentionDays"></label>
 <p class=hint>只记录勾选的应用；不勾选任何应用时不记录应用使用日志。</p>
 <input type=text placeholder="搜索应用名称或包名" oninput="filterAppList('logApps',this.value)" style="width:100%;box-sizing:border-box;padding:8px;margin:8px 0;border:1px solid #415a77;border-radius:8px">
-<div id=logApps style="max-height:300px;overflow:auto;border:1px solid #415a77;border-radius:8px;padding:8px"><div id="logApps"></div></div>
+<div class="app-list-box"><div id="logApps"></div></div>
 <button type=submit>保存日志设置</button></form>
 <form method=post action=/logs/clear style="margin-top:8px">
 <input type=hidden name=csrf value="{{csrf}}"><button type=submit class=btn-refresh>清理 1 天以前的日志</button></form>

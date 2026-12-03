@@ -458,8 +458,7 @@ document.addEventListener('change', function (e) {
       var app = apps[a];
       var label = document.createElement('label');
       label.setAttribute('data-name', (app.label + ' ' + app.pkg).toLowerCase());
-      label.style.display = 'block';
-      label.style.padding = '4px 0';
+      label.className = 'app-list-row';
       var cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.name = 'intervalapp_' + app.pkg;
@@ -470,7 +469,7 @@ document.addEventListener('change', function (e) {
       var img = document.createElement('img');
       img.src = '/app-icon?pkg=' + encodeURIComponent(app.pkg) + '&v=' + (app.version || 0);
       img.loading = 'lazy';
-      img.style.cssText = 'width:24px;height:24px;vertical-align:middle;border-radius:4px;margin-right:6px';
+      img.className = 'app-list-icon';
       label.appendChild(img);
       label.appendChild(document.createTextNode(' ' + app.label));
       box.appendChild(label);
@@ -522,8 +521,7 @@ document.addEventListener('change', function (e) {
       var app = apps[i];
       var label = document.createElement('label');
       label.setAttribute('data-name', (app.label + ' ' + app.pkg).toLowerCase());
-      label.style.display = 'block';
-      label.style.padding = '4px 0';
+      label.className = 'app-list-row';
       var cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.name = prefix + app.pkg;
@@ -534,7 +532,7 @@ document.addEventListener('change', function (e) {
       var img = document.createElement('img');
       img.src = '/app-icon?pkg=' + encodeURIComponent(app.pkg) + '&v=' + (app.version || 0);
       img.loading = 'lazy';
-      img.style.cssText = 'width:24px;height:24px;vertical-align:middle;border-radius:4px;margin-right:6px';
+      img.className = 'app-list-icon';
       label.appendChild(img);
       label.appendChild(document.createTextNode(' ' + app.label));
       box.appendChild(label);
@@ -551,7 +549,8 @@ document.addEventListener('change', function (e) {
     var titleBlock = body.querySelector('[name=title_block]');
     if (titleBlock) titleBlock.checked = !!data.titleBlock;
     var count = body.querySelector('#blockedCount');
-    if (count) count.textContent = fill(SETTINGS_TEXT.content.blockedCount, [(data.blocked || []).length]);
+    if (count) count.textContent = fill(SETTINGS_TEXT.content.blockedCount,
+      [data.blockedCount == null ? (data.blocked || []).length : data.blockedCount]);
     var appWarn = body.querySelector('#appBlockWarning');
     if (appWarn) appWarn.hidden = !(data.appBlock && !data.a11y);
     var titleWarn = body.querySelector('#titleBlockWarning');
@@ -661,11 +660,7 @@ document.addEventListener('change', function (e) {
       var img = document.createElement('img');
       img.src = '/app-icon?pkg=' + encodeURIComponent(app.pkg) + '&v=' + (app.version || 0);
       img.loading = 'lazy';
-      img.style.width = '24px';
-      img.style.height = '24px';
-      img.style.verticalAlign = 'middle';
-      img.style.borderRadius = '4px';
-      img.style.marginRight = '6px';
+      img.className = 'app-list-icon';
       label.appendChild(img);
       label.appendChild(document.createTextNode(' ' + app.label));
       box.appendChild(label);

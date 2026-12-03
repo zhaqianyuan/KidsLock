@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>儿童锁屏 · 设置</title>
-<link rel="stylesheet" href="/web.css?v=20">
+<link rel="stylesheet" href="/web.css?v=22">
 </head>
 <body>
 <h1>儿童锁屏 · 设置</h1>
@@ -12,11 +12,11 @@
 <div id="flashBox" class="msg" hidden></div>
 <script>window.__FLASH__ = {{flash_json}};</script>
 <script src="/flash.js?v=1"></script>
-<div class="toolbar-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+<div class="toolbar-row">
 <button type=button class=btn-refresh onclick="location.reload()">刷新页面</button>
 <form method=get action=/builtin-admin style="margin:0"><button type=submit class=btn-refresh>内置题库</button></form>
-<a href=/dashboard class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">概览</a>
-<a href=/logs class=btn-refresh style="display:inline-block;text-decoration:none;padding:8px 18px">日志</a>
+<a href=/dashboard class=btn-refresh>概览</a>
+<a href=/logs class=btn-refresh>日志</a>
 </div>
 <form method=post action=/save>
 <input type=hidden name=csrf value="{{csrf}}">

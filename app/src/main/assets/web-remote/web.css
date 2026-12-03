@@ -127,3 +127,15 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 .pin-warning{background:#e0a800;color:#1b263b;padding:10px;border-radius:8px;margin:12px 0;font-weight:bold}
 
 .warn-text{color:#e63946}
+
+.toolbar-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+a.btn-refresh{display:inline-block;text-decoration:none}
+.app-list-row{display:block;padding:4px 0}
+.app-list-icon{width:24px;height:24px;vertical-align:middle;border-radius:4px;margin-right:6px}
+
+.log-filter-select{width:auto;flex:1 1 220px;min-width:0}
+.log-table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.log-pager{display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:nowrap;overflow-x:auto}
+.log-pager-size{width:auto;padding:6px}
+
+.app-list-box{max-height:300px;overflow:auto;border:1px solid #415a77;border-radius:8px;padding:8px}
