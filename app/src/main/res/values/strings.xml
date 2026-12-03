@@ -171,9 +171,6 @@
     <string name="web_interval_whitelist_self">不能把儿童锁屏自己加入白名单</string>
     <string name="web_interval_whitelist_missing">应用未安装</string>
     <string name="web_desktop_pick_label">选择桌面应用列表</string>
-    <string name="web_app_pick_count">（已选 %1$d）</string>
-    <string name="web_daily_remaining_prefix">今日可观看剩余：</string>
-    <string name="web_daily_total_prefix">今日已观看总时长：</string>
     <string name="web_wrong_delay">延时自动跳转</string>
     <string name="web_wrong_manual">任意操作跳转</string>
     <string name="web_app_block_count">已受限应用：%1$d 个</string>
@@ -354,7 +351,6 @@
     <string name="web_unit_seconds">秒</string>
     <string name="web_ui_fallback_tag">界面识别</string>
     <string name="web_bank_count_label">题库数：</string>
-    <string name="web_unit_questions">题</string>
     <string name="web_fallback_builtin_any">(回退内置题库·同科任意版本)</string>
     <string name="web_fallback_builtin">(回退内置题库)</string>
     <string name="web_builtin_any">(内置同科任意版本)</string>
@@ -365,7 +361,6 @@
     <string name="web_last_fetch_failed">上次在线取题：连接失败，已回退内置题库</string>
     <string name="web_last_fetch_builtin_empty">上次取题：内置题库该范围无题</string>
     <string name="web_last_fetch_builtin">上次取题：使用内置题库</string>
-    <string name="web_limit_reached">（已达上限）</string>
     <string name="web_perm_accessibility">无障碍</string>
     <string name="web_perm_overlay">悬浮窗</string>
     <string name="web_perm_device_owner">设备所有者</string>
@@ -687,8 +682,6 @@
     <string name="web_desktop_search">搜索桌面应用名称或包名</string>
     <string name="web_custom_home_default">使用系统默认桌面</string>
     <string name="web_title_block_warning">标题关键词限制已开启，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效。</string>
-    <string name="web_scope_quota">已选 %1$d 科，每轮 %2$d 题：单轮无法覆盖所有学科，在线取题会自动轮换；可调大解锁题数。</string>
-    <string name="web_bank_empty">题库该范围无题，需家长 PIN 解锁或补充题库。</string>
     <string name="web_countdown_done">时间到</string>
     <!-- Web 远程管理：flash / 登录提示（原 dashboard-messages.json） -->
     <string name="restricted_settings_title">受限制的设置</string>

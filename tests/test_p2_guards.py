@@ -394,6 +394,26 @@ class P2GuardsTest(unittest.TestCase):
             self.assertIn(fn, js)
         self.assertNotIn("function openPinModal()", html)
 
+    def test_section_dynamic_text_is_client_side(self):
+        """D-35：覆盖统计与每日限时由前端渲染，Java 不再拼句子。"""
+        java = read("WebRemoteServer.java")
+        self.assertIn("coverageData", java)
+        self.assertNotIn("coverageBlock", java)
+        self.assertIn("coverage_json", java)
+        self.assertIn("daily_remaining", java)
+        self.assertNotIn("web_daily_remaining_prefix", java)
+        self.assertNotIn("web_scope_quota", java)
+        assets = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
+        range_tpl = (assets / "section-range.html").read_text(encoding="utf-8")
+        self.assertIn("id=coverageData", range_tpl)
+        self.assertIn("coverage_json", range_tpl)
+        daily_tpl = (assets / "section-daily.html").read_text(encoding="utf-8")
+        self.assertIn("id=dailyStatus", daily_tpl)
+        self.assertIn("data-remaining", daily_tpl)
+        js = (assets / "settings.js").read_text(encoding="utf-8")
+        for fn in ("renderCoverage", "renderDaily", "SETTINGS_TEXT.coverage", "SETTINGS_TEXT.daily"):
+            self.assertIn(fn, js)
+
     def test_flash_uses_codes(self):
         """D-34：flash 只传 code；页面用 FLASH_TEXT 渲染，不再由服务端拼 HTML。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
