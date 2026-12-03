@@ -140,6 +140,34 @@ window.SETTINGS_TEXT = {
     PIN_SAME: '新 PIN 不能与当前 PIN 相同',
     PIN_DEFAULT_NOT_ALLOWED: '不能使用默认 PIN 1234，请换一个'
   },
+  coverage: {
+    bankLabel: '题库数：',
+    unit: ' 题',
+    quota: '已选 {0} 科，每轮 {1} 题：单轮无法覆盖所有学科，在线取题会自动轮换；可调大解锁题数。',
+    status: {
+      fallback: '（回退内置题库）',
+      fallback_any: '（回退内置题库·同科任意版本）',
+      builtin_any: '（内置同科任意版本）',
+      same_subject_any: '（同科任意版本）'
+    },
+    last: {
+      online_ok: '上次在线取题：成功',
+      online_partial_local: '上次取题：部分学科回退内置题库',
+      online_empty_local: '上次在线取题：该范围无题，已回退内置题库',
+      online_error_local: '上次在线取题：连接失败，已回退内置题库',
+      local_empty: '上次取题：内置题库该范围无题',
+      local_ok: '上次取题：使用内置题库'
+    },
+    empty: '题库该范围无题，需家长 PIN 解锁或补充题库。'
+  },
+  daily: {
+    remainingPrefix: '今日可观看剩余：',
+    reached: '（已达上限）',
+    off: '今日可观看剩余：未启用',
+    totalPrefix: '今日已观看总时长：',
+    hour: '小时',
+    minute: '分钟'
+  },
   sections: {
     range: '出题范围',
     interval: '出题间隔',
@@ -205,6 +233,85 @@ document.addEventListener('change', function (e) {
     box.textContent = text || '';
     box.style.display = text ? 'block' : 'none';
   }
+  function fill(tpl, values) {
+    return tpl.replace(/\{(\d+)\}/g, function (m, i) {
+      return values[i] == null ? '' : values[i];
+    });
+  }
+
+  function durationText(seconds, roundUp) {
+    var safe = Math.max(0, seconds || 0);
+    var minutes = roundUp ? Math.ceil(safe / 60) : Math.floor(safe / 60);
+    var hours = Math.floor(minutes / 60);
+    var mins = minutes % 60;
+    return hours > 0
+      ? (hours + SETTINGS_TEXT.daily.hour + mins + SETTINGS_TEXT.daily.minute)
+      : (mins + SETTINGS_TEXT.daily.minute);
+  }
+
+  function renderCoverage(body) {
+    var box = body.querySelector('#coverageBox');
+    var data = body.querySelector('#coverageData');
+    if (!box || !data) return;
+    var info;
+    try { info = JSON.parse(data.textContent || '{}'); } catch (e) { return; }
+    box.innerHTML = '';
+    var texts = SETTINGS_TEXT.coverage;
+    if (info.quota) {
+      var quota = document.createElement('p');
+      quota.className = 'hint';
+      quota.textContent = fill(texts.quota, [info.quota.subjects, info.quota.unlock]);
+      box.appendChild(quota);
+    }
+    var items = info.items || [];
+    if (!items.length) return;
+    var line = texts.bankLabel;
+    for (var i = 0; i < items.length; i++) {
+      if (i > 0) line += ' \u00b7 ';
+      line += items[i].subject + ' ' + items[i].count + texts.unit;
+      var suffix = texts.status[items[i].status];
+      if (suffix) line += suffix;
+    }
+    var p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = line;
+    box.appendChild(p);
+    var lastText = texts.last[info.last];
+    if (lastText) {
+      var last = document.createElement('p');
+      last.className = 'hint';
+      last.textContent = lastText;
+      box.appendChild(last);
+    }
+    if (info.empty) {
+      var empty = document.createElement('p');
+      empty.className = 'hint';
+      empty.textContent = texts.empty;
+      box.appendChild(empty);
+    }
+  }
+
+  function renderDaily(body) {
+    var status = body.querySelector('#dailyStatus');
+    var total = body.querySelector('#dailyTotal');
+    if (!status || !total) return;
+    var texts = SETTINGS_TEXT.daily;
+    if (status.getAttribute('data-enabled') === '1') {
+      status.textContent = texts.remainingPrefix
+        + durationText(parseInt(status.getAttribute('data-remaining'), 10), true)
+        + (status.getAttribute('data-reached') === '1' ? texts.reached : '');
+    } else {
+      status.textContent = texts.off;
+    }
+    total.textContent = texts.totalPrefix
+      + durationText(parseInt(total.getAttribute('data-total'), 10));
+  }
+
+  function renderSectionData(body) {
+    renderCoverage(body);
+    renderDaily(body);
+  }
+
   function loadRemoteSection(name, grade) {
     var body = document.getElementById('sectionBody');
     var seq = ++remoteSeq;
@@ -225,6 +332,7 @@ document.addEventListener('change', function (e) {
       snapshotInputs(body);
       showSectionError('');
       if (window.AppPicker && window.AppPicker.prepare) window.AppPicker.prepare();
+      renderSectionData(body);
       var sel = body.querySelector('select[name=grade]');
       if (sel) {
         // 记住打开时的年级：切回原年级不算未保存修改。
@@ -654,4 +762,8 @@ function adbSubmit(action) {
 }
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' || e.keyCode === 27) { closePinModal(); closeRebootModal(); }
+});
+
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.AppPicker && window.AppPicker.refreshCounts) window.AppPicker.refreshCounts();
 });

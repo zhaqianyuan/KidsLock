@@ -2778,7 +2778,7 @@ public class WebRemoteServer {
         tokens.put("grade_select", gradeSelectHtml(grade));
         
         tokens.put("subject_rows", subjectRowsHtml(grade, subjects, selected));
-        tokens.put("coverage", coverageBlock(grade, subjects, selected));
+        tokens.put("coverage_json", coverageData(grade, subjects, selected));
         return renderTemplate("web-remote/section-range.html", tokens);
     }
 
@@ -2832,8 +2832,7 @@ public class WebRemoteServer {
         
         
         
-        tokens.put("interval_whitelist_pick_count",
-                esc(context.getString(R.string.web_app_pick_count, intervalCount)));
+
         
         tokens.put("interval_whitelist_apps",
                 appRows(intervalList, intervalApps, "intervalapp_", 24));
@@ -2860,13 +2859,10 @@ public class WebRemoteServer {
         
         tokens.put("daily_hour_value", String.valueOf(pref.getDailyLimitMinutes() / 60));
         tokens.put("daily_min_value", String.valueOf(pref.getDailyLimitMinutes() % 60));
-        String dailyStatus = pref.isDailyLimitEnabled()
-                ? context.getString(R.string.web_daily_remaining_prefix) + formatRemaining(pref.getDailyRemainingSeconds())
-                + (pref.isDailyLimitReached() ? context.getString(R.string.web_limit_reached) : "")
-                : context.getString(R.string.web_today_remaining_off);
-        tokens.put("daily_status", esc(dailyStatus));
-        tokens.put("daily_total", esc(context.getString(R.string.web_daily_total_prefix)
-                + formatDuration(pref.getDailyTotalSeconds())));
+        tokens.put("daily_enabled", pref.isDailyLimitEnabled() ? "1" : "0");
+        tokens.put("daily_reached", pref.isDailyLimitReached() ? "1" : "0");
+        tokens.put("daily_remaining", String.valueOf(pref.getDailyRemainingSeconds()));
+        tokens.put("daily_total_seconds", String.valueOf(pref.getDailyTotalSeconds()));
         return renderTemplate("web-remote/section-daily.html", tokens);
     }
 
@@ -2948,8 +2944,7 @@ public class WebRemoteServer {
         
         tokens.put("app_block_apps", appRows(blockedList, blockedApps, "blocked_", 24));
         
-        tokens.put("app_block_pick_count",
-                esc(context.getString(R.string.web_app_pick_count, blockedCount)));
+
         
         
         tokens.put("custom_home_options", customHomeOptions(customHome));
@@ -2970,8 +2965,7 @@ public class WebRemoteServer {
         
         tokens.put("title_apps_list", appRows(titleList, titleApps, "titleapp_", 20));
         
-        tokens.put("title_apps_pick_count",
-                esc(context.getString(R.string.web_app_pick_count, titleCount)));
+
         return renderTemplate("web-remote/section-content.html", tokens);
     }
 
@@ -3047,22 +3041,23 @@ public class WebRemoteServer {
         return renderTemplate("web-remote/settings.html", tokens);
     }
 
-    private String coverageBlock(int grade, List<String> subjects, List<String> selected) {
-        StringBuilder sb = new StringBuilder();
+    /** 出题范围覆盖率：只返回数据，文案由 settings.js 的 SETTINGS_TEXT.coverage 渲染。 */
+    private String coverageData(int grade, List<String> subjects, List<String> selected) {
+        JSONObject root = new JSONObject();
         if (!selected.isEmpty() && selected.size() > pref.getUnlockCount()) {
-            sb.append("<p class=hint>").append(esc(context.getString(R.string.web_scope_quota,
-                    subjects.size(), pref.getUnlockCount()))).append("</p>");
+            JSONObject quota = new JSONObject();
+            put(quota, "subjects", subjects.size());
+            put(quota, "unlock", pref.getUnlockCount());
+            put(root, "quota", quota);
         }
-        if (subjects.isEmpty()) return sb.toString();
+        JSONArray items = new JSONArray();
         Map<String, String> editionScope = pref.getEditionScope(subjects);
         Map<String, int[]> onlineAv = null;
         if (pref.isOnline() && !pref.getServerUrl().isEmpty()) {
             onlineAv = QuestionBank.fetchAvailability(pref.getServerUrl(), grade,
                     subjects, scopeEditionParameter(subjects, editionScope));
         }
-        StringBuilder local = new StringBuilder(context.getString(R.string.web_bank_count_label));
-        int localTotal = 0;
-        boolean firstSubject = true;
+        int total = 0;
         for (String subject : selected) {
             Map<String, String> one = new HashMap<>();
             one.put(subject, editionScope.get(subject) == null ? "" : editionScope.get(subject));
@@ -3088,35 +3083,26 @@ public class WebRemoteServer {
                 if (localStrict == 0 && localAny > 0) anyEdition = true;
                 offlineLocal = true;
             }
-            localTotal += count;
-            if (!firstSubject) local.append(" · ");
-            firstSubject = false;
-            local.append(esc(subject)).append(" ").append(count).append(" ")
-                    .append(context.getString(R.string.web_unit_questions));
-            if (fallback) {
-                local.append(anyEdition
-                        ? context.getString(R.string.web_fallback_builtin_any)
-                        : context.getString(R.string.web_fallback_builtin));
-            } else if (anyEdition) {
-                local.append(offlineLocal
-                        ? context.getString(R.string.web_builtin_any)
-                        : context.getString(R.string.web_any_edition_same_subject));
-            }
+            total += count;
+            JSONObject item = new JSONObject();
+            put(item, "subject", subject);
+            put(item, "count", count);
+            String status = "ok";
+            if (fallback) status = anyEdition ? "fallback_any" : "fallback";
+            else if (anyEdition) status = offlineLocal ? "builtin_any" : "same_subject_any";
+            put(item, "status", status);
+            items.put(item);
         }
-        sb.append("<p class=hint>").append(local).append("</p>");
-        String last = pref.getLastFetchResult();
-        String lastText = "";
-        if ("online_ok".equals(last)) lastText = context.getString(R.string.web_last_fetch_ok);
-        else if ("online_partial_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_partial);
-        else if ("online_empty_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_empty);
-        else if ("online_error_local".equals(last)) lastText = context.getString(R.string.web_last_fetch_failed);
-        else if ("local_empty".equals(last)) lastText = context.getString(R.string.web_last_fetch_builtin_empty);
-        else if ("local_ok".equals(last)) lastText = context.getString(R.string.web_last_fetch_builtin);
-        if (!lastText.isEmpty()) sb.append("<p class=hint>").append(esc(lastText)).append("</p>");
-        if (localTotal == 0 && !"online_ok".equals(last)) {
-            sb.append("<p class=hint>").append(esc(context.getString(R.string.web_bank_empty))).append("</p>");
-        }
-        return sb.toString();
+        put(root, "items", items);
+        put(root, "total", total);
+        put(root, "last", pref.getLastFetchResult());
+        put(root, "empty", total == 0 && !"online_ok".equals(pref.getLastFetchResult()));
+        return jsonForScript(root.toString());
+    }
+
+    /** 把 JSON 放进 <script type=application/json>，避免数据里的 </script> 提前闭合。 */
+    private static String jsonForScript(String json) {
+        return json.replace("</", "<\\/");
     }
 
     private String appRows(List<ResolveInfo> apps, Set<String> selected, String prefix, int iconSize) {
@@ -3169,8 +3155,7 @@ public class WebRemoteServer {
                 .append(esc(context.getString(R.string.web_app_mode_title))).append("\" data-search=\"")
                 .append(esc(context.getString(R.string.web_desktop_search))).append("\">")
                 .append("<span class=ap-label>").append(esc(context.getString(R.string.web_desktop_pick_label)))
-                .append("</span> <span class=ap-count>")
-                .append(esc(context.getString(R.string.web_app_pick_count, desktopCount))).append("</span></button>");
+                .append("</span> <span class=ap-count></span></button>");
         sb.append("<div id=desktopApps class=app-picker-source hidden>");
         sb.append(appRows(desktopList, desktopSelected, "deskapp_", 24));
         sb.append("</div>");

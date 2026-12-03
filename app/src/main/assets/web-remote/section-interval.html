@@ -7,7 +7,7 @@
 <input type=hidden name=interval_whitelist_present value=1>
 <p class=hint id=whitelistA11yWarning style="color:#e63946" data-a11y="{{interval_a11y}}" {{a11y_warning_hidden}}>白名单需要无障碍权限，当前未开启：会按不在白名单处理，仍会间隔锁屏。</p>
 <div class=row style="align-items:center">
-<button type=button class=app-picker-btn data-kind=interval data-defer=1 data-source=intervalApps data-title="间隔锁屏白名单" data-search="搜索应用名称或包名"><span class=ap-label>选择白名单应用列表</span> <span class=ap-count>{{interval_whitelist_pick_count}}</span></button>
+<button type=button class=app-picker-btn data-kind=interval data-defer=1 data-source=intervalApps data-title="间隔锁屏白名单" data-search="搜索应用名称或包名"><span class=ap-label>选择白名单应用列表</span> <span class=ap-count></span></button>
 <button type=button class=btn-refresh style="margin:0" onclick="addForegroundApp()">加入当前前台应用</button>
 </div>
 <div id=intervalApps class=app-picker-source hidden>{{interval_whitelist_apps}}</div>
