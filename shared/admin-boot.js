@@ -1,6 +1,18 @@
 (function (global) {
   'use strict';
 
+  var TEXT = {
+    loadFailed: '加载失败：',
+    titleBuiltin: '内置题库 · 编辑器',
+    typeLabel: {choice: '选择题', bool: '判断题'},
+    successUpdated: '题目已更新',
+    successAdded: '题目已新增',
+    restoreConfirm: '恢复最近一次备份会覆盖当前题库，继续？',
+    restored: '已恢复备份',
+    defaultConfirm: '恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？',
+    defaultRestored: '已恢复默认题库'
+  };
+
   function start(c) {
     global.AdminPage.mountShell(c);
 
@@ -159,7 +171,7 @@
 
   function renderLoadError(e) {
     var frame = document.getElementById('adminTableFrame');
-    var msg = '加载失败：' + (e && e.message ? e.message : e);
+    var msg = TEXT.loadFailed + (e && e.message ? e.message : e);
     if (frame) {
       frame.innerHTML = '<div class="err">' + msg.replace(/[<>&"]/g, '') + '</div>';
     }
@@ -173,7 +185,7 @@
       try { await global.AdminCommon.ensureModule('mastery'); }
       catch (e) { if (global.console && console.warn) console.warn(e); }
     }
-    var pageTitle = b.title || (b.mode === 'builtin' ? '内置题库 · 编辑器' : '');
+    var pageTitle = b.title || (b.mode === 'builtin' ? TEXT.titleBuiltin : '');
     if (b.version) pageTitle += ' ' + b.version;
     if (pageTitle) document.title = pageTitle;
     document.body.className = 'admin-' + b.mode;
@@ -203,7 +215,7 @@
       getBank: function () { return liveBank; },
       onBank: function (x) { liveBank = x; },
       path: b.path,
-      typeLabel: { choice: '选择题', bool: '判断题' },
+      typeLabel: TEXT.typeLabel,
       appEligible: appEligible,
       autoId: b.features.autoId ? function (q, bank) {
         return global.AdminCore.nextQuestionId(q.subject, q.grade, bank.questions || [], bank.subjects || []);
@@ -212,18 +224,18 @@
       importMenu: !!b.features.importMenu,
       features: b.features,
       notify: function (msg, isError) { global.AdminShell.toast(msg, !!isError); },
-      successText: function (isEdit) { return isEdit ? '题目已更新' : '题目已新增'; },
+      successText: function (isEdit) { return isEdit ? TEXT.successUpdated : TEXT.successAdded; },
       onRestore: async function (reload) {
-        if (!confirm('恢复最近一次备份会覆盖当前题库，继续？')) return;
+        if (!confirm(TEXT.restoreConfirm)) return;
         try { await global.AdminApi.restore(); } catch (e) { global.AdminShell.toast(e.message, true); return; }
         await reload();
-        global.AdminShell.toast('已恢复备份', false);
+        global.AdminShell.toast(TEXT.restored, false);
       },
       onReset: async function (reload) {
-        if (!confirm('恢复默认会覆盖当前内置题库，并先备份为 questions.json.bak。继续？')) return;
+        if (!confirm(TEXT.defaultConfirm)) return;
         try { await global.AdminApi.reset(); } catch (e) { global.AdminShell.toast(e.message, true); return; }
         await reload();
-        global.AdminShell.toast('已恢复默认题库', false);
+        global.AdminShell.toast(TEXT.defaultRestored, false);
       }
     });
   }

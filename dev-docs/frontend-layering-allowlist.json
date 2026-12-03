@@ -38,7 +38,7 @@
   },
   "shared_js": {
     "admin-boot.js": {
-      "chinese_lines": 9,
+      "chinese_lines": 1,
       "html_tags": 4,
       "style": 1
     },
@@ -48,27 +48,27 @@
       "style": 0
     },
     "admin-core.js": {
-      "chinese_lines": 14,
+      "chinese_lines": 11,
       "html_tags": 53,
       "style": 17
     },
     "admin-import-panel.js": {
-      "chinese_lines": 23,
+      "chinese_lines": 10,
       "html_tags": 23,
       "style": 4
     },
     "admin-mastery.js": {
-      "chinese_lines": 15,
+      "chinese_lines": 8,
       "html_tags": 48,
       "style": 14
     },
     "admin-page.js": {
-      "chinese_lines": 16,
+      "chinese_lines": 7,
       "html_tags": 4,
       "style": 1
     },
     "admin-question-form.js": {
-      "chinese_lines": 33,
+      "chinese_lines": 28,
       "html_tags": 76,
       "style": 4
     },
@@ -78,7 +78,7 @@
       "style": 6
     },
     "admin-subject-panel.js": {
-      "chinese_lines": 22,
+      "chinese_lines": 12,
       "html_tags": 40,
       "style": 7
     },

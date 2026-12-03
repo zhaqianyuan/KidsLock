@@ -1,6 +1,20 @@
 (function (global) {
   'use strict';
 
+  var TEXT = {
+    editingHint: '正在编辑已有题目，修改不可与其他ID重复',
+    difficultyInvalid: '难度必须是 1-5 的整数',
+    stemEmpty: '题目不能为空',
+    boolAnswerInvalid: '判断题答案只能是「正确」或「错误」',
+    duplicate: '题目内容与已有题目 {0} 重复（学科/题目/选项相同）'
+  };
+
+  function fill(tpl, values) {
+    return String(tpl).replace(/\{(\d+)\}/g, function (m, i) {
+      return values[i] == null ? '' : values[i];
+    });
+  }
+
   var modal = null, form = null, opts = null, editing = null;
   var C = global.AdminCommon;
   var boolAnswer = '正确';
@@ -145,7 +159,7 @@
     byId('aqId').required = !!editing;
     byId('aqId').value = editing ? editing.id : '';
     byId('aqIdHint').innerHTML = editing
-      ? '正在编辑已有题目，修改不可与其他ID重复'
+      ? TEXT.editingHint
       : '<span class="auto">自动生成</span>，或手动填写';
     renderSubjects(editing ? editing.subject : ((opts.getSubjects()[0] || {}).name || ''));
     byId('aqGrade').value = String(editing ? editing.grade : 5);
@@ -198,12 +212,12 @@
     if (q.id && !C.isValidId(q.id)) return { field: 'aqId', msg: C.text.idInvalid };
     if (!q.subject) return { field: 'aqSubject', msg: C.text.subjectRequired };
     if (!Number.isInteger(q.difficulty) || q.difficulty < 1 || q.difficulty > 5) {
-      return { field: 'aqDifficulty', msg: '难度必须是 1-5 的整数' };
+      return { field: 'aqDifficulty', msg: TEXT.difficultyInvalid };
     }
-    if (!q.stem) return { field: 'aqStem', msg: '题目不能为空' };
+    if (!q.stem) return { field: 'aqStem', msg: TEXT.stemEmpty };
     if (q.type === 'bool') {
       if (q.answer !== '正确' && q.answer !== '错误') {
-        return { field: 'aqBoolBlock', errorId: 'aqBoolError', focusEl: '#aqBoolBlock .bool-choice', msg: '判断题答案只能是「正确」或「错误」' };
+        return { field: 'aqBoolBlock', errorId: 'aqBoolError', focusEl: '#aqBoolBlock .bool-choice', msg: TEXT.boolAnswerInvalid };
       }
     } else {
       if (q.options.length < C.rules.minChoiceOptions) {
@@ -224,7 +238,7 @@
     var dup = all.find(function (x) {
       return x.id !== (editing && editing.id) && C.saveDupKey(x) === C.saveDupKey(q);
     });
-    if (dup) return { field: 'aqStem', msg: '题目内容与已有题目 ' + dup.id + ' 重复（学科/题目/选项相同）' };
+    if (dup) return { field: 'aqStem', msg: fill(TEXT.duplicate, [dup.id]) };
     return null;
   }
 

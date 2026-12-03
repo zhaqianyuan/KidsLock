@@ -1,6 +1,26 @@
 (function (global) {
   'use strict';
 
+  var TEXT = {
+    editTitle: '编辑学科',
+    addTitle: '新增学科',
+    deleted: '学科已删除',
+    deleteFailed: '删除失败',
+    refreshFailed: '刷新失败',
+    renameSubject: '{0} 道题目的「学科」将改为「{1}」',
+    renamePrefix: '{0} 道题目的 ID 前缀将从「{1}」改为「{2}」',
+    renameConfirm: '此操作将同步修改已有题目：\n{0}\n\n继续？',
+    updated: '学科已更新',
+    added: '学科已新增',
+    saveFailed: '保存失败'
+  };
+
+  function fill(tpl, values) {
+    return String(tpl).replace(/\{(\d+)\}/g, function (m, i) {
+      return values[i] == null ? '' : values[i];
+    });
+  }
+
   var modal = null, editModal = null, opts = null, editing = null;
   var C = global.AdminCommon;
 
@@ -95,7 +115,7 @@
   function openForm(s) {
     editing = s || null;
     touched = false; clearEditErrors();
-    byId('asFormTitle').textContent = editing ? '编辑学科' : '新增学科';
+    byId('asFormTitle').textContent = editing ? TEXT.editTitle : TEXT.addTitle;
     byId('asName').value = editing ? editing.name : '';
     byId('asPrefix').value = editing ? (editing.prefix || '') : '';
     editModal.classList.add('active');
@@ -122,9 +142,9 @@
     try {
       await opts.onDelete(name);
       render();
-      notify('学科已删除');
+      notify(TEXT.deleted);
     } catch (e) {
-      notify(e.message || '删除失败', true);
+      notify(e.message || TEXT.deleteFailed, true);
     }
   }
 
@@ -133,7 +153,7 @@
       if (opts.onRefresh) await opts.onRefresh();
       render();
     } catch (e) {
-      notify(e.message || '刷新失败', true);
+      notify(e.message || TEXT.refreshFailed, true);
     }
   }
 
@@ -147,9 +167,9 @@
     if (editing) {
       var msgs = [];
       var n = count(editing.name);
-      if (name !== editing.name && n > 0) msgs.push(n + ' 道题目的「学科」将改为「' + name + '」');
-      if (prefix !== (editing.prefix || '') && n > 0) msgs.push(n + ' 道题目的 ID 前缀将从「' + (editing.prefix || '') + '」改为「' + prefix + '」');
-      if (msgs.length && !confirm('此操作将同步修改已有题目：\n' + msgs.join('\n') + '\n\n继续？')) return;
+      if (name !== editing.name && n > 0) msgs.push(fill(TEXT.renameSubject, [n, name]));
+      if (prefix !== (editing.prefix || '') && n > 0) msgs.push(fill(TEXT.renamePrefix, [n, editing.prefix || '', prefix]));
+      if (msgs.length && !confirm(fill(TEXT.renameConfirm, [msgs.join('\n')]))) return;
     }
     var isEdit = !!editing;
     var payload = isEdit
@@ -159,12 +179,12 @@
       await opts.onSave(payload);
       closeForm();
       render();
-      notify(isEdit ? '学科已更新' : '学科已新增');
+      notify(isEdit ? TEXT.updated : TEXT.added);
     } catch (err) {
       touched = true;
       var field = ({ name: 'asName', prefix: 'asPrefix' })[err.field] || '';
-      if (field) fieldError(field, err.message || '保存失败');
-      else showEditWarn(err.message || '保存失败');
+      if (field) fieldError(field, err.message || TEXT.saveFailed);
+      else showEditWarn(err.message || TEXT.saveFailed);
     }
   }
 

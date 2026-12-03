@@ -1,6 +1,28 @@
 (function (global) {
   'use strict';
 
+  var TEXT = {
+    noFile: '尚未选择文件',
+    typeMismatch: '文件类型不匹配，请选择 {0}',
+    chooseFile: '请选择 {0} 文件',
+    tooBig: '文件超过 {0}，请拆分后再导入',
+    added: '新增 {0} 道',
+    updated: '更新 {0} 道',
+    skippedDup: '跳过重复 {0} 道',
+    skippedType: '跳过题型不支持 {0} 道',
+    skippedHigh: '选项超限 {0} 道',
+    skippedLow: '选项不足 {0} 道',
+    done: '导入完成：{0}',
+    failed: '导入失败'
+  };
+
+  function fill(tpl, values) {
+    return String(tpl).replace(/\{(\d+)\}/g, function (m, i) {
+      return values[i] == null ? '' : values[i];
+    });
+  }
+
+
   var modal = null, opts = null, file = null, type = 'json';
 
   function byId(id) { return document.getElementById(id); }
@@ -47,7 +69,7 @@
     type = t;
     file = null;
     byId('aiFileInput').value = '';
-    byId('aiFile').textContent = '尚未选择文件';
+    byId('aiFile').textContent = TEXT.noFile;
     renderTypes();
   }
 
@@ -62,13 +84,13 @@
     var ok = type === 'xlsx' ? /\.xlsx$/i.test(f.name) : /\.json$/i.test(f.name);
     if (!ok) {
       file = null;
-      byId('aiFile').textContent = '文件类型不匹配，请选择 ' + label(type);
-      if (opts.notify) opts.notify('请选择 ' + label(type) + ' 文件', true);
+      byId('aiFile').textContent = fill(TEXT.typeMismatch, [label(type)]);
+      if (opts.notify) opts.notify(fill(TEXT.chooseFile, [label(type)]), true);
       return;
     }
     if (f.size > MAX_IMPORT_BYTES) {
       file = null;
-      var tooBig = '文件超过 ' + MAX_IMPORT_LABEL + '，请拆分后再导入';
+      var tooBig = fill(TEXT.tooBig, [MAX_IMPORT_LABEL]);
       byId('aiFile').textContent = tooBig;
       if (opts.notify) opts.notify(tooBig, true);
       return;
@@ -78,17 +100,17 @@
   }
 
   function success(j, update) {
-    var parts = ['新增 ' + (j.added || 0) + ' 道'];
-    if (update) parts.push('更新 ' + (j.updated || 0) + ' 道');
-    if (j.skipped_dup) parts.push('跳过重复 ' + j.skipped_dup + ' 道');
-    if (j.skipped_type) parts.push('跳过题型不支持 ' + j.skipped_type + ' 道');
-    if (j.skipped_options_high) parts.push('选项超限 ' + j.skipped_options_high + ' 道');
-    if (j.skipped_options_low) parts.push('选项不足 ' + j.skipped_options_low + ' 道');
-    return '导入完成：' + parts.join('，');
+    var parts = [fill(TEXT.added, [j.added || 0])];
+    if (update) parts.push(fill(TEXT.updated, [j.updated || 0]));
+    if (j.skipped_dup) parts.push(fill(TEXT.skippedDup, [j.skipped_dup]));
+    if (j.skipped_type) parts.push(fill(TEXT.skippedType, [j.skipped_type]));
+    if (j.skipped_options_high) parts.push(fill(TEXT.skippedHigh, [j.skipped_options_high]));
+    if (j.skipped_options_low) parts.push(fill(TEXT.skippedLow, [j.skipped_options_low]));
+    return fill(TEXT.done, [parts.join('，')]);
   }
 
   async function start() {
-    if (!file) { if (opts.notify) opts.notify('请选择 ' + label(type) + ' 文件', true); return; }
+    if (!file) { if (opts.notify) opts.notify(fill(TEXT.chooseFile, [label(type)]), true); return; }
     var mode = document.querySelector('input[name="aiMode"]:checked').value;
     var update = mode === 'update';
     var btn = byId('aiStart'); btn.disabled = true;
@@ -108,7 +130,7 @@
     if ((opts.allowedTypes || []).indexOf(type) < 0) type = (opts.allowedTypes || ['json'])[0];
     file = null;
     byId('aiFileInput').value = '';
-    byId('aiFile').textContent = '尚未选择文件';
+    byId('aiFile').textContent = TEXT.noFile;
     document.querySelector('input[name="aiMode"][value="new"]').checked = true;
     renderTypes();
     modal.classList.add('active');

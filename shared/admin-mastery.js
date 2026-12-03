@@ -1,6 +1,15 @@
 (function (global) {
   'use strict';
 
+  var TEXT = {
+    noData: '今日暂无答题数据',
+    clearedChild: '已清空该孩子掌握度',
+    failed: '操作失败: ',
+    clearAllConfirm: '确定清空所有孩子的掌握度数据吗？此操作不可撤销！',
+    clearAllAgain: '再次确认：清空后所有答题记录将丢失。继续？',
+    clearedAll: '已清空全部掌握度'
+  };
+
   function csrfHeaders() {
     var headers = {'Content-Type': 'application/json'};
     var token = global.Common && global.Common.csrfToken ? global.Common.csrfToken() : '';
@@ -50,7 +59,7 @@
       const st = ((stats[cid] || {})[today]) || null;
       const todayLine = st
         ? `今日答题 ${st.answered || 0} 题 · 对 ${st.correct || 0} · 错 ${st.wrong || 0} · 锁屏 ${st.lock_rounds || 0} 轮 / 主动 ${st.practice_rounds || 0} 轮`
-        : '今日暂无答题数据';
+        : TEXT.noData;
       h += `<details class="m-child">
         <summary class="m-child-head">
           <div class="m-child-summary">
@@ -98,18 +107,18 @@
       const r = await fetch('/api/mastery/reset', {method:'POST', headers: csrfHeaders(), body: JSON.stringify({child_id: cid})});
       const j = await r.json().catch(()=>({}));
       if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
-      AdminShell.toast('已清空该孩子掌握度'); await loadMastery();
-    }catch(e){ AdminShell.toast('操作失败: '+e.message, true); }
+      AdminShell.toast(TEXT.clearedChild); await loadMastery();
+    }catch(e){ AdminShell.toast(TEXT.failed + e.message, true); }
   }
   async function resetMasteryAll(){
-    if(!confirm('确定清空所有孩子的掌握度数据吗？此操作不可撤销！')) return;
-    if(!confirm('再次确认：清空后所有答题记录将丢失。继续？')) return;
+    if(!confirm(TEXT.clearAllConfirm)) return;
+    if(!confirm(TEXT.clearAllAgain)) return;
     try{
       const r = await fetch('/api/mastery/reset', {method:'POST', headers: csrfHeaders(), body: JSON.stringify({all: true})});
       const j = await r.json().catch(()=>({}));
       if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP '+r.status));
-      AdminShell.toast('已清空全部掌握度'); await loadMastery();
-    }catch(e){ AdminShell.toast('操作失败: '+e.message, true); }
+      AdminShell.toast(TEXT.clearedAll); await loadMastery();
+    }catch(e){ AdminShell.toast(TEXT.failed + e.message, true); }
   }
 
 
