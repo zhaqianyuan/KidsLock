@@ -348,6 +348,18 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn(".sched-row-invalid{border-color:#e63946}", css)
         self.assertIn(".sched-day-error{", css)
 
+    def test_schedule_errors_use_codes(self):
+        """D-34：日程保存错误直接返回 code，不在 Java 里拼中文句子。"""
+        java = read("WebRemoteServer.java")
+        for code in ("SCHEDULE_TOO_LARGE", "SCHEDULE_INVALID_JSON", "SCHEDULE_OVERLAP",
+                     "SCHEDULE_TIME_INVALID", "SCHEDULE_TIME_ORDER", "SCHEDULE_MODE_INVALID"):
+            self.assertIn('"' + code + '"', java)
+        self.assertNotIn('"日程数据过大"', java)
+        self.assertNotIn('"同一天时段不能重叠"', java)
+        self.assertNotIn("private static String dayLabel(", java)
+        self.assertIn("MODE_INVALID", java)
+        self.assertIn("UNKNOWN_SECTION", java)
+
     def test_settings_grouping(self):
         """间隔锁屏模式/白名单放在出题设置最前；关键词应用入口紧跟标题拦截开关。"""
         xml = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")

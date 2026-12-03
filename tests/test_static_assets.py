@@ -145,6 +145,16 @@ class StaticAssetsTest(unittest.TestCase):
         missing = sorted(name for name in refs if ('"/%s"' % name) not in java)
         self.assertEqual([], missing, "App 缺少这些资源的静态路由：%s" % missing)
 
+    def test_copy_layering_report_runs(self):
+        """D-34 文案分层护栏可运行（报告模式恒成功）。"""
+        import subprocess
+        import sys
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "check_copy_layering.py")],
+            capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stderr[-500:])
+        self.assertIn("D-34 copy layering", result.stdout)
+
     def test_pages_link_local_fa_css(self):
         # 断言必须在循环内，否则只校验最后一个页面（R-04）
         for name in ("admin-page.html", "devices-page.html"):

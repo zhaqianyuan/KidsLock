@@ -933,25 +933,18 @@ public class WebRemoteServer {
                 return;
             }
             if ("/settings/schedule".equals(path) && "POST".equals(method)) {
-            if (session == null) {
-                redirect(out, "/");
-                return;
-            }
-            String error = saveSchedule(params);
-            boolean ajax = requestHeaders != null
-                    && "xmlhttprequest".equalsIgnoreCase(requestHeaders.get("x-requested-with"));
-            if (ajax) {
+                if (session == null) {
+                    writeJson(out, 401, "{\"ok\":false,\"code\":\"UNAUTHORIZED\"}");
+                    return;
+                }
+                String error = saveSchedule(params);
                 if (error == null) {
                     writeJson(out, 200, "{\"ok\":true}");
                 } else {
-                    writeJson(out, 400, "{\"ok\":false,\"error\":" + JSONObject.quote(error) + "}");
+                    writeJson(out, 400, "{\"ok\":false," + error + "}");
                 }
                 return;
             }
-            setFlash(session, error == null ? "日程已保存" : error);
-            redirect(out, "/settings");
-            return;
-        }
         // 分区保存：既支持 /settings/section（带 section 字段），也支持 /settings/section/<分区>。
         if ((path.equals("/settings/section") || path.startsWith("/settings/section/"))
                 && "POST".equals(method)) {
@@ -966,7 +959,7 @@ public class WebRemoteServer {
             if (error == null) {
                 writeJson(out, 200, "{\"ok\":true}");
             } else {
-                writeJson(out, 400, "{\"ok\":false,\"error\":" + JSONObject.quote(error) + "}");
+                writeJson(out, 400, "{\"ok\":false,\"code\":" + JSONObject.quote(error) + "}");
             }
             return;
         }
@@ -984,7 +977,7 @@ public class WebRemoteServer {
             } else if ("child".equals(mode)) {
                 applyMode(false, wasDailyLocked);
             } else {
-                writeJson(out, 400, "{\"ok\":false,\"error\":\"运行模式无效\"}");
+                writeJson(out, 400, "{\"ok\":false,\"code\":\"MODE_INVALID\"}");
                 return;
             }
             writeJson(out, 200, "{\"ok\":true}");
@@ -1731,7 +1724,7 @@ public class WebRemoteServer {
             pref.setTitleBlockApps(titleApps);
             return null;
         }
-        return "未知设置分区";
+        return "UNKNOWN_SECTION";
     }
 
     private String applySettings(Map<String, String> p) {
@@ -1890,14 +1883,15 @@ public class WebRemoteServer {
     }
 
     /** 保存日程浮窗；返回错误文案，null 表示成功。 */
+    /** 日程校验：返回 null 表示成功，否则返回 JSON 片段（code + 可选参数）。 */
     private String saveSchedule(Map<String, String> p) {
         String raw = value(p, "schedule_json");
-        if (raw.length() > 128 * 1024) return "日程数据过大";
+        if (raw.length() > 128 * 1024) return scheduleError("SCHEDULE_TOO_LARGE");
         JSONObject root;
         try {
             root = new JSONObject(raw);
         } catch (Exception e) {
-            return "日程数据格式错误";
+            return scheduleError("SCHEDULE_INVALID_JSON");
         }
         String defaultMode = root.optString("default", value(p, "schedule_default"));
         if (!"CHILD".equals(defaultMode)) defaultMode = "PARENT";
@@ -1908,30 +1902,49 @@ public class WebRemoteServer {
         for (String key : keys) {
             JSONArray input = days.optJSONArray(key);
             if (input == null) continue;
-            if (input.length() > 24) return "同一天时段不能超过 24 个";
+            if (input.length() > 24) return scheduleError("SCHEDULE_TOO_MANY_SLOTS", "day", key);
             List<int[]> slots = new ArrayList<>();
             List<String> modes = new ArrayList<>();
+            List<String> starts = new ArrayList<>();
+            List<String> ends = new ArrayList<>();
             for (int i = 0; i < input.length(); i++) {
                 JSONObject item = input.optJSONObject(i);
-                if (item == null) return "时段格式错误";
-                int start = scheduleMinute(item.optString("start", ""));
-                int end = scheduleMinute(item.optString("end", ""));
-                if (start < 0 || end < 0) return dayLabel(key) + "：时间必须使用 HH:mm";
-                if (end <= start) return dayLabel(key) + "：开始时间必须早于结束时间";
+                if (item == null) return scheduleError("SCHEDULE_SLOT_INVALID", "day", key);
+                String startText = item.optString("start", "");
+                String endText = item.optString("end", "");
+                int start = scheduleMinute(startText);
+                int end = scheduleMinute(endText);
+                if (start < 0 || end < 0) {
+                    return scheduleError("SCHEDULE_TIME_INVALID", "day", key);
+                }
+                if (end <= start) {
+                    return scheduleError("SCHEDULE_TIME_ORDER", "day", key,
+                            "start", startText, "end", endText);
+                }
                 String mode = item.optString("mode", "CHILD");
-                if (!"CHILD".equals(mode) && !"PARENT".equals(mode)) return "时段模式错误";
+                if (!"CHILD".equals(mode) && !"PARENT".equals(mode)) {
+                    return scheduleError("SCHEDULE_MODE_INVALID", "day", key);
+                }
                 slots.add(new int[]{start, end});
                 modes.add(mode);
+                starts.add(startText);
+                ends.add(endText);
             }
             List<Integer> order = new ArrayList<>();
             for (int i = 0; i < slots.size(); i++) order.add(i);
             Collections.sort(order, (a, b) -> Integer.compare(slots.get(a)[0], slots.get(b)[0]));
             int lastEnd = -1;
+            int lastIndex = -1;
             JSONArray out = new JSONArray();
             for (int idx : order) {
                 int[] slot = slots.get(idx);
-                if (slot[0] < lastEnd) return dayLabel(key) + "：同一天时段不能重叠";
+                if (slot[0] < lastEnd) {
+                    return scheduleError("SCHEDULE_OVERLAP", "day", key,
+                            "start", starts.get(idx), "end", ends.get(idx),
+                            "prevStart", starts.get(lastIndex), "prevEnd", ends.get(lastIndex));
+                }
                 lastEnd = slot[1];
+                lastIndex = idx;
                 JSONObject item = new JSONObject();
                 try {
                     item.put("start", scheduleTime(slot[0]));
@@ -1961,14 +1974,13 @@ public class WebRemoteServer {
         return null;
     }
 
-    private static String dayLabel(String key) {
-        if ("mon".equals(key)) return "周一";
-        if ("tue".equals(key)) return "周二";
-        if ("wed".equals(key)) return "周三";
-        if ("thu".equals(key)) return "周四";
-        if ("fri".equals(key)) return "周五";
-        if ("sat".equals(key)) return "周六";
-        return "周日";
+    /** 构造日程错误 JSON 片段：{"code":"...","day":"mon",...} 的内容（不含外层花括号）。 */
+    private static String scheduleError(String code, String... kv) {
+        StringBuilder sb = new StringBuilder("\"code\":").append(JSONObject.quote(code));
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            sb.append(",").append(JSONObject.quote(kv[i])).append(":").append(JSONObject.quote(kv[i + 1]));
+        }
+        return sb.toString();
     }
 
     private static int scheduleMinute(String text) {

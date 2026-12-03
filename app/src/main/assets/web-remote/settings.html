@@ -403,6 +403,18 @@ document.addEventListener('change', function (e) {
 });
 </script>
 <script>
+// D-34：设置页服务端错误 code → 页面文案（后续可整表迁入页面 TEXT）
+window.SETTINGS_ERROR_TEXT = {
+  UNKNOWN_SECTION: '未知设置分区，请刷新后重试',
+  MODE_INVALID: '运行模式无效，请刷新后重试',
+  UNAUTHORIZED: '登录已过期，请重新登录'
+};
+window.settingsErrorText = function (res, fallback) {
+  var code = res && res.code;
+  return (code && window.SETTINGS_ERROR_TEXT[code]) || fallback;
+};
+</script>
+<script>
 (function () {
   // 分区字段模板：六个分区都在打开/改年级时向服务端请求片段，
   // 页面本身只保留摘要卡片，不再隐藏整张分区卡片。
@@ -551,7 +563,7 @@ document.addEventListener('change', function (e) {
         closeSectionModal();
         location.reload();
       } else {
-        showSectionError((res && res.error) ? res.error : '保存失败，请重试');
+        showSectionError(window.settingsErrorText(res, '保存失败，请重试'));
       }
     };
     xhr.onerror = function () {
@@ -601,7 +613,7 @@ document.addEventListener('change', function (e) {
         location.reload();
       } else {
         btn.disabled = false;
-        if (msg) msg.textContent = (res && res.error) ? res.error : '保存失败';
+        if (msg) msg.textContent = window.settingsErrorText(res, '保存失败');
       }
     };
     xhr.onerror = function () {
