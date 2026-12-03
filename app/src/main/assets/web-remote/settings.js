@@ -182,6 +182,7 @@ window.SETTINGS_TEXT = {
       activity_unavailable: '锁屏界面未启动',
       not_shown: '未显示（缺悬浮窗或无障碍）'
     },
+    updateCurrent: '当前版本：{0}（{1}）',
     lockErrorText: {
       overlay_denied: '创维系统拒绝悬浮窗',
       accessibility_unavailable: '无障碍服务不可用',
@@ -388,12 +389,70 @@ document.addEventListener('change', function (e) {
     el.className = tone ? 'status-' + tone : '';
   }
 
+  function renderAppMode() {
+    var node = document.getElementById('appModeData');
+    var box = document.getElementById('desktopApps');
+    if (!node || !box) return;
+    var data;
+    try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
+    box.innerHTML = '';
+    var apps = data.apps || [];
+    for (var i = 0; i < apps.length; i++) {
+      var app = apps[i];
+      var label = document.createElement('label');
+      label.setAttribute('data-name', (app.label + ' ' + app.pkg).toLowerCase());
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.name = 'deskapp_' + app.pkg;
+      cb.value = '1';
+      cb.checked = !!app.selected;
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(' '));
+      var img = document.createElement('img');
+      img.src = '/app-icon?pkg=' + encodeURIComponent(app.pkg) + '&v=' + (app.version || 0);
+      img.loading = 'lazy';
+      img.style.width = '24px';
+      img.style.height = '24px';
+      img.style.verticalAlign = 'middle';
+      img.style.borderRadius = '4px';
+      img.style.marginRight = '6px';
+      label.appendChild(img);
+      label.appendChild(document.createTextNode(' ' + app.label));
+      box.appendChild(label);
+    }
+    if (window.AppPicker && window.AppPicker.prepare) window.AppPicker.prepare();
+  }
+
   function renderCards() {
     var node = document.getElementById('cardsData');
     if (!node) return;
     var data;
     try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
     var t = SETTINGS_TEXT.statusCards;
+    var warn = document.getElementById('defaultPinWarning');
+    if (warn) warn.hidden = !data.defaultPin;
+    var mode = data.mode || '';
+    var modeIds = {child: 'modeChild', parent: 'modeParent', schedule: 'modeSchedule'};
+    for (var key in modeIds) {
+      if (!Object.prototype.hasOwnProperty.call(modeIds, key)) continue;
+      var radio = document.getElementById(modeIds[key]);
+      if (radio) radio.checked = (key === mode);
+    }
+    var version = document.getElementById('updateCurrentVersion');
+    if (version) {
+      version.textContent = fill(t.updateCurrent,
+        [data.versionName || '', data.versionCode || 0]);
+    }
+    var upgrade = document.getElementById('lastUpgrade');
+    if (upgrade) {
+      if (data.lastUpgrade) {
+        upgrade.textContent = data.lastUpgrade;
+        upgrade.hidden = false;
+      } else {
+        upgrade.hidden = true;
+      }
+    }
+    renderAppMode();
     var onOff = function (v) { return v ? t.on : t.off; };
 
     var d = data.device || {};

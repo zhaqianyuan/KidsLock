@@ -105,7 +105,6 @@
     <string name="web_adb_restore_unsupported">该设备固件不支持通过本应用设置 ADB 调试开关，需在系统设置或工厂模式中修改。已自动恢复为开启，避免 ADB 被锁死。</string>
     <string name="web_adb_restore_failed">已尝试恢复开启但失败，请立刻在系统设置或工厂模式中开启 ADB 调试。</string>
     <string name="web_update_requires_owner">需要设备所有者</string>
-    <string name="web_update_current">当前版本：%1$s（%2$d）</string>
     <string name="web_adb_pin_wrong">家长 PIN 错误</string>
     <string name="web_adb_pin_locked">PIN 错误次数过多，请稍后重试</string>
     <string name="web_adb_error_confirm">请先勾选确认后再操作</string>
@@ -147,7 +146,6 @@
     <string name="web_interval_whitelist_bad_pkg">应用包名无效</string>
     <string name="web_interval_whitelist_self">不能把儿童锁屏自己加入白名单</string>
     <string name="web_interval_whitelist_missing">应用未安装</string>
-    <string name="web_desktop_pick_label">选择桌面应用列表</string>
     <string name="web_wrong_delay">延时自动跳转</string>
     <string name="web_wrong_manual">任意操作跳转</string>
     <string name="web_app_block_count">已受限应用：%1$d 个</string>
@@ -329,10 +327,6 @@
     <string name="web_last_fetch_failed">上次在线取题：连接失败，已回退内置题库</string>
     <string name="web_last_fetch_builtin_empty">上次取题：内置题库该范围无题</string>
     <string name="web_last_fetch_builtin">上次取题：使用内置题库</string>
-    <string name="web_app_mode_title">APP 模式</string>
-    <string name="web_app_mode_current">当前模式</string>
-    <string name="web_app_mode_normal">普通应用</string>
-    <string name="web_app_mode_desktop">桌面应用</string>
     <string name="status_off">未开启</string>
     <string name="web_battery_ignored">已忽略（后台更稳）</string>
     <string name="web_battery_not_ignored">未忽略（可能被系统清理）</string>
@@ -627,8 +621,6 @@
     <string name="advance_manual_off">○ 任意键</string>
     <!-- Web 管理页：设置页与模式切换 -->
     <!-- Web 设置页：桌面/标题关键词区块 -->
-    <string name="web_desktop_hint">仅桌面模式开启时生效；未配置时默认显示全部应用。</string>
-    <string name="web_desktop_search">搜索桌面应用名称或包名</string>
     <string name="web_custom_home_default">使用系统默认桌面</string>
     <string name="web_title_block_warning">标题关键词限制已开启，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效。</string>
     <!-- Web 远程管理：flash / 登录提示（原 dashboard-messages.json） -->

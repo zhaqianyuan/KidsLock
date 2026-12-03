@@ -2630,6 +2630,20 @@ public class WebRemoteServer {
     /** 设置页三张状态卡的数据（D-35）：Java 只给枚举/时间，文案在 settings.html / settings.js。 */
     private String cardsJson() {
         JSONObject root = new JSONObject();
+        put(root, "defaultPin", pref.isUsingDefaultPin());
+        put(root, "mode", pref.isScheduleMode() ? "schedule" : (pref.isChildMode() ? "child" : "parent"));
+        String versionName = "";
+        int versionCode = 0;
+        try {
+            android.content.pm.PackageInfo pi = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0);
+            versionName = String.valueOf(pi.versionName);
+            versionCode = pi.versionCode;
+        } catch (Exception ignore) {
+        }
+        put(root, "versionName", versionName);
+        put(root, "versionCode", versionCode);
+        put(root, "lastUpgrade", UpdateManager.lastUpgradeText(context));
         JSONObject device = new JSONObject();
         put(device, "android", Build.VERSION.RELEASE);
         put(device, "owner", isDeviceOwner());
@@ -3029,7 +3043,6 @@ public class WebRemoteServer {
     private String settingsPage(String msg, String session) {
         Map<String, String> tokens = new HashMap<>();
         
-        tokens.put("warning", defaultPinWarning());
         tokens.put("flash_json", msg == null || msg.isEmpty() ? "null" : JSONObject.quote(msg));
         
         
@@ -3051,48 +3064,15 @@ public class WebRemoteServer {
 
         
         tokens.put("section_cards_json", sectionCardsJson());
-        tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child),
-                PrefManager.MODE_CHILD.equals(pref.getMode()))
-                + radio("mode", "parent", context.getString(R.string.mode_parent),
-                PrefManager.MODE_PARENT.equals(pref.getMode()))
-                + radio("mode", "schedule", "日程模式", pref.isScheduleMode()));
         tokens.put("schedule_json", JSONObject.quote(pref.getScheduleJson()));
 
         String homePkg = defaultHomePackage();
         String customHome = pref.getCustomHomePackage();
-        tokens.put("app_mode_card", appModeCard(homePkg, customHome));
+        tokens.put("app_mode_json", appModeJson(homePkg, customHome));
 
         tokens.put("cards_json", cardsJson());
         
         
-        String lastUpgrade = UpdateManager.lastUpgradeText(context);
-        tokens.put("last_upgrade_html", lastUpgrade.isEmpty() ? ""
-                : "<p class=modal-hint>" + esc(lastUpgrade) + "</p>");
-        
-        
-        
-        
-        
-        String updateVersionName = "";
-        int updateVersionCode = 0;
-        try {
-            android.content.pm.PackageInfo pi = context.getPackageManager()
-                    .getPackageInfo(context.getPackageName(), 0);
-            updateVersionName = String.valueOf(pi.versionName);
-            updateVersionCode = pi.versionCode;
-        } catch (Exception ignore) {
-        }
-        tokens.put("update_current_version",
-                esc(context.getString(R.string.web_update_current, updateVersionName, updateVersionCode)));
-        
-        
-        
-        
-        
-        
-        
-        
-        tokens.put("logout_form", logoutForm(session));
         return renderTemplate("web-remote/settings.html", tokens);
     }
 
@@ -3160,6 +3140,26 @@ public class WebRemoteServer {
         return json.replace("</", "<\\/");
     }
 
+    /** 桌面应用卡数据（D-35）：App 列表由 settings.js 渲染。 */
+    private String appModeJson(String homePkg, String customHome) {
+        Set<String> selected = pref.getAppFilter();
+        List<ResolveInfo> apps = sortedAppsForSettings(selected, homePkg, customHome, true);
+        JSONArray list = new JSONArray();
+        for (ResolveInfo info : apps) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            JSONObject item = new JSONObject();
+            put(item, "pkg", pkg);
+            put(item, "label", appLabel(pkg));
+            put(item, "version", appIconVersion(pkg));
+            put(item, "selected", selected.contains(pkg));
+            list.put(item);
+        }
+        JSONObject root = new JSONObject();
+        put(root, "apps", list);
+        return jsonForScript(root.toString());
+    }
+
     private String appRows(List<ResolveInfo> apps, Set<String> selected, String prefix, int iconSize) {
         StringBuilder sb = new StringBuilder();
         for (ResolveInfo info : apps) {
@@ -3177,46 +3177,6 @@ public class WebRemoteServer {
                     .append("px;vertical-align:middle;border-radius:4px;margin-right:6px\"> ")
                     .append(esc(label)).append("</label>");
         }
-        return sb.toString();
-    }
-
-    private String appModeCard(String homePkg, String customHome) {
-        boolean desktop = pref.isHomeModeEnabled();
-        StringBuilder sb = new StringBuilder();
-        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_app_mode_title)))
-                .append("</b>");
-        sb.append("<div>").append(esc(context.getString(R.string.web_app_mode_current)))
-                .append("：<span style=\"color:").append(desktop ? "#2a9d5c" : "#607d8b")
-                .append("\">")
-                .append(esc(context.getString(desktop
-                        ? R.string.web_app_mode_desktop : R.string.web_app_mode_normal)))
-                .append("</span></div>");
-        if (!desktop) {
-            sb.append("</div>");
-            return sb.toString();
-        }
-        Set<String> desktopSelected = pref.getAppFilter();
-        if (!pref.isAppFilterConfigured()) {
-            desktopSelected = new HashSet<>();
-            for (ResolveInfo info : webLauncherApps()) {
-                if (info.activityInfo != null) desktopSelected.add(info.activityInfo.packageName);
-            }
-        }
-        List<ResolveInfo> desktopList = sortedAppsForSettings(desktopSelected, homePkg, customHome, true);
-        int desktopCount = countSelected(desktopList, desktopSelected);
-        sb.append("<p class=hint>").append(esc(context.getString(R.string.web_desktop_hint))).append("</p>");
-        sb.append("<input type=hidden name=desktop_apps_present value=1>");
-        sb.append("<button type=button class=app-picker-btn data-kind=desktop data-defer=1 data-source=desktopApps data-title=\"")
-                .append(esc(context.getString(R.string.web_app_mode_title))).append("\" data-search=\"")
-                .append(esc(context.getString(R.string.web_desktop_search))).append("\">")
-                .append("<span class=ap-label>").append(esc(context.getString(R.string.web_desktop_pick_label)))
-                .append("</span> <span class=ap-count></span></button>");
-        sb.append("<div id=desktopApps class=app-picker-source hidden>");
-        sb.append(appRows(desktopList, desktopSelected, "deskapp_", 24));
-        sb.append("</div>");
-        sb.append("<div class=row style=\"margin-top:8px;align-items:center\">")
-          .append("<button type=button class=btn-refresh id=saveDesktopApps>保存桌面应用</button>")
-          .append("<span id=desktopAppsMsg class=hint></span></div></div>");
         return sb.toString();
     }
 
