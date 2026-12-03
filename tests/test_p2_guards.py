@@ -209,7 +209,7 @@ class P2GuardsTest(unittest.TestCase):
         """Web 设置页卡片化：分组顺序、提示位置、保存按钮在权限卡前。"""
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn("<b>运行模式</b>", html)
-        self.assertIn("{{app_mode_card}}", html)
+        self.assertIn('id="appModeCard"', html)
         # 分区卡片容器在权限状态卡前，且不再有整页保存按钮
         self.assertIn('id="sectionCards"', html)
         self.assertIn("{{section_cards_json}}", html)
@@ -383,7 +383,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=3"></script>', html)
+        self.assertIn('<script src="/settings.js?v=5"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])

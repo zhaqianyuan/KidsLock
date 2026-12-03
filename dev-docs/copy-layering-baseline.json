@@ -13,10 +13,6 @@
     "web_app_block_count",
     "web_app_block_no_a11y",
     "web_app_logs",
-    "web_app_mode_current",
-    "web_app_mode_desktop",
-    "web_app_mode_normal",
-    "web_app_mode_title",
     "web_app_unknown",
     "web_bank_count_label",
     "web_battery_ignored",
@@ -26,9 +22,6 @@
     "web_builtin_loading",
     "web_builtin_no_excel",
     "web_custom_home_default",
-    "web_desktop_hint",
-    "web_desktop_pick_label",
-    "web_desktop_search",
     "web_device_ops_title",
     "web_fallback_builtin",
     "web_fallback_builtin_any",
@@ -142,11 +135,10 @@
     "web_unit_hours",
     "web_unit_minutes",
     "web_unit_seconds",
-    "web_update_current",
     "web_update_requires_owner",
     "web_wrong_delay",
     "web_wrong_manual"
   ],
-  "webremote_cjk_lines": 37,
+  "webremote_cjk_lines": 35,
   "note": "D-34 基线：Web 页面不得新增 web_*；WebRemoteServer 不得新增中文字面量。"
 }
