@@ -139,6 +139,54 @@ var TEXT = {
     submit: '上传并升级',
     editPortTitle: '修改端口',
     manageTitle: '打开管理页'
+  },
+  hints: {
+    loading: '加载中…',
+    noApk: '（服务端还没有可用 APK）',
+    readFailed: '（读取失败：',
+    closeParen: '）',
+    selectExisting: '请选择服务端已有的 APK',
+    selectApk: '请先选择 APK 文件',
+    apkTooLarge: 'APK 不能超过 20 MB',
+    installingAdb: '正在通过 ADB 安装…',
+    creatingTask: '正在创建任务…',
+    uploading: '正在上传…',
+    adbSuccess: 'ADB 安装成功：',
+    uploadedWait: '已上传，等待设备取任务…',
+    failed: '失败：',
+    enabled: '已开启',
+    disabled: '未开启',
+    unknown: '未知',
+    closeAction: '关闭',
+    openAction: '开启',
+    releaseAdmin: '需在 App 内释放管理员',
+    unavailable: '不可用',
+    blockedTitle: ' disabled title="需先释放另一个所有者"',
+    ownerTitle: '开启设备所有者',
+    profileTitle: '开启配置文件所有者',
+    ownerHint: '开启后，关闭入口只有 App 内的「释放管理员」按钮；服务端无法通过 ADB 关闭。',
+    cancel: '取消',
+    confirmOwner: '确认开启',
+    executing: '正在执行…',
+    opened: '已开启：',
+    closed: '已关闭：',
+    namePrompt: '设备名称（留空或纯空格恢复原始命名）',
+    nameSaved: '名称已保存',
+    nameRestored: '已恢复原始命名',
+    portPrompt: '请输入 Web 管理端口（1024~65535）',
+    portSaved: '端口已保存',
+    refresh: '强制刷新',
+    refreshing: '刷新中…',
+    refreshRequested: '已请求设备刷新',
+    cleanupConfirm: '清理这台设备？清理后心跳或取题时会重新加入。',
+    cleaned: '设备已清理',
+    noMergeTarget: '没有可合并的目标设备',
+    mergeConfirm: '确认把来源设备合并到目标设备？来源记录会被删除。',
+    merged: '设备已合并',
+    saveFailed: '保存失败：',
+    refreshFailed: '刷新失败：',
+    cleanupFailed: '清理失败：',
+    mergeFailed: '合并失败：'
   }
 };
 
@@ -569,13 +617,13 @@ async function loadUpdateFiles() {
   var m = document.getElementById('upgradeModal');
   if (!m) return;
   var select = m.querySelector('#upgradeExisting');
-  select.innerHTML = '<option value="">加载中…</option>';
+  select.innerHTML = '<option value="">' + TEXT.hints.loading + '</option>';
   try {
     var data = await Common.fetchJson('/api/updates');
     var files = data.files || [];
     select.innerHTML = '';
     if (!files.length) {
-      select.innerHTML = '<option value="">（服务端还没有可用 APK）</option>';
+      select.innerHTML = '<option value="">' + TEXT.hints.noApk + '</option>';
       return;
     }
     files.forEach(function (f) {
@@ -587,7 +635,7 @@ async function loadUpdateFiles() {
       select.appendChild(opt);
     });
   } catch (e) {
-    select.innerHTML = '<option value="">（读取失败：' + (e.message || e) + '）</option>';
+    select.innerHTML = '<option value="">' + TEXT.hints.readFailed + (e.message || e) + TEXT.hints.closeParen + '</option>';
   }
 }
 
@@ -629,17 +677,17 @@ async function submitUpgrade() {
   var body = null;
   var headers = {};
   if (mode === 'existing') {
-    if (!existing) { status.textContent = '请选择服务端已有的 APK'; return; }
+    if (!existing) { status.textContent = TEXT.hints.selectExisting; return; }
     url = base + queryStart + 'sha=' + encodeURIComponent(existing) + '&force=' + force;
   } else {
-    if (!file) { status.textContent = '请先选择 APK 文件'; return; }
-    if (file.size > 20 * 1024 * 1024) { status.textContent = 'APK 不能超过 20 MB'; return; }
+    if (!file) { status.textContent = TEXT.hints.selectApk; return; }
+    if (file.size > 20 * 1024 * 1024) { status.textContent = TEXT.hints.apkTooLarge; return; }
     url = base + queryStart + 'name=' + encodeURIComponent(file.name) + '&force=' + force;
     body = file;
     headers['Content-Type'] = 'application/octet-stream';
   }
-  status.textContent = isAdb ? '正在通过 ADB 安装…'
-    : (mode === 'existing' ? '正在创建任务…' : '正在上传…');
+  status.textContent = isAdb ? TEXT.hints.installingAdb
+    : (mode === 'existing' ? TEXT.hints.creatingTask : TEXT.hints.uploading);
   m.querySelector('#upgradeSubmit').disabled = true;
   log.style.display = 'none';
   try {
@@ -654,9 +702,9 @@ async function submitUpgrade() {
     }
     if (isAdb) {
       lastAdbSha = data.sha256 || '';
-      status.textContent = 'ADB 安装成功：' + (data.name || '');
+      status.textContent = TEXT.hints.adbSuccess + (data.name || '');
     } else {
-      status.textContent = '已上传，等待设备取任务…';
+      status.textContent = TEXT.hints.uploadedWait;
       if (upgradeTimer) clearTimeout(upgradeTimer);
       pollUpgrade();
     }
@@ -667,7 +715,7 @@ async function submitUpgrade() {
       setTimeout(load, 1500);
     }
   } catch (e) {
-    status.textContent = '失败：' + (e.message || e);
+    status.textContent = TEXT.hints.failed + (e.message || e);
     m.querySelector('#upgradeSubmit').disabled = false;
   }
 }
@@ -706,12 +754,12 @@ var adbGrantKey = '';
     m.className = 'device-modal';
     m.id = 'adbGrantModal';
     m.innerHTML = '<div class="device-modal-box">'
-      + '<h2>ADB 权限</h2>'
-      + '<p class="device-modal-hint">通过服务端 adb 修改设备权限；已开启的权限只允许关闭。</p>'
+      + '<h2>' + TEXT.buttons.adbGrant + '</h2>'
+      + '<p class="device-modal-hint">' + TEXT.upgradeUi.adbHint + '</p>'
       + '<div id="adbGrantList"></div>'
       + '<p class="device-modal-hint" id="adbGrantStatus"></p>'
       + '<div class="device-modal-actions">'
-      + '<button type="button" id="adbGrantClose">关闭</button>'
+      + '<button type="button" id="adbGrantClose">' + TEXT.hints.closeAction + '</button>'
       + '</div></div>';
     document.body.appendChild(m);
     m.querySelector('#adbGrantClose').addEventListener('click', closeAdbGrant);
@@ -732,23 +780,23 @@ var adbGrantKey = '';
     var html = '';
     ADB_GRANTS.forEach(function (item) {
       var state = adbGrantState(d, item.key);
-      var text = state === true ? '已开启' : (state === false ? '未开启' : '未知');
+      var text = state === true ? TEXT.hints.enabled : (state === false ? TEXT.hints.disabled : TEXT.hints.unknown);
       var owner = item.key === 'device_owner' || item.key === 'profile_owner';
       var other = item.key === 'device_owner' ? 'profile_owner' : 'device_owner';
       var blocked = owner && state === false && adbGrantState(d, other) === true;
       var action = state === true ? 'off' : 'on';
-      var actionText = state === true ? '关闭' : '开启';
+      var actionText = state === true ? TEXT.hints.closeAction : TEXT.hints.openAction;
       if (owner && state === true) action = 'release';
-      if (owner && state === true) actionText = '需在 App 内释放管理员';
+      if (owner && state === true) actionText = TEXT.hints.releaseAdmin;
       if (blocked) {
         action = '';
-        actionText = '不可用';
+        actionText = TEXT.hints.unavailable;
       }
       html += '<div class="adb-grant-row">'
         + '<span class="adb-grant-name">' + Common.esc(item.label) + '</span>'
         + '<span class="adb-grant-state">' + Common.esc(text) + '</span>'
         + '<button type="button" data-perm="' + item.key + '" data-act="' + action + '"'
-        + (blocked ? ' disabled title="需先释放另一个所有者"' : '') + '>'
+        + (blocked ? TEXT.hints.blockedTitle : '') + '>'
         + Common.esc(actionText) + '</button></div>';
     });
     list.innerHTML = html;
@@ -768,12 +816,12 @@ var adbGrantKey = '';
     m.className = 'device-modal';
     m.id = 'ownerConfirmModal';
     m.innerHTML = '<div class="device-modal-box">'
-      + '<h2>开启设备所有者</h2>'
-      + '<p class="device-modal-hint">开启后，关闭入口只有 App 内的「释放管理员」按钮；'
-      + '服务端无法通过 ADB 关闭。</p>'
+      + '<h2>' + TEXT.hints.ownerTitle + '</h2>'
+      + '<p class="device-modal-hint">' + TEXT.hints.ownerHint + '</p>'
+      + ''
       + '<div class="device-modal-actions">'
-      + '<button type="button" id="ownerConfirmCancel">取消</button>'
-      + '<button type="button" class="primary" id="ownerConfirmOk">确认开启</button>'
+      + '<button type="button" id="ownerConfirmCancel">' + TEXT.hints.cancel + '</button>'
+      + '<button type="button" class="primary" id="ownerConfirmOk">' + TEXT.hints.confirmOwner + '</button>'
       + '</div></div>';
     document.body.appendChild(m);
     return m;
@@ -782,7 +830,7 @@ var adbGrantKey = '';
   function confirmOwnerEnable(permission, btn) {
     var m = ensureOwnerConfirm();
     m.querySelector('h2').textContent = permission === 'profile_owner'
-      ? '开启配置文件所有者' : '开启设备所有者';
+      ? TEXT.hints.profileTitle : TEXT.hints.ownerTitle;
     m.classList.add('open');
     m.querySelector('#ownerConfirmCancel').onclick = function () {
       m.classList.remove('open');
@@ -800,7 +848,7 @@ var adbGrantKey = '';
     var m = document.getElementById('adbGrantModal');
     var status = m.querySelector('#adbGrantStatus');
     if (action === 'release') {
-      status.textContent = '需在 App 内释放管理员';
+      status.textContent = TEXT.hints.releaseAdmin;
       return;
     }
     if (action === 'on' && (permission === 'device_owner' || permission === 'profile_owner')
@@ -809,7 +857,7 @@ var adbGrantKey = '';
       return;
     }
     btn.disabled = true;
-    status.textContent = '正在执行…';
+    status.textContent = TEXT.hints.executing;
     try {
       var res = await fetch('/api/devices/' + encodeURIComponent(adbGrantKey) + '/adb-grant', {
         method: 'POST',
@@ -818,7 +866,7 @@ var adbGrantKey = '';
       });
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok || !data.ok) throw new Error(data.error || data.code || ('HTTP ' + res.status));
-      status.textContent = (action === 'on' ? '已开启：' : '已关闭：') + permission;
+      status.textContent = (action === 'on' ? TEXT.hints.opened : TEXT.hints.closed) + permission;
       await load();
       openAdbGrant(adbGrantKey, true);
       var dev = currentDevices.find(function (item) { return item.key === adbGrantKey; });
@@ -840,29 +888,29 @@ var adbGrantKey = '';
   }
 
   async function renameDevice(key, current) {
-    var value = global.prompt('设备名称（留空或纯空格恢复原始命名）', current || '');
+    var value = global.prompt(TEXT.hints.namePrompt, current || '');
     if (value == null) return;
     try {
       await Common.fetchJson('/api/devices/rename', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({key: key, name: value})
       });
-      toast(value.trim() ? '名称已保存' : '已恢复原始命名');
+      toast(value.trim() ? TEXT.hints.nameSaved : TEXT.hints.nameRestored);
       load();
     } catch (e) {
-      toast('保存失败：' + (e.message || e), true);
+      toast(TEXT.hints.saveFailed + (e.message || e), true);
     }
   }
 
   async function editPort(key, current) {
-    var value = global.prompt('请输入 Web 管理端口（1024~65535）', String(current || 8080));
+    var value = global.prompt(TEXT.hints.portPrompt, String(current || 8080));
     if (value == null || value === '') return;
     try {
       await Common.fetchJson('/api/devices/port', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({key: key, port: Number(value)})
       });
-      toast('端口已保存');
+      toast(TEXT.hints.portSaved);
       load();
     } catch (e) {
       toast('保存失败：' + (e.message || e), true);
@@ -870,21 +918,21 @@ var adbGrantKey = '';
   }
 
   async function refreshDevice(key, btn) {
-    var oldText = btn ? btn.textContent : '强制刷新';
+    var oldText = btn ? btn.textContent : TEXT.hints.refresh;
     if (btn) {
       btn.disabled = true;
-      btn.textContent = '刷新中…';
+      btn.textContent = TEXT.hints.refreshing;
     }
     try {
       await Common.fetchJson('/api/devices/refresh', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({key: key})
       });
-      toast('已请求设备刷新');
+      toast(TEXT.hints.refreshRequested);
       setTimeout(load, 1200);
       setTimeout(load, 4000);
     } catch (e) {
-      toast('刷新失败：' + (e.message || e), true);
+      toast(TEXT.hints.refreshFailed + (e.message || e), true);
       if (btn) {
         btn.disabled = false;
         btn.textContent = oldText;
@@ -893,16 +941,16 @@ var adbGrantKey = '';
   }
 
   async function removeDevice(key) {
-    if (!global.confirm('清理这台设备？清理后心跳或取题时会重新加入。')) return;
+    if (!global.confirm(TEXT.hints.cleanupConfirm)) return;
     try {
       await Common.fetchJson('/api/devices/delete', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({key: key})
       });
-      toast('设备已清理');
+      toast(TEXT.hints.cleaned);
       load();
     } catch (e) {
-      toast('清理失败：' + (e.message || e), true);
+      toast(TEXT.hints.cleanupFailed + (e.message || e), true);
     }
   }
 
@@ -921,7 +969,7 @@ var adbGrantKey = '';
     var source = currentDevices.filter(function (d) { return d.key === key; })[0];
     var targets = currentDevices.filter(function (d) { return d.key !== key; });
     if (!source || !targets.length) {
-      toast('没有可合并的目标设备', true);
+      toast(TEXT.hints.noMergeTarget, true);
       return;
     }
     var select = document.getElementById('mergeTarget');
@@ -943,17 +991,17 @@ var adbGrantKey = '';
   async function confirmMerge() {
     var target = document.getElementById('mergeTarget').value;
     if (!mergeSource || !target) return;
-    if (!global.confirm('确认把来源设备合并到目标设备？来源记录会被删除。')) return;
+    if (!global.confirm(TEXT.hints.mergeConfirm)) return;
     try {
       await Common.fetchJson('/api/devices/merge', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({source_key: mergeSource, target_key: target})
       });
       closeMerge();
-      toast('设备已合并');
+      toast(TEXT.hints.merged);
       load();
     } catch (e) {
-      toast('合并失败：' + (e.message || e), true);
+      toast(TEXT.hints.mergeFailed + (e.message || e), true);
     }
   }
 
