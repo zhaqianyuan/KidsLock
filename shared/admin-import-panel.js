@@ -2,6 +2,14 @@
   'use strict';
 
   var TEXT = {
+    dialogTitle: '导入题库',
+    fileType: '文件类型',
+    chooseFile: '选择文件',
+    importMode: '导入方式',
+    modeNew: '仅新增（推荐）',
+    modeUpdate: '新增 + 更新（按 ID 覆盖）',
+    cancel: '取消',
+    start: '开始导入',
     noFile: '尚未选择文件',
     typeMismatch: '文件类型不匹配，请选择 {0}',
     chooseFile: '请选择 {0} 文件',
@@ -31,20 +39,20 @@
     return '' +
       '<div class="modal" id="aiModal">' +
       '<div class="modal-box" style="max-width:520px">' +
-      '<h2><i class="fas fa-file-import"></i> 导入题库</h2>' +
-      '<div class="fld" id="aiTypeBlock"><label>文件类型</label>' +
+      '<h2><i class="fas fa-file-import"></i> ' + TEXT.dialogTitle + '</h2>' +
+      '<div class="fld" id="aiTypeBlock"><label>' + TEXT.fileType + '</label>' +
       '<div class="btn-group" id="aiTypes"></div></div>' +
-      '<div class="fld"><label>选择文件</label>' +
-      '<button type="button" id="aiPick" class="primary"><i class="fas fa-folder-open"></i> 选择文件</button>' +
-      '<div class="hint" id="aiFile">尚未选择文件</div>' +
+      '<div class="fld"><label>' + TEXT.chooseFile + '</label>' +
+      '<button type="button" id="aiPick" class="primary"><i class="fas fa-folder-open"></i> ' + TEXT.chooseFile + '</button>' +
+      '<div class="hint" id="aiFile">' + TEXT.noFile + '</div>' +
       '<input type="file" id="aiFileInput" class="hidden">' +
       '</div>' +
-      '<div class="fld"><label>导入方式</label>' +
+      '<div class="fld"><label>' + TEXT.importMode + '</label>' +
       '<div style="display:flex;flex-direction:column;gap:10px">' +
-      '<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="aiMode" value="new" checked> 仅新增（推荐）</label>' +
-      '<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="aiMode" value="update"> 新增 + 更新（按 ID 覆盖）</label>' +
+      '<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="aiMode" value="new" checked> ' + TEXT.modeNew + '</label>' +
+      '<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="aiMode" value="update"> ' + TEXT.modeUpdate + '</label>' +
       '</div></div>' +
-      '<div class="modal-acts"><button type="button" id="aiCancel">取消</button><button type="button" class="primary" id="aiStart"><i class="fas fa-upload"></i> 开始导入</button></div>' +
+      '<div class="modal-acts"><button type="button" id="aiCancel">' + TEXT.cancel + '</button><button type="button" class="primary" id="aiStart">' + TEXT.start + '<i class="fas fa-upload"></i> 开始导入</button></div>' +
       '</div></div>';
   }
 
