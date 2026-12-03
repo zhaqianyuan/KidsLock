@@ -17,4 +17,9 @@
       if (s) s.textContent = TEXT.notReady;
     });
   };
+
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+    if (el && el.getAttribute('data-action') === 'checkWebHealth') window.checkWebHealth();
+  });
 })();

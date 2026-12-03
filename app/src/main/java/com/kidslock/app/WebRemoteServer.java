@@ -2690,10 +2690,7 @@ public class WebRemoteServer {
         tokens.put("interval_json", intervalJson(intervalMode, intervalList, intervalApps));
         tokens.put("unlock_value", String.valueOf(pref.getUnlockCount()));
         
-        tokens.put("wrong_radios", radio("wrong", "delay", context.getString(R.string.web_wrong_delay),
-                pref.isWrongAdvanceDelay())
-                + radio("wrong", "manual", context.getString(R.string.web_wrong_manual),
-                !pref.isWrongAdvanceDelay()));
+
         
         tokens.put("wrong_seconds_value", String.valueOf(pref.getWrongDelaySeconds()));
         return renderTemplate("web-remote/section-interval.html", tokens);
@@ -3119,10 +3116,6 @@ public class WebRemoteServer {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isDeviceOwner();
     }
 
-    private String radio(String name, String value, String label, boolean checked) {
-        return "<label><input type=radio name=" + name + " value=" + value
-                + (checked ? " checked" : "") + "> " + esc(label) + "</label>";
-    }
 
     private String appLabel(String pkg) {
         if (pkg == null || pkg.isEmpty()) return context.getString(R.string.web_app_unknown);

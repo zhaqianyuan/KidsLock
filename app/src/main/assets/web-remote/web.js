@@ -35,4 +35,35 @@
     var s = remain % 60;
     el.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }, 1000);
+
 })();
+
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+    if (!el) return;
+    var action = el.getAttribute('data-action');
+    if (action === 'reload') { location.reload(); return; }
+    var fn = window[action];
+    if (typeof fn === 'function') fn(el.getAttribute('data-arg') || undefined);
+  });
+
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (!el || !el.matches) return;
+    var change = el.getAttribute('data-action-change');
+    if (change && typeof window[change] === 'function') window[change](el);
+    var sel = el.getAttribute('data-toggle-disable');
+    if (sel) {
+      var target = document.querySelector(sel);
+      if (target) target.disabled = !el.checked;
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el || !el.getAttribute) return;
+    var list = el.getAttribute('data-filter-list');
+    if (list && typeof window.filterAppList === 'function') {
+      window.filterAppList(list, el.value);
+    }
+  });

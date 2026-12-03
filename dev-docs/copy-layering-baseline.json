@@ -64,9 +64,7 @@
     "web_toggle",
     "web_unit_hours",
     "web_unit_minutes",
-    "web_update_requires_owner",
-    "web_wrong_delay",
-    "web_wrong_manual"
+    "web_update_requires_owner"
   ],
   "webremote_cjk_lines": 28,
   "note": "D-34 基线：Web 页面不得新增 web_*；WebRemoteServer 不得新增中文字面量。"

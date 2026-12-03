@@ -13,7 +13,7 @@
 <script>window.__FLASH__ = {{flash_json}};</script>
 <script src="/flash.js?v=1"></script>
 <div class="toolbar-row">
-<button type=button class=btn-refresh onclick="location.reload()">刷新页面</button>
+<button type=button class=btn-refresh data-action="reload">刷新页面</button>
 <form method=get action=/builtin-admin class="m-0"><button type=submit class=btn-refresh>内置题库</button></form>
 <a href=/settings class=btn-refresh>设置</a>
 <a href=/logs class=btn-refresh>日志</a>
@@ -68,5 +68,5 @@
 <button type="submit" class="btn-refresh">退出登录</button></form>
 <script type="application/json" id="dashboardData">{{dashboard_json}}</script>
 <script src="/dashboard.js?v=4"></script>
-<script src="/web.js?v=3"></script>
+<script src="/web.js?v=4"></script>
 </body></html>
