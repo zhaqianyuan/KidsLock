@@ -139,7 +139,7 @@ class StaticAssetsTest(unittest.TestCase):
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         java = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
                 / "WebRemoteServer.java").read_text(encoding="utf-8")
-        for name in ("settings.html", "dashboard.html"):
+        for name in ("settings.html", "dashboard.html", "logs.html", "login.html", "reboot.html"):
             html = (pages / name).read_text(encoding="utf-8")
             refs = {ref for ref, _ in self.ASSET_REF.findall(html)}
             self.assertTrue(refs, name)

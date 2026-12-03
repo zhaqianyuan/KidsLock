@@ -666,6 +666,18 @@ public class WebRemoteServer {
                 writeAsset(out, "web-remote/dashboard.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/logs.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "web-remote/logs.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/login.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "web-remote/login.js", "application/javascript; charset=utf-8");
+                return;
+            }
+            if ("/reboot.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "web-remote/reboot.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/admin-common.js".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin-common.js", "application/javascript; charset=utf-8");
                 return;
@@ -917,7 +929,7 @@ public class WebRemoteServer {
                     redirect(out, "/settings");
                     return;
                 }
-                writeHtml(out, 200, "OK", rebootPage());
+                writeAsset(out, "web-remote/reboot.html", "text/html; charset=utf-8");
                 out.flush();
                 pref.setLastRebootRequestAt(System.currentTimeMillis());
                 pref.setLastRebootSource(clientIp == null ? "" : clientIp);
@@ -2117,14 +2129,13 @@ public class WebRemoteServer {
         Map<String, String> tokens = new HashMap<>();
         tokens.put("csrf", esc(csrfFor(session)));
         
-        tokens.put("warning", defaultPinWarning());
         String flash = takeFlash(session);
         tokens.put("flash_json", flash.isEmpty() ? "null" : JSONObject.quote(flash));
         
         
         
         
-        tokens.put("device_ops_card", deviceOpsCard());
+        tokens.put("logs_json", logsJson());
         
         
         
@@ -2202,8 +2213,22 @@ public class WebRemoteServer {
         }
         tokens.put("log_apps", logApps.toString());
 
-        tokens.put("logout", logoutForm(session));
         return renderTemplate("web-remote/logs.html", tokens);
+    }
+
+    private String logsJson() {
+        JSONObject root = new JSONObject();
+        put(root, "defaultPin", pref.isUsingDefaultPin());
+        long at = pref.getLastRebootRequestAt();
+        if (at > 0) {
+            JSONObject reboot = new JSONObject();
+            put(reboot, "at", at);
+            put(reboot, "source", pref.getLastRebootSource());
+            put(reboot, "result", pref.getLastRebootResult());
+            put(reboot, "error", pref.getLastRebootError());
+            put(root, "lastReboot", reboot);
+        }
+        return jsonForScript(root.toString());
     }
 
     private String answerResultLabel(String result) {
@@ -2519,15 +2544,6 @@ public class WebRemoteServer {
             html = html.replace("{{" + token.getKey() + "}}", value == null ? "" : value);
         }
         return html;
-    }
-
-    /** 默认 PIN 未修改时的统一提示。 */
-    private String defaultPinWarning() {
-        return pref.isUsingDefaultPin()
-                ? "<div style=\"background:#e0a800;color:#1b263b;padding:10px;border-radius:8px;"
-                + "margin:12px 0;font-weight:bold\">"
-                + esc(context.getString(R.string.default_pin_warning)) + "</div>"
-                : "";
     }
 
     private String dashboardPage(String session, String msg) {
@@ -3363,76 +3379,6 @@ public class WebRemoteServer {
         } catch (Exception e) {
             writeJson(out, 400, jsonError(String.valueOf(e.getMessage())));
         }
-    }
-
-    private String lastRebootHtml() {
-        long at = pref.getLastRebootRequestAt();
-        if (at <= 0) {
-            return "<div>" + esc(context.getString(R.string.web_reboot_last_none)) + "</div>";
-        }
-        String result = pref.getLastRebootResult();
-        String resultLabel;
-        if ("requested".equals(result)) {
-            resultLabel = context.getString(R.string.web_reboot_result_requested);
-        } else if ("failed".equals(result)) {
-            resultLabel = context.getString(R.string.web_reboot_result_failed);
-        } else {
-            resultLabel = result;
-        }
-        StringBuilder text = new StringBuilder(formatTime(at));
-        String source = pref.getLastRebootSource();
-        if (!source.isEmpty()) text.append(" · ").append(source);
-        if (!resultLabel.isEmpty()) text.append(" · ").append(resultLabel);
-        StringBuilder html = new StringBuilder("<div>")
-                .append(esc(context.getString(R.string.web_reboot_last, text.toString())))
-                .append("</div>");
-        String error = pref.getLastRebootError();
-        if (!error.isEmpty()) {
-            html.append("<div class=hint>")
-                    .append(esc(context.getString(R.string.web_reboot_error, error)))
-                    .append("</div>");
-        }
-        return html.toString();
-    }
-
-    private String deviceOpsCard() {
-        return "<div class=card id=deviceOps><b>"
-                + esc(context.getString(R.string.web_device_ops_title)) + "</b>"
-                + lastRebootHtml() + "</div>";
-    }
-
-    private boolean canRestartDevice() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isDeviceOwner();
-    }
-
-    private String rebootPage() {
-        return "<!doctype html><html lang=zh-CN><head><meta charset=utf-8>"
-                + "<meta name=viewport content=\"width=device-width,initial-scale=1\">"
-                + "<title>" + esc(context.getString(R.string.web_reboot_title)) + "</title>"
-                + "<link rel=stylesheet href=\"/web.css?v=9\"></head><body>"
-                + "<h1>" + esc(context.getString(R.string.web_reboot_title)) + "</h1>"
-                + "<div class=card>" + esc(context.getString(R.string.web_reboot_started))
-                + "<p class=hint id=rebootStatus>"
-                + esc(context.getString(R.string.web_reboot_wait_refresh)) + "</p>"
-                + "<button type=button onclick=\"checkWebHealth()\">"
-                + esc(context.getString(R.string.web_reboot_refresh_btn)) + "</button>"
-                + "</div>"
-                + "<script>function checkWebHealth(){"
-                + "var s=document.getElementById('rebootStatus');"
-                + "s.textContent=" + JSONObject.quote(context.getString(R.string.web_reboot_checking)) + ";"
-                + "fetch('/api/web-health',{cache:'no-store'}).then(function(r){"
-                + "if(!r.ok) throw new Error('not ready');return r.json();})"
-                + ".then(function(){location.href='/settings';})"
-                + ".catch(function(){s.textContent="
-                + JSONObject.quote(context.getString(R.string.web_reboot_not_ready)) + ";});"
-                + "}</script></body></html>";
-    }
-
-    private String logoutForm(String session) {
-        return "<form method=post action=/logout style=\"margin:12px 0\">"
-                + "<input type=hidden name=csrf value=\"" + esc(csrfFor(session)) + "\">"
-                + "<button type=submit class=btn-refresh>"
-                + esc(context.getString(R.string.web_logout)) + "</button></form>";
     }
 
     private String radio(String name, String value, String label, boolean checked) {
