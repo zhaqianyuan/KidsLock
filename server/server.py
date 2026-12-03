@@ -1385,7 +1385,6 @@ def _clean_status(payload):
     if not isinstance(obj, dict):
         return {}
     return {"code": _snapshot_text(obj, "code", 40),
-            "text": _snapshot_text(obj, "text", 200),
             "remaining_seconds": _snapshot_int(obj, "remaining_seconds")}
 
 

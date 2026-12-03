@@ -1,3 +1,41 @@
+var STATUS_TEMPLATES = {
+  locked_reward: '已锁屏（剩余奖励时间 {0}）',
+  locked_daily_challenge: '已锁屏（今日观看已超 {0}，可答题挑战解锁）',
+  locked_daily_parent: '已锁屏（今日观看已超 {0}，可家长解锁）',
+  locked_daily_remaining: '已锁屏（剩余观看时间 {0}）',
+  locked_wait: '已锁屏（等待答题解锁）',
+  practice: '主动答题中（计时暂停）',
+  free: '自由观看中，距下次答题 {0}',
+  idle: '待命（未计时）'
+};
+
+function statusMinutes(totalSeconds) {
+  var minutes = Math.max(0, Math.floor((totalSeconds || 0) / 60));
+  var h = Math.floor(minutes / 60);
+  var m = minutes % 60;
+  return h > 0 ? h + '小时' + m + '分钟' : m + '分钟';
+}
+
+function statusDuration(totalSeconds) {
+  var minutes = Math.ceil(Math.max(0, totalSeconds || 0) / 60);
+  var h = Math.floor(minutes / 60);
+  var m = minutes % 60;
+  return h > 0 ? h + '小时' + m + '分钟' : m + '分钟';
+}
+
+function statusText(d) {
+  var status = d.status || {};
+  var tpl = STATUS_TEMPLATES[status.code];
+  if (!tpl) return '';
+  var arg;
+  if (status.code === 'locked_daily_challenge' || status.code === 'locked_daily_parent') {
+    arg = statusMinutes((d.today && d.today.total_seconds) || 0);
+  } else {
+    arg = statusDuration(status.remaining_seconds);
+  }
+  return tpl.replace('{0}', arg);
+}
+
 (function (global) {
   'use strict';
 
@@ -208,8 +246,9 @@
       }
       liveRows += '<div class="device-field"><label>正在播放</label><span>' + Common.esc(play) + '</span></div>';
     }
-    if (d.status && d.status.text) {
-      liveRows += '<div class="device-field"><label>当前状态</label><span>' + Common.esc(d.status.text) + '</span></div>';
+    var liveStatus = statusText(d);
+    if (liveStatus) {
+      liveRows += '<div class="device-field"><label>当前状态</label><span>' + Common.esc(liveStatus) + '</span></div>';
     }
     if (d.schedule_mode === true) {
       liveRows += '<div class="device-field"><label>当前模式</label><span>' + roleBadge(d) + '</span></div>';

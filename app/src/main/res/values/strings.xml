@@ -24,14 +24,6 @@
 
     <!-- Web Status -->
     <string name="status_label">当前状态：</string>
-    <string name="status_locked_reward">已锁屏（剩余奖励时间 %1$s）</string>
-    <string name="status_locked_daily_challenge">已锁屏（今日观看已超 %1$s，可答题挑战解锁）</string>
-    <string name="status_locked_daily_parent">已锁屏（今日观看已超 %1$s，可家长解锁）</string>
-    <string name="status_locked_daily_remaining">已锁屏（剩余观看时间 %1$s）</string>
-    <string name="status_locked_wait">已锁屏（等待答题解锁）</string>
-    <string name="status_practice">主动答题中（计时暂停）</string>
-    <string name="status_free_prefix">"自由观看中，距下次答题 "</string>
-    <string name="status_idle_untimed">待命（未计时）</string>
 
     <!-- Web Statistics / Modes -->
     <string name="today_total">今日已观看总时长：%1$s</string>
@@ -247,8 +239,6 @@
     <string name="battery_not_ignored">未忽略（可能被系统清理）</string>
     <string name="app_unknown">未知应用</string>
     <string name="value_unknown">未知</string>
-    <string name="unit_hours">小时</string>
-    <string name="unit_minutes">分钟</string>
     <string name="value_none">无</string>
     <string name="lock_surface_overlay">悬浮窗覆盖</string>
     <string name="lock_surface_activity">直接拉起答题页</string>
