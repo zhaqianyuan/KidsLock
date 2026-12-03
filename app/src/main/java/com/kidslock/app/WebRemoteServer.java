@@ -2624,7 +2624,6 @@ public class WebRemoteServer {
         put(today, "enabled", pref.isDailyLimitEnabled());
         put(today, "remainingSeconds", pref.getDailyRemainingSeconds());
         put(today, "totalSeconds", pref.getDailyTotalSeconds());
-        put(today, "limitMinutes", pref.getDailyLimitMinutes());
         put(today, "badgePeriod", pref.getBadgePeriod());
         int[] badgeCounts = pref.getBadgeCounts();
         put(today, "badgeReward", badgeCounts[0]);
@@ -2679,6 +2678,105 @@ public class WebRemoteServer {
                     + text + "</span></div>";
         }
         return "<div>" + label + esc(context.getString(R.string.web_status_idle)) + "</div>";
+    }
+
+    /** 设置页三张状态卡的数据（D-35）：Java 只给枚举/时间，文案在 settings.html / settings.js。 */
+    private String cardsJson() {
+        JSONObject root = new JSONObject();
+        JSONObject device = new JSONObject();
+        put(device, "android", Build.VERSION.RELEASE);
+        put(device, "owner", isDeviceOwner());
+        put(device, "rebootSupported", canRestartDevice());
+        put(device, "rebootReason", Build.VERSION.SDK_INT < Build.VERSION_CODES.N ? "version" : "owner");
+        long rebootAt = pref.getLastRebootRequestAt();
+        if (rebootAt > 0) {
+            JSONObject last = new JSONObject();
+            put(last, "at", rebootAt);
+            put(last, "source", pref.getLastRebootSource());
+            put(last, "result", pref.getLastRebootResult());
+            put(last, "error", pref.getLastRebootError());
+            put(device, "lastReboot", last);
+        }
+        put(root, "device", device);
+
+        JSONObject permissions = new JSONObject();
+        put(permissions, "accessibility", isAccessibilityEnabled());
+        put(permissions, "overlay", canDrawOverlays());
+        if (Build.VERSION.SDK_INT >= 34) {
+            put(permissions, "fullScreen", canUseFullScreenIntent());
+        } else {
+            put(permissions, "fullScreen", null);
+        }
+        put(permissions, "notifications", areNotificationsAllowed());
+        put(permissions, "notificationAccess", isNotificationAccessEnabled());
+        put(permissions, "deviceOwner", isDeviceOwner());
+        put(permissions, "profileOwner", isProfileOwner());
+        put(permissions, "uninstallBlocked", (isDeviceOwner() || isProfileOwner()) && pref.isUninstallBlocked());
+        put(permissions, "lastPrompt", promptSurfaceCode());
+        put(root, "permissions", permissions);
+
+        JSONObject diagnostics = new JSONObject();
+        JSONObject service = new JSONObject();
+        put(service, "state", serviceStateCode(KeepAlive.serviceState(pref)));
+        put(service, "heartbeat", pref.getServiceHeartbeatAt());
+        put(diagnostics, "service", service);
+        put(diagnostics, "battery", batteryCode());
+        long lockAt = pref.getLastLockAt();
+        if (lockAt > 0) {
+            JSONObject lock = new JSONObject();
+            put(lock, "at", lockAt);
+            put(lock, "surface", lockSurfaceCode());
+            put(diagnostics, "lastLock", lock);
+        }
+        String lockError = pref.getLastLockError();
+        if (lockError != null && !lockError.isEmpty()) {
+            put(diagnostics, "lockError", lockError);
+        }
+        put(root, "diagnostics", diagnostics);
+        return jsonForScript(root.toString());
+    }
+
+    private static String serviceStateCode(int state) {
+        switch (state) {
+            case KeepAlive.SERVICE_RUNNING: return "running";
+            case KeepAlive.SERVICE_STALE: return "stale";
+            case KeepAlive.SERVICE_STOPPED: return "stopped";
+            default: return "idle";
+        }
+    }
+
+    private String batteryCode() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return "unsupported";
+        try {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName())
+                    ? "ignored" : "not_ignored";
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
+
+    private String promptSurfaceCode() {
+        String surface = pref.getLastPromptSurface();
+        if (surface == null || surface.isEmpty()) return "none";
+        String error = pref.getLastPromptError();
+        if (error != null && !error.isEmpty()) return "failed";
+        if ("inline".equals(surface)) return "inline";
+        if ("activity".equals(surface)) return "activity";
+        if ("notification".equals(surface)) return "notification";
+        return "none";
+    }
+
+    private String lockSurfaceCode() {
+        String error = pref.getLastLockError();
+        if ("overlay_denied".equals(error)) return "denied";
+        if ("accessibility_unavailable".equals(error)
+                || "activity_unavailable".equals(error)) return "activity_unavailable";
+        if (!pref.isLastLockShown()) return "not_shown";
+        String surface = pref.getLastLockSurface();
+        if ("overlay".equals(surface)) return "overlay";
+        if ("activity".equals(surface)) return "activity";
+        return "shown";
     }
 
     /** 设置页摘要卡数据（D-34：Java 只给数据，卡片由 settings-cards.js 渲染）。 */
@@ -3017,9 +3115,7 @@ public class WebRemoteServer {
         String customHome = pref.getCustomHomePackage();
         tokens.put("app_mode_card", appModeCard(homePkg, customHome));
 
-        tokens.put("permissions_card", permissionsCard());
-        tokens.put("diagnostics_card", diagnosticsCard());
-        tokens.put("device_card", deviceCard(session));
+        tokens.put("cards_json", cardsJson());
         
         
         String lastUpgrade = UpdateManager.lastUpgradeText(context);
@@ -3218,119 +3314,6 @@ public class WebRemoteServer {
         }
     }
 
-    private String permissionsCard() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_permissions_card_title)))
-                .append("</b>");
-        sb.append(statusLine(context.getString(R.string.web_perm_accessibility), isAccessibilityEnabled(),
-                context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append(statusLine(context.getString(R.string.web_perm_overlay), canDrawOverlays(),
-                context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        // 全屏通知权限从 Android 14 起才有独立开关，低版本不显示
-        if (android.os.Build.VERSION.SDK_INT >= 34) {
-            sb.append(statusLine(context.getString(R.string.web_perm_full_screen), canUseFullScreenIntent(),
-                    context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        }
-        sb.append(statusLine(context.getString(R.string.permission_notifications), areNotificationsAllowed(),
-                context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append("<div>").append(esc(context.getString(R.string.web_last_prompt))).append("：")
-                .append(esc(promptSurfaceLabel())).append("</div>");
-        sb.append(statusLine(context.getString(R.string.web_perm_notification_access), isNotificationAccessEnabled(),
-                context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        boolean deviceOwner = isDeviceOwner();
-        boolean profileOwner = isProfileOwner();
-        boolean owner = deviceOwner || profileOwner;
-        sb.append(statusLine(context.getString(R.string.web_perm_device_owner), deviceOwner,
-                context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append(statusLine(context.getString(R.string.web_perm_profile_owner), profileOwner,
-                context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append(statusLine(context.getString(R.string.web_perm_uninstall_block),
-                owner && pref.isUninstallBlocked(),
-                context.getString(R.string.status_on), context.getString(R.string.status_off)));
-        sb.append("</div>");
-        return sb.toString();
-    }
-
-    /** 最近一次提示用什么方式弹出来的（与「上次锁屏」是两个独立指标）。 */
-    private String promptSurfaceLabel() {
-        String surface = pref.getLastPromptSurface();
-        if (surface == null || surface.isEmpty()) {
-            return context.getString(R.string.web_last_prompt_none);
-        }
-        String error = pref.getLastPromptError();
-        if (error != null && !error.isEmpty()) {
-            return context.getString(R.string.web_prompt_surface_failed);
-        }
-        if ("inline".equals(surface)) return context.getString(R.string.web_prompt_surface_inline);
-        if ("activity".equals(surface)) return context.getString(R.string.web_prompt_surface_activity);
-        if ("notification".equals(surface)) return context.getString(R.string.web_prompt_surface_notification);
-        return surface;
-    }
-
-    private String diagnosticsCard() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("<div class=card><b>").append(esc(context.getString(R.string.settings_section_boot)))
-                .append("</b>");
-        long heartbeat = pref.getServiceHeartbeatAt();
-        int serviceState = KeepAlive.serviceState(pref);
-        String serviceText;
-        String serviceColor;
-        switch (serviceState) {
-            case KeepAlive.SERVICE_RUNNING:
-                serviceText = context.getString(R.string.service_status_running, formatTime(heartbeat));
-                serviceColor = "#2a9d5c";
-                break;
-            case KeepAlive.SERVICE_STALE:
-                serviceText = context.getString(R.string.service_status_stale, formatTime(heartbeat));
-                serviceColor = "#e63946";
-                break;
-            case KeepAlive.SERVICE_STOPPED:
-                serviceText = context.getString(R.string.service_status_stopped);
-                serviceColor = "#e63946";
-                break;
-            default:
-                serviceText = context.getString(R.string.service_status_idle);
-                serviceColor = "#607d8b";
-                break;
-        }
-        sb.append("<div>").append(esc(context.getString(R.string.service_label)))
-                .append("：<span style=\"color:").append(serviceColor).append("\">")
-                .append(esc(serviceText)).append("</span></div>");
-        String batteryText;
-        boolean batteryIgnored;
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            batteryIgnored = true;
-            batteryText = context.getString(R.string.web_battery_unsupported);
-        } else {
-            try {
-                PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-                batteryIgnored = pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
-                batteryText = batteryIgnored
-                        ? context.getString(R.string.web_battery_ignored)
-                        : context.getString(R.string.web_battery_not_ignored);
-            } catch (Exception e) {
-                batteryIgnored = false;
-                batteryText = context.getString(R.string.web_battery_unknown);
-            }
-        }
-        sb.append(statusLine(context.getString(R.string.web_battery_label), batteryIgnored, batteryText, batteryText));
-        long lockAt = pref.getLastLockAt();
-        if (lockAt <= 0) {
-            sb.append("<div>").append(esc(context.getString(R.string.web_last_lock_none))).append("</div>");
-        } else {
-            sb.append("<div>").append(esc(context.getString(R.string.web_last_lock,
-                    formatTime(lockAt), lockSurfaceLabel()))).append("</div>");
-        }
-        String lockError = pref.getLastLockError();
-        if (!lockError.isEmpty()) {
-            sb.append("<div style=\"color:#e63946\">")
-                    .append(esc(context.getString(R.string.web_last_lock_error, lockErrorLabel(lockError))))
-                    .append("</div>");
-        }
-        sb.append("</div>");
-        return sb.toString();
-    }
-
     /** 当前 ADB 调试开关；-1 表示读不到。 */
     private int adbEnabledValue() {
         try {
@@ -3420,56 +3403,6 @@ public class WebRemoteServer {
             Log.w(TAG, "set adb_enabled failed", e);
             return Boolean.FALSE;
         }
-    }
-
-    private String deviceCard(String session) {
-        boolean owner = isDeviceOwner();
-        boolean rebootSupported = canRestartDevice();
-        StringBuilder sb = new StringBuilder();
-        sb.append("<div class=card><b>").append(esc(context.getString(R.string.web_reboot_title)))
-                .append("</b>");
-        sb.append("<div>").append(esc(context.getString(R.string.web_reboot_android)))
-                .append("：").append(esc(Build.VERSION.RELEASE)).append("</div>");
-        appendMaintenanceRow(sb, R.string.web_reboot_supported, rebootSupported,
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.N
-                        ? context.getString(R.string.web_reboot_unsupported_version)
-                        : context.getString(R.string.web_reboot_requires_owner));
-        sb.append(lastRebootHtml());
-        appendMaintenanceRow(sb, R.string.web_adb_open, owner,
-                context.getString(R.string.web_adb_requires_owner));
-        appendMaintenanceRow(sb, R.string.web_update_open, owner,
-                context.getString(R.string.web_reboot_requires_owner));
-        if (rebootSupported) {
-            sb.append("<button type=button onclick=\"openRebootModal()\">")
-                    .append(esc(context.getString(R.string.web_reboot_button)))
-                    .append("</button>");
-            sb.append("<p class=hint>").append(esc(context.getString(R.string.web_reboot_hint)))
-                    .append("</p>");
-        }
-        if (owner) {
-            sb.append("<hr style=\"border:0;border-top:1px solid #2a3f55;margin:14px 0\">");
-            sb.append("<button type=button onclick=\"openAdbModal()\">")
-                    .append(esc(context.getString(R.string.web_adb_open))).append("</button>");
-            sb.append("<hr style=\"border:0;border-top:1px solid #2a3f55;margin:14px 0\">");
-            sb.append("<button type=button onclick=\"openUpdateModal()\">")
-                    .append(esc(context.getString(R.string.web_update_open))).append("</button>");
-        }
-        sb.append("</div>");
-        return sb.toString();
-    }
-
-    /** 设备维护卡片的一行「能力：支持/不支持」。 */
-    private void appendMaintenanceRow(StringBuilder sb, int labelRes, boolean supported, String reason) {
-        sb.append("<div>").append(esc(context.getString(labelRes))).append("：");
-        if (supported) {
-            sb.append("<span style=\"color:#2a9d5c\">")
-                    .append(esc(context.getString(R.string.web_reboot_yes))).append("</span>");
-        } else {
-            sb.append("<span style=\"color:#e63946\">")
-                    .append(esc(context.getString(R.string.web_reboot_no))).append("</span>（")
-                    .append(esc(reason)).append("）");
-        }
-        sb.append("</div>");
     }
 
     /** 本机升级：上传 APK 并解析版本/签名，供浮窗展示。 */
