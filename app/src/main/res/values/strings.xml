@@ -30,7 +30,6 @@
     <string name="web_login">登录</string>
 
     <!-- Web Dashboard -->
-    <string name="web_remote_unlock">远程家长解锁</string>
 
     <!-- Web Status -->
     <string name="status_label">当前状态：</string>
@@ -627,13 +626,11 @@
     <string name="advance_manual_on">✓ 任意键</string>
     <string name="advance_manual_off">○ 任意键</string>
     <!-- Web 管理页：设置页与模式切换 -->
-    <string name="web_mode_toggle_parent">切换到家长模式</string>
     <!-- Web 设置页：桌面/标题关键词区块 -->
     <string name="web_desktop_hint">仅桌面模式开启时生效；未配置时默认显示全部应用。</string>
     <string name="web_desktop_search">搜索桌面应用名称或包名</string>
     <string name="web_custom_home_default">使用系统默认桌面</string>
     <string name="web_title_block_warning">标题关键词限制已开启，但缺少无障碍或通知使用权，当前不生效；权限恢复后自动生效。</string>
-    <string name="web_countdown_done">时间到</string>
     <!-- Web 远程管理：flash / 登录提示（原 dashboard-messages.json） -->
     <string name="restricted_settings_title">受限制的设置</string>
     <string name="restricted_settings_prompt">将打开系统无障碍设置。\n如果开关灰色或提示「受限制」，需要先允许受限制的设置。</string>
