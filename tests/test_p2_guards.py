@@ -337,8 +337,8 @@ class P2GuardsTest(unittest.TestCase):
     def test_schedule_modal_is_external_script(self):
         """日程浮窗脚本已抽到 assets/schedule.js；每次打开从已保存日程重建。"""
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/schedule.js?v=1"></script>', html)
-        self.assertIn("window.__SCHEDULE__ = {{schedule_json}};", html)
+        self.assertIn('<script src="/schedule.js?v=2"></script>', html)
+        self.assertIn('id="scheduleData"', html)
         self.assertNotIn("function copyWeekdays()", html)
         js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "schedule.js").read_text(encoding="utf-8")
         self.assertIn("function copyDays(", js)
@@ -383,7 +383,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=12"></script>', html)
+        self.assertIn('<script src="/settings.js?v=13"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -471,7 +471,8 @@ class P2GuardsTest(unittest.TestCase):
             html = (pages / name).read_text(encoding="utf-8")
             self.assertIn('id="flashBox"', html, name)
             self.assertIn("{{flash_json}}", html, name)
-            self.assertIn("/flash.js?v=1", html, name)
+            self.assertIn("/flash.js?v=2", html, name)
+            self.assertIn('id="flashData"', html, name)
             self.assertNotIn("{{flash}}", html, name)
         settings_js = (pages / "settings.js").read_text(encoding="utf-8")
         self.assertIn("  flash: {", settings_js)

@@ -11,8 +11,19 @@
     return {};
   }
 
+  function readFlash() {
+    var node = root.document.getElementById('flashData');
+    if (!node) return '';
+    try {
+      var value = JSON.parse(node.textContent || '""');
+      return typeof value === 'string' ? value : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
   function present() {
-    var code = root.__FLASH__;
+    var code = readFlash();
     if (!code) return;
     var box = root.document.getElementById('flashBox');
     if (!box) return;

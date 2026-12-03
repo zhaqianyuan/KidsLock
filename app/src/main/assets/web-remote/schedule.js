@@ -205,7 +205,15 @@
     return out;
   }
   try {
-    saved = normalize(JSON.parse(root.__SCHEDULE__ || '{}') || {});
+    var scheduleText = '{}';
+    var scheduleNode = root.document.getElementById('scheduleData');
+    if (scheduleNode) {
+      try {
+        var parsed = JSON.parse(scheduleNode.textContent || '""');
+        scheduleText = typeof parsed === 'string' ? parsed : JSON.stringify(parsed);
+      } catch (e) { }
+    }
+    saved = normalize(JSON.parse(scheduleText || '{}') || {});
   } catch (e) {
     saved = normalize({});
   }

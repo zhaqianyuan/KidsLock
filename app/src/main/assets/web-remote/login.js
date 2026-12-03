@@ -19,8 +19,14 @@
     });
   }
 
+  function readLogin() {
+    var node = document.getElementById('loginData');
+    if (!node) return {};
+    try { return JSON.parse(node.textContent || '{}') || {}; } catch (e) { return {}; }
+  }
+
   function renderAuth() {
-    var data = window.__LOGIN__ || {};
+    var data = readLogin();
     var notice = document.getElementById('loginNotice');
     var error = document.getElementById('loginError');
     if (notice && data.notice) {
