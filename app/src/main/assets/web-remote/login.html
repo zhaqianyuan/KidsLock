@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{title}}</title>
+<title>儿童锁屏 · WEB 远程管理</title>
 <link rel="stylesheet" href="/web.css?v=19">
 </head>
 <body>
-<h1>{{title}}</h1>
-<p class=hint>{{login_hint}}</p>
-{{notice}}
-{{error}}
+<h1>儿童锁屏 · WEB 远程管理</h1>
+<p class=hint>请输入家长 PIN 登录。</p>
+<div id="loginNotice" class="msg" hidden></div>
+<div id="loginError" class="err" hidden></div>
 <form method=post action=/login>
-<label>{{pin_label}}<input type=password name=pin inputmode=numeric maxlength=4 autofocus></label>
-<button type=submit>{{login}}</button></form>
-<script src="/login.js?v=1"></script>
+<label>家长 PIN<input type=password name=pin inputmode=numeric maxlength=4 autofocus></label>
+<button type=submit>登录</button></form>
+<script>window.__LOGIN__ = {{login_json}};</script>
+<script src="/login.js?v=3"></script>
 </body></html>
