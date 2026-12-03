@@ -57,6 +57,7 @@
   .opt-list{display:flex;flex-direction:column;gap:7px}
   .opt-row{display:flex;gap:7px;align-items:center}
   .opt-row input{flex:1}
+  .form-add-opt{margin-top:8px}
   .modal-acts{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}
   .import-menu-wrap{position:relative}
   .import-menu{position:absolute;bottom:calc(100% + 8px);top:auto;left:0;background:#fff;border:1px solid #cbdae6;border-radius:16px;box-shadow:0 10px 30px -8px rgba(0,20,30,.25);padding:8px;display:none;z-index:50;min-width:220px}
@@ -293,6 +294,7 @@
 .field-error i{margin-right:5px;color:#d97706}
 
 /* ===== 判断题选项（两端共用） ===== */
+.bool-row{display:flex;gap:10px;flex-wrap:wrap}
 .bool-choice{cursor:pointer;user-select:none}
 .bool-choice.selected-true{background:#d4edda;border-color:#7bc496;color:#0d5e2e;font-weight:700}
 .bool-choice.selected-false{background:#fdecea;border-color:#e0857c;color:#b13e3e;font-weight:700}
