@@ -56,27 +56,6 @@
     return modal ? modal.querySelector('#' + id) : null;
   }
 
-  function cloneTpl(id) {
-    var tpl = document.getElementById(id);
-    return tpl && tpl.content ? tpl.content.firstElementChild.cloneNode(true) : null;
-  }
-
-  /** 模板里的静态标签/占位/提示由 TEXT 表填充（D-36 文案归前端资源）。 */
-  function fillText(root) {
-    root.querySelectorAll('[data-text]').forEach(function (el) {
-      var value = TEXT[el.getAttribute('data-text')];
-      if (value != null) el.textContent = value;
-    });
-    root.querySelectorAll('[data-placeholder]').forEach(function (el) {
-      var value = TEXT[el.getAttribute('data-placeholder')];
-      if (value != null) el.setAttribute('placeholder', value);
-    });
-    root.querySelectorAll('[data-title]').forEach(function (el) {
-      var value = TEXT[el.getAttribute('data-title')];
-      if (value != null) el.setAttribute('title', value);
-    });
-  }
-
   function fillGrades(sel) {
     if (!sel) return;
     TEXT.grades.forEach(function (name, i) {
@@ -153,9 +132,9 @@
   }
 
   function optionRow(value) {
-    var row = cloneTpl('questionOptionTpl');
+    var row = C.cloneTpl('questionOptionTpl');
     if (!row) return null;
-    fillText(row);
+    C.applyText(row, TEXT);
     row.querySelector('.aqOpt').value = value || '';
     row.querySelector('.aqDelOpt').onclick = function () { row.remove(); };
     return row;
@@ -331,9 +310,9 @@
   function init(options) {
     opts = options;
     if (modal) return;
-    modal = cloneTpl('questionFormTpl');
+    modal = C.cloneTpl('questionFormTpl');
     if (!modal) return;
-    fillText(modal);
+    C.applyText(modal, TEXT);
     fillGrades(modal.querySelector('#aqGrade'));
     document.body.appendChild(modal);
     form = modal.querySelector('#aqForm');

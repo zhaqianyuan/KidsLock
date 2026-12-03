@@ -126,12 +126,35 @@
       ? global.Common.escapeAttr(s) : String(s == null ? '' : s);
   }
 
+  function cloneTpl(id) {
+    var tpl = document.getElementById(id);
+    return tpl && tpl.content ? tpl.content.firstElementChild.cloneNode(true) : null;
+  }
+
+  /** 模板静态文案填充：data-text / data-placeholder / data-title（D-36 文案归前端 TEXT）。 */
+  function applyText(root, table) {
+    if (!root || !table) return root;
+    root.querySelectorAll('[data-text]').forEach(function (el) {
+      var value = table[el.getAttribute('data-text')];
+      if (value != null) el.textContent = value;
+    });
+    root.querySelectorAll('[data-placeholder]').forEach(function (el) {
+      var value = table[el.getAttribute('data-placeholder')];
+      if (value != null) el.setAttribute('placeholder', value);
+    });
+    root.querySelectorAll('[data-title]').forEach(function (el) {
+      var value = table[el.getAttribute('data-title')];
+      if (value != null) el.setAttribute('title', value);
+    });
+    return root;
+  }
+
   /** 按需加载的管理页模块；只在真正打开对应面板时下载。 */
   var MODULE_SRC = {
-    form: '/admin-question-form.js?v=13',
-    subjects: '/admin-subject-panel.js?v=9',
-    import: '/admin-import-panel.js?v=11',
-    mastery: '/admin-mastery.js?v=10'
+    form: '/admin-question-form.js?v=14',
+    subjects: '/admin-subject-panel.js?v=10',
+    import: '/admin-import-panel.js?v=12',
+    mastery: '/admin-mastery.js?v=11'
   };
   var moduleLoads = {};
 
@@ -160,6 +183,8 @@
     readFile: readFile,
     escapeHtml: escapeHtml,
     escapeAttr: escapeAttr,
+    cloneTpl: cloneTpl,
+    applyText: applyText,
     ensureModule: ensureModule,
     dupKey: dupKey,
     saveDupKey: saveDupKey,

@@ -13,7 +13,6 @@
     start: '开始导入',
     noFile: '尚未选择文件',
     typeMismatch: '文件类型不匹配，请选择 {0}',
-    chooseFile: '请选择 {0} 文件',
     tooBig: '文件超过 {0}，请拆分后再导入',
     added: '新增 {0} 道',
     updated: '更新 {0} 道',
@@ -31,38 +30,19 @@
     });
   }
 
-
   var modal = null, opts = null, file = null, type = 'json';
+  var C = global.AdminCommon;
 
-  function byId(id) { return document.getElementById(id); }
-
-  function html() {
-    return '' +
-      '<div class="modal" id="aiModal">' +
-      '<div class="modal-box" style="max-width:520px">' +
-      '<h2><i class="fas fa-file-import"></i> ' + TEXT.dialogTitle + '</h2>' +
-      '<div class="fld" id="aiTypeBlock"><label>' + TEXT.fileType + '</label>' +
-      '<div class="btn-group" id="aiTypes"></div></div>' +
-      '<div class="fld"><label>' + TEXT.chooseFileLabel + '</label>' +
-      '<button type="button" id="aiPick" class="primary"><i class="fas fa-folder-open"></i> ' + TEXT.chooseFileLabel + '</button>' +
-      '<div class="hint" id="aiFile">' + TEXT.noFile + '</div>' +
-      '<input type="file" id="aiFileInput" class="hidden">' +
-      '</div>' +
-      '<div class="fld"><label>' + TEXT.importMode + '</label>' +
-      '<div style="display:flex;flex-direction:column;gap:10px">' +
-      '<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="aiMode" value="new" checked> ' + TEXT.modeNew + '</label>' +
-      '<label style="display:flex;gap:8px;align-items:center"><input type="radio" name="aiMode" value="update"> ' + TEXT.modeUpdate + '</label>' +
-      '</div></div>' +
-      '<div class="modal-acts"><button type="button" id="aiCancel">' + TEXT.cancel + '</button><button type="button" class="primary" id="aiStart"><i class="fas fa-upload"></i> ' + TEXT.start + '</button></div>' +
-      '</div></div>';
-  }
+  function inModal(id) { return modal ? modal.querySelector('#' + id) : null; }
 
   function label(t) { return t === 'xlsx' ? 'Excel (.xlsx)' : 'JSON (.json)'; }
 
   function renderTypes() {
-    var box = byId('aiTypes');
-    box.innerHTML = '';
-    (opts.allowedTypes || ['json']).forEach(function (t) {
+    var box = inModal('aiTypes');
+    if (!box) return;
+    box.textContent = '';
+    var types = opts.allowedTypes || ['json'];
+    types.forEach(function (t) {
       var b = document.createElement('button');
       b.type = 'button';
       b.textContent = label(t);
@@ -70,19 +50,19 @@
       b.onclick = function () { setType(t); };
       box.appendChild(b);
     });
-    byId('aiTypeBlock').style.display = (opts.allowedTypes || []).length > 1 ? '' : 'none';
-    byId('aiFileInput').accept = type === 'xlsx' ? '.xlsx' : '.json';
+    inModal('aiTypeBlock').classList.toggle('hidden', types.length <= 1);
+    inModal('aiFileInput').accept = type === 'xlsx' ? '.xlsx' : '.json';
   }
 
   function setType(t) {
     type = t;
     file = null;
-    byId('aiFileInput').value = '';
-    byId('aiFile').textContent = TEXT.noFile;
+    inModal('aiFileInput').value = '';
+    inModal('aiFile').textContent = TEXT.noFile;
     renderTypes();
   }
 
-  function pick() { byId('aiFileInput').click(); }
+  function pick() { inModal('aiFileInput').click(); }
 
   var MAX_IMPORT_BYTES = 32 * 1024 * 1024;
   var MAX_IMPORT_LABEL = '32MB';
@@ -93,19 +73,19 @@
     var ok = type === 'xlsx' ? /\.xlsx$/i.test(f.name) : /\.json$/i.test(f.name);
     if (!ok) {
       file = null;
-      byId('aiFile').textContent = fill(TEXT.typeMismatch, [label(type)]);
+      inModal('aiFile').textContent = fill(TEXT.typeMismatch, [label(type)]);
       if (opts.notify) opts.notify(fill(TEXT.chooseFile, [label(type)]), true);
       return;
     }
     if (f.size > MAX_IMPORT_BYTES) {
       file = null;
       var tooBig = fill(TEXT.tooBig, [MAX_IMPORT_LABEL]);
-      byId('aiFile').textContent = tooBig;
+      inModal('aiFile').textContent = tooBig;
       if (opts.notify) opts.notify(tooBig, true);
       return;
     }
     file = f;
-    byId('aiFile').textContent = f.name + '（' + (f.size / 1024).toFixed(1) + ' KB）';
+    inModal('aiFile').textContent = f.name + '（' + (f.size / 1024).toFixed(1) + ' KB）';
   }
 
   function success(j, update) {
@@ -120,42 +100,48 @@
 
   async function start() {
     if (!file) { if (opts.notify) opts.notify(fill(TEXT.chooseFile, [label(type)]), true); return; }
-    var mode = document.querySelector('input[name="aiMode"]:checked').value;
-    var update = mode === 'update';
-    var btn = byId('aiStart'); btn.disabled = true;
+    var update = !!inModal('aiModeUpdate').checked;
+    var btn = inModal('aiStart'); btn.disabled = true;
     try {
       var j = await opts.onImport(file, type, update);
       close();
       if (opts.notify) opts.notify(success(j || {}, update));
     } catch (e) {
-      if (opts.notify) opts.notify(e && e.message ? e.message : '导入失败', true);
+      if (opts.notify) opts.notify(e && e.message ? e.message : TEXT.failed, true);
     } finally {
       btn.disabled = false;
     }
   }
 
   function open(t) {
-    type = t || (opts.allowedTypes || ['json'])[0];
-    if ((opts.allowedTypes || []).indexOf(type) < 0) type = (opts.allowedTypes || ['json'])[0];
+    if (!modal) return;
+    var types = opts.allowedTypes || ['json'];
+    type = t || types[0];
+    if (types.indexOf(type) < 0) type = types[0];
     file = null;
-    byId('aiFileInput').value = '';
-    byId('aiFile').textContent = TEXT.noFile;
-    document.querySelector('input[name="aiMode"][value="new"]').checked = true;
+    inModal('aiFileInput').value = '';
+    inModal('aiFile').textContent = TEXT.noFile;
+    inModal('aiModeNew').checked = true;
+    inModal('aiModeUpdate').checked = false;
     renderTypes();
     modal.classList.add('active');
   }
 
-  function close() { modal.classList.remove('active'); }
+  function close() {
+    if (modal) modal.classList.remove('active');
+  }
 
   function init(options) {
     opts = options;
     if (modal) return;
-    document.body.insertAdjacentHTML('beforeend', html());
-    modal = byId('aiModal');
-    byId('aiPick').onclick = pick;
-    byId('aiFileInput').addEventListener('change', onFile);
-    byId('aiCancel').onclick = close;
-    byId('aiStart').onclick = start;
+    modal = C.cloneTpl('importModalTpl');
+    if (!modal) return;
+    C.applyText(modal, TEXT);
+    document.body.appendChild(modal);
+    inModal('aiPick').onclick = pick;
+    inModal('aiFileInput').addEventListener('change', onFile);
+    inModal('aiCancel').onclick = close;
+    inModal('aiStart').onclick = start;
     modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   }
 

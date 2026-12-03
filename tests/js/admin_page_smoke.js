@@ -282,6 +282,132 @@ function runQuestionFormDomChecks() {
   check('取消关闭 modal', !modal.classList.contains('active'));
 }
 
+// ---------- 学科 / 导入 / 掌握度面板模板（D-35） ----------
+async function runPanelDomChecks() {
+  const doc = templateDocument();
+  global.document = doc;
+  delete global.AdminSubjectPanel;
+  delete global.AdminImportPanel;
+  delete global.AdminMastery;
+  loadScriptFile('admin-subject-panel.js');
+  loadScriptFile('admin-import-panel.js');
+  loadScriptFile('admin-mastery.js');
+
+  ['admin-subject-panel.js', 'admin-import-panel.js', 'admin-mastery.js'].forEach(function (name) {
+    const src = fs.readFileSync(path.join(SHARED, name), 'utf8');
+    check(name + ' 不再内联 HTML',
+      !/<(?:div|span|button|input|select|label|details|summary|i|code)\b/i.test(src));
+  });
+
+  // 学科面板
+  const subjects = [{ name: '数学', prefix: 'math' }, { name: '语文', prefix: 'yuwen' }];
+  const questions = [{ subject: '数学' }, { subject: '数学' }, { subject: '语文' }];
+  global.AdminSubjectPanel.init({
+    getSubjects: function () { return subjects; },
+    getQuestions: function () { return questions; },
+    notify: function () {},
+    onRefresh: async function () {},
+    onSave: async function () {},
+    onDelete: async function () {}
+  });
+  global.AdminSubjectPanel.open();
+  const asModal = doc.getElementById('asModal');
+  check('学科面板从模板克隆', !!asModal && !!doc.getElementById('asList'));
+  check('学科面板打开', asModal.classList.contains('active'));
+  const subjRows = doc.getElementById('asList').querySelectorAll('.subj-row');
+  check('学科列表渲染两行', subjRows.length === 2, 'n=' + subjRows.length);
+  const mathRow = subjRows.filter(function (r) {
+    return r.querySelector('[data-field="name"]').textContent === '数学';
+  })[0];
+  check('学科行显示缩写与题数', !!mathRow
+    && mathRow.querySelector('[data-field="prefix"]').textContent === 'math'
+    && mathRow.querySelector('[data-field="count"]').textContent === '2');
+  mathRow.querySelector('.asEdit').onclick();
+  check('学科编辑弹窗回填',
+    doc.getElementById('asEditModal').classList.contains('active')
+    && doc.getElementById('asName').value === '数学'
+    && doc.getElementById('asPrefix').value === 'math');
+  check('学科编辑标题', doc.getElementById('asFormTitle').textContent === '编辑学科');
+  doc.getElementById('asCancel').onclick();
+  check('学科编辑关闭', !doc.getElementById('asEditModal').classList.contains('active'));
+
+  // 导入面板
+  global.AdminImportPanel.init({
+    allowedTypes: ['json'], notify: function () {}, onImport: async function () { return {}; }
+  });
+  global.AdminImportPanel.open('json');
+  const aiModal = doc.getElementById('aiModal');
+  check('导入面板从模板克隆', !!aiModal && aiModal.classList.contains('active'));
+  check('导入面板单类型隐藏类型块', doc.getElementById('aiTypeBlock').classList.contains('hidden'));
+  check('导入面板类型按钮 1 个',
+    doc.getElementById('aiTypes').querySelectorAll('button').length === 1);
+  check('导入面板默认仅新增', doc.getElementById('aiModeNew').checked === true
+    && doc.getElementById('aiModeUpdate').checked === false);
+  check('导入面板未选文件提示', doc.getElementById('aiFile').textContent === '尚未选择文件');
+  doc.getElementById('aiCancel').onclick();
+  check('导入面板关闭', !aiModal.classList.contains('active'));
+
+  // 掌握度面板（假 fetch 返回两个孩子：空 ID + childA）
+  global.fetch = function () {
+    return Promise.resolve({
+      ok: true,
+      json: function () {
+        return Promise.resolve({
+          path: '/data/mastery.json',
+          mastery: { childA: { '小数乘法': 0.85 }, '': {} },
+          all_knowledge: ['小数乘法', '分数'],
+          stats: {
+            childA: {
+              '2026-12-03': {
+                answered: 10, correct: 8, wrong: 2, lock_rounds: 3, practice_rounds: 1
+              }
+            }
+          },
+          today: '2026-12-03'
+        });
+      }
+    });
+  };
+  global.AdminMastery.init();
+  await doc.getElementById('masteryRefreshBtn').onclick();
+  const body = doc.getElementById('masteryBody');
+  check('掌握度面板从模板克隆', !!body && !!doc.getElementById('masteryModal'));
+  check('掌握度路径回填',
+    doc.getElementById('masteryPath').textContent === '/data/mastery.json');
+  const legend = body.querySelector('.m-legend');
+  check('掌握度图例 5 档', !!legend
+    && legend.querySelectorAll('[data-text]').length === 5
+    && legend.textContent.indexOf('熟练 ≥80%') >= 0
+    && legend.textContent.indexOf('未练习') >= 0);
+  const children = body.querySelectorAll('.m-child');
+  check('掌握度两张孩子卡', children.length === 2, 'n=' + children.length);
+  const emptyChild = children[0];
+  check('空 ID 用占位并显示无数据',
+    emptyChild.querySelector('[data-field="name"]').textContent === '(空ID)'
+    && emptyChild.querySelector('[data-field="today"]').textContent === '今日暂无答题数据'
+    && emptyChild.querySelector('[data-field="avg"]').textContent === '平均 0%');
+  const childA = children[1];
+  check('掌握度孩子进度/今日/平均',
+    childA.querySelector('[data-field="progress"]').textContent === '已练习 1 个知识点 / 题库共 2 个'
+    && childA.querySelector('[data-field="today"]').textContent.indexOf('今日答题 10 题') === 0
+    && childA.querySelector('[data-field="avg"]').textContent === '平均 85%');
+  const rows = childA.querySelectorAll('.m-row');
+  check('掌握度按知识点出行', rows.length === 2, 'n=' + rows.length);
+  const learned = rows.filter(function (r) {
+    return r.querySelector('[data-field="value"]').textContent === '85%';
+  })[0];
+  check('已练习行用等级色并设宽度', !!learned
+    && learned.querySelector('.m-bar').querySelector('i').classList.contains('lv-excellent')
+    && learned.querySelector('.m-bar').querySelector('i').style.width === '85%');
+  const untrained = rows.filter(function (r) {
+    return r.querySelector('[data-field="value"]').textContent === '—';
+  })[0];
+  check('未练习行灰条与提示', !!untrained
+    && untrained.querySelector('[data-field="key"]')
+      .querySelector('.untrained').textContent === '分数（未练习）'
+    && untrained.querySelector('.m-bar').querySelector('i').classList.contains('lv-none'));
+}
+
 ['common.js', 'admin-common.js', 'admin-core.js', 'admin-api.js',
  'admin-page.js', 'admin-boot.js', 'admin-shell.js'].forEach(loadScriptFile);
 
@@ -349,6 +475,7 @@ global.AdminCommon.ensureModule('form').then(function () {
     global.AdminImportPanel && global.AdminImportPanel.inited && global.AdminImportPanel.openedWith === 'json');
 }).then(function () {
   runQuestionFormDomChecks();
+  return runPanelDomChecks();
 }).then(function () {
   if (failures.length) {
     console.log('\nFAILED: ' + failures.length + ' check(s): ' + failures.join(', '));
