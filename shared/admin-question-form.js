@@ -27,6 +27,7 @@
     answerPlaceholder: '选择题填写选项内容',
     explanation: '解析',
     explanationPlaceholder: '可选',
+    addOption: '添加选项',
     cancel: '取消',
     save: '保存',
     optPlaceholder: '选项内容',
@@ -79,9 +80,9 @@
       '<div class="fld"><label>' + TEXT.type + '</label><select id="aqType"><option value="choice">' + TEXT.typeChoice + '</option><option value="bool">' + TEXT.typeBool + '</option></select></div>' +
       '<div class="fld"><label>' + TEXT.difficulty + '</label><input id="aqDifficulty" type="number" min="1" max="5" value="1"><div class="field-error" id="aqDifficultyError" role="alert"></div></div>' +
       '<div class="fld full"><label>' + TEXT.stem + '</label><textarea id="aqStem" required placeholder="' + TEXT.stemPlaceholder + '"></textarea><div class="field-error" id="aqStemError" role="alert"></div></div>' +
-      '<div class="fld full" id="aqOptionsBlock"><label>' + TEXT.options + '</label><div id="aqOptList"></div><button type="button" id="aqAddOpt" class="btn ghost" style="margin-top:8px"><i class="fas fa-plus"></i> 添加选项</button><div class="field-error" id="aqOptionsError" role="alert"></div></div>' +
+      '<div class="fld full" id="aqOptionsBlock"><label>' + TEXT.options + '</label><div id="aqOptList"></div><button type="button" id="aqAddOpt" class="btn ghost" style="margin-top:8px"><i class="fas fa-plus"></i> ' + TEXT.addOption + '</button><div class="field-error" id="aqOptionsError" role="alert"></div></div>' +
       '<div class="fld full" id="aqBoolBlock" style="display:none"><label>' + TEXT.answer + '</label><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="bool-choice" data-answer="正确">正确</button><button type="button" class="bool-choice" data-answer="错误">错误</button></div><div class="field-error" id="aqBoolError" role="alert"></div></div>' +
-      '<div class="fld" id="aqAnswerBlock"><label>答案</label><input id="aqAnswer" placeholder="' + TEXT.answerPlaceholder + '"><div class="field-error" id="aqAnswerError" role="alert"></div></div>' +
+      '<div class="fld" id="aqAnswerBlock"><label>' + TEXT.answer + '</label><input id="aqAnswer" placeholder="' + TEXT.answerPlaceholder + '"><div class="field-error" id="aqAnswerError" role="alert"></div></div>' +
       '<div class="fld full"><label>' + TEXT.explanation + '</label><textarea id="aqExplanation" placeholder="' + TEXT.explanationPlaceholder + '"></textarea></div>' +
       '</div>' +
       '<div class="warn" id="aqWarn" style="display:none"></div>' +
