@@ -83,6 +83,62 @@ var TEXT = {
     cleanup: '清理',
     rename: '重命名（留空恢复原始命名）',
     lastUpgrade: '最近升级：'
+  },
+  perms: {
+    accessibility: '无障碍',
+    notification_access: '通知使用权',
+    overlay: '悬浮窗',
+    notifications: '通知栏',
+    full_screen_intent: '全屏通知',
+    device_owner: '设备所有者',
+    profile_owner: '配置文件所有者',
+    uninstall_blocked: '禁止卸载'
+  },
+  battery: {
+    ignored: '电池优化 已忽略',
+    notIgnored: '电池优化 未忽略',
+    unsupported: '电池优化 系统不支持',
+    unknown: '电池优化 未知'
+  },
+  mode: {
+    desktop: '桌面应用',
+    normal: '普通应用',
+    unknown: '模式未知',
+    schedule: '日程模式 · ',
+    childPeriod: '孩子时段',
+    parentPeriod: '家长时段',
+    child: '孩子模式',
+    parent: '家长模式',
+    roleUnknown: '角色未知'
+  },
+  adb: {
+    portOn: '端口 5555：监听',
+    portOff: '端口 5555：未监听',
+    portUnknown: '端口 5555：未探测',
+    enabled: 'ADB 已启用',
+    disabled: 'ADB 未启用',
+    unknown: 'ADB 未知'
+  },
+  upgradeUi: {
+    ownerRequired: '需要设备所有者',
+    adbRequired: '需要设备开启 ADB 且服务端已安装 adb',
+    adbInstall: '通过 ADB 安装',
+    upload: '上传并升级',
+    adbHint: '服务端通过 adb 直接安装到设备，需要设备已开启 ADB 并授权。',
+    heartbeatHint: '设备会在下一次心跳（约 1 分钟）下载并静默安装。',
+    title: '升级设备',
+    ownerButton: '设备所有者',
+    adbButton: '通过 ADB',
+    sourceLabel: '升级包来源：',
+    uploadOption: '上传新文件',
+    existingOption: '选择服务端已有 APK',
+    forceReinstall: '允许同版本重装',
+    never: '尚未下发',
+    downloadLog: '下载失败日志',
+    close: '关闭',
+    submit: '上传并升级',
+    editPortTitle: '修改端口',
+    manageTitle: '打开管理页'
   }
 };
 
@@ -117,16 +173,7 @@ function statusText(d) {
   'use strict';
 
   var Common = global.Common;
-  var PERM_LABELS = {
-    accessibility: '无障碍',
-    notification_access: '通知使用权',
-    overlay: '悬浮窗',
-    notifications: '通知栏',
-    full_screen_intent: '全屏通知',
-    device_owner: '设备所有者',
-    profile_owner: '配置文件所有者',
-    uninstall_blocked: '禁止卸载'
-  };
+  var PERM_LABELS = TEXT.perms;
 
   // 三排展示：第一排能力权限、第二排所有权、第三排辅助状态
   var PERM_ROWS = [
@@ -174,15 +221,15 @@ function statusText(d) {
   function batteryChip(d) {
     var state = d.battery_state;
     if (state === 'IGNORED') {
-      return '<span class="perm ok">✔ 电池优化 已忽略</span>';
+      return '<span class="perm ok">✔ ' + TEXT.battery.ignored + '</span>';
     }
     if (state === 'NOT_IGNORED') {
-      return '<span class="perm warn">⚠ 电池优化 未忽略</span>';
+      return '<span class="perm warn">⚠ ' + TEXT.battery.notIgnored + '</span>';
     }
     if (state === 'UNSUPPORTED') {
-      return '<span class="perm unknown">电池优化 系统不支持</span>';
+      return '<span class="perm unknown">' + TEXT.battery.unsupported + '</span>';
     }
-    return '<span class="perm unknown">电池优化 未知</span>';
+    return '<span class="perm unknown">' + TEXT.battery.unknown + '</span>';
   }
 
   function serviceClass(state) {
@@ -194,19 +241,19 @@ function statusText(d) {
   }
 
   function homeModeBadge(d) {
-    if (d.home_mode === true) return '<span class="device-badge mode-desktop">桌面应用</span>';
-    if (d.home_mode === false) return '<span class="device-badge mode-normal">普通应用</span>';
-    return '<span class="device-badge web-unknown">模式未知</span>';
+    if (d.home_mode === true) return '<span class="device-badge mode-desktop">' + TEXT.mode.desktop + '</span>';
+    if (d.home_mode === false) return '<span class="device-badge mode-normal">' + TEXT.mode.normal + '</span>';
+    return '<span class="device-badge web-unknown">' + TEXT.mode.unknown + '</span>';
   }
 
   function roleBadge(d) {
     if (d.schedule_mode === true) {
-      return '<span class="device-badge mode-schedule">日程模式 · '
-        + (d.child_mode === true ? '孩子时段' : '家长时段') + '</span>';
+      return '<span class="device-badge mode-schedule">' + TEXT.mode.schedule
+        + (d.child_mode === true ? TEXT.mode.childPeriod : TEXT.mode.parentPeriod) + '</span>';
     }
-    if (d.child_mode === true) return '<span class="device-badge mode-child">孩子模式</span>';
-    if (d.child_mode === false) return '<span class="device-badge mode-parent">家长模式</span>';
-    return '<span class="device-badge web-unknown">角色未知</span>';
+    if (d.child_mode === true) return '<span class="device-badge mode-child">' + TEXT.mode.child + '</span>';
+    if (d.child_mode === false) return '<span class="device-badge mode-parent">' + TEXT.mode.parent + '</span>';
+    return '<span class="device-badge web-unknown">' + TEXT.mode.roleUnknown + '</span>';
   }
 
   function serviceLabel(state) {
@@ -215,16 +262,16 @@ function statusText(d) {
 
   function adbChip(d) {
     var port = d.adb_port_5555;
-    var tip = port === true ? '端口 5555：监听'
-      : (port === false ? '端口 5555：未监听' : '端口 5555：未探测');
+    var tip = port === true ? TEXT.adb.portOn
+      : (port === false ? TEXT.adb.portOff : TEXT.adb.portUnknown);
     var state = d.adb_state;
     if (state === 'ENABLED') {
-      return '<span class="perm warn" title="' + Common.esc(tip) + '">⚠ ADB 已启用</span>';
+      return '<span class="perm warn" title="' + Common.esc(tip) + '">' + '⚠ ' + TEXT.adb.enabled + '</span>';
     }
     if (state === 'DISABLED') {
-      return '<span class="perm ok" title="' + Common.esc(tip) + '">✔ ADB 未启用</span>';
+      return '<span class="perm ok" title="' + Common.esc(tip) + '">' + '✔ ' + TEXT.adb.disabled + '</span>';
     }
-    return '<span class="perm unknown" title="' + Common.esc(tip) + '">ADB 未知</span>';
+    return '<span class="perm unknown" title="' + Common.esc(tip) + '">' + TEXT.adb.unknown + '</span>';
   }
 
   function permissionHtml(d) {
@@ -266,7 +313,7 @@ function statusText(d) {
   function card(d) {
     var key = Common.esc(d.key);
     var html = '<div class="device-card" data-key="' + key + '">';
-    var osText = d.android_version ? Common.esc(d.android_version) : '未知';
+    var osText = d.android_version ? Common.esc(d.android_version) : TEXT.labels.unknown;
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
       + Common.esc(d.display_name || d.model || TEXT.labels.unknownDevice)
       + renameButton(key, d.display_name || '') + '</div><div class="device-sub">Android '
@@ -291,7 +338,7 @@ function statusText(d) {
       + Common.esc(String(d.web_port || 8080))
       + (d.can_edit_port
         ? '<button type="button" class="device-port-edit" data-action="port" data-key="' + key
-          + '" data-port="' + Number(d.web_port || 8080) + '" title="修改端口">'
+          + '" data-port="' + Number(d.web_port || 8080) + '" title="' + TEXT.upgradeUi.editPortTitle + '">'
           + '<i class="fas fa-pen"></i> ' + TEXT.buttons.editPort + '</button>'
         : '')
       + '</span></div>';
@@ -332,7 +379,7 @@ function statusText(d) {
     var row1 = '';
     if (d.web_url && isHttpUrl(d.web_url)) {
       row1 += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener"'
-        + ' data-sso-key="' + key + '" title="打开管理页">'
+        + ' data-sso-key="' + key + '" title="' + TEXT.upgradeUi.manageTitle + '">'
         + '<i class="fas fa-arrow-up-right-from-square"></i> ' + TEXT.buttons.manage + '</a>';
     }
     if ((d.device_owner === true && d.update_supported === true) || d.adb_state === 'ENABLED') {
@@ -443,13 +490,13 @@ function renderUpgradeMethods() {
     var ok = method === 'owner' ? ownerOk : adbOk;
     btn.disabled = !ok;
     btn.classList.toggle('active', method === upgradeMethod);
-    btn.title = ok ? '' : (method === 'owner' ? '需要设备所有者' : '需要设备开启 ADB 且服务端已安装 adb');
+    btn.title = ok ? '' : (method === 'owner' ? TEXT.upgradeUi.ownerRequired : TEXT.upgradeUi.adbRequired);
   });
   m.querySelector('#upgradeSubmit').textContent =
-    upgradeMethod === 'adb' ? '通过 ADB 安装' : '上传并升级';
+    upgradeMethod === 'adb' ? TEXT.upgradeUi.adbInstall : TEXT.upgradeUi.upload;
   m.querySelector('#upgradeHint').textContent = upgradeMethod === 'adb'
-    ? '服务端通过 adb 直接安装到设备，需要设备已开启 ADB 并授权。'
-    : '设备会在下一次心跳（约 1 分钟）下载并静默安装。';
+    ? TEXT.upgradeUi.adbHint
+    : TEXT.upgradeUi.heartbeatHint;
 }
 
 function ensureUpgradeModal() {
@@ -459,23 +506,23 @@ function ensureUpgradeModal() {
   m.className = 'device-modal';
   m.id = 'upgradeModal';
   m.innerHTML = '<div class="device-modal-box">'
-    + '<h2>升级设备</h2>'
+    + '<h2>' + TEXT.upgradeUi.title + '</h2>'
     + '<div class="upgrade-methods" id="upgradeMethods">'
-    + '<button type="button" class="upgrade-method" data-method="owner">设备所有者</button>'
-    + '<button type="button" class="upgrade-method" data-method="adb">通过 ADB</button>'
+    + '<button type="button" class="upgrade-method" data-method="owner">' + TEXT.upgradeUi.ownerButton + '</button>'
+    + '<button type="button" class="upgrade-method" data-method="adb">' + TEXT.upgradeUi.adbButton + '</button>'
     + '</div>'
     + '<p class="device-modal-hint" id="upgradeHint"></p>'
-    + '<label class="upgrade-force">升级包来源：'
-    + '<select id="upgradeSource"><option value="upload">上传新文件</option>'
-    + '<option value="existing">选择服务端已有 APK</option></select></label>'
+    + '<label class="upgrade-force">' + TEXT.upgradeUi.sourceLabel
+    + '<select id="upgradeSource"><option value="upload">' + TEXT.upgradeUi.uploadOption + '</option>'
+    + '<option value="existing">' + TEXT.upgradeUi.existingOption + '</option></select></label>'
     + '<input type="file" id="upgradeFile" accept=".apk,application/vnd.android.package-archive">'
     + '<select id="upgradeExisting" style="display:none"></select>'
-    + '<label class="upgrade-force"><input type="checkbox" id="upgradeForce"> 允许同版本重装</label>'
-    + '<p class="device-modal-hint" id="upgradeStatus">尚未下发</p>'
-    + '<p class="device-modal-hint"><a id="upgradeLog" href="#" target="_blank" style="display:none">下载失败日志</a></p>'
+    + '<label class="upgrade-force"><input type="checkbox" id="upgradeForce"> ' + TEXT.upgradeUi.forceReinstall + '</label>'
+    + '<p class="device-modal-hint" id="upgradeStatus">' + TEXT.upgradeUi.never + '</p>'
+    + '<p class="device-modal-hint"><a id="upgradeLog" href="#" target="_blank" style="display:none">' + TEXT.upgradeUi.downloadLog + '</a></p>'
     + '<div class="device-modal-actions">'
-    + '<button type="button" id="upgradeClose">关闭</button>'
-    + '<button type="button" class="primary" id="upgradeSubmit">上传并升级</button>'
+    + '<button type="button" id="upgradeClose">' + TEXT.upgradeUi.close + '</button>'
+    + '<button type="button" class="primary" id="upgradeSubmit">' + TEXT.upgradeUi.submit + '</button>'
     + '</div></div>';
   document.body.appendChild(m);
   m.querySelector('#upgradeClose').addEventListener('click', closeUpgrade);
