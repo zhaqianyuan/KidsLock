@@ -158,3 +158,41 @@ shared/              HTML/CSS/JS 公共资源
 - 题库前端静态文案直接保留在 JS/HTML。
 - 不为前端静态文案新增 JSON 文案层。
 - App 原生文案统一使用 `strings.xml`，不在 Java 中硬编码。
+
+## 前端与文案分层（D-36）
+
+适用于 `WebRemoteServer.java`、`app/src/main/assets/web-remote/`、`server/server.py`、`shared/`。
+
+### 1. 前后端分离
+- 后端只返回数据、`code` 与参数，不拼页面 HTML/JS；
+- `WebRemoteServer` 不得出现 `<div>`/`<table>`/`<html>` 等页面标签，错误页也一样；
+- `server.py` 不得拼接页面片段，页面结构只在 `shared/*.html` 模板里；
+- 模板 token 只用于数据替换，不用于输出整段 HTML。
+
+### 2. HTML / JS / CSS 分离
+- HTML 不写内联 `<script>`（`type="application/json"` 数据块除外）和 `style=`；
+- HTML 不写 `onclick`/`oninput`/`onchange`，统一 `data-action` 或 JS 绑定；
+- 动态显隐优先切换 class，不直接写 `element.style.*`；
+- 页面/组件资源改动后同步抬高 `?v=`。
+
+### 3. 文案归属
+- `strings.xml` 只放 Android 原生界面文案；
+- App Web 页面文案归前端资源：静态 HTML 直接硬编码，JS 动态文案进页面 `TEXT` 表；
+- `WebRemoteServer` 接口只返回 `code`，前端 `TEXT` 负责映射；
+- NAS 后端消息继续使用 `shared/admin-messages.json` / `shared/devices-messages.json`，这是既有约定，不要求 code 化；
+- 学科名、题型别名、答案值、字段名等协议数据不是 UI 文案，允许留在 Java，但需注释说明。
+
+### 4. JS 文案表
+- 每个页面/组件一个 `TEXT` 表（`SETTINGS_TEXT`、`TEXT` 等），不要散落硬编码；
+- 占位符统一用 `fill(TEXT.x, [...])`；
+- 新增 API code 时，同步补对应 `TEXT` 映射。
+
+### 5. 例外管理
+- 存量债务登记在 `dev-docs/frontend-layering-allowlist.json`；
+- allowlist 只减不增，清理后运行 `python scripts/check_frontend_layering.py --update`；
+- 不允许口头豁免；确需新增例外时写明原因和清理计划。
+
+### 6. 执行
+- CI 运行 `scripts/check_frontend_layering.py`（当前报告模式，后续 `--strict`）；
+- 改前端/文案前先跑一次，确认没有新增违规；
+- 清理批次按 allowlist 逐项销账。
