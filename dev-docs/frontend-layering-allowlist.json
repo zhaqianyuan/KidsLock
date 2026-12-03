@@ -22,7 +22,7 @@
     },
     "devices-page.html": {
       "inline_script": 0,
-      "inline_style": 0,
+      "inline_style": 2,
       "inline_events": 0
     },
     "login.html": {
@@ -89,8 +89,8 @@
     },
     "devices-common.js": {
       "chinese_lines": 9,
-      "html_tags": 34,
-      "style": 2
+      "html_tags": 6,
+      "style": 0
     }
   }
 }

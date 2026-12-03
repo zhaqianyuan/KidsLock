@@ -77,5 +77,69 @@
 
 <template id="permRowTpl"><div class="perm-row"></div></template>
 
+
+<template id="upgradeModalTpl">
+  <div class="device-modal" id="upgradeModal">
+    <div class="device-modal-box">
+      <h2 data-text="title"></h2>
+      <div class="upgrade-methods" id="upgradeMethods">
+        <button type="button" class="upgrade-method" data-method="owner" data-text="ownerButton"></button>
+        <button type="button" class="upgrade-method" data-method="adb" data-text="adbButton"></button>
+      </div>
+      <p class="device-modal-hint" id="upgradeHint"></p>
+      <label class="upgrade-force"><span data-text="sourceLabel"></span>
+        <select id="upgradeSource">
+          <option value="upload" data-text="uploadOption"></option>
+          <option value="existing" data-text="existingOption"></option>
+        </select>
+      </label>
+      <input type="file" id="upgradeFile" accept=".apk,application/vnd.android.package-archive">
+      <select id="upgradeExisting" style="display:none"></select>
+      <label class="upgrade-force"><input type="checkbox" id="upgradeForce"> <span data-text="forceReinstall"></span></label>
+      <p class="device-modal-hint" id="upgradeStatus"></p>
+      <p class="device-modal-hint"><a id="upgradeLog" href="#" target="_blank" style="display:none" data-text="downloadLog"></a></p>
+      <div class="device-modal-actions">
+        <button type="button" id="upgradeClose" data-text="close"></button>
+        <button type="button" class="primary" id="upgradeSubmit" data-text="submit"></button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="adbGrantModalTpl">
+  <div class="device-modal" id="adbGrantModal">
+    <div class="device-modal-box">
+      <h2 data-text="title"></h2>
+      <p class="device-modal-hint" data-text="hint"></p>
+      <div id="adbGrantList"></div>
+      <p class="device-modal-hint" id="adbGrantStatus"></p>
+      <div class="device-modal-actions">
+        <button type="button" id="adbGrantClose" data-text="close"></button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="ownerConfirmTpl">
+  <div class="device-modal" id="ownerConfirmModal">
+    <div class="device-modal-box">
+      <h2 data-text="title"></h2>
+      <p class="device-modal-hint" data-text="hint"></p>
+      <div class="device-modal-actions">
+        <button type="button" id="ownerConfirmCancel" data-text="cancel"></button>
+        <button type="button" class="primary" id="ownerConfirmOk" data-text="confirm"></button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="adbGrantRowTpl">
+  <div class="adb-grant-row">
+    <span class="adb-grant-name" data-field="name"></span>
+    <span class="adb-grant-state" data-field="state"></span>
+    <button type="button" data-field="action"></button>
+  </div>
+</template>
+
 </body>
 </html>
