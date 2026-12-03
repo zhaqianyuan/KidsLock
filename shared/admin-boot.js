@@ -69,7 +69,7 @@
         onError: c.onError || function (e) {
           var box = byId('tableBox');
           if (box) {
-            box.innerHTML = '<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> 加载失败：' +
+            box.innerHTML = '<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> ' + TEXT.loadFailed + '' +
               global.AdminCommon.escapeHtml(e.message) + '</div>';
           }
         },

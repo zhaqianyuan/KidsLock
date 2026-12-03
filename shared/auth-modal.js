@@ -1,5 +1,7 @@
 (function () {
-  var TEXT = {passwordChanged: '密码已修改，请重新登录。', changeFailed: '修改失败'};
+  var TEXT = {
+    title: '管理员登录', account: '账号', password: '密码', cancel: '取消', submit: '登录',
+    passwordChanged: '密码已修改，请重新登录。', changeFailed: '修改失败'};
 
   'use strict';
 

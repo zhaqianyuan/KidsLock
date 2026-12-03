@@ -2,6 +2,22 @@
   'use strict';
 
   var TEXT = {
+    manageTitle: '学科管理',
+    addSubject: '新增学科',
+    refresh: '刷新',
+    close: '关闭',
+    nameLabel: '学科名称',
+    namePlaceholder: '如 数学',
+    prefixLabel: '缩写词（小写字母/数字/下划线，字母开头）',
+    prefixPlaceholder: '如 math',
+    prefixTitle: '只能包含小写字母、数字、下划线，且以字母开头',
+    cancel: '取消',
+    save: '保存',
+    empty: '暂无学科，点击「新增学科」添加',
+    prefixMeta: '缩写词：',
+    questionUnit: ' 道题目',
+    editTitle: '编辑',
+    deleteTitle: '删除',
     editTitle: '编辑学科',
     addTitle: '新增学科',
     deleted: '学科已删除',
@@ -33,24 +49,24 @@
     return '' +
       '<div class="modal" id="asModal">' +
       '<div class="modal-box">' +
-      '<h2><i class="fas fa-tags"></i> 学科管理</h2>' +
+      '<h2><i class="fas fa-tags"></i> ' + TEXT.manageTitle + '</h2>' +
       '<div class="btn-group" style="margin-bottom:14px">' +
-      '<button type="button" class="primary" id="asAdd"><i class="fas fa-plus"></i> 新增学科</button>' +
-      '<button type="button" id="asRefresh"><i class="fas fa-rotate"></i> 刷新</button>' +
+      '<button type="button" class="primary" id="asAdd"><i class="fas fa-plus"></i> ' + TEXT.addSubject + '</button>' +
+      '<button type="button" id="asRefresh"><i class="fas fa-rotate"></i> ' + TEXT.refresh + '</button>' +
       '</div>' +
       '<div id="asList" style="display:flex;flex-direction:column;gap:10px"></div>' +
-      '<div class="modal-acts"><button type="button" id="asClose">关闭</button></div>' +
+      '<div class="modal-acts"><button type="button" id="asClose">' + TEXT.close + '</button></div>' +
       '</div></div>' +
       '<div class="modal" id="asEditModal" style="z-index:1100">' +
       '<div class="modal-box" style="max-width:480px">' +
-      '<h2 id="asFormTitle">新增学科</h2>' +
+      '<h2 id="asFormTitle">' + TEXT.addSubject + '</h2>' +
       '<form id="asForm" novalidate>' +
       '<div style="display:flex;flex-direction:column;gap:14px">' +
-      '<div class="fld"><label>学科名称</label><input id="asName" required placeholder="如 数学"><div class="field-error" id="asNameError" role="alert"></div></div>' +
-      '<div class="fld"><label>缩写词（小写字母/数字/下划线，字母开头）</label><input id="asPrefix" required placeholder="如 math" pattern="[a-z][a-z0-9_]*" title="只能包含小写字母、数字、下划线，且以字母开头"><div class="hint">用于自动生成题目 ID，如 <code>math_g5_q1</code></div><div class="field-error" id="asPrefixError" role="alert"></div></div>' +
+      '<div class="fld"><label>' + TEXT.nameLabel + '</label><input id="asName" required placeholder="' + TEXT.namePlaceholder + '"><div class="field-error" id="asNameError" role="alert"></div></div>' +
+      '<div class="fld"><label>' + TEXT.prefixLabel + '</label><input id="asPrefix" required placeholder="' + TEXT.prefixPlaceholder + '" pattern="[a-z][a-z0-9_]*" title="' + TEXT.prefixTitle + '"><div class="hint">用于自动生成题目 ID，如 <code>math_g5_q1</code></div><div class="field-error" id="asPrefixError" role="alert"></div></div>' +
       '</div>' +
       '<div class="warn" id="asEditWarn" style="display:none"></div>' +
-      '<div class="modal-acts"><button type="button" id="asCancel">取消</button><button type="submit" class="primary" id="asSave"><i class="fas fa-save"></i> 保存</button></div>' +
+      '<div class="modal-acts"><button type="button" id="asCancel">' + TEXT.cancel + '</button><button type="submit" class="primary" id="asSave"><i class="fas fa-save"></i> ' + TEXT.save + '</button></div>' +
       '</form></div></div>';
   }
 
@@ -91,17 +107,17 @@
     var list = opts.getSubjects() || [];
     var box = byId('asList');
     if (!list.length) {
-      box.innerHTML = '<div class="m-empty"><i class="fas fa-tags"></i> 暂无学科，点击「新增学科」添加</div>';
+      box.innerHTML = '<div class="m-empty"><i class="fas fa-tags"></i> ' + TEXT.empty + '</div>';
       return;
     }
     box.innerHTML = list.map(function (s) {
       var n = count(s.name);
       return '<div class="subj-row" data-name="' + esc(s.name) + '">' +
         '<div class="subj-row-main"><div class="subj-name">' + esc(s.name) + '</div>' +
-        '<div class="subj-meta">缩写词：<span class="subj-prefix">' + esc(s.prefix || '') + '</span> · ' + n + ' 道题目</div></div>' +
+        '<div class="subj-meta">' + TEXT.prefixMeta + '<span class="subj-prefix">' + esc(s.prefix || '') + '</span> · ' + n + TEXT.questionUnit + '</div></div>' +
         '<div style="display:flex;gap:6px;align-items:center">' +
-        '<button type="button" class="icon-btn asEdit" data-name="' + esc(s.name) + '" title="编辑"><i class="fas fa-pen"></i></button>' +
-        '<button type="button" class="icon-btn danger asDelete" data-name="' + esc(s.name) + '" title="删除"><i class="fas fa-trash"></i></button>' +
+        '<button type="button" class="icon-btn asEdit" data-name="' + esc(s.name) + '" title="' + TEXT.editTitle + '"><i class="fas fa-pen"></i></button>' +
+        '<button type="button" class="icon-btn danger asDelete" data-name="' + esc(s.name) + '" title="' + TEXT.deleteTitle + '"><i class="fas fa-trash"></i></button>' +
         '</div></div>';
     }).join('');
     box.querySelectorAll('.asEdit').forEach(function (b) {

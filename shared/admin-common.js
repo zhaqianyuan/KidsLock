@@ -9,6 +9,9 @@
   };
 
   var TEXT = {
+    confirmDeleteSelected: '确定删除选中的 {0} 道题目吗？',
+    unknownModule: '未知模块：{0}',
+    moduleLoadFailed: '模块加载失败：{0}',
     idEmpty: 'ID 不能为空',
     idExists: 'ID 已存在',
     idConflict: '新 ID 与已有题目冲突',
@@ -110,7 +113,7 @@
 
 
   function confirmDeleteBatch(n) {
-    return '确定删除选中的 ' + n + ' 道题目吗？';
+    return fill(TEXT.confirmDeleteSelected, [n]);
   }
 
 
@@ -126,7 +129,7 @@
   /** 按需加载的管理页模块；只在真正打开对应面板时下载。 */
   var MODULE_SRC = {
     form: '/admin-question-form.js?v=9',
-    subjects: '/admin-subject-panel.js?v=8',
+    subjects: '/admin-subject-panel.js?v=9',
     import: '/admin-import-panel.js?v=9',
     mastery: '/admin-mastery.js?v=10'
   };
@@ -134,7 +137,7 @@
 
   function ensureModule(name) {
     var src = MODULE_SRC[name];
-    if (!src) return Promise.reject(new Error('未知模块：' + name));
+    if (!src) return Promise.reject(new Error(fill(TEXT.unknownModule, [name])));
     if (moduleLoads[name]) return moduleLoads[name];
     moduleLoads[name] = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
@@ -143,7 +146,7 @@
       s.onload = function () { resolve(); };
       s.onerror = function () {
         delete moduleLoads[name];
-        reject(new Error('模块加载失败：' + name));
+        reject(new Error(fill(TEXT.moduleLoadFailed, [name])));
       };
       document.head.appendChild(s);
     });
