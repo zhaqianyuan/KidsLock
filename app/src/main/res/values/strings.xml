@@ -72,16 +72,8 @@
     <string name="lock_progress_normal">第 %1$d/%2$d 题 · %3$s</string>
     <string name="lock_all_correct_practice">全部答对即可结束</string>
     <string name="lock_all_correct_unlock">本轮全部答对即可解锁</string>
-    <string name="web_adb_restore_unsupported">该设备固件不支持通过本应用设置 ADB 调试开关，需在系统设置或工厂模式中修改。已自动恢复为开启，避免 ADB 被锁死。</string>
-    <string name="web_adb_restore_failed">已尝试恢复开启但失败，请立刻在系统设置或工厂模式中开启 ADB 调试。</string>
-    <string name="web_update_requires_owner">需要设备所有者</string>
-    <string name="web_adb_pin_wrong">家长 PIN 错误</string>
-    <string name="web_adb_pin_locked">PIN 错误次数过多，请稍后重试</string>
-    <string name="web_adb_error_confirm">请先勾选确认后再操作</string>
     <string name="interval_whitelist_a11y_on">无障碍：已开启（白名单生效）</string>
     <string name="interval_whitelist_a11y_off">无障碍：未开启（白名单暂不生效，仍会间隔锁屏）</string>
-    <string name="web_flash_adb_not_owner">修改失败：需要设备所有者权限</string>
-    <string name="web_flash_adb_failed">修改 ADB 调试失败，请查看日志</string>
     <string name="keepalive_channel_name">锁屏守护提醒</string>
     <string name="keepalive_failed_title">锁屏守护未在运行</string>
     <string name="keepalive_failed_text">系统限制了后台启动，点此通知恢复锁屏守护。</string>
@@ -89,9 +81,6 @@
     <string name="join_separator_list">、</string>
     <string name="mark_selected">✓\u0020</string>
     <string name="mark_unselected">○\u0020</string>
-    <string name="web_interval_whitelist_bad_pkg">应用包名无效</string>
-    <string name="web_interval_whitelist_self">不能把儿童锁屏自己加入白名单</string>
-    <string name="web_interval_whitelist_missing">应用未安装</string>
 
     <!-- Settings batch -->
     <string name="settings_switch_parent_pin">切换到家长模式（需验证PIN）</string>

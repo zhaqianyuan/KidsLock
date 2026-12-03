@@ -10,6 +10,19 @@ window.SETTINGS_TEXT = {
     modeInvalid: '运行模式无效，请刷新后重试',
     unauthorized: '登录已过期，请重新登录'
   },
+  apiErrors: {
+    ADB_CONFIRM_REQUIRED: '请先勾选确认后再操作',
+    ADB_PIN_WRONG: '家长 PIN 错误',
+    ADB_PIN_LOCKED: 'PIN 错误次数过多，请稍后重试',
+    ADB_RESTORE_FAILED: '已尝试恢复开启但失败，请立刻在系统设置或工厂模式中开启 ADB 调试。',
+    ADB_RESTORE_UNSUPPORTED: '该设备固件不支持通过本应用设置 ADB 调试开关，需在系统设置或工厂模式中修改。已自动恢复为开启，避免 ADB 被锁死。',
+    ADB_TOGGLE_FAILED: '修改 ADB 调试失败，请查看日志',
+    ADB_NOT_OWNER: '修改失败：需要设备所有者权限',
+    UPDATE_NOT_OWNER: '需要设备所有者',
+    INTERVAL_BAD_PACKAGE: '应用包名无效',
+    INTERVAL_APP_MISSING: '应用未安装',
+    INTERVAL_SELF: '不能把儿童锁屏自己加入白名单'
+  },
   adb: {
     checking: '检测中…',
     listening: '监听中',
@@ -1012,7 +1025,7 @@ function openAdbModal() {
     if (!r.ok) throw new Error('unauthorized');
     return r.json();
   }).then(function (j) {
-    if (!j.ok) throw new Error(j.error || 'failed');
+    if (!j.ok) throw new Error(apiErrorText(j.code || j.error));
     var port = j.listening === true ? SETTINGS_TEXT.adb.listening : (j.listening === false ? SETTINGS_TEXT.adb.notListening : SETTINGS_TEXT.adb.restricted);
     var sw = j.enabled === 1 ? SETTINGS_TEXT.adb.switchOn : (j.enabled === 0 ? SETTINGS_TEXT.adb.switchOff : SETTINGS_TEXT.adb.switchUnknown);
     s.textContent = SETTINGS_TEXT.adb.portPrefix + port + SETTINGS_TEXT.adb.switchPrefix + sw;
@@ -1049,7 +1062,7 @@ function addForegroundApp() {
     }).then(function (r) {
       return r.json().catch(function () { return {ok: false, error: SETTINGS_TEXT.common.requestFailed}; });
     }).then(function (k) {
-      if (!k.ok) throw new Error(k.error || SETTINGS_TEXT.foreground.addFailed);
+      if (!k.ok) throw new Error(apiErrorText(k.code || k.error));
       location.reload();
     }).catch(function (e) { alert(SETTINGS_TEXT.foreground.addFailedPrefix + e.message); });
   }).catch(function (e) { alert(SETTINGS_TEXT.foreground.readFailedPrefix + e.message); });
@@ -1079,6 +1092,11 @@ function updateCsrf() {
   return input ? input.value : '';
 }
 
+function apiErrorText(code) {
+  if (code && SETTINGS_TEXT.apiErrors[code]) return SETTINGS_TEXT.apiErrors[code];
+  return code || SETTINGS_TEXT.common.unknownError;
+}
+
 function updateErrorText(code) {
   var map = {
     SAME_VERSION: SETTINGS_TEXT.update.sameVersionHint,
@@ -1087,7 +1105,8 @@ function updateErrorText(code) {
     DOWNGRADE_BLOCKED: SETTINGS_TEXT.update.downgradeBlocked,
     BAD_APK: SETTINGS_TEXT.update.badApk,
     SAVE_FAILED: SETTINGS_TEXT.common.saveFailed,
-    NOT_ALLOWED: SETTINGS_TEXT.update.notAllowed
+    NOT_ALLOWED: SETTINGS_TEXT.update.notAllowed,
+    UPDATE_NOT_OWNER: SETTINGS_TEXT.apiErrors.UPDATE_NOT_OWNER
   };
   return map[code] || code || SETTINGS_TEXT.common.unknownError;
 }
@@ -1105,7 +1124,7 @@ function updateInspect() {
     body: file
   }).then(function (r) { return r.json().catch(function () { return {ok: false, error: SETTINGS_TEXT.common.requestFailed}; }); })
     .then(function (j) {
-      if (!j.ok) throw new Error(j.error || SETTINGS_TEXT.update.parseFailed);
+      if (!j.ok) throw new Error(apiErrorText(j.code || j.error));
       var msg = SETTINGS_TEXT.update.currentPrefix + j.currentVersionName + '（' + j.currentVersionCode + '）\n'
         + SETTINGS_TEXT.update.targetPrefix + j.versionName + '（' + j.versionCode + '）';
       if (!j.packageOk) { s.textContent = msg + SETTINGS_TEXT.update.packageMismatchNoInstall; return; }
@@ -1178,12 +1197,13 @@ function adbSubmit(action) {
   }).then(function (r) {
     return r.json().catch(function () { return {ok: false, error: SETTINGS_TEXT.common.requestFailed}; });
   }).then(function (j) {
-    if (!j.ok) throw new Error(j.error || SETTINGS_TEXT.adb.opFailedBare);
+    if (!j.ok) throw new Error(apiErrorText(j.code || j.error));
     var port = j.listening === true ? SETTINGS_TEXT.adb.listening : (j.listening === false ? SETTINGS_TEXT.adb.notListening : SETTINGS_TEXT.adb.restricted);
     var sw = j.enabled === 1 ? SETTINGS_TEXT.adb.switchOn : (j.enabled === 0 ? SETTINGS_TEXT.adb.switchOff : SETTINGS_TEXT.adb.switchUnknown);
     if (j.restored) {
       s.style.color = '#e63946';
-      s.textContent = SETTINGS_TEXT.adb.portPrefix + port + SETTINGS_TEXT.adb.switchPrefix + sw + '。' + (j.warning || '');
+      var warnText = j.warning || (j.warningCode ? apiErrorText(j.warningCode) : '');
+      s.textContent = SETTINGS_TEXT.adb.portPrefix + port + SETTINGS_TEXT.adb.switchPrefix + sw + '。' + warnText;
       var warnToast = document.createElement('div');
       warnToast.className = 'app-picker-toast';
       warnToast.textContent = SETTINGS_TEXT.adb.restoredToast;
