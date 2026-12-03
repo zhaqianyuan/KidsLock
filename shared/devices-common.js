@@ -95,6 +95,7 @@ var TEXT = {
     uninstall_blocked: '禁止卸载'
   },
   battery: {
+    label: '电池优化',
     ignored: '电池优化 已忽略',
     notIgnored: '电池优化 未忽略',
     unsupported: '电池优化 系统不支持',
@@ -792,15 +793,13 @@ async function submitUpgrade() {
 
 var adbGrantKey = '';
 
-  var ADB_GRANTS = [
-    {key: 'accessibility', label: '无障碍'},
-    {key: 'overlay', label: '悬浮窗'},
-    {key: 'battery', label: '电池优化'},
-    {key: 'notification_access', label: '通知使用权'},
-    {key: 'notifications', label: '通知栏'},
-    {key: 'device_owner', label: '设备所有者'},
-    {key: 'profile_owner', label: '配置文件所有者'}
-  ];
+  var ADB_GRANTS = ['accessibility', 'overlay', 'battery', 'notification_access',
+    'notifications', 'device_owner', 'profile_owner'];
+
+  function grantLabel(key) {
+    if (key === 'battery') return TEXT.battery.label;
+    return TEXT.perms[key] || key;
+  }
 
   var adbOwnerConfirmed = false;
 
@@ -844,11 +843,11 @@ function openAdbGrant(key, keepStatus) {
     var list = m.querySelector('#adbGrantList');
     list.textContent = '';
     var frag = document.createDocumentFragment();
-    ADB_GRANTS.forEach(function (item) {
-      var state = adbGrantState(d, item.key);
+    ADB_GRANTS.forEach(function (perm) {
+      var state = adbGrantState(d, perm);
       var text = state === true ? TEXT.hints.enabled : (state === false ? TEXT.hints.disabled : TEXT.hints.unknown);
-      var owner = item.key === 'device_owner' || item.key === 'profile_owner';
-      var other = item.key === 'device_owner' ? 'profile_owner' : 'device_owner';
+      var owner = perm === 'device_owner' || perm === 'profile_owner';
+      var other = perm === 'device_owner' ? 'profile_owner' : 'device_owner';
       var blocked = owner && state === false && adbGrantState(d, other) === true;
       var action = state === true ? 'off' : 'on';
       var actionText = state === true ? TEXT.hints.closeAction : TEXT.hints.openAction;
@@ -860,10 +859,10 @@ function openAdbGrant(key, keepStatus) {
       }
       var row = cloneTpl('adbGrantRowTpl');
       if (!row) return;
-      row.querySelector('[data-field="name"]').textContent = item.label;
+      row.querySelector('[data-field="name"]').textContent = grantLabel(perm);
       row.querySelector('[data-field="state"]').textContent = text;
       var btn = row.querySelector('[data-field="action"]');
-      btn.setAttribute('data-perm', item.key);
+      btn.setAttribute('data-perm', perm);
       btn.setAttribute('data-act', action);
       btn.textContent = actionText;
       if (blocked) {
@@ -951,7 +950,7 @@ function confirmOwnerEnable(permission, btn) {
         }
       }, 4500);
     } catch (e) {
-      status.textContent = '失败：' + (e.message || e);
+      status.textContent = TEXT.upgradeUi.failed + (e.message || e);
       btn.disabled = false;
     }
   }
@@ -982,7 +981,7 @@ function confirmOwnerEnable(permission, btn) {
       toast(TEXT.hints.portSaved);
       load();
     } catch (e) {
-      toast('保存失败：' + (e.message || e), true);
+      toast(TEXT.hints.saveFailed + (e.message || e), true);
     }
   }
 

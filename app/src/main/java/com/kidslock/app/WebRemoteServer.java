@@ -69,6 +69,7 @@ import java.util.concurrent.TimeUnit;
 public class WebRemoteServer {
 
     private static final String TAG = "WebRemote";
+    /** 协议数据（非 UI 文案）：中文学科名 → 题目 ID 前缀，D-36 允许保留。 */
     private static final Map<String, String> DEFAULT_SUBJECT_PREFIX = new HashMap<>();
     static {
         DEFAULT_SUBJECT_PREFIX.put("语文", "chinese");
@@ -316,9 +317,8 @@ public class WebRemoteServer {
     /** 连接已满：回一个最小 503 再关闭，别让浏览器一直等（复审 N-22）。 */
     private void sendBusy(Socket client) {
         try {
-            byte[] body = "{\"ok\":false,\"code\":\"SERVER_BUSY\","
-                    .concat("\"error\":\"服务器忙，请稍后重试\"}")
-                    .getBytes(StandardCharsets.UTF_8);
+            byte[] body = errorJson("SERVER_BUSY", "",
+                    AdminMessages.get("errors", "SERVER_BUSY")).getBytes(StandardCharsets.UTF_8);
             String head = "HTTP/1.1 503 Service Unavailable\r\n"
                     + "Content-Type: application/json; charset=utf-8\r\n"
                     + "Content-Length: " + body.length + "\r\n"
@@ -2271,7 +2271,7 @@ public class WebRemoteServer {
 
 
     /** 标题单元格：单标题直接显示，多标题折叠展示分段。 */
-    /** 题型别名：只支持选择题与判断题，无法识别返回空串。 */
+    /** 题型别名（协议数据，非 UI 文案）：只支持选择题与判断题，无法识别返回空串。 */
     private static String normalizeQuestionType(String value) {
         String t = value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
         if (t.equals("choice") || t.equals("选择题") || t.equals("选择")
@@ -3642,13 +3642,13 @@ public class WebRemoteServer {
                 if (stem.isEmpty()) throw new ApiException(400, "STEM_REQUIRED", "stem", AdminMessages.get("errors", "STEM_REQUIRED"));
                 if (grade < 1 || grade > 9) throw new ApiException(400, "GRADE_INVALID", "grade", AdminMessages.get("errors", "GRADE_INVALID"));
                 // 字段长度上限（与 NAS 服务端一致，DECISIONS D-10）
-                checkLength("subject", "学科", subject, MAX_LEN_SUBJECT);
-                checkLength("stem", "题目", stem, MAX_LEN_STEM);
-                checkLength("edition", "版本", q.optString("edition"), MAX_LEN_EDITION);
-                checkLength("unit", "单元", q.optString("unit"), MAX_LEN_UNIT);
-                checkLength("knowledge", "知识点", q.optString("knowledge"), MAX_LEN_KNOWLEDGE);
-                checkLength("explanation", "解析", q.optString("explanation"), MAX_LEN_EXPLANATION);
-                checkLength("id", "ID", q.optString("id"), MAX_LEN_ID);
+                checkLength("subject", subject, MAX_LEN_SUBJECT);
+                checkLength("stem", stem, MAX_LEN_STEM);
+                checkLength("edition", q.optString("edition"), MAX_LEN_EDITION);
+                checkLength("unit", q.optString("unit"), MAX_LEN_UNIT);
+                checkLength("knowledge", q.optString("knowledge"), MAX_LEN_KNOWLEDGE);
+                checkLength("explanation", q.optString("explanation"), MAX_LEN_EXPLANATION);
+                checkLength("id", q.optString("id"), MAX_LEN_ID);
                 ensureSubject(root, subject);
 
                 String id = q.optString("id").trim();
@@ -3697,7 +3697,8 @@ public class WebRemoteServer {
                             count++;
                             if (opt.length() > MAX_LEN_OPTION) {
                                 throw new ApiException(400, "FIELD_TOO_LONG", "options",
-                                        AdminMessages.get("errors", "FIELD_TOO_LONG", "field", "选项",
+                                        AdminMessages.get("errors", "FIELD_TOO_LONG", "field",
+                                                AdminMessages.get("errors", "FIELD_LABEL_OPTIONS"),
                                                 "limit", String.valueOf(MAX_LEN_OPTION)));
                             }
                             if (opt.equals(answer)) answerFound = true;
@@ -3705,7 +3706,9 @@ public class WebRemoteServer {
                     }
                     if (count < 2) throw new ApiException(400, "CHOICE_OPTIONS_MIN", "options", AdminMessages.get("errors", "CHOICE_OPTIONS_MIN"));
                     if (count > MAX_OPTIONS) throw new ApiException(400, "FIELD_TOO_LONG", "options",
-                            AdminMessages.get("errors", "FIELD_TOO_LONG", "field", "选项", "limit", String.valueOf(MAX_OPTIONS)));
+                            AdminMessages.get("errors", "FIELD_TOO_LONG", "field",
+                                    AdminMessages.get("errors", "FIELD_LABEL_OPTIONS"),
+                                    "limit", String.valueOf(MAX_OPTIONS)));
                     if (answer.isEmpty()) throw new ApiException(400, "ANSWER_REQUIRED", "answer", AdminMessages.get("errors", "ANSWER_REQUIRED"));
                     if (!answerFound) throw new ApiException(400, "ANSWER_NOT_IN_OPTIONS", "answer", AdminMessages.get("errors", "ANSWER_NOT_IN_OPTIONS", "answer", answer));
                 }
@@ -4167,12 +4170,13 @@ public class WebRemoteServer {
     }
 
     /** 字段长度校验；超限抛 ApiException(FIELD_TOO_LONG)。 */
-    private static void checkLength(String field, String label, String value, int limit)
+    private static void checkLength(String field, String value, int limit)
             throws ApiException {
         if (value != null && value.length() > limit) {
             throw new ApiException(400, "FIELD_TOO_LONG", field,
                     AdminMessages.get("errors", "FIELD_TOO_LONG",
-                            "field", label, "limit", String.valueOf(limit)));
+                            "field", AdminMessages.get("errors", "FIELD_LABEL_" + field.toUpperCase(Locale.ROOT)),
+                            "limit", String.valueOf(limit)));
         }
     }
 

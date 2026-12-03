@@ -195,5 +195,6 @@ shared/              HTML/CSS/JS 公共资源
 ### 6. 执行
 - CI 运行 `scripts/check_frontend_layering.py --strict`：只要「当前值 > allowlist」就失败，债务只能降；
 - 清理完成后必须运行 `--update` 同步基线，否则上限仍是旧数字，别人加回旧数量也拦不住。
+- CI 同时运行 `scripts/check_copy_layering.py --strict`（D-34）：`WebRemoteServer` 不得新增中文字面量，页面不得新增 `web_*` 文案；文案下降后同样要 `--update`。
 - 改前端/文案前先跑一次，确认没有新增违规；
 - 清理批次按 allowlist 逐项销账。
