@@ -1,6 +1,21 @@
 (function () {
   'use strict';
 
+  /* D-34：选择器文案集中在这里（组件级 TEXT，不建全局表）。 */
+  var PICKER_TEXT = {
+    all: '全选',
+    none: '清空',
+    cancel: '取消',
+    done: '完成',
+    countPrefix: '（已选 ',
+    countSuffix: '）',
+    selectedPrefix: '已选 ',
+    selectedSuffix: ' 项',
+    saved: '已保存',
+    saveFailedPrefix: '保存失败：',
+    saveFailedSuffix: '（请重试）'
+  };
+
   var overlay = null;
   var current = null;
 
@@ -14,10 +29,10 @@
       + '<div class="app-picker-error" hidden></div>'
       + '<div class="app-picker-foot">'
       + '<span class="app-picker-selected"></span>'
-      + '<button type=button data-act=all>全选</button>'
-      + '<button type=button data-act=none>清空</button>'
-      + '<button type=button data-act=cancel>取消</button>'
-      + '<button type=button data-act=done class="app-picker-ok">完成</button>'
+      + '<button type=button data-act=all>' + PICKER_TEXT.all + '</button>'
+      + '<button type=button data-act=none>' + PICKER_TEXT.none + '</button>'
+      + '<button type=button data-act=cancel>' + PICKER_TEXT.cancel + '</button>'
+      + '<button type=button data-act=done class="app-picker-ok">' + PICKER_TEXT.done + '</button>'
       + '</div></div>';
     document.body.appendChild(d);
     return d;
@@ -82,9 +97,9 @@
     if (!current) return;
     var n = selectedCount();
     var count = current.btn.querySelector('.ap-count');
-    if (count) count.textContent = '（已选 ' + n + '）';
+    if (count) count.textContent = PICKER_TEXT.countPrefix + n + PICKER_TEXT.countSuffix;
     var label = overlay.querySelector('.app-picker-selected');
-    if (label) label.textContent = '已选 ' + n + ' 项';
+    if (label) label.textContent = PICKER_TEXT.selectedPrefix + n + PICKER_TEXT.selectedSuffix;
   }
 
   function selectedCount() {
@@ -153,10 +168,10 @@
       current.saved = true;
       update();
       close();
-      toast('已保存');
+      toast(PICKER_TEXT.saved);
     }).catch(function (e) {
       okBtn.disabled = false;
-      showError('保存失败：' + e.message + '（请重试）');
+      showError(PICKER_TEXT.saveFailedPrefix + e.message + PICKER_TEXT.saveFailedSuffix);
     });
   }
 
@@ -169,7 +184,7 @@
       var n = 0;
       for (var j = 0; j < boxes.length; j++) if (boxes[j].checked) n++;
       var count = btns[i].querySelector('.ap-count');
-      if (count) count.textContent = '（已选 ' + n + '）';
+      if (count) count.textContent = PICKER_TEXT.countPrefix + n + PICKER_TEXT.countSuffix;
     }
   }
   function prepare() {
