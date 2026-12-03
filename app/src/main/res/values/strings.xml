@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">儿童锁屏</string>
 
     <!-- Lock Screen -->
     <string name="screen_locked">屏幕已锁定</string>
@@ -50,8 +49,6 @@
     <string name="web_any_edition">任意版本</string>
 
     <!-- Web Logs -->
-    <string name="web_answer_logs">答题日志</string>
-    <string name="web_app_logs">应用日志</string>
 
     <!-- Answer log types -->
     <string name="log_type_active">主动答题</string>
@@ -89,15 +86,6 @@
     <string name="lock_progress_normal">第 %1$d/%2$d 题 · %3$s</string>
     <string name="lock_all_correct_practice">全部答对即可结束</string>
     <string name="lock_all_correct_unlock">本轮全部答对即可解锁</string>
-    <string name="web_log_start">开始</string>
-    <string name="web_log_end">结束</string>
-    <string name="web_log_type">类型</string>
-    <string name="web_log_total">取题</string>
-    <string name="web_log_subjects">科目</string>
-    <string name="web_log_correct">对</string>
-    <string name="web_log_wrong">错</string>
-    <string name="web_log_duration">时长</string>
-    <string name="web_log_result">结果</string>
     <string name="web_adb_restore_unsupported">该设备固件不支持通过本应用设置 ADB 调试开关，需在系统设置或工厂模式中修改。已自动恢复为开启，避免 ADB 被锁死。</string>
     <string name="web_adb_restore_failed">已尝试恢复开启但失败，请立刻在系统设置或工厂模式中开启 ADB 调试。</string>
     <string name="web_update_requires_owner">需要设备所有者</string>
@@ -119,22 +107,15 @@
     <string name="web_log_blocked_pending">命中未弹出</string>
     <string name="web_log_blocked_sum">含受限</string>
     <string name="web_log_blocked_pending_sum">含命中未弹出</string>
-    <string name="web_log_apps_hint">应用日志需要无障碍服务；未选中任何应用时不会产生记录。</string>
-    <string name="web_log_opened">打开</string>
-    <string name="web_log_closed">关闭</string>
-    <string name="web_log_app">应用</string>
-    <string name="web_log_title">标题</string>
     <string name="web_log_in_progress">进行中</string>
     <string name="web_log_title_count">%1$d 个标题</string>
     <string name="web_log_title_segment">%1$s–%2$s　%3$s　%4$s</string>
-    <string name="web_log_title_hint">标题分段时长可能小于会话时长；加载中/无标题的时间不计入分段。</string>
     <string name="web_log_range_empty">当前 0 条</string>
     <string name="web_log_range">当前 %1$d-%2$d 条</string>
     <string name="web_log_page_info">当前第 %1$d 页 · 共 %2$d 页</string>
     <string name="web_log_entries">%1$d 条</string>
     <string name="web_log_prev">上一页</string>
     <string name="web_log_next">下一页</string>
-    <string name="web_log_empty">暂无日志</string>
     <string name="web_interval_whitelist_bad_pkg">应用包名无效</string>
     <string name="web_interval_whitelist_self">不能把儿童锁屏自己加入白名单</string>
     <string name="web_interval_whitelist_missing">应用未安装</string>
@@ -319,16 +300,9 @@
     <string name="web_unit_hours">小时</string>
     <string name="web_unit_minutes">分钟</string>
     <string name="value_none">无</string>
-    <string name="web_lock_not_shown">未显示（缺悬浮窗或无障碍）</string>
     <string name="web_lock_surface_overlay">悬浮窗覆盖</string>
     <string name="web_lock_surface_activity">直接拉起答题页</string>
     <string name="web_lock_surface_shown">已显示</string>
-    <string name="web_lock_surface_denied">覆盖被系统拒绝</string>
-    <string name="web_lock_surface_activity_unavailable">锁屏界面未启动</string>
-    <string name="web_lock_error_overlay_denied">创维系统拒绝悬浮窗</string>
-    <string name="web_lock_error_accessibility_unavailable">无障碍服务不可用</string>
-    <string name="web_lock_error_activity_unavailable">后台启动锁屏界面被拒绝</string>
-    <string name="web_lock_error_overlay_exception">悬浮窗创建异常</string>
     <string name="web_grade_primary">小学</string>
     <string name="web_grade_suffix">年级</string>
     <string name="web_grade_j1">初一</string>
@@ -623,4 +597,5 @@
     <string name="settings_schedule">切换到日程模式</string>
     <string name="settings_schedule_active">日程模式已启用</string>
     <string name="mode_schedule">日程模式</string>
+    <string name="app_name">儿童锁屏</string>
 </resources>

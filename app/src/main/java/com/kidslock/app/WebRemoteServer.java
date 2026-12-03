@@ -2099,14 +2099,6 @@ public class WebRemoteServer {
         }
     }
 
-    private String statusLine(String label, boolean ok, String okText, String badText) {
-        return "<div>" + esc(label) + "：<span style=\"color:"
-                + (ok ? "#2a9d5c" : "#e63946") + "\">"
-                + esc(ok ? okText : badText) + "</span></div>";
-    }
-
-    // ==================== 日志页面 ====================
-
     private String logsPage(Map<String, String> params, String session) {
         LogStore store = LogStore.get(context);
         long now = System.currentTimeMillis();
@@ -2271,63 +2263,6 @@ public class WebRemoteServer {
         if ("timeout".equals(type)) return context.getString(R.string.log_type_timeout);
         if ("challenge".equals(type)) return context.getString(R.string.log_type_challenge);
         return context.getString(R.string.log_type_unknown);
-    }
-
-    private void answerLogsTable(StringBuilder sb, LogStore store, long from, long to,
-                                 String type, int page, int limit) {
-        List<LogStore.AnswerLog> rows = store.queryAnswers(from, to, type, limit, page * limit);
-        int total = store.countAnswers(from, to, type);
-        sb.append("<div class=card id=logList><b>").append(esc(context.getString(R.string.web_answer_logs))).append("</b>");
-        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed\">");
-        sb.append("<colgroup><col style=\"width:14%\"><col style=\"width:14%\">"
-                + "<col style=\"width:9%\"><col style=\"width:7%\"><col style=\"width:25%\">"
-                + "<col style=\"width:6%\"><col style=\"width:6%\">"
-                + "<col style=\"width:8%\"><col style=\"width:11%\"></colgroup>");
-        sb.append("<tr><th>").append(esc(context.getString(R.string.web_log_start))).append("</th><th>").append(esc(context.getString(R.string.web_log_end))).append("</th><th>").append(esc(context.getString(R.string.web_log_type))).append("</th><th>").append(esc(context.getString(R.string.web_log_total))).append("</th><th>").append(esc(context.getString(R.string.web_log_subjects))).append("</th><th>").append(esc(context.getString(R.string.web_log_correct))).append("</th><th>").append(esc(context.getString(R.string.web_log_wrong))).append("</th><th>").append(esc(context.getString(R.string.web_log_duration))).append("</th><th>").append(esc(context.getString(R.string.web_log_result))).append("</th></tr>");
-        for (LogStore.AnswerLog r : rows) {
-            sb.append("<tr><td>").append(esc(formatLogTimeShort(r.startedAt))).append("</td><td>")
-                    .append(esc(formatLogTimeShort(r.endedAt))).append("</td><td>")
-                    .append(esc(answerTypeLabel(r.type))).append("</td><td>").append(r.total).append("</td><td>")
-                    .append(esc(formatSubjects(r.subjects))).append("</td><td>").append(r.correct)
-                    .append("</td><td>").append(r.wrong).append("</td><td>")
-                    .append(esc(formatLogDuration(r.durationSeconds))).append("</td><td>")
-                    .append(esc(answerResultLabel(r.result))).append("</td></tr>");
-        }
-        if (rows.isEmpty()) {
-            sb.append("<tr><td colspan=9>").append(esc(context.getString(R.string.web_log_empty))).append("</td></tr>");
-        }
-        sb.append("</table></div>");
-        appendLogPager(sb, "answer", from, to, type, "", page, total, limit);
-        sb.append("</div>");
-    }
-
-    private void appLogsTable(StringBuilder sb, LogStore store, long from, long to,
-                              String pkg, int page, int limit) {
-        List<LogStore.AppLog> rows = store.queryApps(from, to, pkg, limit, page * limit);
-        int total = store.countApps(from, to, pkg);
-        sb.append("<div class=card id=logList><b>").append(esc(context.getString(R.string.web_app_logs)))
-                .append("</b><div class=hint>").append(esc(context.getString(R.string.web_log_apps_hint))).append("</div>");
-        sb.append("<div style=\"overflow:auto\"><table style=\"width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed\">");
-        sb.append("<colgroup><col style=\"width:15%\"><col style=\"width:15%\">"
-                + "<col style=\"width:18%\"><col><col style=\"width:8%\"></colgroup>");
-        sb.append("<tr><th>").append(esc(context.getString(R.string.web_log_opened))).append("</th><th>").append(esc(context.getString(R.string.web_log_closed))).append("</th><th>").append(esc(context.getString(R.string.web_log_app))).append("</th><th>").append(esc(context.getString(R.string.web_log_title))).append("</th><th>").append(esc(context.getString(R.string.web_log_duration))).append("</th></tr>");
-        for (LogStore.AppLog r : rows) {
-            sb.append("<tr><td>").append(esc(formatLogTimeShort(r.openedAt))).append("</td><td>")
-                    .append(r.closedAt == null ? context.getString(R.string.web_log_in_progress)
-                            : esc(formatLogTimeShort(r.closedAt)))
-                    .append("</td><td>")
-                    .append(esc(r.label == null || r.label.isEmpty() ? r.pkg : r.label))
-                    .append(blockedTag(r.blocked))
-                    .append("</td><td>").append(appTitleCell(r))
-                    .append("</td><td>").append(esc(formatLogDuration(r.durationSeconds))).append("</td></tr>");
-        }
-        if (rows.isEmpty()) {
-            sb.append("<tr><td colspan=5>").append(esc(context.getString(R.string.web_log_empty))).append("</td></tr>");
-        }
-        sb.append("</table></div>");
-        sb.append("<div class=hint>").append(esc(context.getString(R.string.web_log_title_hint))).append("</div>");
-        appendLogPager(sb, "app", from, to, "", pkg, page, total, limit);
-        sb.append("</div>");
     }
 
     private void appendLogPager(StringBuilder sb, String kind, long from, long to,
@@ -2510,14 +2445,6 @@ public class WebRemoteServer {
     private String formatLogClock(long time) {
         try {
             return new SimpleDateFormat("HH:mm:ss", Locale.CHINA).format(new Date(time));
-        } catch (Exception e) {
-            return "";
-        }
-    }
-
-    private String formatLogTime(long time) {
-        try {
-            return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(new Date(time));
         } catch (Exception e) {
             return "";
         }
@@ -3640,51 +3567,6 @@ public class WebRemoteServer {
     }
 
     /** 剩余时长向上取整到分钟。 */
-    private String formatExceededMinutes(int minutes) {
-        int safe = Math.max(0, minutes);
-        int hours = safe / 60;
-        int mins = safe % 60;
-        return hours > 0 ? (hours + context.getString(R.string.web_unit_hours) + mins + context.getString(R.string.web_unit_minutes)) : (mins + context.getString(R.string.web_unit_minutes));
-    }
-
-    private String formatRemaining(long seconds) {
-        long minutes = (Math.max(0, seconds) + 59) / 60;
-        long hours = minutes / 60;
-        long mins = minutes % 60;
-        return hours > 0 ? (hours + context.getString(R.string.web_unit_hours) + mins + context.getString(R.string.web_unit_minutes)) : (mins + context.getString(R.string.web_unit_minutes));
-    }
-
-    private String formatTime(long time) {        if (time <= 0) return context.getString(R.string.value_none);
-        try {
-            return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(time));
-        } catch (Exception e) {
-            return context.getString(R.string.value_unknown);
-        }
-    }
-
-    /** 与 App 设置页「上次锁屏」一致的结果描述。 */
-    private String lockSurfaceLabel() {
-        String error = pref.getLastLockError();
-        if ("overlay_denied".equals(error)) return context.getString(R.string.web_lock_surface_denied);
-        if ("accessibility_unavailable".equals(error)
-                || "activity_unavailable".equals(error)) {
-            return context.getString(R.string.web_lock_surface_activity_unavailable);
-        }
-        if (!pref.isLastLockShown()) return context.getString(R.string.web_lock_not_shown);
-        String surface = pref.getLastLockSurface();
-        if ("overlay".equals(surface)) return context.getString(R.string.web_lock_surface_overlay);
-        if ("activity".equals(surface)) return context.getString(R.string.web_lock_surface_activity);
-        return context.getString(R.string.web_lock_surface_shown);
-    }
-
-    private String lockErrorLabel(String error) {
-        if ("overlay_denied".equals(error)) return context.getString(R.string.web_lock_error_overlay_denied);
-        if ("accessibility_unavailable".equals(error)) return context.getString(R.string.web_lock_error_accessibility_unavailable);
-        if ("activity_unavailable".equals(error)) return context.getString(R.string.web_lock_error_activity_unavailable);
-        if ("overlay_exception".equals(error)) return context.getString(R.string.web_lock_error_overlay_exception);
-        return error;
-    }
-
     private String gradeLabel(int grade) {
         if (grade <= 6) return context.getString(R.string.web_grade_primary) + grade + context.getString(R.string.web_grade_suffix);
         switch (grade) {
