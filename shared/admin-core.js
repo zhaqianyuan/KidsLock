@@ -126,61 +126,129 @@
   }
 
 
+  function cloneTpl(id) {
+    var tpl = document.getElementById(id);
+    return tpl && tpl.content ? tpl.content.firstElementChild.cloneNode(true) : null;
+  }
+
   function tableHtml(list, opts) {
     opts = opts || {};
-    var esc = opts.esc || function (v) { return String(v == null ? '' : v); };
-    var attr = opts.attr || esc;
     var typeLabel = opts.typeLabel || {};
     var selected = opts.selected || new Set();
     var isDup = opts.isDup || function () { return false; };
     var appEligible = opts.appEligible || null;
     var answerProblem = opts.answerProblem || null;
 
-    var h = '<table><colgroup><col style="width:34px"><col style="width:96px"><col style="width:64px"><col style="width:48px"><col style="width:84px"><col style="width:74px"><col style="width:130px"><col style="width:220px"><col style="width:260px"><col style="width:84px"></colgroup><thead><tr>' +
-      '<th style="width:34px"><input type="checkbox" id="selAll"></th>' +
-      '<th>' + TEXT.cols.id + '</th><th>' + TEXT.cols.subject + '</th><th>' + TEXT.cols.grade + '</th><th>' + TEXT.cols.edition + '</th><th>' + TEXT.cols.type + '</th><th>' + TEXT.cols.unitKnowledge + '</th><th>' + TEXT.cols.stem + '</th><th>' + TEXT.cols.answer + '</th><th>' + TEXT.cols.actions + '</th>' +
-      '</tr></thead><tbody>';
+    var table = document.createElement('table');
+    var colgroup = document.createElement('colgroup');
+    ['34px', '96px', '64px', '48px', '84px', '74px', '130px', '220px', '260px', '84px'].forEach(function (w) {
+      var col = document.createElement('col');
+      col.style.width = w;
+      colgroup.appendChild(col);
+    });
+    table.appendChild(colgroup);
 
+    var thead = document.createElement('thead');
+    var headRow = document.createElement('tr');
+    var selTh = document.createElement('th');
+    var selAll = document.createElement('input');
+    selAll.type = 'checkbox';
+    selAll.id = 'selAll';
+    selTh.appendChild(selAll);
+    headRow.appendChild(selTh);
+    [TEXT.cols.id, TEXT.cols.subject, TEXT.cols.grade, TEXT.cols.edition, TEXT.cols.type,
+      TEXT.cols.unitKnowledge, TEXT.cols.stem, TEXT.cols.answer, TEXT.cols.actions].forEach(function (label) {
+      var th = document.createElement('th');
+      th.textContent = label;
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    var tbody = document.createElement('tbody');
     (list || []).forEach(function (q) {
+      var row = cloneTpl('adminRowTpl');
+      if (!row) return;
+      var qid = q.id == null ? '' : String(q.id);
+      row.setAttribute('data-id', qid);
       var ok = appEligible ? !!appEligible(q) : true;
       var prob = answerProblem ? (answerProblem(q) || '') : '';
       var dup = !!isDup(q);
-      var rowCls = (!ok || prob) ? 'row-bad' : '';
       var t = q.type || 'choice';
-      var typeCls = t === 'bool' ? 'badge type type-bool' : 'badge type';
       var ansText = String(q.answer == null ? '' : q.answer).trim();
       var ansBad = !!prob || (t === 'bool' && ansText !== '正确');
-      var optsHtml = (q.options || []).map(function (o) {
-        var isAnswer = ansText !== '' && String(o).trim() === ansText;
-        var optCls = 'opt' + (isAnswer ? (ansBad ? ' ans ans-bad' : ' ans') : '');
-        return '<span class="' + optCls + '" title="' + attr(o) + '">' + esc(o) + '</span>';
-      }).join('');
-      var appWarn = !ok ? '<br><span class="warn-tag"><i class="fas fa-triangle-exclamation"></i> ' + TEXT.appUnavailable + '</span>' : '';
-      var probIcon = prob ? '<span class="warn-tag" title="' + attr(prob) + '"><i class="fas fa-triangle-exclamation"></i></span>' : '';
-      var dupIcon = dup ? '<span class="warn-tag" style="color:#8a6d1b" title="' + TEXT.duplicateTitle + '"><i class="fas fa-copy"></i></span>' : '';
+      if (!ok || prob) row.className = 'row-bad';
+
+      var ck = row.querySelector('.rowCk');
+      ck.checked = selected.has(q.id);
+      ck.setAttribute('data-id', qid);
+      row.querySelector('[data-field="id"]').textContent = qid;
+      row.querySelector('[data-field="subject"]').textContent = q.subject || '';
+      row.querySelector('[data-field="grade"]').textContent = q.grade == null ? '' : q.grade;
+      row.querySelector('[data-field="edition"]').textContent = q.edition || '';
+      var typeEl = row.querySelector('[data-field="type"]');
+      typeEl.textContent = typeLabel[t] || t;
+      if (t === 'bool') typeEl.classList.add('type-bool');
+      row.querySelector('[data-field="unit"]').textContent = q.unit || '-';
+      row.querySelector('[data-field="knowledge"]').textContent = q.knowledge || '';
+
+      var stem = row.querySelector('[data-field="stem"]');
+      stem.textContent = q.stem || '';
+      if (!ok) {
+        var warn = document.createElement('span');
+        warn.className = 'warn-tag';
+        warn.appendChild(document.createTextNode(' ' + TEXT.appUnavailable));
+        stem.appendChild(warn);
+      }
+
+      var optsBox = row.querySelector('[data-field="opts"]');
       var ansTitle = prob || q.answer || '';
+      if (ansTitle) row.querySelector('.cell-answer').title = ansTitle;
+      if (prob) {
+        var probIcon = document.createElement('span');
+        probIcon.className = 'warn-tag';
+        probIcon.title = prob;
+        var pIcon = document.createElement('i');
+        pIcon.className = 'fas fa-triangle-exclamation';
+        probIcon.appendChild(pIcon);
+        optsBox.appendChild(probIcon);
+      }
+      if (dup) {
+        var dupIcon = document.createElement('span');
+        dupIcon.className = 'warn-tag dup';
+        dupIcon.title = TEXT.duplicateTitle;
+        var dIcon = document.createElement('i');
+        dIcon.className = 'fas fa-copy';
+        dupIcon.appendChild(dIcon);
+        optsBox.appendChild(dupIcon);
+      }
+      (q.options || []).forEach(function (o) {
+        var opt = cloneTpl('adminOptTpl');
+        if (!opt) return;
+        var isAnswer = ansText !== '' && String(o).trim() === ansText;
+        if (isAnswer) opt.classList.add('ans');
+        if (isAnswer && ansBad) opt.classList.add('ans-bad');
+        opt.title = String(o);
+        opt.textContent = String(o);
+        optsBox.appendChild(opt);
+      });
+      if (!(q.options || []).length) {
+        var empty = document.createElement('span');
+        empty.className = 'opt-empty';
+        empty.textContent = '—';
+        optsBox.appendChild(empty);
+      }
 
-      h += '<tr data-id="' + attr(q.id) + '" class="' + rowCls + '">' +
-        '<td><input type="checkbox" class="rowCk" data-id="' + attr(q.id) + '"' + (selected.has(q.id) ? ' checked' : '') + '></td>' +
-        '<td><span class="code">' + esc(q.id) + '</span></td>' +
-        '<td><span class="badge sub">' + esc(q.subject) + '</span></td>' +
-        '<td><span class="badge grade">' + esc(q.grade) + '</span></td>' +
-        '<td>' + esc(q.edition || '') + '</td>' +
-        '<td><span class="' + typeCls + '">' + esc(typeLabel[t] || t) + '</span></td>' +
-        '<td style="max-width:170px"><div style="font-weight:500">' + esc(q.unit || '-') + '</div>' +
-        '<div style="font-size:12px;color:#5f7d91">' + esc(q.knowledge || '') + '</div></td>' +
-        '<td style="max-width:300px">' + esc(q.stem) + appWarn + '</td>' +
-        '<td title="' + attr(ansTitle) + '"><div class="opts">' + probIcon + dupIcon + (optsHtml || '<span style="color:#9ab0c0">—</span>') + '</div></td>' +
-        '<td><div class="acts">' +
-        '<button class="icon-btn editBtn" data-id="' + attr(q.id) + '" title="' + TEXT.edit + '"><i class="fas fa-pen"></i></button>' +
-        '<button class="icon-btn danger delBtn" data-id="' + attr(q.id) + '" title="' + TEXT.delete + '"><i class="fas fa-trash"></i></button>' +
-        '</div></td></tr>';
+      var acts = row.querySelector('.acts');
+      acts.querySelector('.editBtn').setAttribute('data-id', qid);
+      acts.querySelector('.editBtn').title = TEXT.edit;
+      acts.querySelector('.delBtn').setAttribute('data-id', qid);
+      acts.querySelector('.delBtn').title = TEXT.delete;
+      tbody.appendChild(row);
     });
-
-    return h + '</tbody></table>';
+    table.appendChild(tbody);
+    return table;
   }
-
-
 
   function statsHtml(o) {
     o = o || {};
