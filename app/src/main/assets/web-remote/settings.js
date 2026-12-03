@@ -381,6 +381,13 @@ document.addEventListener('change', function (e) {
     else el.setAttribute('hidden', 'hidden');
   }
 
+  function cardStatus(id, value, tone) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = value == null ? '' : value;
+    el.className = tone ? 'status-' + tone : '';
+  }
+
   function renderCards() {
     var node = document.getElementById('cardsData');
     if (!node) return;
@@ -391,7 +398,7 @@ document.addEventListener('change', function (e) {
 
     var d = data.device || {};
     cardText('deviceAndroid', d.android);
-    cardText('deviceRebootState', d.rebootSupported ? t.supported : t.unsupported);
+    cardStatus('deviceRebootState', d.rebootSupported ? t.supported : t.unsupported, d.rebootSupported ? 'ok' : 'bad');
     cardText('deviceRebootReason', d.rebootSupported ? ''
       : (d.rebootReason === 'version' ? t.reasonVersion : t.reasonOwner));
     var reboot = d.lastReboot;
@@ -405,9 +412,9 @@ document.addEventListener('change', function (e) {
       cardText('lastRebootError', reboot.error ? fill(t.rebootError, [reboot.error]) : '');
       cardShow('lastRebootError', !!reboot.error);
     }
-    cardText('deviceAdbState', d.owner ? t.supported : t.unsupported);
+    cardStatus('deviceAdbState', d.owner ? t.supported : t.unsupported, d.owner ? 'ok' : 'bad');
     cardText('deviceAdbReason', d.owner ? '' : t.reasonOwner);
-    cardText('deviceUpdateState', d.owner ? t.supported : t.unsupported);
+    cardStatus('deviceUpdateState', d.owner ? t.supported : t.unsupported, d.owner ? 'ok' : 'bad');
     cardText('deviceUpdateReason', d.owner ? '' : t.reasonOwner);
     cardShow('btnReboot', !!d.rebootSupported);
     cardShow('rebootHint', !!d.rebootSupported);
@@ -415,23 +422,25 @@ document.addEventListener('change', function (e) {
     cardShow('btnUpdate', !!d.owner);
 
     var p = data.permissions || {};
-    cardText('permAccessibility', onOff(p.accessibility));
-    cardText('permOverlay', onOff(p.overlay));
+    cardStatus('permAccessibility', onOff(p.accessibility), p.accessibility ? 'ok' : 'bad');
+    cardStatus('permOverlay', onOff(p.overlay), p.overlay ? 'ok' : 'bad');
     cardShow('permFullScreenRow', p.fullScreen !== null && p.fullScreen !== undefined);
-    cardText('permFullScreen', onOff(p.fullScreen));
-    cardText('permNotifications', onOff(p.notifications));
+    cardStatus('permFullScreen', onOff(p.fullScreen), p.fullScreen ? 'ok' : 'bad');
+    cardStatus('permNotifications', onOff(p.notifications), p.notifications ? 'ok' : 'bad');
     cardText('permLastPrompt', t.prompt[p.lastPrompt] || '');
-    cardText('permNotificationAccess', onOff(p.notificationAccess));
-    cardText('permDeviceOwner', onOff(p.deviceOwner));
-    cardText('permProfileOwner', onOff(p.profileOwner));
-    cardText('permUninstallBlock', onOff(p.uninstallBlocked));
+    cardStatus('permNotificationAccess', onOff(p.notificationAccess), p.notificationAccess ? 'ok' : 'bad');
+    cardStatus('permDeviceOwner', onOff(p.deviceOwner), p.deviceOwner ? 'ok' : 'bad');
+    cardStatus('permProfileOwner', onOff(p.profileOwner), p.profileOwner ? 'ok' : 'bad');
+    cardStatus('permUninstallBlock', onOff(p.uninstallBlocked), p.uninstallBlocked ? 'ok' : 'bad');
 
     var g = data.diagnostics || {};
     var service = g.service || {};
     var serviceTpl = t.service[service.state];
-    cardText('diagnosticService', serviceTpl
-      ? fill(serviceTpl, [clock(service.heartbeat)]) : '');
-    cardText('diagnosticBattery', t.battery[g.battery] || '');
+    cardStatus('diagnosticService', serviceTpl
+      ? fill(serviceTpl, [clock(service.heartbeat)]) : '',
+      service.state === 'running' ? 'ok' : (service.state === 'idle' ? 'idle' : 'bad'));
+    cardStatus('diagnosticBattery', t.battery[g.battery] || '',
+      (g.battery === 'ignored' || g.battery === 'unsupported') ? 'ok' : 'bad');
     var lock = g.lastLock;
     if (!lock) {
       cardText('lastLockLine', t.lastLockNone);
