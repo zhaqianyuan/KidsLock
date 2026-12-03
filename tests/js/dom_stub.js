@@ -10,6 +10,7 @@
 
 function Node(tag) {
   this.tagName = String(tag || '').toLowerCase();
+  this.nodeType = this.tagName === '#text' ? 3 : (this.tagName === '#fragment' ? 11 : 1);
   this.attributes = {};
   this.children = [];
   this.parentNode = null;

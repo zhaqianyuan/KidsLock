@@ -94,6 +94,15 @@ const plain = Object.assign({}, renamed, {display_name: ''});
 const plainName = Devices.card(plain).querySelector('.device-name').textContent;
 check('未重命名时显示 model', plainName.indexOf('ross') >= 0, plainName);
 
+
+const refreshCard = Devices.card(Object.assign({}, renamed, {
+  web_enabled: true, web_listening: true, refresh_supported: true,
+}));
+const refreshBtn = refreshCard.querySelector('.device-refresh-btn');
+check('强制刷新按钮使用 device-refresh-btn 样式', !!refreshBtn && refreshBtn.getAttribute('data-action') === 'refresh');
+const portCard = Devices.card(Object.assign({}, renamed, {can_edit_port: true}));
+check('可编辑端口时显示修改端口按钮', !!portCard.querySelector('[data-action="port"]'));
+
 if (failures.length) {
   console.log('\nFAILED: ' + failures.join(', '));
   process.exit(1);
