@@ -162,6 +162,7 @@ var TEXT = {
     releaseAdmin: '需在 App 内释放管理员',
     unavailable: '不可用',
     blockedTitle: ' disabled title="需先释放另一个所有者"',
+    blockedReason: '需先释放另一个所有者',
     ownerTitle: '开启设备所有者',
     profileTitle: '开启配置文件所有者',
     ownerHint: '开启后，关闭入口只有 App 内的「释放管理员」按钮；服务端无法通过 ADB 关闭。',
@@ -865,7 +866,10 @@ function openAdbGrant(key, keepStatus) {
       btn.setAttribute('data-perm', item.key);
       btn.setAttribute('data-act', action);
       btn.textContent = actionText;
-      if (blocked) btn.disabled = true;
+      if (blocked) {
+        btn.disabled = true;
+        btn.title = TEXT.hints.blockedReason;
+      }
       frag.appendChild(row);
     });
     list.appendChild(frag);
