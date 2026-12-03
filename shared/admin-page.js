@@ -166,7 +166,7 @@
       return;
     }
 
-    tableBox.innerHTML = global.AdminCore.tableHtml(list, {
+    tableBox.innerHTML = global.AdminCore.tableHtml(pageList, {
       selected: selected,
       isDup: opts.isDup,
       typeLabel: opts.typeLabel,
@@ -190,7 +190,7 @@
       b.onclick = function () { if (opts.onDelete) opts.onDelete(b.dataset.id); };
     });
 
-    if (pages > 1) {
+    if (totalShown > 0) {
       var pager = document.createElement('div');
       pager.className = 'table-pager';
       var info = document.createElement('span');
