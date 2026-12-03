@@ -8,15 +8,11 @@
 </head>
 <body>
 <h1>儿童锁屏 · 日志</h1>
-{{warning}}
+<div id="defaultPinWarning" class="pin-warning" hidden>⚠ 默认PIN码：1234，请尽快修改</div>
 <div id="flashBox" class="msg" hidden></div>
-<script>
-window.FLASH_TEXT = {
-  LOGS_SAVED: '日志设置已保存',
-  LOGS_CLEARED: '已清理 1 天以前的日志'
-};
-window.__FLASH__ = {{flash_json}};
-</script>
+<script>window.__FLASH__ = {{flash_json}};</script>
+<script type="application/json" id="logsData">{{logs_json}}</script>
+<script src="/logs.js?v=1"></script>
 <script src="/flash.js?v=1"></script>
 <div class="toolbar-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
 <a href=/logs?kind=answer class=btn-refresh style="text-decoration:none;margin:0;padding:8px 18px">答题日志</a>
@@ -25,7 +21,10 @@ window.__FLASH__ = {{flash_json}};
 <a href=/settings class=btn-refresh style="display:inline-block;text-decoration:none;margin:0;padding:8px 18px">设置</a>
 </div>
 
-{{device_ops_card}}
+<div class="card" id="deviceOps"><b>设备操作</b>
+<div id="lastRebootLine"></div>
+<div id="lastRebootError" class="hint" hidden></div>
+</div>
 
 <form method=get action=/logs class=card>
 <input type=hidden name=kind value="{{kind}}">
@@ -52,5 +51,7 @@ window.__FLASH__ = {{flash_json}};
 </div>
 <p class=hint>{{retention_current}}</p>
 <script src="/web.js?v=3"></script>
-{{logout}}
+<form method="post" action="/logout">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<button type="submit" class="btn-refresh">退出登录</button></form>
 </body></html>
