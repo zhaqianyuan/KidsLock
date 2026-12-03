@@ -11,19 +11,19 @@
   },
   "shared_html": {
     "admin-page.html": {
-      "inline_script": 1,
+      "inline_script": 0,
       "inline_style": 0,
       "inline_events": 0
     },
     "audit-page.html": {
       "inline_script": 0,
       "inline_style": 0,
-      "inline_events": 2
+      "inline_events": 0
     },
     "devices-page.html": {
       "inline_script": 0,
       "inline_style": 0,
-      "inline_events": 2
+      "inline_events": 0
     },
     "login.html": {
       "inline_script": 0,
@@ -31,8 +31,8 @@
       "inline_events": 0
     },
     "password.html": {
-      "inline_script": 1,
-      "inline_style": 2,
+      "inline_script": 0,
+      "inline_style": 0,
       "inline_events": 0
     }
   },

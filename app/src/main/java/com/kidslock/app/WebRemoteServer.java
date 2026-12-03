@@ -634,6 +634,10 @@ public class WebRemoteServer {
                 writeAsset(out, "common.js", "application/javascript; charset=utf-8");
                 return;
             }
+            if ("/admin-boot-error.js".equals(path) && "GET".equals(method)) {
+                writeAsset(out, "admin-boot-error.js", "application/javascript; charset=utf-8");
+                return;
+            }
             if ("/web.css".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "web-remote/web.css", "text/css; charset=utf-8");
                 return;
