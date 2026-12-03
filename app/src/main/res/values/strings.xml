@@ -52,10 +52,6 @@
     <!-- Web Logs -->
     <string name="web_answer_logs">答题日志</string>
     <string name="web_app_logs">应用日志</string>
-    <string name="web_all_apps">全部应用</string>
-    <string name="web_all_types">全部类型</string>
-    <string name="web_logs_disabled">日志功能当前已关闭，不记录新的答题或应用日志。</string>
-    <string name="web_retention_current">当前保留：%1$d 天</string>
 
     <!-- Answer log types -->
     <string name="log_type_active">主动答题</string>

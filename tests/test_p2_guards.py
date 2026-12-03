@@ -423,6 +423,12 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("TEXT.lastRebootNone", js)
         self.assertIn("if (!reboot)", js)
         self.assertIn("DOMContentLoaded", js)
+        self.assertIn("blockedSum:", js)
+        self.assertIn("blockedPendingSum:", js)
+        self.assertIn("tag(titles[0].blocked)", js)
+        self.assertIn("tag(seg.blocked)", js)
+        self.assertIn("tag-blocked tag-blocked-pending", js)
+        self.assertIn("colgroup", js)
 
     def test_status_cards_client_side(self):
         """D-35：权限/诊断/设备卡状态由 settings.js 渲染，Java 不再拼卡片。"""

@@ -2135,7 +2135,6 @@ public class WebRemoteServer {
         
         
         
-        tokens.put("logs_json", logsJson());
         
         
         
@@ -2146,77 +2145,13 @@ public class WebRemoteServer {
         
         
         
-        tokens.put("retention_current",
-                esc(context.getString(R.string.web_retention_current, pref.getLogRetentionDays())));
-        tokens.put("kind", appKind ? "app" : "answer");
-        tokens.put("from", logDate(from));
-        tokens.put("to", logDate(to));
-        tokens.put("retention_value", String.valueOf(pref.getLogRetentionDays()));
-        tokens.put("log_checked", pref.isLogEnabled() ? " checked" : "");
-        tokens.put("disabled_warning", pref.isLogEnabled() ? ""
-                : "<div class=err>" + esc(context.getString(R.string.web_logs_disabled)) + "</div>");
-
-        StringBuilder filterSelect = new StringBuilder();
-        if (appKind) {
-            filterSelect.append("<select name=pkg style=\"width:auto;flex:1 1 220px;min-width:0\">")
-                    .append("<option value=\"\">")
-                    .append(esc(context.getString(R.string.web_all_apps))).append("</option>");
-            for (ResolveInfo info : webLauncherApps()) {
-                if (info.activityInfo == null) continue;
-                String p = info.activityInfo.packageName;
-                filterSelect.append("<option value=\"").append(esc(p)).append("\"")
-                        .append(p.equals(pkg) ? " selected" : "").append(">")
-                        .append(esc(appLabel(p))).append("</option>");
-            }
-            filterSelect.append("</select>");
-        } else {
-            filterSelect.append("<select name=type style=\"width:auto;flex:1 1 220px;min-width:0\">")
-                    .append("<option value=\"\">")
-                    .append(esc(context.getString(R.string.web_all_types))).append("</option>");
-            String[] typeCodes = {"active", "interval", "timeout", "challenge"};
-            int[] typeLabels = {R.string.log_type_active, R.string.log_type_interval,
-                    R.string.log_type_timeout, R.string.log_type_challenge};
-            for (int ti = 0; ti < typeCodes.length; ti++) {
-                String code = typeCodes[ti];
-                filterSelect.append("<option value=\"").append(esc(code)).append("\"")
-                        .append(code.equals(type) ? " selected" : "").append(">")
-                        .append(esc(context.getString(typeLabels[ti]))).append("</option>");
-            }
-            filterSelect.append("</select>");
-        }
-        tokens.put("filter_select", filterSelect.toString());
-
-        StringBuilder table = new StringBuilder();
-        if (appKind) {
-            appLogsTable(table, store, from, to, pkg, page, limit);
-        } else {
-            answerLogsTable(table, store, from, to, type, page, limit);
-        }
-        tokens.put("table", table.toString());
-
-        Set<String> logged = pref.getLoggedApps();
-        StringBuilder logApps = new StringBuilder();
-        for (ResolveInfo info : webLauncherApps()) {
-            if (info.activityInfo == null) continue;
-            String p = info.activityInfo.packageName;
-            String label = appLabel(p);
-            String searchText = (label + " " + p).toLowerCase(Locale.ROOT);
-            logApps.append("<label data-name=\"").append(esc(searchText))
-                    .append("\" style=\"display:block;padding:4px 0\"><input type=checkbox name=logapp_")
-                    .append(esc(p)).append(" value=1").append(logged.contains(p) ? " checked" : "")
-                    .append("> <img src=\"/app-icon?pkg=").append(esc(p))
-                    .append("&v=").append(appIconVersion(p))
-                    .append("\" loading=lazy style=\"width:24px;height:24px;vertical-align:middle;")
-                    .append("border-radius:4px;margin-right:6px\"> ")
-                    .append(esc(label)).append(" <span class=hint>")
-                    .append(esc(p)).append("</span></label>");
-        }
-        tokens.put("log_apps", logApps.toString());
+        tokens.put("logs_json", logsJson(store, appKind, from, to, type, pkg, page, limit));
 
         return renderTemplate("web-remote/logs.html", tokens);
     }
 
-    private String logsJson() {
+    private String logsJson(LogStore store, boolean appKind, long from, long to,
+                            String type, String pkg, int page, int limit) {
         JSONObject root = new JSONObject();
         put(root, "defaultPin", pref.isUsingDefaultPin());
         long at = pref.getLastRebootRequestAt();
@@ -2228,6 +2163,93 @@ public class WebRemoteServer {
             put(reboot, "error", pref.getLastRebootError());
             put(root, "lastReboot", reboot);
         }
+        put(root, "kind", appKind ? "app" : "answer");
+        put(root, "page", page);
+        put(root, "limit", limit);
+        put(root, "from", logDate(from));
+        put(root, "to", logDate(to));
+        put(root, "type", type);
+        put(root, "pkg", pkg);
+        put(root, "logEnabled", pref.isLogEnabled());
+        put(root, "retentionDays", pref.getLogRetentionDays());
+        JSONArray rows = new JSONArray();
+        int total;
+        if (appKind) {
+            total = store.countApps(from, to, pkg);
+            for (LogStore.AppLog r : store.queryApps(from, to, pkg, limit, page * limit)) {
+                JSONObject row = new JSONObject();
+                put(row, "openedAt", r.openedAt);
+                if (r.closedAt != null) put(row, "closedAt", r.closedAt);
+                put(row, "label", r.label == null || r.label.isEmpty() ? r.pkg : r.label);
+                put(row, "pkg", r.pkg);
+                put(row, "blocked", r.blocked);
+                put(row, "durationSeconds", r.durationSeconds);
+                put(row, "title", r.title == null ? "" : r.title);
+                JSONArray titles = new JSONArray();
+                if (r.titles != null) {
+                    for (LogStore.AppTitle one : r.titles) {
+                        JSONObject item = new JSONObject();
+                        put(item, "title", one.title == null ? "" : one.title);
+                        put(item, "blocked", one.blocked);
+                        put(item, "startedAt", one.startedAt);
+                        if (one.endedAt != null) put(item, "endedAt", one.endedAt);
+                        put(item, "durationSeconds", one.durationSeconds);
+                        titles.put(item);
+                    }
+                }
+                put(row, "titles", titles);
+                rows.put(row);
+            }
+        } else {
+            total = store.countAnswers(from, to, type);
+            for (LogStore.AnswerLog r : store.queryAnswers(from, to, type, limit, page * limit)) {
+                JSONObject row = new JSONObject();
+                put(row, "startedAt", r.startedAt);
+                put(row, "endedAt", r.endedAt);
+                put(row, "type", r.type == null ? "" : r.type);
+                put(row, "total", r.total);
+                put(row, "subjects", r.subjects == null ? "" : r.subjects);
+                put(row, "correct", r.correct);
+                put(row, "wrong", r.wrong);
+                put(row, "durationSeconds", r.durationSeconds);
+                put(row, "result", r.result == null ? "" : r.result);
+                rows.put(row);
+            }
+        }
+        put(root, "total", total);
+        put(root, "rows", rows);
+
+        JSONArray filters = new JSONArray();
+        if (appKind) {
+            for (ResolveInfo info : webLauncherApps()) {
+                if (info.activityInfo == null) continue;
+                JSONObject option = new JSONObject();
+                put(option, "value", info.activityInfo.packageName);
+                put(option, "label", appLabel(info.activityInfo.packageName));
+                filters.put(option);
+            }
+        } else {
+            for (String code : new String[]{"active", "interval", "timeout", "challenge"}) {
+                JSONObject option = new JSONObject();
+                put(option, "value", code);
+                filters.put(option);
+            }
+        }
+        put(root, "filters", filters);
+
+        JSONArray logApps = new JSONArray();
+        Set<String> logged = pref.getLoggedApps();
+        for (ResolveInfo info : webLauncherApps()) {
+            if (info.activityInfo == null) continue;
+            String p = info.activityInfo.packageName;
+            JSONObject app = new JSONObject();
+            put(app, "pkg", p);
+            put(app, "label", appLabel(p));
+            put(app, "version", appIconVersion(p));
+            put(app, "selected", logged.contains(p));
+            logApps.put(app);
+        }
+        put(root, "logApps", logApps);
         return jsonForScript(root.toString());
     }
 
