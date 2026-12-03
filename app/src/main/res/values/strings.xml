@@ -24,20 +24,20 @@
 
     <!-- Web Status -->
     <string name="status_label">当前状态：</string>
-    <string name="web_status_locked_reward">已锁屏（剩余奖励时间 %1$s）</string>
-    <string name="web_status_locked_daily_challenge">已锁屏（今日观看已超 %1$s，可答题挑战解锁）</string>
-    <string name="web_status_locked_daily_parent">已锁屏（今日观看已超 %1$s，可家长解锁）</string>
-    <string name="web_status_locked_daily_remaining">已锁屏（剩余观看时间 %1$s）</string>
-    <string name="web_status_locked_wait">已锁屏（等待答题解锁）</string>
-    <string name="web_status_practice">主动答题中（计时暂停）</string>
-    <string name="web_status_free_prefix">"自由观看中，距下次答题 "</string>
-    <string name="web_status_idle">待命（未计时）</string>
+    <string name="status_locked_reward">已锁屏（剩余奖励时间 %1$s）</string>
+    <string name="status_locked_daily_challenge">已锁屏（今日观看已超 %1$s，可答题挑战解锁）</string>
+    <string name="status_locked_daily_parent">已锁屏（今日观看已超 %1$s，可家长解锁）</string>
+    <string name="status_locked_daily_remaining">已锁屏（剩余观看时间 %1$s）</string>
+    <string name="status_locked_wait">已锁屏（等待答题解锁）</string>
+    <string name="status_practice">主动答题中（计时暂停）</string>
+    <string name="status_free_prefix">"自由观看中，距下次答题 "</string>
+    <string name="status_idle_untimed">待命（未计时）</string>
 
     <!-- Web Statistics / Modes -->
-    <string name="web_today_total">今日已观看总时长：%1$s</string>
+    <string name="today_total">今日已观看总时长：%1$s</string>
     <string name="mode_child">孩子模式（答题解锁）</string>
     <string name="mode_parent">家长模式（不弹题）</string>
-    <string name="web_any_edition">任意版本</string>
+    <string name="any_edition">任意版本</string>
 
     <!-- Web Logs -->
 
@@ -231,34 +231,34 @@
     <string name="settings_off">已关闭</string>
 
     <!-- Web 远程管理：状态/日志/诊断文案 -->
-    <string name="web_bank_count_label">题库数：</string>
-    <string name="web_fallback_builtin_any">(回退内置题库·同科任意版本)</string>
-    <string name="web_fallback_builtin">(回退内置题库)</string>
-    <string name="web_builtin_any">(内置同科任意版本)</string>
-    <string name="web_any_edition_same_subject">(同科任意版本)</string>
-    <string name="web_last_fetch_ok">上次在线取题：成功</string>
-    <string name="web_last_fetch_partial">上次取题：部分学科回退内置题库</string>
-    <string name="web_last_fetch_empty">上次在线取题：该范围无题，已回退内置题库</string>
-    <string name="web_last_fetch_failed">上次在线取题：连接失败，已回退内置题库</string>
-    <string name="web_last_fetch_builtin_empty">上次取题：内置题库该范围无题</string>
-    <string name="web_last_fetch_builtin">上次取题：使用内置题库</string>
+    <string name="bank_count_label">题库数：</string>
+    <string name="fallback_builtin_any">(回退内置题库·同科任意版本)</string>
+    <string name="fallback_builtin">(回退内置题库)</string>
+    <string name="builtin_any">(内置同科任意版本)</string>
+    <string name="any_edition_same_subject">(同科任意版本)</string>
+    <string name="last_fetch_ok">上次在线取题：成功</string>
+    <string name="last_fetch_partial">上次取题：部分学科回退内置题库</string>
+    <string name="last_fetch_empty">上次在线取题：该范围无题，已回退内置题库</string>
+    <string name="last_fetch_failed">上次在线取题：连接失败，已回退内置题库</string>
+    <string name="last_fetch_builtin_empty">上次取题：内置题库该范围无题</string>
+    <string name="last_fetch_builtin">上次取题：使用内置题库</string>
     <string name="status_off">未开启</string>
-    <string name="web_battery_ignored">已忽略（后台更稳）</string>
-    <string name="web_battery_not_ignored">未忽略（可能被系统清理）</string>
-    <string name="web_app_unknown">未知应用</string>
+    <string name="battery_ignored">已忽略（后台更稳）</string>
+    <string name="battery_not_ignored">未忽略（可能被系统清理）</string>
+    <string name="app_unknown">未知应用</string>
     <string name="value_unknown">未知</string>
-    <string name="web_unit_hours">小时</string>
-    <string name="web_unit_minutes">分钟</string>
+    <string name="unit_hours">小时</string>
+    <string name="unit_minutes">分钟</string>
     <string name="value_none">无</string>
-    <string name="web_lock_surface_overlay">悬浮窗覆盖</string>
-    <string name="web_lock_surface_activity">直接拉起答题页</string>
-    <string name="web_lock_surface_shown">已显示</string>
-    <string name="web_grade_j1">初一</string>
-    <string name="web_grade_j2">初二</string>
-    <string name="web_grade_j3">初三</string>
-    <string name="web_builtin_editor_title">内置题库 · 编辑器</string>
-    <string name="web_builtin_loading">正在读取内置题库...</string>
-    <string name="web_builtin_no_excel">内置题库暂不支持 Excel / 在线掌握度</string>
+    <string name="lock_surface_overlay">悬浮窗覆盖</string>
+    <string name="lock_surface_activity">直接拉起答题页</string>
+    <string name="lock_surface_shown">已显示</string>
+    <string name="grade_j1">初一</string>
+    <string name="grade_j2">初二</string>
+    <string name="grade_j3">初三</string>
+    <string name="builtin_editor_title">内置题库 · 编辑器</string>
+    <string name="builtin_loading">正在读取内置题库...</string>
+    <string name="builtin_no_excel">内置题库暂不支持 Excel / 在线掌握度</string>
 
     <!-- 文案去重后的统一键 -->
     <string name="default_pin_warning">⚠ 默认PIN码：1234，请尽快修改</string>
@@ -268,8 +268,8 @@
     <string name="status_on">已开启</string>
 
     <!-- Web 远程管理：日志/状态/诊断补充 -->
-    <string name="web_last_lock">上次锁屏：%1$s · %2$s</string>
-    <string name="web_last_lock_none">上次锁屏：无</string>
+    <string name="last_lock">上次锁屏：%1$s · %2$s</string>
+    <string name="last_lock_none">上次锁屏：无</string>
     <!-- 通用动作 -->
     <string name="action_cancel">取消</string>
     <string name="action_done">完成</string>
@@ -317,11 +317,11 @@
     <string name="guard_app_blocked">「%1$s」已被限制使用\n请返回桌面</string>
 
     <!-- Web 远程管理服务通知 -->
-    <string name="web_svc_addr">地址：%1$s</string>
-    <string name="web_svc_port_busy">端口 %1$d 被占用，服务未启动</string>
-    <string name="web_svc_title">儿童锁屏 · Web 远程管理</string>
-    <string name="web_svc_channel">Web 远程管理</string>
-    <string name="web_svc_channel_desc">局域网 Web 远程设置服务</string>
+    <string name="svc_addr">地址：%1$s</string>
+    <string name="svc_port_busy">端口 %1$d 被占用，服务未启动</string>
+    <string name="svc_title">儿童锁屏 · Web 远程管理</string>
+    <string name="svc_channel">Web 远程管理</string>
+    <string name="svc_channel_desc">局域网 Web 远程设置服务</string>
 
     <!-- 设置页数值步进 -->
     <string name="settings_step_minus_10">− 10</string>
@@ -377,9 +377,9 @@
     <string name="server_test_failed">连接失败，请检查地址/后台是否启动</string>
     <string name="server_test_no_questions">连接成功，但%1$s没有题目</string>
 
-    <string name="web_port_title">Web 远程管理端口（1024–65535）</string>
-    <string name="web_port_busy">端口 %1$d 已被占用</string>
-    <string name="web_port_set">端口已设为 %1$d</string>
+    <string name="port_title">Web 远程管理端口（1024–65535）</string>
+    <string name="port_busy">端口 %1$d 已被占用</string>
+    <string name="port_set">端口已设为 %1$d</string>
 
     <string name="daily_limit_zero">时长设为 0 小时 0 分，等效关闭每日限制</string>
     <string name="daily_limit_set">每日总时长限制：%1$d 小时 %2$d 分</string>
@@ -433,14 +433,14 @@
 
     <string name="surface_notification">仅通知（需手动点开，建议开启悬浮窗）</string>
 
-    <string name="web_toggle">Web 远程管理：%1$s</string>
-    <string name="web_port_value">端口：%1$d</string>
-    <string name="web_status_url">访问地址：%1$s\n电脑/手机浏览器打开上面的地址，输入家长 PIN 登录（仅限可信局域网）</string>
-    <string name="web_status_off">Web 远程管理未开启（默认关闭）</string>
-    <string name="web_status_need_pin">Web 远程管理已关闭：请先修改家长 PIN</string>
-    <string name="web_need_change_pin">家长 PIN 仍是默认值，请先修改 PIN 再开启 Web 远程管理</string>
-    <string name="web_start_failed_port">Web 远程管理启动失败：端口 %1$d 被占用</string>
-    <string name="web_start_failed_off">Web 远程管理启动失败，已自动关闭</string>
+    <string name="remote_toggle">Web 远程管理：%1$s</string>
+    <string name="port_value">端口：%1$d</string>
+    <string name="status_url">访问地址：%1$s\n电脑/手机浏览器打开上面的地址，输入家长 PIN 登录（仅限可信局域网）</string>
+    <string name="remote_off">Web 远程管理未开启（默认关闭）</string>
+    <string name="status_need_pin">Web 远程管理已关闭：请先修改家长 PIN</string>
+    <string name="need_change_pin">家长 PIN 仍是默认值，请先修改 PIN 再开启 Web 远程管理</string>
+    <string name="remote_start_failed_port">Web 远程管理启动失败：端口 %1$d 被占用</string>
+    <string name="remote_start_failed_off">Web 远程管理启动失败，已自动关闭</string>
 
     <string name="challenge_btn">答题挑战：%1$s</string>
     <string name="challenge_reward_limit_btn">每日奖励上限：%1$s</string>
@@ -533,7 +533,7 @@
     <string name="restricted_settings_help">查看受限设置方法</string>
     <string name="restricted_settings_entry">无障碍开关灰色？查看受限设置方法</string>
     <string name="restricted_settings_help_message">Android 13/14 对侧载应用限制无障碍等敏感权限。开关灰色或提示「受限制」时：\n\n1. 电视上：设置 → 应用 → 儿童锁屏 → 右上角菜单 → 允许受限制的设置；\n2. 或在电脑执行：\nadb shell appops set com.kidslock.app ACCESS_RESTRICTED_SETTINGS allow\nadb shell appops get com.kidslock.app ACCESS_RESTRICTED_SETTINGS\n\n允许后回到无障碍设置开启本应用。</string>
-    <string name="web_status_not_listening">Web 远程管理：未监听（端口 %1$d 被占用或服务未启动）</string>
+    <string name="status_not_listening">Web 远程管理：未监听（端口 %1$d 被占用或服务未启动）</string>
     <string name="device_owner_release_block_failed">禁止卸载未能关闭</string>
     <string name="service_status">后台服务：%1$s</string>
     <string name="service_status_idle">当前无需常驻（未锁屏、未计时）</string>

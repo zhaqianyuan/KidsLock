@@ -359,32 +359,32 @@ public final class DeviceHeartbeat {
                 if (pref.isRewardActive()) {
                     remaining = pref.getRewardRemainingMillis() / 1000L;
                     code = "locked_reward";
-                    text = context.getString(R.string.web_status_locked_reward, formatRemaining(remaining));
+                    text = context.getString(R.string.status_locked_reward, formatRemaining(remaining));
                 } else if (pref.isDailyLimitReached()) {
                     code = pref.isChallengeEnabled() ? "locked_daily_challenge" : "locked_daily_parent";
                     text = context.getString(pref.isChallengeEnabled()
-                            ? R.string.web_status_locked_daily_challenge
-                            : R.string.web_status_locked_daily_parent,
+                            ? R.string.status_locked_daily_challenge
+                            : R.string.status_locked_daily_parent,
                             formatExceededMinutes(pref.getDailyLimitMinutes()));
                 } else if (pref.isDailyLimitEnabled()) {
                     remaining = pref.getDailyRemainingSeconds();
                     code = "locked_daily_remaining";
-                    text = context.getString(R.string.web_status_locked_daily_remaining, formatRemaining(remaining));
+                    text = context.getString(R.string.status_locked_daily_remaining, formatRemaining(remaining));
                 } else {
                     code = "locked_wait";
-                    text = context.getString(R.string.web_status_locked_wait);
+                    text = context.getString(R.string.status_locked_wait);
                 }
             } else if (pref.isTimerPaused()) {
                 code = "practice";
-                text = context.getString(R.string.web_status_practice);
+                text = context.getString(R.string.status_practice);
             } else if (pref.isTimerActive()) {
                 remaining = Math.max(0, pref.getRemainingMillis() / 1000L);
                 code = "free";
-                text = context.getString(R.string.web_status_free_prefix)
+                text = context.getString(R.string.status_free_prefix)
                         + formatRemaining(remaining);
             } else {
                 code = "idle";
-                text = context.getString(R.string.web_status_idle);
+                text = context.getString(R.string.status_idle_untimed);
             }
             o.put("code", code);
             o.put("text", text);
@@ -436,8 +436,8 @@ public final class DeviceHeartbeat {
         long hours = minutes / 60;
         long mins = minutes % 60;
         return hours > 0
-                ? (hours + context.getString(R.string.web_unit_hours) + mins + context.getString(R.string.web_unit_minutes))
-                : (mins + context.getString(R.string.web_unit_minutes));
+                ? (hours + context.getString(R.string.unit_hours) + mins + context.getString(R.string.unit_minutes))
+                : (mins + context.getString(R.string.unit_minutes));
     }
 
     private String formatExceededMinutes(int minutes) {
@@ -445,8 +445,8 @@ public final class DeviceHeartbeat {
         int hours = safe / 60;
         int mins = safe % 60;
         return hours > 0
-                ? (hours + context.getString(R.string.web_unit_hours) + mins + context.getString(R.string.web_unit_minutes))
-                : (mins + context.getString(R.string.web_unit_minutes));
+                ? (hours + context.getString(R.string.unit_hours) + mins + context.getString(R.string.unit_minutes))
+                : (mins + context.getString(R.string.unit_minutes));
     }
 
     private static String readAll(InputStream in) throws Exception {

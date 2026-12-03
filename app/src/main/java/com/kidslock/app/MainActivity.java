@@ -196,9 +196,9 @@ public class MainActivity extends AppCompatActivity {
                     android.util.Log.w("MainActivity", "stop web service failed", e);
                 }
                 WebRemoteService.invalidateSessions(MainActivity.this);
-                toast(getString(R.string.web_start_failed_off));
+                toast(getString(R.string.remote_start_failed_off));
             } else {
-                toast(getString(R.string.web_start_failed_port, pref.getWebPort()));
+                toast(getString(R.string.remote_start_failed_port, pref.getWebPort()));
             }
             updateStatus();
         }
@@ -831,7 +831,7 @@ public class MainActivity extends AppCompatActivity {
             if (enable) {
                 if (pref.isUsingDefaultPin()) {
                     // DECISIONS D-02：默认 PIN 不允许开启 Web 远程
-                    toast(getString(R.string.web_need_change_pin));
+                    toast(getString(R.string.need_change_pin));
                     return;
                 }
                 int port = pref.getWebPort();
@@ -1249,9 +1249,9 @@ public class MainActivity extends AppCompatActivity {
             String label = shown
                     ? lockSurfaceLabel(pref.getLastLockSurface())
                     : getString(R.string.lock_surface_hidden);
-            tvLockStatus.setText(getString(R.string.web_last_lock, formatTime(lockAt), label));
+            tvLockStatus.setText(getString(R.string.last_lock, formatTime(lockAt), label));
         } else {
-            tvLockStatus.setText(R.string.web_last_lock_none);
+            tvLockStatus.setText(R.string.last_lock_none);
         }
         tvLockStatus.setTextColor(getResources().getColor(
                 lockAt > 0 && !pref.isLastLockShown() ? R.color.warning_orange : R.color.text_secondary));
@@ -1286,7 +1286,7 @@ public class MainActivity extends AppCompatActivity {
         // 电池优化白名单
         boolean ignoringBattery = isIgnoringBatteryOptimizations();
         tvBatteryStatus.setText(getString(R.string.battery_state, getString(ignoringBattery
-                ? R.string.web_battery_ignored : R.string.web_battery_not_ignored)));
+                ? R.string.battery_ignored : R.string.battery_not_ignored)));
         tvBatteryStatus.setTextColor(getResources().getColor(
                 ignoringBattery ? R.color.correct_green : R.color.warning_orange));
         btnBatteryOptimization.setText(ignoringBattery
@@ -1421,10 +1421,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String lockSurfaceLabel(String surface) {
-        if ("overlay".equals(surface)) return getString(R.string.web_lock_surface_overlay);
-        if ("activity".equals(surface)) return getString(R.string.web_lock_surface_activity);
+        if ("overlay".equals(surface)) return getString(R.string.lock_surface_overlay);
+        if ("activity".equals(surface)) return getString(R.string.lock_surface_activity);
         if ("notification".equals(surface)) return getString(R.string.surface_notification);
-        return getString(R.string.web_lock_surface_shown);
+        return getString(R.string.lock_surface_shown);
     }
 
     /** 打开系统「默认桌面」设置；电视没有入口时给出 adb 命令。 */
@@ -1920,7 +1920,7 @@ public class MainActivity extends AppCompatActivity {
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
         input.setText(String.valueOf(pref.getWebPort()));
         new AlertDialog.Builder(this)
-                .setTitle(R.string.web_port_title)
+                .setTitle(R.string.port_title)
                 .setView(input)
                 .setPositiveButton(R.string.action_save, (d, w) -> {
                     int port;
@@ -1936,7 +1936,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                     if (port != pref.getWebPort() && !isPortAvailable(port)
                             && !WebRemoteService.isHttpListening()) {
-                        toast(getString(R.string.web_port_busy, port));
+                        toast(getString(R.string.port_busy, port));
                         return;
                     }
                     pref.setWebPort(port);
@@ -1944,7 +1944,7 @@ public class MainActivity extends AppCompatActivity {
                         startWebService();
                     }
                     updateStatus();
-                    toast(getString(R.string.web_port_set, port));
+                    toast(getString(R.string.port_set, port));
                 })
                 .setNegativeButton(R.string.action_cancel, null)
                 .show();
@@ -1953,26 +1953,26 @@ public class MainActivity extends AppCompatActivity {
     private void updateWebUi(boolean editable) {
         if (tvWebStatus == null) return;
         boolean on = pref.isWebRemoteEnabled();
-        btnWebToggle.setText(getString(R.string.web_toggle,
+        btnWebToggle.setText(getString(R.string.remote_toggle,
                 getString(on ? R.string.switch_on : R.string.switch_off)));
         btnWebToggle.setEnabled(true);
         btnWebToggle.setAlpha(editable ? 1f : 0.4f);
-        btnWebPort.setText(getString(R.string.web_port_value, pref.getWebPort()));
+        btnWebPort.setText(getString(R.string.port_value, pref.getWebPort()));
         btnWebPort.setEnabled(true);
         btnWebPort.setAlpha(editable ? 1f : 0.4f);
 
         if (on && WebRemoteService.isHttpRunning()) {
-            tvWebStatus.setText(getString(R.string.web_status_url, NetUtils.webUrl(pref.getWebPort())));
+            tvWebStatus.setText(getString(R.string.status_url, NetUtils.webUrl(pref.getWebPort())));
             tvWebStatus.setTextColor(getResources().getColor(R.color.correct_green));
         } else if (on) {
-            tvWebStatus.setText(getString(R.string.web_status_not_listening, pref.getWebPort()));
+            tvWebStatus.setText(getString(R.string.status_not_listening, pref.getWebPort()));
             tvWebStatus.setTextColor(getResources().getColor(R.color.warning_orange));
         } else if (pref.isUsingDefaultPin()) {
             // DECISIONS D-02：默认 PIN 下 Web 远程被强制关闭，明确告诉家长原因
-            tvWebStatus.setText(R.string.web_status_need_pin);
+            tvWebStatus.setText(R.string.status_need_pin);
             tvWebStatus.setTextColor(getResources().getColor(R.color.warning_orange));
         } else {
-            tvWebStatus.setText(R.string.web_status_off);
+            tvWebStatus.setText(R.string.remote_off);
             tvWebStatus.setTextColor(getResources().getColor(R.color.text_secondary));
         }
     }
@@ -2179,7 +2179,7 @@ public class MainActivity extends AppCompatActivity {
                             : getString(R.string.value_none)));
         }
         if (tvDailyWatch != null) {
-            tvDailyWatch.setText(getString(R.string.web_today_total, formatDuration(pref.getDailyTotalSeconds())));
+            tvDailyWatch.setText(getString(R.string.today_total, formatDuration(pref.getDailyTotalSeconds())));
         }
     }
 
@@ -2418,7 +2418,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
     private String appLabel(String pkg) {
-        if (pkg == null || pkg.isEmpty()) return getString(R.string.web_app_unknown);
+        if (pkg == null || pkg.isEmpty()) return getString(R.string.app_unknown);
         String cached = appLabelCache.get(pkg);
         if (cached != null) return cached;
         String label = pkg;
@@ -2833,7 +2833,7 @@ public class MainActivity extends AppCompatActivity {
                 Map<String, String> editions = pref.getEditionScope(selected);
                 requestAvailabilityIfNeeded(scopeGrade, selected, editions);
                 int total = 0;
-                StringBuilder local = new StringBuilder(getString(R.string.web_bank_count_label));
+                StringBuilder local = new StringBuilder(getString(R.string.bank_count_label));
                 for (int i = 0; i < selected.size(); i++) {
                     String subject = selected.get(i);
                     Map<String, String> one = new HashMap<>();
@@ -2866,12 +2866,12 @@ public class MainActivity extends AppCompatActivity {
                     local.append(getString(R.string.subject_question_count, subject, count));
                     if (fallback) {
                         local.append(getString(anyEdition
-                                ? R.string.web_fallback_builtin_any
-                                : R.string.web_fallback_builtin));
+                                ? R.string.fallback_builtin_any
+                                : R.string.fallback_builtin));
                     } else if (anyEdition) {
                         local.append(getString(offlineLocal
-                                ? R.string.web_builtin_any
-                                : R.string.web_any_edition_same_subject));
+                                ? R.string.builtin_any
+                                : R.string.any_edition_same_subject));
                     }
                 }
                 if (hint.length() > 0) hint.append("\n");
@@ -2881,12 +2881,12 @@ public class MainActivity extends AppCompatActivity {
                 }
                 String last = pref.getLastFetchResult();
                 String lastText = "";
-                if ("online_ok".equals(last)) lastText = getString(R.string.web_last_fetch_ok);
-                else if ("online_partial_local".equals(last)) lastText = getString(R.string.web_last_fetch_partial);
-                else if ("online_empty_local".equals(last)) lastText = getString(R.string.web_last_fetch_empty);
-                else if ("online_error_local".equals(last)) lastText = getString(R.string.web_last_fetch_failed);
-                else if ("local_empty".equals(last)) lastText = getString(R.string.web_last_fetch_builtin_empty);
-                else if ("local_ok".equals(last)) lastText = getString(R.string.web_last_fetch_builtin);
+                if ("online_ok".equals(last)) lastText = getString(R.string.last_fetch_ok);
+                else if ("online_partial_local".equals(last)) lastText = getString(R.string.last_fetch_partial);
+                else if ("online_empty_local".equals(last)) lastText = getString(R.string.last_fetch_empty);
+                else if ("online_error_local".equals(last)) lastText = getString(R.string.last_fetch_failed);
+                else if ("local_empty".equals(last)) lastText = getString(R.string.last_fetch_builtin_empty);
+                else if ("local_ok".equals(last)) lastText = getString(R.string.last_fetch_builtin);
                 if (!lastText.isEmpty()) hint.append("\n").append(lastText);
                 if (total == 0 && !"online_ok".equals(pref.getLastFetchResult())) {
                     hint.append(getString(R.string.bank_empty_hint));
@@ -3156,7 +3156,7 @@ public class MainActivity extends AppCompatActivity {
     private void showEditionDialog(String subject, Button btnEdition) {
         List<String> editions = bank.editionsForSubject(pref.getGrade(), subject);
         final String[] items = new String[editions.size() + 1];
-        items[0] = getString(R.string.web_any_edition);
+        items[0] = getString(R.string.any_edition);
         for (int i = 0; i < editions.size(); i++) items[i + 1] = editions.get(i);
 
         String current = pref.getEditionForSubject(subject);
@@ -3214,7 +3214,7 @@ public class MainActivity extends AppCompatActivity {
             if (i > 0) sb.append(getString(R.string.join_separator_list));
             String edition = pref.getEditionForSubject(selected.get(i));
             sb.append(getString(R.string.edition_paren, edition.isEmpty()
-                    ? getString(R.string.web_any_edition) : edition));
+                    ? getString(R.string.any_edition) : edition));
         }
         return sb.toString();
     }
@@ -3222,9 +3222,9 @@ public class MainActivity extends AppCompatActivity {
     private String gradeLabel(int grade) {
         if (grade <= 6) return getString(R.string.grade_primary, grade);
         switch (grade) {
-            case 7: return getString(R.string.web_grade_j1);
-            case 8: return getString(R.string.web_grade_j2);
-            case 9: return getString(R.string.web_grade_j3);
+            case 7: return getString(R.string.grade_j1);
+            case 8: return getString(R.string.grade_j2);
+            case 9: return getString(R.string.grade_j3);
             default: return getString(R.string.grade_number, grade);
         }
     }
