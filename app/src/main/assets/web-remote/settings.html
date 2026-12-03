@@ -29,7 +29,146 @@
 <p class=hint>日程模式：按星期和时段自动切换家长/孩子；空档按默认模式。</p>
 </div>
 
-{{section_cards}}
+<script>
+// D-34：设置页 Web 文案集中在这里（页面 TEXT 表）；服务端只返回 code。
+window.SETTINGS_TEXT = {
+  errors: {
+    unknownSection: '未知设置分区，请刷新后重试',
+    modeInvalid: '运行模式无效，请刷新后重试',
+    unauthorized: '登录已过期，请重新登录'
+  },
+  adb: {
+    checking: '检测中…',
+    listening: '监听中',
+    notListening: '未监听',
+    restricted: '检测受限',
+    switchOn: '开',
+    switchOff: '关',
+    switchUnknown: '未知',
+    portPrefix: '端口：',
+    switchPrefix: '；调试开关：',
+    statusReadFailed: '状态读取失败：',
+    pinRequired: '请输入家长 PIN',
+    executing: '正在执行…',
+    opFailed: '操作失败：',
+    opFailedBare: '操作失败',
+    restoredToast: '已自动恢复为开启',
+    onToast: 'ADB 已开启',
+    offToast: 'ADB 已关闭'
+  },
+  common: {
+    loginExpired: '登录已过期',
+    requestFailed: '请求失败',
+    readFailed: '读取失败',
+    saveFailed: '保存失败',
+    saveRetry: '保存失败，请重试',
+    saving: '保存中…',
+    saved: '已保存',
+    networkError: '网络错误',
+    unknownError: '未知错误'
+  },
+  foreground: {
+    a11yRequired: '请先在电视上开启无障碍服务，才能读取前台应用',
+    noForeground: '当前没有检测到前台应用',
+    currentApp: '当前前台应用：',
+    packageLabel: '\n包名：',
+    alreadyWhitelisted: '\n已在白名单中',
+    noLauncher: '\n该应用没有桌面入口，将作为额外白名单加入',
+    addConfirm: '\n\n加入间隔锁屏白名单？',
+    addFailed: '加入失败',
+    addFailedPrefix: '加入失败：',
+    readFailedPrefix: '读取失败：'
+  },
+  update: {
+    sameVersionHint: '与当前版本相同，请勾选「允许同版本重装」',
+    signatureMismatch: 'APK 签名不一致',
+    packageMismatch: '包名不一致',
+    downgradeBlocked: '目标版本低于当前版本',
+    badApk: 'APK 无法解析',
+    notAllowed: '系统不允许安装',
+    chooseApk: '请先选择 APK 文件',
+    uploading: '正在上传并解析…',
+    currentPrefix: '当前：',
+    targetPrefix: '目标：',
+    packageMismatchNoInstall: '\n包名不一致，不能安装',
+    signatureMismatchNoInstall: '\n签名不一致，不能安装',
+    sameVersionForce: '\n与当前版本相同，安装需勾选「允许同版本重装」',
+    silentInstall: '\n可静默安装',
+    confirmOnTv: '\n需要电视上确认安装',
+    parseFailed: '解析失败',
+    parseFailedPrefix: '解析失败：',
+    installing: '正在安装…',
+    installFailedPrefix: '安装失败：',
+    submittedConfirm: '已提交，请在电视上确认安装',
+    installingRefresh: '正在安装，页面稍后会自动刷新…'
+  },
+  section: {
+    loadingHtml: '<p class=hint>加载中…</p>',
+    fieldLoadFailed: '字段加载失败，请重试',
+    fieldNetworkFailed: '网络错误，字段加载失败',
+    unsavedConfirm: '当前分区有未保存修改，确定放弃？',
+    fieldNotLoaded: '字段还没加载完成，请稍后重试',
+    networkNotSaved: '网络错误，分区未保存'
+  },
+  mode: {
+    choose: '请选择运行模式',
+    networkSaveFailed: '网络错误，保存失败'
+  },
+  cards: {
+    open: '设置',
+    titles: {
+      range: '出题范围',
+      interval: '出题间隔',
+      daily: '每日限时',
+      challenge: '答题挑战',
+      online: '在线题库',
+      content: '内容限制'
+    },
+    gradeSuffix: ' 年级',
+    noneSelected: '未选择',
+    minute: ' 分钟',
+    durationMinute: '分钟',
+    hour: '小时',
+    disabled: '未启用',
+    wrongPrefix: '答错后：',
+    wrongManual: '任意键',
+    wrongDelayPrefix: '延时 ',
+    second: ' 秒',
+    dailyLimitPrefix: '限制 ',
+    watchedPrefix: '已看 ',
+    dailyRemainingPrefix: ' · 剩余 ',
+    dailyReached: ' · 今日已用完',
+    questionSuffix: ' 题',
+    rewardPrefix: '奖励 ',
+    onlineNoUrl: '已开启 · 未配置地址',
+    appBlockPrefix: '应用限制 ',
+    on: '开',
+    off: '关',
+    appCountPrefix: ' · ',
+    appCountSuffix: ' 个应用',
+    titleBlockPrefix: ' · 标题限制 ',
+    keywordPrefix: ' · 关键词 ',
+    keywordSet: '已设置',
+    keywordNone: '无'
+  },
+  sections: {
+    range: '出题范围',
+    interval: '出题间隔',
+    daily: '每日限时',
+    challenge: '答题挑战',
+    online: '在线题库',
+    content: '内容限制'
+  }
+};
+window.settingsErrorText = function (res, fallback) {
+  var code = res && res.code;
+  var table = window.SETTINGS_TEXT.errors;
+  return (code && table[code]) || fallback;
+};
+</script>
+<div class="section-grid" id="sectionCards"></div>
+<script>window.__SECTION_CARDS__ = {{section_cards_json}};</script>
+<script src="/settings-cards.js?v=1"></script>
 
 {{app_mode_card}}
 {{permissions_card}}
@@ -402,106 +541,7 @@ document.addEventListener('change', function (e) {
   }
 });
 </script>
-<script>
-// D-34：设置页 Web 文案集中在这里（页面 TEXT 表）；服务端只返回 code。
-window.SETTINGS_TEXT = {
-  errors: {
-    unknownSection: '未知设置分区，请刷新后重试',
-    modeInvalid: '运行模式无效，请刷新后重试',
-    unauthorized: '登录已过期，请重新登录'
-  },
-  adb: {
-    checking: '检测中…',
-    listening: '监听中',
-    notListening: '未监听',
-    restricted: '检测受限',
-    switchOn: '开',
-    switchOff: '关',
-    switchUnknown: '未知',
-    portPrefix: '端口：',
-    switchPrefix: '；调试开关：',
-    statusReadFailed: '状态读取失败：',
-    pinRequired: '请输入家长 PIN',
-    executing: '正在执行…',
-    opFailed: '操作失败：',
-    opFailedBare: '操作失败',
-    restoredToast: '已自动恢复为开启',
-    onToast: 'ADB 已开启',
-    offToast: 'ADB 已关闭'
-  },
-  common: {
-    loginExpired: '登录已过期',
-    requestFailed: '请求失败',
-    readFailed: '读取失败',
-    saveFailed: '保存失败',
-    saveRetry: '保存失败，请重试',
-    saving: '保存中…',
-    saved: '已保存',
-    networkError: '网络错误',
-    unknownError: '未知错误'
-  },
-  foreground: {
-    a11yRequired: '请先在电视上开启无障碍服务，才能读取前台应用',
-    noForeground: '当前没有检测到前台应用',
-    currentApp: '当前前台应用：',
-    packageLabel: '\n包名：',
-    alreadyWhitelisted: '\n已在白名单中',
-    noLauncher: '\n该应用没有桌面入口，将作为额外白名单加入',
-    addConfirm: '\n\n加入间隔锁屏白名单？',
-    addFailed: '加入失败',
-    addFailedPrefix: '加入失败：',
-    readFailedPrefix: '读取失败：'
-  },
-  update: {
-    sameVersionHint: '与当前版本相同，请勾选「允许同版本重装」',
-    signatureMismatch: 'APK 签名不一致',
-    packageMismatch: '包名不一致',
-    downgradeBlocked: '目标版本低于当前版本',
-    badApk: 'APK 无法解析',
-    notAllowed: '系统不允许安装',
-    chooseApk: '请先选择 APK 文件',
-    uploading: '正在上传并解析…',
-    currentPrefix: '当前：',
-    targetPrefix: '目标：',
-    packageMismatchNoInstall: '\n包名不一致，不能安装',
-    signatureMismatchNoInstall: '\n签名不一致，不能安装',
-    sameVersionForce: '\n与当前版本相同，安装需勾选「允许同版本重装」',
-    silentInstall: '\n可静默安装',
-    confirmOnTv: '\n需要电视上确认安装',
-    parseFailed: '解析失败',
-    parseFailedPrefix: '解析失败：',
-    installing: '正在安装…',
-    installFailedPrefix: '安装失败：',
-    submittedConfirm: '已提交，请在电视上确认安装',
-    installingRefresh: '正在安装，页面稍后会自动刷新…'
-  },
-  section: {
-    loadingHtml: '<p class=hint>加载中…</p>',
-    fieldLoadFailed: '字段加载失败，请重试',
-    fieldNetworkFailed: '网络错误，字段加载失败',
-    unsavedConfirm: '当前分区有未保存修改，确定放弃？',
-    fieldNotLoaded: '字段还没加载完成，请稍后重试',
-    networkNotSaved: '网络错误，分区未保存'
-  },
-  mode: {
-    choose: '请选择运行模式',
-    networkSaveFailed: '网络错误，保存失败'
-  },
-  sections: {
-    range: '出题范围',
-    interval: '出题间隔',
-    daily: '每日限时',
-    challenge: '答题挑战',
-    online: '在线题库',
-    content: '内容限制'
-  }
-};
-window.settingsErrorText = function (res, fallback) {
-  var code = res && res.code;
-  var table = window.SETTINGS_TEXT.errors;
-  return (code && table[code]) || fallback;
-};
-</script>
+
 <script>
 (function () {
   // 分区字段模板：六个分区都在打开/改年级时向服务端请求片段，

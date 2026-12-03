@@ -324,6 +324,6 @@
     "web_wrong_manual",
     "web_wrong_seconds"
   ],
-  "webremote_cjk_lines": 66,
+  "webremote_cjk_lines": 42,
   "note": "D-34 基线：Web 页面不得新增 web_*；WebRemoteServer 不得新增中文字面量。"
 }

@@ -211,9 +211,11 @@ class P2GuardsTest(unittest.TestCase):
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         for block in ("{{mode_title}}", "{{app_mode_card}}"):
             self.assertIn(block, html)
-        # 分区卡片在权限状态卡前，且不再有整页保存按钮
-        self.assertIn("{{section_cards}}", html)
-        self.assertLess(html.index("{{section_cards}}"), html.index("{{permissions_card}}"))
+        # 分区卡片容器在权限状态卡前，且不再有整页保存按钮
+        self.assertIn('id="sectionCards"', html)
+        self.assertIn("{{section_cards_json}}", html)
+        self.assertLess(html.index('id="sectionCards"'), html.index("{{permissions_card}}"))
+        self.assertNotIn("{{section_cards}}", html)
         self.assertNotIn("{{save}}", html)
         # 关键词提示在列表后；白名单列表/提示已移到 assets 片段模板
         content_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
@@ -317,17 +319,20 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("name=unlock", interval_tpl)
 
     def test_section_card_summaries(self):
-        """摘要卡要能直接看出关键状态：内容限制的开关、每日限时的限制/已看时长。"""
+        """摘要卡由前端渲染：内容限制开关、每日限时限制/已看时长仍在卡片上。"""
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings-cards.js").read_text(encoding="utf-8")
+        self.assertIn("appBlockPrefix", js)
+        self.assertIn("dailyLimitPrefix", js)
+        self.assertIn("watchedPrefix", js)
+        self.assertIn("remainingSeconds", js)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        for key in ("appBlockPrefix:", "dailyLimitPrefix:", "watchedPrefix:"):
+            self.assertIn(key, html)
         java = read("WebRemoteServer.java")
-        start = java.index("private String sectionCards()")
-        end = java.index("\n    }", start)
-        body = java[start:end]
-        self.assertIn("应用限制", body)
-        self.assertIn("isAppBlockEnabled()", body)
-        self.assertIn("限制 ", body)
-        self.assertIn("getDailyLimitMinutes()", body)
-        self.assertIn("已看 ", body)
-        self.assertIn("getDailyTotalSeconds()", body)
+        self.assertNotIn("private String sectionCards()", java)
+        self.assertIn("sectionCardsJson", java)
+        self.assertIn("getDailyLimitMinutes()", java)
+        self.assertIn("getDailyTotalSeconds()", java)
 
     def test_schedule_modal_is_external_script(self):
         """日程浮窗脚本已抽到 assets/schedule.js；每次打开从已保存日程重建。"""
