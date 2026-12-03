@@ -247,7 +247,7 @@ class P2GuardsTest(unittest.TestCase):
         # 出题间隔同样改为片段（间隔 + 答错后两张卡），页面不再有对应卡片
         self.assertNotIn("id=secInterval", html)
         self.assertNotIn("id=secWrong", html)
-        self.assertIn("interval: {title: '出题间隔', remote: 'interval'}", html)
+        self.assertIn("interval: {title: SETTINGS_TEXT.sections.interval, remote: 'interval'}", html)
         self.assertIn("private String intervalFields(", java)
         self.assertIn("intervalapp_", java)
         # 片段 HTML 回到 assets，Java 只组装 token（同一套 {{token}} 机制）
@@ -273,7 +273,7 @@ class P2GuardsTest(unittest.TestCase):
         # 内容限制：应用拦截 + 标题关键词两张卡
         for sec_id in ("secContentApps", "secContentTitle"):
             self.assertNotIn("id=" + sec_id, html)
-        self.assertIn("content: {title: '内容限制', remote: 'content'}", html)
+        self.assertIn("content: {title: SETTINGS_TEXT.sections.content, remote: 'content'}", html)
         self.assertIn("private String contentFields(", java)
         self.assertTrue((assets / "section-content.html").is_file())
         self.assertIn('renderTemplate("web-remote/section-content.html"', java)
@@ -359,6 +359,20 @@ class P2GuardsTest(unittest.TestCase):
         self.assertNotIn("private static String dayLabel(", java)
         self.assertIn("MODE_INVALID", java)
         self.assertIn("UNKNOWN_SECTION", java)
+
+    def test_web_remote_copy_text_tables(self):
+        """D-34：设置页与选择器文案集中在页面/组件 TEXT 表。"""
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn("window.SETTINGS_TEXT = {", html)
+        for key in ("errors", "adb", "foreground", "update", "section", "mode", "sections"):
+            self.assertIn("  " + key + ": {", html)
+        self.assertIn("SETTINGS_TEXT.adb.checking", html)
+        self.assertIn("SETTINGS_TEXT.update.sameVersionHint", html)
+        self.assertIn("SETTINGS_TEXT.sections.range", html)
+        picker = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "app-picker.js").read_text(encoding="utf-8")
+        self.assertIn("var PICKER_TEXT = {", picker)
+        self.assertIn("PICKER_TEXT.saveFailedPrefix", picker)
+        self.assertIn("PICKER_TEXT.countPrefix", picker)
 
     def test_settings_grouping(self):
         """间隔锁屏模式/白名单放在出题设置最前；关键词应用入口紧跟标题拦截开关。"""

@@ -186,17 +186,17 @@ function openAdbModal() {
   adbToggleButtons();
   var s = document.getElementById('adbStatus');
   s.style.color = '';
-  s.textContent = '检测中…';
+  s.textContent = SETTINGS_TEXT.adb.checking;
   fetch('/api/debug/adb/status', {cache: 'no-store'}).then(function (r) {
     if (!r.ok) throw new Error('unauthorized');
     return r.json();
   }).then(function (j) {
     if (!j.ok) throw new Error(j.error || 'failed');
-    var port = j.listening === true ? '监听中' : (j.listening === false ? '未监听' : '检测受限');
-    var sw = j.enabled === 1 ? '开' : (j.enabled === 0 ? '关' : '未知');
-    s.textContent = '端口：' + port + '；调试开关：' + sw;
+    var port = j.listening === true ? SETTINGS_TEXT.adb.listening : (j.listening === false ? SETTINGS_TEXT.adb.notListening : SETTINGS_TEXT.adb.restricted);
+    var sw = j.enabled === 1 ? SETTINGS_TEXT.adb.switchOn : (j.enabled === 0 ? SETTINGS_TEXT.adb.switchOff : SETTINGS_TEXT.adb.switchUnknown);
+    s.textContent = SETTINGS_TEXT.adb.portPrefix + port + SETTINGS_TEXT.adb.switchPrefix + sw;
   }).catch(function (e) {
-    s.textContent = '状态读取失败：' + e.message;
+    s.textContent = SETTINGS_TEXT.adb.statusReadFailed + e.message;
   });
 }
 
@@ -209,16 +209,16 @@ function closeAdbModal() {
 
 function addForegroundApp() {
   fetch('/api/foreground-app', {cache: 'no-store'}).then(function (r) {
-    if (r.status === 401) throw new Error('登录已过期');
+    if (r.status === 401) throw new Error(SETTINGS_TEXT.common.loginExpired);
     return r.json();
   }).then(function (j) {
-    if (!j.ok) throw new Error(j.error || '读取失败');
-    if (j.a11y !== 1) { alert('请先在电视上开启无障碍服务，才能读取前台应用'); return; }
-    if (!j.pkg) { alert('当前没有检测到前台应用'); return; }
-    var msg = '当前前台应用：' + (j.label || j.pkg) + '\n包名：' + j.pkg;
-    if (j.whitelisted) { alert(msg + '\n已在白名单中'); return; }
-    if (!j.enumerable) msg += '\n该应用没有桌面入口，将作为额外白名单加入';
-    if (!confirm(msg + '\n\n加入间隔锁屏白名单？')) return;
+    if (!j.ok) throw new Error(j.error || SETTINGS_TEXT.common.readFailed);
+    if (j.a11y !== 1) { alert(SETTINGS_TEXT.foreground.a11yRequired); return; }
+    if (!j.pkg) { alert(SETTINGS_TEXT.foreground.noForeground); return; }
+    var msg = SETTINGS_TEXT.foreground.currentApp + (j.label || j.pkg) + SETTINGS_TEXT.foreground.packageLabel + j.pkg;
+    if (j.whitelisted) { alert(msg + SETTINGS_TEXT.foreground.alreadyWhitelisted); return; }
+    if (!j.enumerable) msg += SETTINGS_TEXT.foreground.noLauncher;
+    if (!confirm(msg + SETTINGS_TEXT.foreground.addConfirm)) return;
     var csrfInput = document.querySelector('form[action="/save"] input[name=csrf]');
     var csrf = csrfInput ? csrfInput.value : '';
     fetch('/api/settings/interval-whitelist', {
@@ -226,12 +226,12 @@ function addForegroundApp() {
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
       body: JSON.stringify({action: 'add', pkg: j.pkg})
     }).then(function (r) {
-      return r.json().catch(function () { return {ok: false, error: '请求失败'}; });
+      return r.json().catch(function () { return {ok: false, error: SETTINGS_TEXT.common.requestFailed}; });
     }).then(function (k) {
-      if (!k.ok) throw new Error(k.error || '加入失败');
+      if (!k.ok) throw new Error(k.error || SETTINGS_TEXT.foreground.addFailed);
       location.reload();
-    }).catch(function (e) { alert('加入失败：' + e.message); });
-  }).catch(function (e) { alert('读取失败：' + e.message); });
+    }).catch(function (e) { alert(SETTINGS_TEXT.foreground.addFailedPrefix + e.message); });
+  }).catch(function (e) { alert(SETTINGS_TEXT.foreground.readFailedPrefix + e.message); });
 }
 
 var updateReady = false;
@@ -260,44 +260,44 @@ function updateCsrf() {
 
 function updateErrorText(code) {
   var map = {
-    SAME_VERSION: '与当前版本相同，请勾选「允许同版本重装」',
-    SIGNATURE_MISMATCH: 'APK 签名不一致',
-    PACKAGE_MISMATCH: '包名不一致',
-    DOWNGRADE_BLOCKED: '目标版本低于当前版本',
-    BAD_APK: 'APK 无法解析',
-    SAVE_FAILED: '保存失败',
-    NOT_ALLOWED: '系统不允许安装'
+    SAME_VERSION: SETTINGS_TEXT.update.sameVersionHint,
+    SIGNATURE_MISMATCH: SETTINGS_TEXT.update.signatureMismatch,
+    PACKAGE_MISMATCH: SETTINGS_TEXT.update.packageMismatch,
+    DOWNGRADE_BLOCKED: SETTINGS_TEXT.update.downgradeBlocked,
+    BAD_APK: SETTINGS_TEXT.update.badApk,
+    SAVE_FAILED: SETTINGS_TEXT.common.saveFailed,
+    NOT_ALLOWED: SETTINGS_TEXT.update.notAllowed
   };
-  return map[code] || code || '未知错误';
+  return map[code] || code || SETTINGS_TEXT.common.unknownError;
 }
 
 function updateInspect() {
   var file = document.getElementById('updateFile').files[0];
   var s = document.getElementById('updateStatus');
-  if (!file) { s.textContent = '请先选择 APK 文件'; return; }
-  s.textContent = '正在上传并解析…';
+  if (!file) { s.textContent = SETTINGS_TEXT.update.chooseApk; return; }
+  s.textContent = SETTINGS_TEXT.update.uploading;
   updateReady = false;
   document.getElementById('updateInstall').disabled = true;
   fetch('/api/update/inspect?name=' + encodeURIComponent(file.name), {
     method: 'POST',
     headers: {'Content-Type': 'application/octet-stream', 'X-CSRF-Token': updateCsrf()},
     body: file
-  }).then(function (r) { return r.json().catch(function () { return {ok: false, error: '请求失败'}; }); })
+  }).then(function (r) { return r.json().catch(function () { return {ok: false, error: SETTINGS_TEXT.common.requestFailed}; }); })
     .then(function (j) {
-      if (!j.ok) throw new Error(j.error || '解析失败');
-      var msg = '当前：' + j.currentVersionName + '（' + j.currentVersionCode + '）\n'
-        + '目标：' + j.versionName + '（' + j.versionCode + '）';
-      if (!j.packageOk) { s.textContent = msg + '\n包名不一致，不能安装'; return; }
-      if (!j.signatureOk) { s.textContent = msg + '\n签名不一致，不能安装'; return; }
+      if (!j.ok) throw new Error(j.error || SETTINGS_TEXT.update.parseFailed);
+      var msg = SETTINGS_TEXT.update.currentPrefix + j.currentVersionName + '（' + j.currentVersionCode + '）\n'
+        + SETTINGS_TEXT.update.targetPrefix + j.versionName + '（' + j.versionCode + '）';
+      if (!j.packageOk) { s.textContent = msg + SETTINGS_TEXT.update.packageMismatchNoInstall; return; }
+      if (!j.signatureOk) { s.textContent = msg + SETTINGS_TEXT.update.signatureMismatchNoInstall; return; }
       if (j.versionCode === j.currentVersionCode
         && !document.getElementById('updateForce').checked) {
-      msg += '\n与当前版本相同，安装需勾选「允许同版本重装」';
+      msg += SETTINGS_TEXT.update.sameVersionForce;
     }
-    s.textContent = msg + (j.silent ? '\n可静默安装' : '\n需要电视上确认安装');
+    s.textContent = msg + (j.silent ? SETTINGS_TEXT.update.silentInstall : SETTINGS_TEXT.update.confirmOnTv);
       updateReady = true;
       document.getElementById('updateInstall').disabled = false;
     })
-    .catch(function (e) { s.textContent = '解析失败：' + e.message; });
+    .catch(function (e) { s.textContent = SETTINGS_TEXT.update.parseFailedPrefix + e.message; });
 }
 
 async function updateInstall() {
@@ -305,7 +305,7 @@ async function updateInstall() {
   var s = document.getElementById('updateStatus');
   var btn = document.getElementById('updateInstall');
   var force = document.getElementById('updateForce').checked;
-  s.textContent = '正在安装…';
+  s.textContent = SETTINGS_TEXT.update.installing;
   btn.disabled = true;
   try {
     var res = await fetch('/api/update/install', {
@@ -318,17 +318,17 @@ async function updateInstall() {
     try { j = JSON.parse(text); } catch (e) { }
     if (!res.ok || !j || j.ok === false) {
       var code = (j && (j.error || j.code)) || ('HTTP ' + res.status);
-      s.textContent = '安装失败：' + updateErrorText(code);
+      s.textContent = SETTINGS_TEXT.update.installFailedPrefix + updateErrorText(code);
       btn.disabled = false;
       return;
     }
     s.textContent = (j.silent === false)
-      ? '已提交，请在电视上确认安装'
-      : '正在安装，页面稍后会自动刷新…';
+      ? SETTINGS_TEXT.update.submittedConfirm
+      : SETTINGS_TEXT.update.installingRefresh;
     pollUpdateHealth();
   } catch (e) {
     // 静默安装时进程会被杀，fetch 可能直接断连，按“安装中”处理
-    s.textContent = '正在安装，页面稍后会自动刷新…';
+    s.textContent = SETTINGS_TEXT.update.installingRefresh;
     pollUpdateHealth();
   }
 }
@@ -346,26 +346,26 @@ function pollUpdateHealth() {
 function adbSubmit(action) {
   var pin = document.getElementById('adbPin').value.trim();
   var s = document.getElementById('adbStatus');
-  if (!pin) { s.textContent = '请输入家长 PIN'; return; }
+  if (!pin) { s.textContent = SETTINGS_TEXT.adb.pinRequired; return; }
   var csrfInput = document.querySelector('form[action="/save"] input[name=csrf]');
   var csrf = csrfInput ? csrfInput.value : '';
-  s.textContent = '正在执行…';
+  s.textContent = SETTINGS_TEXT.adb.executing;
   fetch('/api/debug/adb', {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
     body: JSON.stringify({pin: pin, confirm: true, action: action})
   }).then(function (r) {
-    return r.json().catch(function () { return {ok: false, error: '请求失败'}; });
+    return r.json().catch(function () { return {ok: false, error: SETTINGS_TEXT.common.requestFailed}; });
   }).then(function (j) {
-    if (!j.ok) throw new Error(j.error || '操作失败');
-    var port = j.listening === true ? '监听中' : (j.listening === false ? '未监听' : '检测受限');
-    var sw = j.enabled === 1 ? '开' : (j.enabled === 0 ? '关' : '未知');
+    if (!j.ok) throw new Error(j.error || SETTINGS_TEXT.adb.opFailedBare);
+    var port = j.listening === true ? SETTINGS_TEXT.adb.listening : (j.listening === false ? SETTINGS_TEXT.adb.notListening : SETTINGS_TEXT.adb.restricted);
+    var sw = j.enabled === 1 ? SETTINGS_TEXT.adb.switchOn : (j.enabled === 0 ? SETTINGS_TEXT.adb.switchOff : SETTINGS_TEXT.adb.switchUnknown);
     if (j.restored) {
       s.style.color = '#e63946';
-      s.textContent = '端口：' + port + '；调试开关：' + sw + '。' + (j.warning || '');
+      s.textContent = SETTINGS_TEXT.adb.portPrefix + port + SETTINGS_TEXT.adb.switchPrefix + sw + '。' + (j.warning || '');
       var warnToast = document.createElement('div');
       warnToast.className = 'app-picker-toast';
-      warnToast.textContent = '已自动恢复为开启';
+      warnToast.textContent = SETTINGS_TEXT.adb.restoredToast;
       document.body.appendChild(warnToast);
       setTimeout(function () { warnToast.classList.add('show'); }, 10);
       setTimeout(function () {
@@ -374,16 +374,16 @@ function adbSubmit(action) {
       }, 2200);
       return;
     }
-    s.textContent = '端口：' + port + '；调试开关：' + sw;
+    s.textContent = SETTINGS_TEXT.adb.portPrefix + port + SETTINGS_TEXT.adb.switchPrefix + sw;
     closeAdbModal();
     var t = document.createElement('div');
     t.className = 'app-picker-toast';
-    t.textContent = action === 'on' ? 'ADB 已开启' : 'ADB 已关闭';
+    t.textContent = action === 'on' ? SETTINGS_TEXT.adb.onToast : SETTINGS_TEXT.adb.offToast;
     document.body.appendChild(t);
     setTimeout(function () { t.classList.add('show'); }, 10);
     setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.remove(); }, 250); }, 1400);
   }).catch(function (e) {
-    s.textContent = '操作失败：' + e.message;
+    s.textContent = SETTINGS_TEXT.adb.opFailed + e.message;
   });
 }
 document.addEventListener('keydown', function (e) {
@@ -403,15 +403,103 @@ document.addEventListener('change', function (e) {
 });
 </script>
 <script>
-// D-34：设置页服务端错误 code → 页面文案（后续可整表迁入页面 TEXT）
-window.SETTINGS_ERROR_TEXT = {
-  UNKNOWN_SECTION: '未知设置分区，请刷新后重试',
-  MODE_INVALID: '运行模式无效，请刷新后重试',
-  UNAUTHORIZED: '登录已过期，请重新登录'
+// D-34：设置页 Web 文案集中在这里（页面 TEXT 表）；服务端只返回 code。
+window.SETTINGS_TEXT = {
+  errors: {
+    unknownSection: '未知设置分区，请刷新后重试',
+    modeInvalid: '运行模式无效，请刷新后重试',
+    unauthorized: '登录已过期，请重新登录'
+  },
+  adb: {
+    checking: '检测中…',
+    listening: '监听中',
+    notListening: '未监听',
+    restricted: '检测受限',
+    switchOn: '开',
+    switchOff: '关',
+    switchUnknown: '未知',
+    portPrefix: '端口：',
+    switchPrefix: '；调试开关：',
+    statusReadFailed: '状态读取失败：',
+    pinRequired: '请输入家长 PIN',
+    executing: '正在执行…',
+    opFailed: '操作失败：',
+    opFailedBare: '操作失败',
+    restoredToast: '已自动恢复为开启',
+    onToast: 'ADB 已开启',
+    offToast: 'ADB 已关闭'
+  },
+  common: {
+    loginExpired: '登录已过期',
+    requestFailed: '请求失败',
+    readFailed: '读取失败',
+    saveFailed: '保存失败',
+    saveRetry: '保存失败，请重试',
+    saving: '保存中…',
+    saved: '已保存',
+    networkError: '网络错误',
+    unknownError: '未知错误'
+  },
+  foreground: {
+    a11yRequired: '请先在电视上开启无障碍服务，才能读取前台应用',
+    noForeground: '当前没有检测到前台应用',
+    currentApp: '当前前台应用：',
+    packageLabel: '\n包名：',
+    alreadyWhitelisted: '\n已在白名单中',
+    noLauncher: '\n该应用没有桌面入口，将作为额外白名单加入',
+    addConfirm: '\n\n加入间隔锁屏白名单？',
+    addFailed: '加入失败',
+    addFailedPrefix: '加入失败：',
+    readFailedPrefix: '读取失败：'
+  },
+  update: {
+    sameVersionHint: '与当前版本相同，请勾选「允许同版本重装」',
+    signatureMismatch: 'APK 签名不一致',
+    packageMismatch: '包名不一致',
+    downgradeBlocked: '目标版本低于当前版本',
+    badApk: 'APK 无法解析',
+    notAllowed: '系统不允许安装',
+    chooseApk: '请先选择 APK 文件',
+    uploading: '正在上传并解析…',
+    currentPrefix: '当前：',
+    targetPrefix: '目标：',
+    packageMismatchNoInstall: '\n包名不一致，不能安装',
+    signatureMismatchNoInstall: '\n签名不一致，不能安装',
+    sameVersionForce: '\n与当前版本相同，安装需勾选「允许同版本重装」',
+    silentInstall: '\n可静默安装',
+    confirmOnTv: '\n需要电视上确认安装',
+    parseFailed: '解析失败',
+    parseFailedPrefix: '解析失败：',
+    installing: '正在安装…',
+    installFailedPrefix: '安装失败：',
+    submittedConfirm: '已提交，请在电视上确认安装',
+    installingRefresh: '正在安装，页面稍后会自动刷新…'
+  },
+  section: {
+    loadingHtml: '<p class=hint>加载中…</p>',
+    fieldLoadFailed: '字段加载失败，请重试',
+    fieldNetworkFailed: '网络错误，字段加载失败',
+    unsavedConfirm: '当前分区有未保存修改，确定放弃？',
+    fieldNotLoaded: '字段还没加载完成，请稍后重试',
+    networkNotSaved: '网络错误，分区未保存'
+  },
+  mode: {
+    choose: '请选择运行模式',
+    networkSaveFailed: '网络错误，保存失败'
+  },
+  sections: {
+    range: '出题范围',
+    interval: '出题间隔',
+    daily: '每日限时',
+    challenge: '答题挑战',
+    online: '在线题库',
+    content: '内容限制'
+  }
 };
 window.settingsErrorText = function (res, fallback) {
   var code = res && res.code;
-  return (code && window.SETTINGS_ERROR_TEXT[code]) || fallback;
+  var table = window.SETTINGS_TEXT.errors;
+  return (code && table[code]) || fallback;
 };
 </script>
 <script>
@@ -419,12 +507,12 @@ window.settingsErrorText = function (res, fallback) {
   // 分区字段模板：六个分区都在打开/改年级时向服务端请求片段，
   // 页面本身只保留摘要卡片，不再隐藏整张分区卡片。
   var SECTIONS = {
-    range: {title: '出题范围', remote: 'range'},
-    interval: {title: '出题间隔', remote: 'interval'},
-    daily: {title: '每日限时', remote: 'daily'},
-    challenge: {title: '答题挑战', remote: 'challenge'},
-    online: {title: '在线题库', remote: 'online'},
-    content: {title: '内容限制', remote: 'content'}
+    range: {title: SETTINGS_TEXT.sections.range, remote: 'range'},
+    interval: {title: SETTINGS_TEXT.sections.interval, remote: 'interval'},
+    daily: {title: SETTINGS_TEXT.sections.daily, remote: 'daily'},
+    challenge: {title: SETTINGS_TEXT.sections.challenge, remote: 'challenge'},
+    online: {title: SETTINGS_TEXT.sections.online, remote: 'online'},
+    content: {title: SETTINGS_TEXT.sections.content, remote: 'content'}
   };
   var currentSection = '';
   var openedInputs = [];
@@ -458,7 +546,7 @@ window.settingsErrorText = function (res, fallback) {
       if (xhr.status !== 200) {
         remoteLoaded = false;
         body.innerHTML = '';
-        showSectionError('字段加载失败，请重试');
+        showSectionError(SETTINGS_TEXT.section.fieldLoadFailed);
         return;
       }
       body.innerHTML = xhr.responseText;
@@ -478,7 +566,7 @@ window.settingsErrorText = function (res, fallback) {
       if (seq !== remoteSeq) return;
       remoteLoaded = false;
       body.innerHTML = '';
-      showSectionError('网络错误，字段加载失败');
+      showSectionError(SETTINGS_TEXT.section.fieldNetworkFailed);
     };
     xhr.send();
   }
@@ -496,7 +584,7 @@ window.settingsErrorText = function (res, fallback) {
     showSectionError('');
     sectionSaved = false;
     openedInputs = [];
-    body.innerHTML = '<p class=hint>加载中…</p>';
+    body.innerHTML = SETTINGS_TEXT.section.loadingHtml;
     document.getElementById('sectionModal').classList.add('open');
     loadRemoteSection(conf.remote, '');
   }
@@ -514,7 +602,7 @@ window.settingsErrorText = function (res, fallback) {
     return false;
   }
   window.closeSectionModal = function () {
-    if (!sectionSaved && sectionDirty() && !confirm('当前分区有未保存修改，确定放弃？')) return;
+    if (!sectionSaved && sectionDirty() && !confirm(SETTINGS_TEXT.section.unsavedConfirm)) return;
     var body = document.getElementById('sectionBody');
     remoteSeq++;
     // 服务端片段：关闭即丢弃，不留在页面上。
@@ -547,7 +635,7 @@ window.settingsErrorText = function (res, fallback) {
     showSectionError('');
     var conf = SECTIONS[currentSection] || {};
     if (!conf.remote || !remoteLoaded) {
-      showSectionError('字段还没加载完成，请稍后重试');
+      showSectionError(SETTINGS_TEXT.section.fieldNotLoaded);
       return;
     }
     var xhr = new XMLHttpRequest();
@@ -563,11 +651,11 @@ window.settingsErrorText = function (res, fallback) {
         closeSectionModal();
         location.reload();
       } else {
-        showSectionError(window.settingsErrorText(res, '保存失败，请重试'));
+        showSectionError(window.settingsErrorText(res, SETTINGS_TEXT.common.saveRetry));
       }
     };
     xhr.onerror = function () {
-      showSectionError('网络错误，分区未保存');
+      showSectionError(SETTINGS_TEXT.section.networkNotSaved);
     };
     xhr.send(collectSection());
   };
@@ -598,9 +686,9 @@ window.settingsErrorText = function (res, fallback) {
   btn.addEventListener('click', function () {
     var checked = document.querySelector('input[name=mode]:checked');
     var msg = document.getElementById('modeSaveMsg');
-    if (!checked) { if (msg) msg.textContent = '请选择运行模式'; return; }
+    if (!checked) { if (msg) msg.textContent = SETTINGS_TEXT.mode.choose; return; }
     btn.disabled = true;
-    if (msg) msg.textContent = '保存中…';
+    if (msg) msg.textContent = SETTINGS_TEXT.common.saving;
     var xhr = new XMLHttpRequest();
     xhr.open('POST', '/settings/mode', true);
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
@@ -609,16 +697,16 @@ window.settingsErrorText = function (res, fallback) {
       var res = null;
       try { res = JSON.parse(xhr.responseText); } catch (e) {}
       if (xhr.status === 200 && res && res.ok) {
-        if (msg) msg.textContent = '已保存';
+        if (msg) msg.textContent = SETTINGS_TEXT.common.saved;
         location.reload();
       } else {
         btn.disabled = false;
-        if (msg) msg.textContent = window.settingsErrorText(res, '保存失败');
+        if (msg) msg.textContent = window.settingsErrorText(res, SETTINGS_TEXT.common.saveFailed);
       }
     };
     xhr.onerror = function () {
       btn.disabled = false;
-      if (msg) msg.textContent = '网络错误，保存失败';
+      if (msg) msg.textContent = SETTINGS_TEXT.mode.networkSaveFailed;
     };
     var csrf = document.querySelector('form[action="/save"] input[name=csrf]');
     xhr.send('mode=' + encodeURIComponent(checked.value)
@@ -642,7 +730,7 @@ window.settingsErrorText = function (res, fallback) {
       if (idx >= 0) packages.push(name.slice(idx + 1));
     }
     var msg = document.getElementById('desktopAppsMsg');
-    btn.disabled = true; if (msg) msg.textContent = '保存中…';
+    btn.disabled = true; if (msg) msg.textContent = SETTINGS_TEXT.common.saving;
     var csrf = document.querySelector('form[action="/save"] input[name=csrf]');
     var xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/settings/apps', true);
@@ -652,12 +740,12 @@ window.settingsErrorText = function (res, fallback) {
       var res = null; try { res = JSON.parse(xhr.responseText); } catch (e) {}
       btn.disabled = false;
       if (xhr.status === 200 && res && res.ok) {
-        if (msg) msg.textContent = '已保存';
+        if (msg) msg.textContent = SETTINGS_TEXT.common.saved;
       } else {
-        if (msg) msg.textContent = (res && res.error) ? res.error : '保存失败';
+        if (msg) msg.textContent = (res && res.error) ? res.error : SETTINGS_TEXT.common.saveFailed;
       }
     };
-    xhr.onerror = function () { btn.disabled = false; if (msg) msg.textContent = '网络错误'; };
+    xhr.onerror = function () { btn.disabled = false; if (msg) msg.textContent = SETTINGS_TEXT.common.networkError; };
     xhr.send(JSON.stringify({kind: 'desktop', packages: packages}));
   });
 })();
