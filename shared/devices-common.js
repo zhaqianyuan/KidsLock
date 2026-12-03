@@ -53,6 +53,36 @@ var TEXT = {
       local: '本机升级',
       external: '外部安装'
     }
+  },
+  labels: {
+    unknown: '未知',
+    unknownDevice: '未知设备',
+    appOnline: 'App 在线',
+    webStatus: 'Web 状态',
+    backendService: '后台服务',
+    webPort: 'Web 端口',
+    lastReport: '最近上报',
+    lastWebProbe: '最后 Web 探测',
+    lastFetch: '最近取题',
+    foreground: '当前前台',
+    playing: '正在播放',
+    status: '当前状态',
+    mode: '当前模式',
+    noReadableTitle: '未检测到可读标题',
+    webUnknown: 'Web 未知',
+    permissionUnavailable: '权限无法获取，请更新客户端版本',
+    offlineHint: '客户端离线，显示最后一次上报的权限状态'
+  },
+  buttons: {
+    editPort: '修改端口',
+    refresh: '强制刷新',
+    manage: '管理页',
+    remoteUpgrade: '远程升级',
+    adbGrant: 'ADB 权限',
+    merge: '合并到…',
+    cleanup: '清理',
+    rename: '重命名（留空恢复原始命名）',
+    lastUpgrade: '最近升级：'
   }
 };
 
@@ -200,7 +230,7 @@ function statusText(d) {
   function permissionHtml(d) {
     if (!d.permissions_reported) {
       return '<div class="permissions-hint"><i class="fas fa-circle-info"></i> '
-        + '权限无法获取，请更新客户端版本</div>';
+        + '' + TEXT.labels.permissionUnavailable + '</div>';
     }
     var html = '<div class="permissions' + (d.permissions_stale ? ' stale' : '') + '">';
     PERM_ROWS.forEach(function (row, index) {
@@ -221,7 +251,7 @@ function statusText(d) {
     });
     html += '</div>';
     if (d.permissions_stale) {
-      html += '<div class="permissions-hint">客户端离线，显示最后一次上报的权限状态</div>';
+      html += '<div class="permissions-hint">' + TEXT.labels.offlineHint + '</div>';
     }
     return html;
   }
@@ -230,7 +260,7 @@ function statusText(d) {
   function renameButton(key, currentName) {
     return ' <button type="button" class="device-rename" data-action="rename" data-key="'
       + key + '" data-name="' + Common.esc(currentName)
-      + '" title="重命名（留空恢复原始命名）"><i class="fas fa-pen"></i></button>';
+      + '" title="' + TEXT.buttons.rename + '"><i class="fas fa-pen"></i></button>';
   }
 
   function card(d) {
@@ -238,7 +268,7 @@ function statusText(d) {
     var html = '<div class="device-card" data-key="' + key + '">';
     var osText = d.android_version ? Common.esc(d.android_version) : '未知';
     html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
-      + Common.esc(d.display_name || d.model || '未知设备')
+      + Common.esc(d.display_name || d.model || TEXT.labels.unknownDevice)
       + renameButton(key, d.display_name || '') + '</div><div class="device-sub">Android '
       + osText + '</div></div>'
       + '<span class="device-badges"><span class="device-badge ' + appClass(d) + '">'
@@ -246,33 +276,33 @@ function statusText(d) {
     html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
       + Common.esc(d.app_version || '-') + ' ' + homeModeBadge(d) + '</div>';
     if (d.last_upgrade && d.last_upgrade.at) {
-      html += '<div class="device-meta">最近升级：' + Common.esc(d.last_upgrade.version || '-')
+      html += '<div class="device-meta">' + TEXT.buttons.lastUpgrade + '' + Common.esc(d.last_upgrade.version || '-')
         + '（' + Common.esc(Common.formatTime(d.last_upgrade.at)) + '，'
         + Common.esc(upgradeSourceLabel(d.last_upgrade.source)) + '）</div>';
     }
     html += '<div class="device-grid">';
-    html += '<div class="device-field"><label>App 在线</label><span><span class="device-badge '
+    html += '<div class="device-field"><label>' + TEXT.labels.appOnline + '</label><span><span class="device-badge '
       + appBadgeClass(d) + '">' + Common.esc(d.app_label) + '</span></span></div>';
-    html += '<div class="device-field"><label>Web 状态</label><span><span class="device-badge '
-      + badgeClass(d.web_state || '') + '">' + Common.esc(d.web_status || 'Web 未知') + '</span></span></div>';
-    html += '<div class="device-field"><label>后台服务</label><span class="device-badge '
+    html += '<div class="device-field"><label>' + TEXT.labels.webStatus + '</label><span><span class="device-badge '
+      + badgeClass(d.web_state || '') + '">' + Common.esc(d.web_status || TEXT.labels.webUnknown) + '</span></span></div>';
+    html += '<div class="device-field"><label>' + TEXT.labels.backendService + '</label><span class="device-badge '
       + serviceClass(d.service_state) + '">' + Common.esc(serviceLabel(d.service_state)) + '</span></div>';
-    html += '<div class="device-field"><label>Web 端口</label><span>'
+    html += '<div class="device-field"><label>' + TEXT.labels.webPort + '</label><span>'
       + Common.esc(String(d.web_port || 8080))
       + (d.can_edit_port
         ? '<button type="button" class="device-port-edit" data-action="port" data-key="' + key
           + '" data-port="' + Number(d.web_port || 8080) + '" title="修改端口">'
-          + '<i class="fas fa-pen"></i> 修改端口</button>'
+          + '<i class="fas fa-pen"></i> ' + TEXT.buttons.editPort + '</button>'
         : '')
       + '</span></div>';
     var canRefresh = d.web_enabled === true && d.web_listening === true
       && d.refresh_supported === true;
-    html += '<div class="device-field"><label>最近上报'
+    html += '<div class="device-field"><label>' + TEXT.labels.lastReport + ''
       + (canRefresh ? '<button type="button" class="device-refresh-btn" data-action="refresh" data-key="'
-          + Common.esc(d.key) + '">强制刷新</button>' : '')
+          + Common.esc(d.key) + '">' + TEXT.buttons.refresh + '</button>' : '')
       + '</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
-    html += '<div class="device-field"><label>最后 Web 探测</label><span>' + Common.esc(Common.formatTime(d.last_web_probe)) + '</span></div>';
-    html += '<div class="device-field"><label>最近取题</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
+    html += '<div class="device-field"><label>' + TEXT.labels.lastWebProbe + '</label><span>' + Common.esc(Common.formatTime(d.last_web_probe)) + '</span></div>';
+    html += '<div class="device-field"><label>' + TEXT.labels.lastFetch + '</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
     html += '</div>';
     var liveRows = '';
     if (d.foreground && (d.foreground.label || d.foreground.package)) {
@@ -280,21 +310,21 @@ function statusText(d) {
       var fgPkg = d.foreground.label && d.foreground.package ? d.foreground.package : '';
       var fgHtml = Common.esc(fgName);
       if (fgPkg) fgHtml += '<span class="device-pkg">' + Common.esc(fgPkg) + '</span>';
-      liveRows += '<div class="device-field"><label>当前前台</label><span>' + fgHtml + '</span></div>';
+      liveRows += '<div class="device-field"><label>' + TEXT.labels.foreground + '</label><span>' + fgHtml + '</span></div>';
     }
     if (d.playing) {
-      var play = '未检测到可读标题';
+      var play = TEXT.labels.noReadableTitle;
       if (d.playing.active && d.playing.title) {
         play = d.playing.title + (d.playing.artist ? ' · ' + d.playing.artist : '');
       }
-      liveRows += '<div class="device-field"><label>正在播放</label><span>' + Common.esc(play) + '</span></div>';
+      liveRows += '<div class="device-field"><label>' + TEXT.labels.playing + '</label><span>' + Common.esc(play) + '</span></div>';
     }
     var liveStatus = statusText(d);
     if (liveStatus) {
-      liveRows += '<div class="device-field"><label>当前状态</label><span>' + Common.esc(liveStatus) + '</span></div>';
+      liveRows += '<div class="device-field"><label>' + TEXT.labels.status + '</label><span>' + Common.esc(liveStatus) + '</span></div>';
     }
     if (d.schedule_mode === true) {
-      liveRows += '<div class="device-field"><label>当前模式</label><span>' + roleBadge(d) + '</span></div>';
+      liveRows += '<div class="device-field"><label>' + TEXT.labels.mode + '</label><span>' + roleBadge(d) + '</span></div>';
     }
     if (liveRows) html += '<div class="device-grid">' + liveRows + '</div>';
     html += permissionHtml(d);
@@ -303,22 +333,22 @@ function statusText(d) {
     if (d.web_url && isHttpUrl(d.web_url)) {
       row1 += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener"'
         + ' data-sso-key="' + key + '" title="打开管理页">'
-        + '<i class="fas fa-arrow-up-right-from-square"></i> 管理页</a>';
+        + '<i class="fas fa-arrow-up-right-from-square"></i> ' + TEXT.buttons.manage + '</a>';
     }
     if ((d.device_owner === true && d.update_supported === true) || d.adb_state === 'ENABLED') {
       row1 += '<button type="button" data-action="upgrade" data-key="' + key + '">'
-        + '<i class="fas fa-cloud-arrow-up"></i> 远程升级</button>';
+        + '<i class="fas fa-cloud-arrow-up"></i> ' + TEXT.buttons.remoteUpgrade + '</button>';
     }
     if (d.adb_state === 'ENABLED') {
       row1 += '<button type="button" data-action="adb-grant" data-key="' + key + '">'
-        + '<i class="fas fa-key"></i> ADB 权限</button>';
+        + '<i class="fas fa-key"></i> ' + TEXT.buttons.adbGrant + '</button>';
     }
     if (row1) html += '<div class="device-action-row">' + row1 + '</div>';
     html += '<div class="device-action-row">'
       + '<button type="button" data-action="merge" data-key="' + key + '">'
-      + '<i class="fas fa-code-merge"></i> 合并到…</button>'
+      + '<i class="fas fa-code-merge"></i> ' + TEXT.buttons.merge + '</button>'
       + '<button type="button" class="danger" data-action="delete" data-key="' + key + '">'
-      + '<i class="fas fa-trash-alt"></i> 清理</button></div>';
+      + '<i class="fas fa-trash-alt"></i> ' + TEXT.buttons.cleanup + '</button></div>';
     html += '</div></div>';
     return html;
   }
