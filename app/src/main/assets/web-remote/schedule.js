@@ -25,6 +25,16 @@
     copyWeekendConfirm: '用周六的时段覆盖周日？',
     errStartBeforeEnd: '{0}：开始时间必须早于结束时间（{1} → {2}）',
     errOverlap: '{0}：{1}-{2} 与 {3}-{4} 重叠',
+    errCodes: {
+      SCHEDULE_TOO_LARGE: '日程数据过大，未保存',
+      SCHEDULE_INVALID_JSON: '日程数据格式错误，未保存',
+      SCHEDULE_TOO_MANY_SLOTS: '{0}：同一天时段不能超过 24 个',
+      SCHEDULE_SLOT_INVALID: '{0}：时段格式错误',
+      SCHEDULE_TIME_INVALID: '{0}：时间必须使用 HH:mm',
+      SCHEDULE_TIME_ORDER: '{0}：开始时间必须早于结束时间（{1} → {2}）',
+      SCHEDULE_MODE_INVALID: '{0}：时段模式错误',
+      SCHEDULE_OVERLAP: '{0}：{1}-{2} 与 {3}-{4} 重叠'
+    },
     saveFailed: '保存失败，请重试',
     saveNetwork: '网络错误，日程未保存'
   };
@@ -120,6 +130,15 @@
     }
     return fmt(TEXT.errOverlap, [dayName, res.prev.start, res.prev.end,
                                  res.row.start, res.row.end]);
+  }
+
+  /** 服务端错误：只认 code，按页面 TEXT 映射；找不到用兜底文案。 */
+  function serverErrorText(res) {
+    var tpl = (res && res.code && TEXT.errCodes[res.code]) || '';
+    if (!tpl) return TEXT.saveFailed;
+    var dayName = (res.day && DAY_NAMES[res.day]) || res.day || '';
+    return fmt(tpl, [dayName, res.start || '', res.end || '',
+                     res.prevStart || '', res.prevEnd || '']);
   }
 
   /** 校验整份日程：返回第一条错误文案，全部合法返回 ''。入参不会被修改。 */
@@ -376,7 +395,7 @@
         root.closeScheduleModal();
         root.location.reload();
       } else {
-        setSchedError((res && res.error) ? res.error : TEXT.saveFailed);
+        setSchedError(serverErrorText(res));
       }
     };
     xhr.onerror = function () { setSchedError(TEXT.saveNetwork); };

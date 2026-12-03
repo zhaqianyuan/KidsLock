@@ -28,6 +28,10 @@ check('TEXT 行内标签齐全',
   !!Schedule.TEXT.start && !!Schedule.TEXT.end && !!Schedule.TEXT.mode
   && !!Schedule.TEXT.child && !!Schedule.TEXT.parent
   && !!Schedule.TEXT.remove && !!Schedule.TEXT.addSlot);
+check('TEXT 含服务端错误码映射',
+  !!Schedule.TEXT.errCodes.SCHEDULE_OVERLAP
+  && !!Schedule.TEXT.errCodes.SCHEDULE_TOO_LARGE
+  && !!Schedule.TEXT.errCodes.SCHEDULE_TIME_INVALID);
 check('rowHtml 使用 TEXT 标签',
   Schedule.rowHtml({start: '08:00', end: '09:00', mode: 'CHILD'}).indexOf(Schedule.TEXT.remove) >= 0);
 
