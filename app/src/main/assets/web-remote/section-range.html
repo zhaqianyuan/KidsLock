@@ -1,11 +1,12 @@
 <div class="card section-fields" data-field-section="range">
 <b>出题年级</b>
-{{grade_select}}
+<select name=grade data-grade-select id="gradeSelect"></select>
 </div>
 
 <div class="card section-fields" data-field-section="range-subjects">
 <b>出题学科与教材版本</b>
-<div class=subject-list>{{subject_rows}}</div>
+<div class=subject-list id="subjectRows"></div>
 <div id=coverageBox></div>
+<script type="application/json" id="rangeData">{{range_json}}</script>
 <script type="application/json" id=coverageData>{{coverage_json}}</script>
 </div>
