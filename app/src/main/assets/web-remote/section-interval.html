@@ -1,16 +1,17 @@
 <div class="card section-fields" data-field-section="interval">
 <b>出题间隔与解锁题数</b>
+<script type="application/json" id="intervalData">{{interval_json}}</script>
 <label>出题间隔（分钟，1~120）<input type=number name=interval min=1 max=120 value={{interval_value}}></label>
-<label>间隔锁屏模式<select name=interval_lock_mode>{{interval_mode_options}}</select></label>
+<label>间隔锁屏模式<select name=interval_lock_mode><option value="all">全局开</option><option value="off">全局关</option><option value="whitelist">白名单</option></select></label>
 <p class=hint>全局关或白名单内不会间隔锁屏；每日限时、奖励时长、观看统计、应用/关键词限制和家长消息都不受影响。</p>
-<div id=intervalWhitelistSection {{interval_whitelist_hidden}}>
+<div id=intervalWhitelistSection hidden>
 <input type=hidden name=interval_whitelist_present value=1>
-<p class=hint id=whitelistA11yWarning style="color:#e63946" data-a11y="{{interval_a11y}}" {{a11y_warning_hidden}}>白名单需要无障碍权限，当前未开启：会按不在白名单处理，仍会间隔锁屏。</p>
+<p class=hint id=whitelistA11yWarning style="color:#e63946" hidden>白名单需要无障碍权限，当前未开启：会按不在白名单处理，仍会间隔锁屏。</p>
 <div class=row style="align-items:center">
 <button type=button class=app-picker-btn data-kind=interval data-defer=1 data-source=intervalApps data-title="间隔锁屏白名单" data-search="搜索应用名称或包名"><span class=ap-label>选择白名单应用列表</span> <span class=ap-count></span></button>
 <button type=button class=btn-refresh style="margin:0" onclick="addForegroundApp()">加入当前前台应用</button>
 </div>
-<div id=intervalApps class=app-picker-source hidden>{{interval_whitelist_apps}}</div>
+<div id=intervalApps class=app-picker-source hidden></div>
 <p class=hint>仅白名单模式生效：在白名单应用内不弹间隔锁屏。</p>
 </div>
 <label>解锁题数（1~20）<input type=number name=unlock min=1 max=20 value={{unlock_value}}></label>
@@ -18,6 +19,6 @@
 
 <div class="card section-fields" data-field-section="wrong">
 <b>答错后跳转方式</b>
-<div class=row>{{wrong_radios}}</div>
+<div class=row><label><input type=radio name=wrong value=delay> 延时自动跳转</label><label><input type=radio name=wrong value=manual> 任意操作跳转</label></div>
 <label>延时秒数（1~60）<input type=number name=wrong_sec min=1 max=60 value={{wrong_seconds_value}}></label>
 </div>

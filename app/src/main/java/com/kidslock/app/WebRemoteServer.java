@@ -2812,6 +2812,28 @@ public class WebRemoteServer {
     }
 
     /** 出题间隔字段模板：HTML 在 assets，Java 只组装 token。 */
+    /** 出题间隔数据（D-35）：模式/白名单/答错方式/应用列表。 */
+    private String intervalJson(String mode, List<ResolveInfo> apps, Set<String> selected) {
+        JSONObject root = new JSONObject();
+        put(root, "mode", mode);
+        put(root, "whitelist", PrefManager.INTERVAL_MODE_WHITELIST.equals(mode));
+        put(root, "a11y", isAccessibilityEnabled());
+        put(root, "wrongDelay", pref.isWrongAdvanceDelay());
+        JSONArray list = new JSONArray();
+        for (ResolveInfo info : apps) {
+            if (info.activityInfo == null) continue;
+            String pkg = info.activityInfo.packageName;
+            JSONObject item = new JSONObject();
+            put(item, "pkg", pkg);
+            put(item, "label", appLabel(pkg));
+            put(item, "version", appIconVersion(pkg));
+            put(item, "selected", selected.contains(pkg));
+            list.put(item);
+        }
+        put(root, "apps", list);
+        return jsonForScript(root.toString());
+    }
+
     private String intervalFields() {
         String intervalMode = pref.getIntervalLockMode();
         StringBuilder modeOptions = new StringBuilder();
@@ -2852,21 +2874,16 @@ public class WebRemoteServer {
         
         tokens.put("interval_value", String.valueOf(pref.getIntervalMinutes()));
         
-        tokens.put("interval_mode_options", modeOptions.toString());
         
-        tokens.put("interval_whitelist_hidden", whitelist ? "" : "hidden");
-        tokens.put("interval_a11y", isAccessibilityEnabled() ? "1" : "0");
-        tokens.put("a11y_warning_hidden", showA11yWarning ? "" : "hidden");
         
         
         
         
 
         
-        tokens.put("interval_whitelist_apps",
-                appRows(intervalList, intervalApps, "intervalapp_", 24));
         
         
+        tokens.put("interval_json", intervalJson(intervalMode, intervalList, intervalApps));
         tokens.put("unlock_value", String.valueOf(pref.getUnlockCount()));
         
         tokens.put("wrong_radios", radio("wrong", "delay", context.getString(R.string.web_wrong_delay),

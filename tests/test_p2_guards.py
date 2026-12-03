@@ -383,7 +383,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=6"></script>', html)
+        self.assertIn('<script src="/settings.js?v=7"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -514,7 +514,8 @@ class P2GuardsTest(unittest.TestCase):
         interval_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
                         / "section-interval.html").read_text(encoding="utf-8")
         self.assertIn("whitelistA11yWarning", interval_tpl)
-        self.assertIn("{{a11y_warning_hidden}}", interval_tpl)
+        self.assertIn("id=whitelistA11yWarning", interval_tpl)
+        self.assertIn("interval_json", interval_tpl)
         self.assertIn("白名单需要无障碍权限", interval_tpl)
 
     def test_interval_whitelist_add_foreground(self):

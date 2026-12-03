@@ -430,8 +430,52 @@ document.addEventListener('change', function (e) {
     }
   }
 
+  function renderInterval(body) {
+    var node = body.querySelector('#intervalData');
+    if (!node) return;
+    var data;
+    try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
+    var mode = body.querySelector('select[name=interval_lock_mode]');
+    if (mode) mode.value = data.mode || 'all';
+    var section = body.querySelector('#intervalWhitelistSection');
+    if (section) section.hidden = !data.whitelist;
+    var warning = body.querySelector('#whitelistA11yWarning');
+    if (warning) warning.hidden = !(data.whitelist && !data.a11y);
+    var radios = body.querySelectorAll('input[name=wrong]');
+    for (var i = 0; i < radios.length; i++) {
+      radios[i].checked = (radios[i].value === 'delay') === !!data.wrongDelay;
+    }
+    var box = body.querySelector('#intervalApps');
+    if (!box) return;
+    box.innerHTML = '';
+    var apps = data.apps || [];
+    for (var a = 0; a < apps.length; a++) {
+      var app = apps[a];
+      var label = document.createElement('label');
+      label.setAttribute('data-name', (app.label + ' ' + app.pkg).toLowerCase());
+      label.style.display = 'block';
+      label.style.padding = '4px 0';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.name = 'intervalapp_' + app.pkg;
+      cb.value = '1';
+      cb.checked = !!app.selected;
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(' '));
+      var img = document.createElement('img');
+      img.src = '/app-icon?pkg=' + encodeURIComponent(app.pkg) + '&v=' + (app.version || 0);
+      img.loading = 'lazy';
+      img.style.cssText = 'width:24px;height:24px;vertical-align:middle;border-radius:4px;margin-right:6px';
+      label.appendChild(img);
+      label.appendChild(document.createTextNode(' ' + app.label));
+      box.appendChild(label);
+    }
+    if (window.AppPicker && window.AppPicker.prepare) window.AppPicker.prepare();
+  }
+
   function renderSectionData(body) {
     renderRange(body);
+    renderInterval(body);
     renderCoverage(body);
     renderDaily(body);
   }
