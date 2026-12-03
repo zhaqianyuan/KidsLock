@@ -1,47 +1,33 @@
 #!/usr/bin/env node
 /**
- * 设备页权限徽标冒烟测试（无浏览器）：
- * 用最小 DOM stub 加载真实的 shared/common.js + shared/devices-common.js，
- * 验证三排布局与全屏通知徽标（不再用自写的 Common 替身）。
- * 由 tests/test_devices_js_smoke.py 在 CI 里调用。
+ * 设备页冒烟测试：用 DOM stub 加载真实 shared/common.js + devices-common.js，
+ * 校验模板化后的权限徽章与设备卡结构。
  */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
+const {createDocument} = require('./dom_stub.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHARED = path.join(ROOT, 'shared');
 
 const failures = [];
 function check(name, cond, detail) {
-  if (cond) {
-    console.log('ok   ' + name);
-  } else {
-    console.log('FAIL ' + name + (detail ? ' :: ' + detail : ''));
-    failures.push(name);
-  }
+  if (cond) console.log('ok   ' + name);
+  else { console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); failures.push(name); }
 }
 
-// ---------- 最小 DOM stub ----------
+const pageHtml = fs.readFileSync(path.join(SHARED, 'devices-page.html'), 'utf8');
 global.window = global;
-global.document = {
-  getElementById: () => null,
-  querySelector: () => null,
-  querySelectorAll: () => [],
-  addEventListener: () => {},
-  createElement: () => ({ style: {}, classList: { add() {}, remove() {} }, appendChild() {} }),
-  body: { appendChild() {}, classList: { add() {}, remove() {} } },
-};
-global.location = { href: '' };
-global.localStorage = { getItem: () => null, setItem: () => {} };
-global.setTimeout = (fn) => 0;
+global.document = createDocument(pageHtml);
+global.location = {href: ''};
+global.localStorage = {getItem: () => null, setItem: () => {}};
+global.setTimeout = () => 0;
 global.clearTimeout = () => {};
 
-// 加载真实的 shared/common.js 与 shared/devices-common.js（R-04 复核：替身会掩盖真实实现问题）
 function loadScriptFile(name) {
   const code = fs.readFileSync(path.join(SHARED, name), 'utf8');
-  // eslint-disable-next-line no-eval
   (0, eval)(code);
 }
 
@@ -49,8 +35,8 @@ loadScriptFile('common.js');
 loadScriptFile('devices-common.js');
 
 const Devices = global.DevicesPage;
-if (!Devices || typeof Devices.permissionHtml !== 'function') {
-  console.log('FAIL 未导出 permissionHtml（导出名：' + Object.keys(global).join(',') + '）');
+if (!Devices || typeof Devices.permissionHtml !== 'function' || typeof Devices.card !== 'function') {
+  console.log('FAIL 未导出 permissionHtml/card');
   process.exit(1);
 }
 
@@ -58,60 +44,55 @@ const device = {
   permissions_reported: true,
   permissions_stale: false,
   permissions: {
-    overlay: true,
-    accessibility: true,
-    full_screen_intent: false,
-    notifications: true,
-    device_owner: false,
-    profile_owner: false,
-    uninstall_blocked: false,
-    notification_access: true,
+    overlay: true, accessibility: true, full_screen_intent: false, notifications: true,
+    device_owner: false, profile_owner: false, uninstall_blocked: false, notification_access: true,
   },
   battery_state: 'IGNORED',
   adb_state: 'ENABLED',
+  adb_port_5555: true,
 };
 
-const html = Devices.permissionHtml(device);
-const rows = (html.match(/perm-row/g) || []).length;
-check('三排布局', rows === 3, 'perm-row 数量=' + rows);
-check('包含全屏通知徽标', html.includes('全屏通知'));
-check('通知权限已改名为通知栏', html.includes('通知栏') && !html.includes('通知权限'));
-check('全屏通知为关闭状态', /perm bad[^>]*>[^<]*全屏通知/.test(html));
-check('第一排列顺序：悬浮窗在无障碍之前',
-  html.indexOf('悬浮窗') >= 0 && html.indexOf('悬浮窗') < html.indexOf('无障碍'));
-const rowStarts = [];
-const rowRe = /perm-row/g;
-let rowMatch;
-while ((rowMatch = rowRe.exec(html)) !== null) rowStarts.push(rowMatch.index);
-const thirdRow = rowStarts[2];
-check('电池与 ADB 在第三排',
-  thirdRow != null && html.indexOf('电池') > thirdRow && html.indexOf('ADB') > thirdRow,
-  'thirdRow=' + thirdRow + ' battery=' + html.indexOf('电池') + ' adb=' + html.indexOf('ADB'));
+const perm = Devices.permissionHtml(device);
+const rows = perm.querySelectorAll('.perm-row');
+check('三排布局', rows.length === 3, 'perm-row=' + rows.length);
 
-// 未知（None）时显示灰色 unknown
+const text = perm.textContent;
+check('包含全屏通知徽标', text.indexOf('全屏通知') >= 0);
+check('通知权限已改名为通知栏', text.indexOf('通知栏') >= 0 && text.indexOf('通知权限') < 0);
+
+const chips = perm.querySelectorAll('.perm');
+const full = chips.filter(function (c) { return c.textContent.indexOf('全屏通知') >= 0; })[0];
+check('全屏通知为关闭状态', !!full && full.classList.contains('bad'));
+
+const firstRow = rows[0].textContent;
+check('第一排顺序：悬浮窗在无障碍之前',
+  firstRow.indexOf('悬浮窗') >= 0 && firstRow.indexOf('悬浮窗') < firstRow.indexOf('无障碍'));
+
+const third = rows[2].textContent;
+check('电池与 ADB 在第三排', third.indexOf('电池优化') >= 0 && third.indexOf('ADB') >= 0);
+
 const unknown = Object.assign({}, device, {
-  permissions: Object.assign({}, device.permissions, { full_screen_intent: null }),
+  permissions: Object.assign({}, device.permissions, {full_screen_intent: null}),
 });
-const unknownHtml = Devices.permissionHtml(unknown);
-check('未知全屏通知为 unknown 样式', /perm unknown[^>]*>[^<]*全屏通知/.test(unknownHtml));
+const unknownChip = Devices.permissionHtml(unknown).querySelectorAll('.perm')
+  .filter(function (c) { return c.textContent.indexOf('全屏通知') >= 0; })[0];
+check('未知全屏通知为 unknown 样式', !!unknownChip && unknownChip.classList.contains('unknown'));
 
-// ---------- 重命名：卡片标题展示自定义名 + ✎ ----------
 const renamed = Object.assign({}, device, {
   model: 'ross', display_name: '客厅电视', key: 'k1', device_id: 'abc',
   app_label: '在线', device_label: '在线', web_state: 'WEB_ON', web_status: 'Web 正常',
   web_port: 8081, can_edit_port: false, app_version: '2.0.4',
 });
-const cardHtml = Devices.card(renamed);
-const titleMatch = cardHtml.match(/class="device-name"[\s\S]*?<\/div>/);
-check('卡片标题用自定义名',
-  cardHtml.includes('客厅电视') && (!titleMatch || titleMatch[0].indexOf('ross') < 0),
-  titleMatch ? titleMatch[0].slice(0, 120) : 'no title');
-check('含重命名按钮', cardHtml.includes('data-action="rename"'));
-check('重命名按钮带当前自定义名', cardHtml.includes('data-name="客厅电视"'));
+const card = Devices.card(renamed);
+const name = card.querySelector('.device-name').textContent;
+check('卡片标题用自定义名', name.indexOf('客厅电视') >= 0 && name.indexOf('ross') < 0, name);
+const rename = card.querySelector('[data-action="rename"]');
+check('含重命名按钮', !!rename);
+check('重命名按钮带当前自定义名', !!rename && rename.getAttribute('data-name') === '客厅电视');
 
-const plain = Object.assign({}, renamed, { display_name: '' });
-const plainHtml = Devices.card(plain);
-check('未重命名时显示 model', plainHtml.includes('ross'));
+const plain = Object.assign({}, renamed, {display_name: ''});
+const plainName = Devices.card(plain).querySelector('.device-name').textContent;
+check('未重命名时显示 model', plainName.indexOf('ross') >= 0, plainName);
 
 if (failures.length) {
   console.log('\nFAILED: ' + failures.join(', '));

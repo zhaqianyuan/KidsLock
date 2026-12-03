@@ -266,18 +266,34 @@ function statusText(d) {
     return 'offline';
   }
 
+  function cloneTpl(id) {
+    var tpl = document.getElementById(id);
+    return tpl && tpl.content ? tpl.content.firstElementChild.cloneNode(true) : null;
+  }
+
+  function fieldNode(label, value) {
+    var node = cloneTpl('deviceFieldTpl');
+    if (!node) return null;
+    node.querySelector('[data-field="label"]').textContent = label;
+    var box = node.querySelector('[data-field="value"]');
+    if (value && value.nodeType) box.appendChild(value);
+    else box.textContent = value == null ? '' : String(value);
+    return node;
+  }
+
+  function badgeNode(text, cls) {
+    var el = document.createElement('span');
+    el.className = 'device-badge ' + cls;
+    el.textContent = text;
+    return el;
+  }
+
   function batteryChip(d) {
     var state = d.battery_state;
-    if (state === 'IGNORED') {
-      return '<span class="perm ok">✔ ' + TEXT.battery.ignored + '</span>';
-    }
-    if (state === 'NOT_IGNORED') {
-      return '<span class="perm warn">⚠ ' + TEXT.battery.notIgnored + '</span>';
-    }
-    if (state === 'UNSUPPORTED') {
-      return '<span class="perm unknown">' + TEXT.battery.unsupported + '</span>';
-    }
-    return '<span class="perm unknown">' + TEXT.battery.unknown + '</span>';
+    if (state === 'IGNORED') return badgeNode('✔ ' + TEXT.battery.ignored, 'perm ok');
+    if (state === 'NOT_IGNORED') return badgeNode('⚠ ' + TEXT.battery.notIgnored, 'perm warn');
+    if (state === 'UNSUPPORTED') return badgeNode(TEXT.battery.unsupported, 'perm unknown');
+    return badgeNode(TEXT.battery.unknown, 'perm unknown');
   }
 
   function serviceClass(state) {
@@ -289,19 +305,18 @@ function statusText(d) {
   }
 
   function homeModeBadge(d) {
-    if (d.home_mode === true) return '<span class="device-badge mode-desktop">' + TEXT.mode.desktop + '</span>';
-    if (d.home_mode === false) return '<span class="device-badge mode-normal">' + TEXT.mode.normal + '</span>';
-    return '<span class="device-badge web-unknown">' + TEXT.mode.unknown + '</span>';
+    if (d.home_mode === true) return badgeNode(TEXT.mode.desktop, 'mode-desktop');
+    if (d.home_mode === false) return badgeNode(TEXT.mode.normal, 'mode-normal');
+    return badgeNode(TEXT.mode.unknown, 'web-unknown');
   }
 
   function roleBadge(d) {
     if (d.schedule_mode === true) {
-      return '<span class="device-badge mode-schedule">' + TEXT.mode.schedule
-        + (d.child_mode === true ? TEXT.mode.childPeriod : TEXT.mode.parentPeriod) + '</span>';
+      return badgeNode(TEXT.mode.schedule + (d.child_mode === true ? TEXT.mode.childPeriod : TEXT.mode.parentPeriod), 'mode-schedule');
     }
-    if (d.child_mode === true) return '<span class="device-badge mode-child">' + TEXT.mode.child + '</span>';
-    if (d.child_mode === false) return '<span class="device-badge mode-parent">' + TEXT.mode.parent + '</span>';
-    return '<span class="device-badge web-unknown">' + TEXT.mode.roleUnknown + '</span>';
+    if (d.child_mode === true) return badgeNode(TEXT.mode.child, 'mode-child');
+    if (d.child_mode === false) return badgeNode(TEXT.mode.parent, 'mode-parent');
+    return badgeNode(TEXT.mode.roleUnknown, 'web-unknown');
   }
 
   function serviceLabel(state) {
@@ -312,140 +327,185 @@ function statusText(d) {
     var port = d.adb_port_5555;
     var tip = port === true ? TEXT.adb.portOn
       : (port === false ? TEXT.adb.portOff : TEXT.adb.portUnknown);
-    var state = d.adb_state;
-    if (state === 'ENABLED') {
-      return '<span class="perm warn" title="' + Common.esc(tip) + '">' + '⚠ ' + TEXT.adb.enabled + '</span>';
-    }
-    if (state === 'DISABLED') {
-      return '<span class="perm ok" title="' + Common.esc(tip) + '">' + '✔ ' + TEXT.adb.disabled + '</span>';
-    }
-    return '<span class="perm unknown" title="' + Common.esc(tip) + '">' + TEXT.adb.unknown + '</span>';
+    var node;
+    if (d.adb_state === 'ENABLED') node = badgeNode('⚠ ' + TEXT.adb.enabled, 'perm warn');
+    else if (d.adb_state === 'DISABLED') node = badgeNode('✔ ' + TEXT.adb.disabled, 'perm ok');
+    else node = badgeNode(TEXT.adb.unknown, 'perm unknown');
+    node.title = tip;
+    return node;
   }
 
   function permissionHtml(d) {
+    var frag = document.createDocumentFragment();
     if (!d.permissions_reported) {
-      return '<div class="permissions-hint"><i class="fas fa-circle-info"></i> '
-        + '' + TEXT.labels.permissionUnavailable + '</div>';
+      var hint = document.createElement('div');
+      hint.className = 'permissions-hint';
+      var icon = document.createElement('i');
+      icon.className = 'fas fa-circle-info';
+      hint.appendChild(icon);
+      hint.appendChild(document.createTextNode(' ' + TEXT.labels.permissionUnavailable));
+      frag.appendChild(hint);
+      return frag;
     }
-    var html = '<div class="permissions' + (d.permissions_stale ? ' stale' : '') + '">';
+    var box = document.createElement('div');
+    box.className = 'permissions' + (d.permissions_stale ? ' stale' : '');
     PERM_ROWS.forEach(function (row, index) {
-      html += '<div class="perm-row">';
+      var rowNode = cloneTpl('permRowTpl');
+      if (!rowNode) return;
       row.forEach(function (key) {
         var value = d.permissions ? d.permissions[key] : null;
-        var cls = value === true ? 'ok' : (value === false ? 'bad' : 'unknown');
-        var mark = value === true ? '✔ ' : (value === false ? '✘ ' : '');
-        html += '<span class="perm ' + cls + '">'
-          + mark + Common.esc(PERM_LABELS[key]) + '</span>';
+        var chip = cloneTpl('permChipTpl');
+        if (!chip) return;
+        chip.classList.add(value === true ? 'ok' : (value === false ? 'bad' : 'unknown'));
+        chip.querySelector('[data-field="mark"]').textContent =
+          value === true ? '✔ ' : (value === false ? '✘ ' : '');
+        chip.querySelector('[data-field="label"]').textContent = TEXT.perms[key];
+        rowNode.appendChild(chip);
       });
-      // 第三排追加电池与 ADB
       if (index === PERM_ROWS.length - 1) {
-        html += batteryChip(d);
-        html += adbChip(d);
+        rowNode.appendChild(batteryChip(d));
+        rowNode.appendChild(adbChip(d));
       }
-      html += '</div>';
+      box.appendChild(rowNode);
     });
-    html += '</div>';
-    if (d.permissions_stale) {
-      html += '<div class="permissions-hint">' + TEXT.labels.offlineHint + '</div>';
-    }
-    return html;
+    frag.appendChild(box);
+    return frag;
   }
 
-  /** 标题旁的重命名按钮（留空即恢复原始命名）。 */
   function renameButton(key, currentName) {
-    return ' <button type="button" class="device-rename" data-action="rename" data-key="'
-      + key + '" data-name="' + Common.esc(currentName)
-      + '" title="' + TEXT.buttons.rename + '"><i class="fas fa-pen"></i></button>';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'device-rename';
+    btn.setAttribute('data-action', 'rename');
+    btn.setAttribute('data-key', key);
+    btn.setAttribute('data-name', currentName || '');
+    btn.title = TEXT.buttons.rename;
+    var icon = document.createElement('i');
+    icon.className = 'fas fa-pen';
+    btn.appendChild(icon);
+    return btn;
+  }
+
+  function actionButton(label, iconClass, action, key, danger) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.setAttribute('data-action', action);
+    btn.setAttribute('data-key', key);
+    if (danger) btn.className = 'danger';
+    var icon = document.createElement('i');
+    icon.className = 'fas ' + iconClass;
+    btn.appendChild(icon);
+    btn.appendChild(document.createTextNode(' ' + label));
+    return btn;
   }
 
   function card(d) {
-    var key = Common.esc(d.key);
-    var html = '<div class="device-card" data-key="' + key + '">';
-    var osText = d.android_version ? Common.esc(d.android_version) : TEXT.labels.unknown;
-    html += '<div class="device-head"><div><div class="device-name"><i class="fas fa-tv"></i> '
-      + Common.esc(d.display_name || d.model || TEXT.labels.unknownDevice)
-      + renameButton(key, d.display_name || '') + '</div><div class="device-sub">Android '
-      + osText + '</div></div>'
-      + '<span class="device-badges"><span class="device-badge ' + appClass(d) + '">'
-      + Common.esc(d.device_label || d.app_label) + '</span></span></div>';
-    html += '<div class="device-meta">' + Common.esc(d.ip || '-') + ' · App '
-      + Common.esc(d.app_version || '-') + ' ' + homeModeBadge(d) + '</div>';
+    var node = cloneTpl('deviceCardTpl');
+    if (!node) return node;
+    var q = function (name) { return node.querySelector('[data-field="' + name + '"]'); };
+    var key = String(d.key || '');
+    node.setAttribute('data-key', key);
+    q('name').textContent = d.display_name || d.model || TEXT.labels.unknownDevice;
+    q('rename').appendChild(renameButton(key, d.display_name || ''));
+    q('os').textContent = d.android_version || TEXT.labels.unknown;
+    q('appBadge').appendChild(badgeNode(d.device_label || d.app_label || '', appClass(d)));
+    q('ip').textContent = d.ip || '-';
+    q('appVersion').textContent = d.app_version || '-';
+    q('mode').appendChild(homeModeBadge(d));
     if (d.last_upgrade && d.last_upgrade.at) {
-      html += '<div class="device-meta">' + TEXT.buttons.lastUpgrade + '' + Common.esc(d.last_upgrade.version || '-')
-        + '（' + Common.esc(Common.formatTime(d.last_upgrade.at)) + '，'
-        + Common.esc(upgradeSourceLabel(d.last_upgrade.source)) + '）</div>';
+      var up = q('upgrade');
+      up.hidden = false;
+      up.textContent = TEXT.buttons.lastUpgrade
+        + (d.last_upgrade.version || '-') + '（'
+        + Common.formatTime(d.last_upgrade.at) + '，'
+        + upgradeSourceLabel(d.last_upgrade.source) + '）';
     }
-    html += '<div class="device-grid">';
-    html += '<div class="device-field"><label>' + TEXT.labels.appOnline + '</label><span><span class="device-badge '
-      + appBadgeClass(d) + '">' + Common.esc(d.app_label) + '</span></span></div>';
-    html += '<div class="device-field"><label>' + TEXT.labels.webStatus + '</label><span><span class="device-badge '
-      + badgeClass(d.web_state || '') + '">' + Common.esc(d.web_status || TEXT.labels.webUnknown) + '</span></span></div>';
-    html += '<div class="device-field"><label>' + TEXT.labels.backendService + '</label><span class="device-badge '
-      + serviceClass(d.service_state) + '">' + Common.esc(serviceLabel(d.service_state)) + '</span></div>';
-    html += '<div class="device-field"><label>' + TEXT.labels.webPort + '</label><span>'
-      + Common.esc(String(d.web_port || 8080))
-      + (d.can_edit_port
-        ? '<button type="button" class="device-port-edit" data-action="port" data-key="' + key
-          + '" data-port="' + Number(d.web_port || 8080) + '" title="' + TEXT.upgradeUi.editPortTitle + '">'
-          + '<i class="fas fa-pen"></i> ' + TEXT.buttons.editPort + '</button>'
-        : '')
-      + '</span></div>';
+    var fields = q('fields');
+    fields.appendChild(fieldNode(TEXT.labels.appOnline, badgeNode(d.app_label || '', appBadgeClass(d))));
+    fields.appendChild(fieldNode(TEXT.labels.webStatus, badgeNode(d.web_status || TEXT.labels.webUnknown, badgeClass(d.web_state || ''))));
+    fields.appendChild(fieldNode(TEXT.labels.backendService, badgeNode(serviceLabel(d.service_state), serviceClass(d.service_state))));
+    var port = document.createElement('span');
+    port.textContent = String(d.web_port || 8080);
+    if (d.can_edit_port) {
+      var edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'device-port-edit';
+      edit.setAttribute('data-action', 'port');
+      edit.setAttribute('data-key', key);
+      edit.setAttribute('data-port', String(Number(d.web_port || 8080)));
+      edit.title = TEXT.upgradeUi.editPortTitle;
+      edit.innerHTML = '<i class="fas fa-pen"></i> ' + TEXT.buttons.editPort;
+      port.appendChild(edit);
+    }
+    fields.appendChild(fieldNode(TEXT.labels.webPort, port));
     var canRefresh = d.web_enabled === true && d.web_listening === true
       && d.refresh_supported === true;
-    html += '<div class="device-field"><label>' + TEXT.labels.lastReport + ''
-      + (canRefresh ? '<button type="button" class="device-refresh-btn" data-action="refresh" data-key="'
-          + Common.esc(d.key) + '">' + TEXT.buttons.refresh + '</button>' : '')
-      + '</label><span>' + Common.esc(Common.formatTime(d.last_seen)) + '</span></div>';
-    html += '<div class="device-field"><label>' + TEXT.labels.lastWebProbe + '</label><span>' + Common.esc(Common.formatTime(d.last_web_probe)) + '</span></div>';
-    html += '<div class="device-field"><label>' + TEXT.labels.lastFetch + '</label><span>' + Common.esc(Common.formatTime(d.last_fetch)) + '</span></div>';
-    html += '</div>';
-    var liveRows = '';
+    var report = document.createElement('span');
+    if (canRefresh) {
+      report.appendChild(actionButton(TEXT.buttons.refresh, 'fa-rotate', 'refresh', key, false));
+    }
+    fields.appendChild(fieldNode(TEXT.labels.lastReport, report));
+    fields.appendChild(fieldNode(TEXT.labels.lastWebProbe, Common.formatTime(d.last_web_probe)));
+    fields.appendChild(fieldNode(TEXT.labels.lastFetch, Common.formatTime(d.last_fetch)));
+    var live = q('live');
+    var liveCount = 0;
     if (d.foreground && (d.foreground.label || d.foreground.package)) {
-      var fgName = d.foreground.label || d.foreground.package;
-      var fgPkg = d.foreground.label && d.foreground.package ? d.foreground.package : '';
-      var fgHtml = Common.esc(fgName);
-      if (fgPkg) fgHtml += '<span class="device-pkg">' + Common.esc(fgPkg) + '</span>';
-      liveRows += '<div class="device-field"><label>' + TEXT.labels.foreground + '</label><span>' + fgHtml + '</span></div>';
+      var fg = document.createElement('span');
+      fg.textContent = d.foreground.label || d.foreground.package;
+      if (d.foreground.label && d.foreground.package) {
+        var pkg = document.createElement('span');
+        pkg.className = 'device-pkg';
+        pkg.textContent = d.foreground.package;
+        fg.appendChild(pkg);
+      }
+      live.appendChild(fieldNode(TEXT.labels.foreground, fg));
+      liveCount++;
     }
     if (d.playing) {
       var play = TEXT.labels.noReadableTitle;
       if (d.playing.active && d.playing.title) {
         play = d.playing.title + (d.playing.artist ? ' · ' + d.playing.artist : '');
       }
-      liveRows += '<div class="device-field"><label>' + TEXT.labels.playing + '</label><span>' + Common.esc(play) + '</span></div>';
+      live.appendChild(fieldNode(TEXT.labels.playing, play));
+      liveCount++;
     }
     var liveStatus = statusText(d);
     if (liveStatus) {
-      liveRows += '<div class="device-field"><label>' + TEXT.labels.status + '</label><span>' + Common.esc(liveStatus) + '</span></div>';
+      live.appendChild(fieldNode(TEXT.labels.status, liveStatus));
+      liveCount++;
     }
     if (d.schedule_mode === true) {
-      liveRows += '<div class="device-field"><label>' + TEXT.labels.mode + '</label><span>' + roleBadge(d) + '</span></div>';
+      live.appendChild(fieldNode(TEXT.labels.mode, roleBadge(d)));
+      liveCount++;
     }
-    if (liveRows) html += '<div class="device-grid">' + liveRows + '</div>';
-    html += permissionHtml(d);
-    html += '<div class="device-actions">';
-    var row1 = '';
+    live.hidden = liveCount === 0;
+    q('permissions').appendChild(permissionHtml(d));
+    var actions = q('actions');
+    var row1 = document.createElement('div');
+    row1.className = 'device-action-row';
     if (d.web_url && isHttpUrl(d.web_url)) {
-      row1 += '<a href="' + Common.esc(d.web_url) + '" target="_blank" rel="noopener"'
-        + ' data-sso-key="' + key + '" title="' + TEXT.upgradeUi.manageTitle + '">'
-        + '<i class="fas fa-arrow-up-right-from-square"></i> ' + TEXT.buttons.manage + '</a>';
+      var link = document.createElement('a');
+      link.href = d.web_url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.setAttribute('data-sso-key', key);
+      link.title = TEXT.upgradeUi.manageTitle;
+      link.innerHTML = '<i class="fas fa-arrow-up-right-from-square"></i> ' + TEXT.buttons.manage;
+      row1.appendChild(link);
     }
     if ((d.device_owner === true && d.update_supported === true) || d.adb_state === 'ENABLED') {
-      row1 += '<button type="button" data-action="upgrade" data-key="' + key + '">'
-        + '<i class="fas fa-cloud-arrow-up"></i> ' + TEXT.buttons.remoteUpgrade + '</button>';
+      row1.appendChild(actionButton(TEXT.buttons.remoteUpgrade, 'fa-cloud-arrow-up', 'upgrade', key, false));
     }
     if (d.adb_state === 'ENABLED') {
-      row1 += '<button type="button" data-action="adb-grant" data-key="' + key + '">'
-        + '<i class="fas fa-key"></i> ' + TEXT.buttons.adbGrant + '</button>';
+      row1.appendChild(actionButton(TEXT.buttons.adbGrant, 'fa-key', 'adb-grant', key, false));
     }
-    if (row1) html += '<div class="device-action-row">' + row1 + '</div>';
-    html += '<div class="device-action-row">'
-      + '<button type="button" data-action="merge" data-key="' + key + '">'
-      + '<i class="fas fa-code-merge"></i> ' + TEXT.buttons.merge + '</button>'
-      + '<button type="button" class="danger" data-action="delete" data-key="' + key + '">'
-      + '<i class="fas fa-trash-alt"></i> ' + TEXT.buttons.cleanup + '</button></div>';
-    html += '</div></div>';
-    return html;
+    if (row1.children.length) actions.appendChild(row1);
+    var row2 = document.createElement('div');
+    row2.className = 'device-action-row';
+    row2.appendChild(actionButton(TEXT.buttons.merge, 'fa-code-merge', 'merge', key, false));
+    row2.appendChild(actionButton(TEXT.buttons.cleanup, 'fa-trash-alt', 'delete', key, true));
+    actions.appendChild(row2);
+    return node;
   }
 
   function mountVersion(version) {
@@ -479,9 +539,23 @@ function statusText(d) {
     return String(a.key || '').localeCompare(String(b.key || ''));
   });
       status.textContent = TEXT.messages.deviceCount.replace('{0}', currentDevices.length);
-      list.innerHTML = currentDevices.length
-        ? '<div class="devices-list">' + currentDevices.map(card).join('') + '</div>'
-        : '<div class="empty">' + TEXT.messages.empty + '</div>';
+      list.textContent = '';
+      if (!currentDevices.length) {
+        var empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = TEXT.messages.empty;
+        list.appendChild(empty);
+      } else {
+        var wrap = document.createElement('div');
+        wrap.className = 'devices-list';
+        var frag = document.createDocumentFragment();
+        currentDevices.forEach(function (d) {
+          var node = card(d);
+          if (node) frag.appendChild(node);
+        });
+        wrap.appendChild(frag);
+        list.appendChild(wrap);
+      }
     } catch (e) {
       if (seq !== loadSeq) return;
       currentDevices = [];
