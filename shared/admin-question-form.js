@@ -9,6 +9,7 @@
     idTitle: '只能包含小写字母、数字、下划线，且以字母开头',
     subject: '学科',
     grade: '年级',
+    grades: ['小学1年级', '小学2年级', '小学3年级', '小学4年级', '小学5年级', '小学6年级', '初一', '初二', '初三'],
     edition: '版本',
     editionPlaceholder: '人教版 / 译林版',
     unit: '单元',
@@ -39,6 +40,14 @@
     duplicate: '题目内容与已有题目 {0} 重复（学科/题目/选项相同）'
   };
 
+  function gradeOptions() {
+    var out = '';
+    for (var i = 0; i < TEXT.grades.length; i++) {
+      out += '<option value="' + (i + 1) + '">' + TEXT.grades[i] + '</option>';
+    }
+    return out;
+  }
+
   function fill(tpl, values) {
     return String(tpl).replace(/\{(\d+)\}/g, function (m, i) {
       return values[i] == null ? '' : values[i];
@@ -63,7 +72,7 @@
       '<div class="grid">' +
       '<div class="fld"><label>' + TEXT.idLabel + '</label><input id="aqId" placeholder="' + TEXT.idPlaceholder + '" pattern="[a-z][a-z0-9_]*" title="' + TEXT.idTitle + '"><div class="hint" id="aqIdHint"><span class="auto">自动生成</span>，或手动填写</div><div class="field-error" id="aqIdError" role="alert"></div></div>' +
       '<div class="fld"><label>' + TEXT.subject + '</label><select id="aqSubject"></select><div class="field-error" id="aqSubjectError" role="alert"></div></div>' +
-      '<div class="fld"><label>' + TEXT.grade + '</label><select id="aqGrade"><option value="1">小学1年级</option><option value="2">小学2年级</option><option value="3">小学3年级</option><option value="4">小学4年级</option><option value="5">小学5年级</option><option value="6">小学6年级</option><option value="7">初一</option><option value="8">初二</option><option value="9">初三</option></select></div>' +
+      '<div class="fld"><label>' + TEXT.grade + '</label><select id="aqGrade">' + gradeOptions() + '</select></div>' +
       '<div class="fld"><label>' + TEXT.edition + '</label><input id="aqEdition" placeholder="' + TEXT.editionPlaceholder + '"></div>' +
       '<div class="fld"><label>' + TEXT.unit + '</label><input id="aqUnit" placeholder="' + TEXT.unitPlaceholder + '"></div>' +
       '<div class="fld"><label>' + TEXT.knowledge + '</label><input id="aqKnowledge" placeholder="' + TEXT.knowledgePlaceholder + '"></div>' +
