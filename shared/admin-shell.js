@@ -1,6 +1,46 @@
 (function (global) {
   'use strict';
 
+  var TEXT = {
+    titleDefault: '题库后台 · 编辑器',
+    titleBuiltin: '内置题库 · 编辑器',
+    subtitleDefault: '正在读取题库文件...',
+    subtitleBuiltin: '正在读取内置题库...',
+    footerBuiltin: '内置题库暂不支持 Excel / 在线掌握度',
+    shell: {
+      addQuestion: '新增题目',
+      deleteSelected: '删除选中',
+      manageSubjects: '学科管理',
+      mastery: '掌握度',
+      importMenu: '导入题库',
+      exportMenu: '导出题库',
+      import: '导入',
+      export: '导出',
+      importExcel: '导入 Excel (.xlsx)',
+      importJson: '导入 JSON (.json)',
+      exportExcel: '导出 Excel',
+      exportJson: '导出 JSON',
+      importJsonShort: '导入 JSON',
+      exportJsonShort: '导出 JSON',
+      restoreBackup: '恢复备份',
+      backDevices: '返回设备列表',
+      resetDefault: '恢复默认',
+      backWeb: '返回 Web 管理',
+      filterSubject: '全部学科',
+      filterGrade: '全部年级',
+      filterType: '全部题型',
+      filterUnit: '全部单元',
+      filterKnowledge: '全部知识点',
+      filterDupAll: '全部（含重复）',
+      filterDupOnly: '仅疑似重复',
+      filterDupNo: '仅非重复',
+      clearFilters: '清空筛选',
+      searchPlaceholder: '搜索ID/学科/知识点/题目/选项/答案...（多个关键字用空格分隔）',
+      loading: '加载中...',
+      waiting: '等待加载',
+      loadingBank: '正在加载题库...'
+    }
+  }
   // 管理页弹窗：统一支持 Esc 关闭（复审 N-66）
   function bindModalEscape() {
     document.addEventListener('keydown', function (e) {
@@ -23,57 +63,57 @@
   function toolbarHtml(features) {
     var f = features || {};
     var html = [
-      '<button class="primary" id="addBtn" disabled><i class="fas fa-plus-circle"></i> 新增题目</button>',
-      '<button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> 删除选中</button>',
-      '<button id="subjectsBtn" disabled><i class="fas fa-tags"></i> 学科管理</button>'
+      '<button class="primary" id="addBtn" disabled><i class="fas fa-plus-circle"></i> ' + TEXT.shell.addQuestion + '</button>',
+      '<button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> ' + TEXT.shell.deleteSelected + '</button>',
+      '<button id="subjectsBtn" disabled><i class="fas fa-tags"></i> ' + TEXT.shell.manageSubjects + '</button>'
     ];
     if (f.mastery) {
-      html.push('<button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> 掌握度</button>');
+      html.push('<button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> ' + TEXT.shell.mastery + '</button>');
     }
     if (f.excel) {
       html.push(
         '<div class="import-menu-wrap">',
-        '<button id="importBtn" title="导入题库"><i class="fas fa-file-import"></i> 导入 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
+        '<button id="importBtn" title="' + TEXT.shell.importMenu + '"><i class="fas fa-file-import"></i> ' + TEXT.shell.import + ' <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
         '<div class="import-menu" id="importMenu">',
-        '<button id="importExcelBtn"><i class="fas fa-file-excel"></i> 导入 Excel (.xlsx)</button>',
-        '<button id="importJsonBtn"><i class="fas fa-file-code"></i> 导入 JSON (.json)</button>',
+        '<button id="importExcelBtn"><i class="fas fa-file-excel"></i> ' + TEXT.shell.importExcel + '</button>',
+        '<button id="importJsonBtn"><i class="fas fa-file-code"></i> ' + TEXT.shell.importJson + '</button>',
         '</div></div>',
         '<div class="import-menu-wrap">',
-        '<button id="exportMenuBtn" title="导出题库"><i class="fas fa-file-export"></i> 导出 <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
+        '<button id="exportMenuBtn" title="' + TEXT.shell.exportMenu + '"><i class="fas fa-file-export"></i> ' + TEXT.shell.export + ' <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
         '<div class="import-menu" id="exportMenu">',
-        '<button id="exportExcelBtn"><i class="fas fa-file-excel"></i> 导出 Excel</button>',
-        '<button id="exportJsonBtn"><i class="fas fa-file-code"></i> 导出 JSON</button>',
+        '<button id="exportExcelBtn"><i class="fas fa-file-excel"></i> ' + TEXT.shell.exportExcel + '</button>',
+        '<button id="exportJsonBtn"><i class="fas fa-file-code"></i> ' + TEXT.shell.exportJson + '</button>',
         '</div></div>'
       );
     } else {
       html.push(
-        '<button id="importJsonBtn"><i class="fas fa-file-import"></i> 导入 JSON</button>',
-        '<button id="exportJsonBtn" disabled><i class="fas fa-file-export"></i> 导出 JSON</button>'
+        '<button id="importJsonBtn"><i class="fas fa-file-import"></i> ' + TEXT.shell.importJsonShort + '</button>',
+        '<button id="exportJsonBtn" disabled><i class="fas fa-file-export"></i> ' + TEXT.shell.exportJsonShort + '</button>'
       );
     }
     if (f.restore) {
-      html.push('<button id="restoreBtn"><i class="fas fa-clock-rotate-left"></i> 恢复备份</button>');
+      html.push('<button id="restoreBtn"><i class="fas fa-clock-rotate-left"></i> ' + TEXT.shell.restoreBackup + '</button>');
     }
     if (f.backToDevices) {
-      html.push('<button type="button" data-href="/devices"><i class="fas fa-server"></i> 返回设备列表</button>');
+      html.push('<button type="button" data-href="/devices"><i class="fas fa-server"></i> ' + TEXT.shell.backDevices + '</button>');
     }
     if (f.reset) {
-      html.push('<button class="danger" id="resetBtn"><i class="fas fa-rotate-left"></i> 恢复默认</button>');
+      html.push('<button class="danger" id="resetBtn"><i class="fas fa-rotate-left"></i> ' + TEXT.shell.resetDefault + '</button>');
     }
     if (f.backToWeb) {
-      html.push('<button type="button" data-href="/dashboard"><i class="fas fa-arrow-left"></i> 返回 Web 管理</button>');
+      html.push('<button type="button" data-href="/dashboard"><i class="fas fa-arrow-left"></i> ' + TEXT.shell.backWeb + '</button>');
     }
     return html.join('');
   }
 
   var filtersHtml = [
-    '<select id="filterSubject"><option value="">全部学科</option></select>',
-    '<select id="filterGrade"><option value="">全部年级</option></select>',
-    '<select id="filterType"><option value="">全部题型</option><option value="choice">选择题</option><option value="bool">判断题</option></select>',
-    '<select id="filterUnit"><option value="">全部单元</option></select>',
-    '<select id="filterKnowledge"><option value="">全部知识点</option></select>',
-    '<select id="filterDup"><option value="">全部（含重复）</option><option value="dup">仅疑似重复</option><option value="nodup">仅非重复</option></select>',
-    '<button id="clearFiltersBtn" title="清空筛选"><i class="fas fa-filter-circle-xmark"></i></button>'
+    '<select id="filterSubject"><option value="">' + TEXT.shell.filterSubject + '</option></select>',
+    '<select id="filterGrade"><option value="">' + TEXT.shell.filterGrade + '</option></select>',
+    '<select id="filterType"><option value="">' + TEXT.shell.filterType + '</option><option value="choice">选择题</option><option value="bool">判断题</option></select>',
+    '<select id="filterUnit"><option value="">' + TEXT.shell.filterUnit + '</option></select>',
+    '<select id="filterKnowledge"><option value="">' + TEXT.shell.filterKnowledge + '</option></select>',
+    '<select id="filterDup"><option value="">' + TEXT.shell.filterDupAll + '</option><option value="dup">' + TEXT.shell.filterDupOnly + '</option><option value="nodup">' + TEXT.shell.filterDupNo + '</option></select>',
+    '<button id="clearFiltersBtn" title="' + TEXT.shell.clearFilters + '"><i class="fas fa-filter-circle-xmark"></i></button>'
   ].join('');
 
   function mountFilters() {
@@ -84,8 +124,8 @@
 
 
   var searchStatsHtml = [
-    '<div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="搜索ID/学科/知识点/题目/选项/答案...（多个关键字用空格分隔）"><button type="button" class="search-clear" id="searchClearBtn" title="清空搜索" aria-label="清空搜索"><i class="fas fa-times"></i></button></div>',
-    '<span class="stats" id="statsText">加载中...</span>'
+    '<div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="' + TEXT.shell.searchPlaceholder + '"><button type="button" class="search-clear" id="searchClearBtn" title="清空搜索" aria-label="清空搜索"><i class="fas fa-times"></i></button></div>',
+    '<span class="stats" id="statsText">' + TEXT.shell.loading + '</span>'
   ].join('');
 
   function bindSearchClear() {
@@ -111,13 +151,7 @@
 
 
   var esc = global.AdminCommon.escapeHtml;
-  var TEXT = {
-    titleDefault: '题库后台 · 编辑器',
-    titleBuiltin: '内置题库 · 编辑器',
-    subtitleDefault: '正在读取题库文件...',
-    subtitleBuiltin: '正在读取内置题库...',
-    footerBuiltin: '内置题库暂不支持 Excel / 在线掌握度'
-  };
+;
 
 
   function mountHeader(config) {
@@ -134,7 +168,7 @@
       box.innerHTML = '<h1><i class="fas ' + icon + '" style="color:' + color + '"></i> ' + title + version + '</h1>' +
         '<div class="subhead" id="subhead">' +
         (subIcon ? '<i class="fas ' + subIcon + '"></i> ' : '') + subtitle +
-        ' <span class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> 等待加载</span>' +
+        ' <span class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> ' + TEXT.shell.waiting + '</span>' +
         '</div>';
     }
   }
@@ -161,7 +195,7 @@
     }
   }
 
-  var tableFrameHtml = '<div class="table-container" id="tableBox"><div class="loading"><i class="fas fa-spinner fa-spin"></i> 正在加载题库...</div></div>';
+  var tableFrameHtml = '<div class="table-container" id="tableBox"><div class="loading"><i class="fas fa-spinner fa-spin"></i> ' + TEXT.shell.loadingBank + '</div></div>';
 
   function mountTableFrame() {
     var box = document.getElementById('adminTableFrame');
