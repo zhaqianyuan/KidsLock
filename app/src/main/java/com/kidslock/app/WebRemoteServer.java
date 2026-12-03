@@ -2112,25 +2112,25 @@ public class WebRemoteServer {
 
         Map<String, String> tokens = new HashMap<>();
         tokens.put("csrf", esc(csrfFor(session)));
-        token(tokens, "title", R.string.web_logs_title);
+        
         tokens.put("warning", defaultPinWarning());
         String flash = takeFlash(session);
         tokens.put("flash_json", flash.isEmpty() ? "null" : JSONObject.quote(flash));
-        token(tokens, "answer_logs", R.string.web_answer_logs);
-        token(tokens, "app_logs", R.string.web_app_logs);
-        token(tokens, "manage", R.string.web_manage);
-        token(tokens, "settings", R.string.web_settings);
+        
+        
+        
+        
         tokens.put("device_ops_card", deviceOpsCard());
-        token(tokens, "start_label", R.string.web_start_label);
-        token(tokens, "end_label", R.string.web_end_label);
-        token(tokens, "query", R.string.web_query);
-        token(tokens, "log_settings", R.string.web_log_settings);
-        token(tokens, "enable_logs", R.string.web_enable_logs);
-        token(tokens, "retention_days", R.string.web_retention_days);
-        token(tokens, "filter_hint", R.string.web_log_apps_filter_hint);
-        token(tokens, "app_search", R.string.web_app_block_search);
-        token(tokens, "save_log_settings", R.string.web_save_log_settings);
-        token(tokens, "clean_old_logs", R.string.web_clean_old_logs);
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
         tokens.put("retention_current",
                 esc(context.getString(R.string.web_retention_current, pref.getLogRetentionDays())));
         tokens.put("kind", appKind ? "app" : "answer");
@@ -2529,7 +2529,7 @@ public class WebRemoteServer {
     private String dashboardPage(String session, String msg) {
         Map<String, String> tokens = new HashMap<>();
         tokens.put("csrf", esc(csrfFor(session)));
-        token(tokens, "title", R.string.web_title);
+        
         tokens.put("warning", defaultPinWarning());
         tokens.put("flash_json", msg == null || msg.isEmpty() ? "null" : JSONObject.quote(msg));
         tokens.put("version_line", esc(context.getString(R.string.web_version_label) + versionText()));
@@ -2549,20 +2549,20 @@ public class WebRemoteServer {
                 : context.getString(R.string.value_unknown))));
         tokens.put("playing_line", playingLine());
         tokens.put("status_html", dashboardStatusHtml());
-        token(tokens, "refresh", R.string.web_refresh);
-        token(tokens, "builtin_admin", R.string.web_builtin_admin);
-        token(tokens, "settings", R.string.web_settings);
-        token(tokens, "logs", R.string.web_logs);
+        
+        
+        
+        
         String csrfField = "<input type=hidden name=csrf value=\"" + esc(csrfFor(session)) + "\">";
         tokens.put("unlock_form", pref.isLocked()
                 ? "<form method=post action=/unlock style=\"margin:10px 0\">" + csrfField
                 + "<button type=submit class=btn-unlock>"
                 + esc(context.getString(R.string.web_remote_unlock)) + "</button></form>"
                 : "");
-        token(tokens, "message_title", R.string.web_message_title);
-        token(tokens, "message_placeholder", R.string.web_message_placeholder);
-        token(tokens, "send_message", R.string.web_send_message);
-        token(tokens, "message_hint", R.string.web_message_hint);
+        
+        
+        
+        
         tokens.put("mode_schedule_form",
                 "<form method=post action=/mode/schedule style=\"margin:0;flex:1 1 160px\">"
                 + "<input type=hidden name=csrf value=\"" + esc(csrfFor(session)) + "\">"
@@ -2577,8 +2577,8 @@ public class WebRemoteServer {
                         + esc(context.getString(pref.isChildMode()
                         ? R.string.web_mode_toggle_parent : R.string.mode_toggle_child))
                         + "</button></form>");
-        token(tokens, "child_mode_now", R.string.child_mode_now);
-        token(tokens, "today_title", R.string.web_today_title);
+        
+        
         tokens.put("today_answered", esc(context.getString(R.string.web_today_answered,
                 pref.getDailyAnswered(), pref.getDailyCorrectCount(), pref.getDailyWrongCount())));
         tokens.put("today_rounds", esc(context.getString(R.string.web_today_rounds,
@@ -2604,7 +2604,7 @@ public class WebRemoteServer {
                 pref.isRewardActive()
                         ? formatRemaining(pref.getRewardRemainingMillis() / 1000L)
                         : context.getString(R.string.value_none))));
-        token(tokens, "reset_reward", R.string.reset_reward);
+        
         tokens.put("logout", logoutForm(session));
         return renderTemplate("web-remote/dashboard.html", tokens);
     }
@@ -2774,9 +2774,9 @@ public class WebRemoteServer {
         List<String> subjects = bank.gradeSubjects(grade);
         List<String> selected = pref.getSelectedSubjects(subjects);
         Map<String, String> tokens = new HashMap<>();
-        token(tokens, "grade_title", R.string.web_grade_title);
+        
         tokens.put("grade_select", gradeSelectHtml(grade));
-        token(tokens, "subject_title", R.string.web_subject_title);
+        
         tokens.put("subject_rows", subjectRowsHtml(grade, subjects, selected));
         tokens.put("coverage", coverageBlock(grade, subjects, selected));
         return renderTemplate("web-remote/section-range.html", tokens);
@@ -2819,33 +2819,33 @@ public class WebRemoteServer {
         boolean whitelist = PrefManager.INTERVAL_MODE_WHITELIST.equals(intervalMode);
         boolean showA11yWarning = whitelist && !isAccessibilityEnabled();
         Map<String, String> tokens = new HashMap<>();
-        token(tokens, "interval_title", R.string.web_section_interval);
-        token(tokens, "interval_label", R.string.web_interval_label);
+        
+        
         tokens.put("interval_value", String.valueOf(pref.getIntervalMinutes()));
-        token(tokens, "interval_mode_label", R.string.web_interval_mode_label);
+        
         tokens.put("interval_mode_options", modeOptions.toString());
-        token(tokens, "interval_mode_hint", R.string.web_interval_mode_hint);
+        
         tokens.put("interval_whitelist_hidden", whitelist ? "" : "hidden");
         tokens.put("interval_a11y", isAccessibilityEnabled() ? "1" : "0");
         tokens.put("a11y_warning_hidden", showA11yWarning ? "" : "hidden");
-        token(tokens, "whitelist_a11y_warning", R.string.web_interval_whitelist_a11y_warning);
-        token(tokens, "interval_whitelist_title", R.string.web_interval_whitelist_title);
-        token(tokens, "interval_whitelist_search", R.string.web_app_block_search);
-        token(tokens, "interval_whitelist_pick_label", R.string.web_interval_whitelist_pick_label);
+        
+        
+        
+        
         tokens.put("interval_whitelist_pick_count",
                 esc(context.getString(R.string.web_app_pick_count, intervalCount)));
-        token(tokens, "interval_add_foreground", R.string.web_interval_whitelist_add_foreground);
+        
         tokens.put("interval_whitelist_apps",
                 appRows(intervalList, intervalApps, "intervalapp_", 24));
-        token(tokens, "interval_whitelist_hint", R.string.web_interval_whitelist_hint);
-        token(tokens, "unlock_label", R.string.web_unlock_label);
+        
+        
         tokens.put("unlock_value", String.valueOf(pref.getUnlockCount()));
-        token(tokens, "wrong_title", R.string.settings_section_wrong);
+        
         tokens.put("wrong_radios", radio("wrong", "delay", context.getString(R.string.web_wrong_delay),
                 pref.isWrongAdvanceDelay())
                 + radio("wrong", "manual", context.getString(R.string.web_wrong_manual),
                 !pref.isWrongAdvanceDelay()));
-        token(tokens, "wrong_seconds", R.string.web_wrong_seconds);
+        
         tokens.put("wrong_seconds_value", String.valueOf(pref.getWrongDelaySeconds()));
         return renderTemplate("web-remote/section-interval.html", tokens);
     }
@@ -2853,11 +2853,11 @@ public class WebRemoteServer {
     /** 每日限时字段模板：HTML 在 assets，Java 只组装 token。 */
     private String dailyFields() {
         Map<String, String> tokens = new HashMap<>();
-        token(tokens, "daily_title", R.string.settings_section_daily);
-        token(tokens, "daily_enable", R.string.web_daily_enable);
+        
+        
         tokens.put("daily_checked", pref.isDailyLimitEnabled() ? " checked" : "");
-        token(tokens, "daily_hour", R.string.web_daily_hour);
-        token(tokens, "daily_min", R.string.web_daily_min);
+        
+        
         tokens.put("daily_hour_value", String.valueOf(pref.getDailyLimitMinutes() / 60));
         tokens.put("daily_min_value", String.valueOf(pref.getDailyLimitMinutes() % 60));
         String dailyStatus = pref.isDailyLimitEnabled()
@@ -2873,30 +2873,30 @@ public class WebRemoteServer {
     /** 答题挑战字段模板：HTML 在 assets，Java 只组装 token。 */
     private String challengeFields() {
         Map<String, String> tokens = new HashMap<>();
-        token(tokens, "challenge_title", R.string.settings_section_challenge);
-        token(tokens, "reward_hour", R.string.web_reward_hour);
-        token(tokens, "reward_min", R.string.web_reward_min);
+        
+        
+        
         tokens.put("reward_hour_value", String.valueOf(pref.getRewardMinutes() / 60));
         tokens.put("reward_min_value", String.valueOf(pref.getRewardMinutes() % 60));
-        token(tokens, "challenge_enable", R.string.web_challenge_enable);
+        
         tokens.put("challenge_checked", pref.isChallengeEnabled() ? " checked" : "");
-        token(tokens, "challenge_questions", R.string.web_challenge_questions);
+        
         tokens.put("challenge_questions_value", String.valueOf(pref.getChallengeQuestions()));
-        token(tokens, "challenge_wrong", R.string.web_challenge_max_wrong);
+        
         tokens.put("challenge_wrong_value", String.valueOf(pref.getChallengeMaxWrong()));
-        token(tokens, "challenge_hint", R.string.web_challenge_hint);
-        token(tokens, "challenge_reward_limit_toggle", R.string.web_challenge_reward_limit_toggle);
-        token(tokens, "challenge_reward_limit_label", R.string.web_challenge_reward_limit);
-        token(tokens, "challenge_reward_limit_hint", R.string.web_challenge_reward_limit_hint);
-        token(tokens, "challenge_apply_hint", R.string.web_challenge_apply_hint);
+        
+        
+        
+        
+        
         tokens.put("challenge_reward_limit_checked",
                 pref.isChallengeRewardLimitEnabled() ? " checked" : "");
         tokens.put("challenge_reward_limit_value",
                 String.valueOf(pref.getChallengeRewardLimit()));
-        token(tokens, "badge_period_label", R.string.web_badge_period);
-        token(tokens, "badge_period_hint", R.string.web_badge_period_hint);
-        token(tokens, "challenge_badge_visible_label", R.string.web_challenge_badge_visible);
-        token(tokens, "challenge_badge_visible_hint", R.string.web_challenge_badge_visible_hint);
+        
+        
+        
+        
         tokens.put("challenge_badge_visible_checked",
                 pref.isChallengeBadgeVisible() ? "checked" : "");
         String currentPeriod = pref.getBadgePeriod();
@@ -2916,12 +2916,12 @@ public class WebRemoteServer {
     /** 在线题库字段模板：HTML 在 assets，Java 只组装 token。 */
     private String onlineFields() {
         Map<String, String> tokens = new HashMap<>();
-        token(tokens, "online_title", R.string.web_section_online);
-        token(tokens, "online_enable", R.string.web_online_enable);
+        
+        
         tokens.put("online_checked", pref.isOnline() ? " checked" : "");
-        token(tokens, "server_url", R.string.web_server_url);
+        
         tokens.put("server_url_value", esc(pref.getServerUrl()));
-        token(tokens, "child_id", R.string.web_child_id);
+        
         tokens.put("child_id_value", esc(pref.getChildId()));
         return renderTemplate("web-remote/section-online.html", tokens);
     }
@@ -2937,39 +2937,39 @@ public class WebRemoteServer {
         List<ResolveInfo> titleList = sortedAppsForSettings(titleApps, homePkg, customHome, true);
         int titleCount = countSelected(titleList, titleApps);
         Map<String, String> tokens = new HashMap<>();
-        token(tokens, "app_block_title", R.string.web_section_app_block);
-        token(tokens, "app_block_enable", R.string.web_app_block_enable);
+        
+        
         tokens.put("app_block_checked", pref.isAppBlockEnabled() ? " checked" : "");
         tokens.put("app_block_count", esc(context.getString(R.string.web_app_block_count, blockedCount)));
         tokens.put("app_block_warning", pref.isAppBlockEnabled() && !isAccessibilityEnabled()
                 ? "<p class=hint style=\"color:#e63946\">"
                 + esc(context.getString(R.string.web_app_block_no_a11y)) + "</p>"
                 : "");
-        token(tokens, "app_block_search", R.string.web_app_block_search);
+        
         tokens.put("app_block_apps", appRows(blockedList, blockedApps, "blocked_", 24));
-        token(tokens, "app_block_pick_label", R.string.web_app_block_pick_label);
+        
         tokens.put("app_block_pick_count",
                 esc(context.getString(R.string.web_app_pick_count, blockedCount)));
-        token(tokens, "custom_home_title", R.string.web_custom_home_title);
-        token(tokens, "custom_home_label", R.string.web_custom_home_label);
+        
+        
         tokens.put("custom_home_options", customHomeOptions(customHome));
-        token(tokens, "custom_home_hint", R.string.web_custom_home_hint);
-        token(tokens, "title_block_title", R.string.web_title_block_title);
-        token(tokens, "title_block_enable", R.string.web_title_block_enable);
+        
+        
+        
         tokens.put("title_block_checked", pref.isTitleBlockEnabled() ? " checked" : "");
         tokens.put("title_block_warning",
                 pref.isTitleBlockEnabled() && (!isAccessibilityEnabled() || !isNotificationAccessEnabled())
                         ? "<p class=hint style=\"color:#e63946\">"
                         + esc(context.getString(R.string.web_title_block_warning)) + "</p>"
                         : "");
-        token(tokens, "title_keywords_label", R.string.web_title_keywords_label);
-        token(tokens, "title_keywords_placeholder", R.string.web_title_keywords_placeholder);
+        
+        
         tokens.put("title_keywords_value", esc(pref.getTitleBlockKeywords()));
-        token(tokens, "title_apps_title", R.string.web_title_apps_title);
-        token(tokens, "title_apps_hint", R.string.web_title_apps_hint);
-        token(tokens, "title_apps_search", R.string.web_title_apps_search);
+        
+        
+        
         tokens.put("title_apps_list", appRows(titleList, titleApps, "titleapp_", 20));
-        token(tokens, "title_apps_pick_label", R.string.web_title_apps_pick_label);
+        
         tokens.put("title_apps_pick_count",
                 esc(context.getString(R.string.web_app_pick_count, titleCount)));
         return renderTemplate("web-remote/section-content.html", tokens);
@@ -2977,28 +2977,28 @@ public class WebRemoteServer {
 
     private String settingsPage(String msg, String session) {
         Map<String, String> tokens = new HashMap<>();
-        token(tokens, "title", R.string.web_settings_title);
+        
         tokens.put("warning", defaultPinWarning());
         tokens.put("flash_json", msg == null || msg.isEmpty() ? "null" : JSONObject.quote(msg));
-        token(tokens, "refresh", R.string.web_refresh);
-        token(tokens, "builtin_admin", R.string.web_builtin_admin);
-        token(tokens, "manage", R.string.web_manage);
-        token(tokens, "logs", R.string.web_logs);
+        
+        
+        
+        
 
-        token(tokens, "pin_title", R.string.web_pin_title);
-        token(tokens, "pin_open", R.string.web_pin_open);
-        token(tokens, "pin_modal_hint", R.string.web_pin_modal_hint);
-        token(tokens, "modal_cancel", R.string.action_cancel);
-        token(tokens, "reboot_pin_title", R.string.web_reboot_pin_title);
-        token(tokens, "reboot_pin_hint", R.string.web_reboot_pin_hint);
-        token(tokens, "reboot_pin_ok", R.string.web_reboot_pin_ok);
-        token(tokens, "pin_current", R.string.web_pin_current);
-        token(tokens, "pin_new", R.string.web_pin_new);
-        token(tokens, "pin_confirm", R.string.web_pin_confirm);
-        token(tokens, "pin_save", R.string.web_pin_save);
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
         tokens.put("csrf", csrfFor(session));
 
-        token(tokens, "mode_title", R.string.section_mode);
+        
         tokens.put("section_cards_json", sectionCardsJson());
         tokens.put("mode_radios", radio("mode", "child", context.getString(R.string.mode_child),
                 PrefManager.MODE_CHILD.equals(pref.getMode()))
@@ -3014,16 +3014,16 @@ public class WebRemoteServer {
         tokens.put("permissions_card", permissionsCard());
         tokens.put("diagnostics_card", diagnosticsCard());
         tokens.put("device_card", deviceCard(session));
-        token(tokens, "update_title", R.string.web_update_title);
-        token(tokens, "update_hint", R.string.web_update_hint);
+        
+        
         String lastUpgrade = UpdateManager.lastUpgradeText(context);
         tokens.put("last_upgrade_html", lastUpgrade.isEmpty() ? ""
                 : "<p class=modal-hint>" + esc(lastUpgrade) + "</p>");
-        token(tokens, "update_check", R.string.web_update_check);
-        token(tokens, "update_install", R.string.web_update_install);
-        token(tokens, "update_force", R.string.web_update_force);
-        token(tokens, "update_waiting", R.string.web_update_waiting);
-        token(tokens, "update_confirm_tv", R.string.web_update_confirm_tv);
+        
+        
+        
+        
+        
         String updateVersionName = "";
         int updateVersionCode = 0;
         try {
@@ -3035,20 +3035,16 @@ public class WebRemoteServer {
         }
         tokens.put("update_current_version",
                 esc(context.getString(R.string.web_update_current, updateVersionName, updateVersionCode)));
-        token(tokens, "adb_open", R.string.web_adb_open);
-        token(tokens, "adb_modal_title", R.string.web_adb_title);
-        token(tokens, "adb_status_checking", R.string.web_adb_status_checking);
-        token(tokens, "adb_confirm_label", R.string.web_adb_confirm_label);
-        token(tokens, "adb_try_on", R.string.web_adb_try_on);
-        token(tokens, "adb_try_off", R.string.web_adb_try_off);
-        token(tokens, "reboot_confirm_label", R.string.web_reboot_confirm);
-        token(tokens, "save", R.string.web_save_settings);
+        
+        
+        
+        
+        
+        
+        
+        
         tokens.put("logout_form", logoutForm(session));
         return renderTemplate("web-remote/settings.html", tokens);
-    }
-
-    private void token(Map<String, String> tokens, String name, int resId) {
-        tokens.put(name, esc(context.getString(resId)));
     }
 
     private String coverageBlock(int grade, List<String> subjects, List<String> selected) {

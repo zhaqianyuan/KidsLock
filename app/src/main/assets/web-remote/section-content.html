@@ -1,20 +1,20 @@
 <div class="card section-fields" data-field-section="content-apps">
-<b>{{app_block_title}}</b>
-<label><input type=checkbox name=app_block value=1{{app_block_checked}}> {{app_block_enable}} <span class=hint>{{app_block_count}}</span></label>
+<b>应用使用限制</b>
+<label><input type=checkbox name=app_block value=1{{app_block_checked}}> 启用应用使用限制 <span class=hint>{{app_block_count}}</span></label>
 {{app_block_warning}}
-<button type=button class=app-picker-btn data-kind=blocked data-defer=1 data-source=blockedApps data-title="{{app_block_title}}" data-search="{{app_block_search}}"><span class=ap-label>{{app_block_pick_label}}</span> <span class=ap-count>{{app_block_pick_count}}</span></button>
+<button type=button class=app-picker-btn data-kind=blocked data-defer=1 data-source=blockedApps data-title="应用使用限制" data-search="搜索应用名称或包名"><span class=ap-label>选择受限应用列表</span> <span class=ap-count>{{app_block_pick_count}}</span></button>
 <div id=blockedApps class=app-picker-source hidden>{{app_block_apps}}</div>
-<b class=sub-title>{{custom_home_title}}</b>
-<label>{{custom_home_label}}<select name=custom_home_pkg>{{custom_home_options}}</select></label>
-<p class=hint>{{custom_home_hint}}</p>
+<b class=sub-title>自定义桌面</b>
+<label>作为桌面返回的应用<select name=custom_home_pkg>{{custom_home_options}}</select></label>
+<p class=hint>该应用会被视为桌面：不参与应用限制和标题关键词限制；拦截后优先返回它，启动失败时回退系统桌面。</p>
 </div>
 
 <div class="card section-fields" data-field-section="content-title">
-<b>{{title_block_title}}</b>
-<label><input type=checkbox name=title_block value=1{{title_block_checked}}> {{title_block_enable}}</label>
+<b>标题关键词限制</b>
+<label><input type=checkbox name=title_block value=1{{title_block_checked}}> 启用标题关键词限制（仅对选中的应用生效）</label>
 {{title_block_warning}}
-<label>{{title_keywords_label}}<input type=text name=title_keywords value="{{title_keywords_value}}" placeholder="{{title_keywords_placeholder}}"></label>
-<button type=button class=app-picker-btn data-kind=title data-defer=1 data-source=titleApps data-title="{{title_apps_title}}" data-search="{{title_apps_search}}"><span class=ap-label>{{title_apps_pick_label}}</span> <span class=ap-count>{{title_apps_pick_count}}</span></button>
+<label>限制关键词（多个用空格分隔）<input type=text name=title_keywords value="{{title_keywords_value}}" placeholder="例如：动画 游戏"></label>
+<button type=button class=app-picker-btn data-kind=title data-defer=1 data-source=titleApps data-title="标题关键词限制应用" data-search="搜索标题关键词应用名称或包名"><span class=ap-label>选择关键词限制应用列表</span> <span class=ap-count>{{title_apps_pick_count}}</span></button>
 <div id=titleApps class=app-picker-source hidden>{{title_apps_list}}</div>
-<p class=hint>{{title_apps_hint}}</p>
+<p class=hint>仅选中的应用参与标题关键词限制；未选择时该限制不生效。</p>
 </div>

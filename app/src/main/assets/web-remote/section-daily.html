@@ -1,7 +1,7 @@
 <div class="card section-fields" data-field-section="daily">
-<b>{{daily_title}}</b>
-<label><input type=checkbox name=daily_on value=1{{daily_checked}}> {{daily_enable}}</label>
-<div class=row><label>{{daily_hour}}<input type=number name=daily_hour min=0 max=23 value={{daily_hour_value}}></label>
-<label>{{daily_min}}<input type=number name=daily_min min=0 max=59 value={{daily_min_value}}></label></div>
+<b>每日自由观看总时长</b>
+<label><input type=checkbox name=daily_on value=1{{daily_checked}}> 启用每日总时长限制（0:00 = 关闭）</label>
+<div class=row><label>小时（0~23）<input type=number name=daily_hour min=0 max=23 value={{daily_hour_value}}></label>
+<label>分钟（0~59）<input type=number name=daily_min min=0 max=59 value={{daily_min_value}}></label></div>
 <p class=hint>{{daily_status}}<br>{{daily_total}}</p>
 </div>
