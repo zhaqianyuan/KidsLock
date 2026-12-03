@@ -414,6 +414,15 @@ class P2GuardsTest(unittest.TestCase):
         for fn in ("renderCoverage", "renderDaily", "SETTINGS_TEXT.coverage", "SETTINGS_TEXT.daily"):
             self.assertIn(fn, js)
 
+    def test_logs_device_ops_renders_none(self):
+        """日志页设备操作卡：没有重启记录时也要显示「上次重启：无」，不能留空。"""
+        assets = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
+        html = (assets / "logs.html").read_text(encoding="utf-8")
+        self.assertIn('id="lastRebootLine"', html)
+        js = (assets / "logs.js").read_text(encoding="utf-8")
+        self.assertIn("TEXT.lastRebootNone", js)
+        self.assertIn("if (!reboot)", js)
+
     def test_status_cards_client_side(self):
         """D-35：权限/诊断/设备卡状态由 settings.js 渲染，Java 不再拼卡片。"""
         java = read("WebRemoteServer.java")
