@@ -7,13 +7,13 @@
 <title>{{TITLE}}</title>
 <link rel="stylesheet" href="fa.css?v=1">
 <link rel="stylesheet" href="/common.css?v=4">
-<link rel="stylesheet" href="/admin.css?v=6">
+<link rel="stylesheet" href="/admin.css?v=7">
 <link rel="stylesheet" href="/auth.css?v=1">
 <script src="/common.js?v=6"></script>
 <script src="/admin-common.js?v=7"></script>
-<script src="/admin-core.js?v=10"></script>
+<script src="/admin-core.js?v=11"></script>
 <script src="/admin-api.js?v=9"></script>
-<script src="/admin-page.js?v=14"></script>
+<script src="/admin-page.js?v=15"></script>
 <script src="/admin-boot.js?v=13"></script>
 <script src="/admin-shell.js?v=11"></script>
 </head>
@@ -39,5 +39,26 @@
 <script type="application/json" id="adminBootText">{"error":"页面启动失败：{0}（可刷新重试；仍失败请检查网络与登录状态）"}</script>
 <script src="/admin-boot-error.js?v=1"></script>
 <script src="/auth-modal.js?v=4" defer></script>
+
+<template id="adminRowTpl">
+  <tr>
+    <td><input type="checkbox" class="rowCk"></td>
+    <td><span class="code" data-field="id"></span></td>
+    <td><span class="badge sub" data-field="subject"></span></td>
+    <td><span class="badge grade" data-field="grade"></span></td>
+    <td data-field="edition"></td>
+    <td><span class="badge type" data-field="type"></span></td>
+    <td class="cell-unit"><div class="unit-name" data-field="unit"></div><div class="cell-knowledge" data-field="knowledge"></div></td>
+    <td class="cell-stem" data-field="stem"></td>
+    <td class="cell-answer"><div class="opts" data-field="opts"></div></td>
+    <td><div class="acts">
+      <button class="icon-btn editBtn"><i class="fas fa-pen"></i></button>
+      <button class="icon-btn danger delBtn"><i class="fas fa-trash"></i></button>
+    </div></td>
+  </tr>
+</template>
+
+<template id="adminOptTpl"><span class="opt"></span></template>
+
 </body>
 </html>

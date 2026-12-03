@@ -170,7 +170,7 @@
       return;
     }
 
-    tableBox.innerHTML = global.AdminCore.tableHtml(pageList, {
+    var table = global.AdminCore.tableHtml(pageList, {
       selected: selected,
       isDup: opts.isDup,
       typeLabel: opts.typeLabel,
@@ -179,6 +179,8 @@
       esc: opts.esc,
       attr: opts.attr
     });
+    tableBox.textContent = '';
+    tableBox.appendChild(table);
 
     tableBox.querySelectorAll('.rowCk').forEach(function (c) {
       c.onchange = function () {
