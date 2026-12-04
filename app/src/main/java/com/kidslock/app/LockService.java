@@ -50,6 +50,7 @@ public class LockService extends Service {
     public static final String ACTION_LOCK_NOW = "com.kidslock.app.action.LOCK_NOW";
     private static final int NOTIFICATION_ID = 1001;
     private static final int ALERT_NOTIFICATION_ID = 1002;
+    private static final int LOCK_FALLBACK_NOTIFICATION_ID = 1003;
 
     /** 心跳写入最小间隔，避免每秒都写 SharedPreferences。 */
     private static final long HEARTBEAT_WRITE_INTERVAL_MS = 5_000L;
@@ -87,9 +88,16 @@ public class LockService extends Service {
     private boolean overlayAttached;
     /** 覆盖层被系统拒绝后的冷却时间，避免每 2 秒重复 addView。 */
     private long overlayRetryAt;
+    /** Activity 到前台的短时间内不要再把悬浮层加回来，避免切换时反复闪。 */
+    private long overlaySuppressUntil;
+    private boolean lockFallbackScheduled;
+    private boolean lockNotificationFallbackShown;
     private long accessibilityFallbackAt;
     private int accessibilityFallbackAttempts;
     private static final long OVERLAY_RETRY_MS = 15_000L;
+    private static final long OVERLAY_SUPPRESS_MS = 1500L;
+    private static final long LOCK_FALLBACK_DELAY_MS = 700L;
+    static final String EXTRA_FALLBACK_LOCK = "com.kidslock.app.extra.FALLBACK_LOCK";
     private static final long ACCESSIBILITY_FALLBACK_COOLDOWN_MS = 1_500L;
     private static final int MAX_ACCESSIBILITY_FALLBACKS = 4;
     /** 静默尝试多久仍没显示，才升级到通知兜底（D-17）。 */
@@ -115,6 +123,7 @@ public class LockService extends Service {
         if (visible) {
             if (service != null) {
                 service.lockStartAttemptPending = false;
+                service.cancelLockLaunchFallback();
                         service.hideOverlay();
                 service.overlayRetryAt = 0;
                 service.accessibilityFallbackAt = 0;
@@ -267,6 +276,7 @@ public class LockService extends Service {
     /** 家长模式的统一收尾：闹钟、唤醒锁、覆盖层、通知、服务本身一次清干净。 */
     private void stopEverything() {
         hideOverlay();
+        cancelLockLaunchFallback();
         stopLockAlert();
         cancelLockUiRetries();
         releaseWakeLock();
@@ -692,7 +702,8 @@ public class LockService extends Service {
             Log.d(TAG, "Overlay permission not granted, skip overlay");
             return;
         }
-        if (SystemClock.uptimeMillis() < overlayRetryAt) {
+        if (SystemClock.uptimeMillis() < overlayRetryAt
+                || SystemClock.uptimeMillis() < overlaySuppressUntil) {
             return;
         }
         if (overlayView != null) {
@@ -802,6 +813,7 @@ public class LockService extends Service {
 
     public void hideOverlay() {
         overlayAttached = false;
+        overlaySuppressUntil = SystemClock.uptimeMillis() + OVERLAY_SUPPRESS_MS;
         if (overlayView != null && windowManager != null) {
             try {
                 windowManager.removeView(overlayView);
@@ -828,6 +840,77 @@ public class LockService extends Service {
         }
         handler.removeCallbacks(lockStartVerifyRunnable);
         handler.postDelayed(lockStartVerifyRunnable, LOCK_START_VERIFY_MS);
+        scheduleLockLaunchFallback();
+    }
+
+    /**
+     * 系统可能以 stopped 为由拒绝后台 startActivity（T1 实测）。
+     * 延迟发一条全屏通知，让 SystemUI 用 PendingIntent 拉起答题页；
+     * 同一轮只发一次，Activity 到前台/解锁时取消。
+     */
+    private void scheduleLockLaunchFallback() {
+        if (lockScreenVisible || lockFallbackScheduled || lockNotificationFallbackShown) return;
+        lockFallbackScheduled = true;
+        handler.postDelayed(lockFallbackRunnable, LOCK_FALLBACK_DELAY_MS);
+        Log.i(TAG, "scheduled lock launch fallback");
+    }
+
+    private final Runnable lockFallbackRunnable = new Runnable() {
+        @Override
+        public void run() {
+            lockFallbackScheduled = false;
+            showLockLaunchNotificationFallback();
+        }
+    };
+
+    private void showLockLaunchNotificationFallback() {
+        if (lockScreenVisible || lockNotificationFallbackShown || !pref.isLocked()) return;
+        try {
+            Intent openIntent = new Intent(this, LockScreenActivity.class);
+            openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            openIntent.putExtra(EXTRA_FALLBACK_LOCK, true);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent fullScreen = PendingIntent.getActivity(
+                    this, 0x6d, openIntent, flags);
+            Notification n = new NotificationCompat.Builder(this, CHANNEL_ALERT_ID)
+                    .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                    .setContentTitle(getString(R.string.notif_alert_title))
+                    .setContentText(getString(R.string.notif_alert_text))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setOngoing(true)
+                    .setAutoCancel(false)
+                    .setContentIntent(fullScreen)
+                    .setFullScreenIntent(fullScreen, true)
+                    .build();
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.notify(LOCK_FALLBACK_NOTIFICATION_ID, n);
+                lockNotificationFallbackShown = true;
+                Log.i(TAG, "posted lock launch notification fallback");
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "show lock launch notification fallback failed", e);
+        }
+    }
+
+    private void cancelLockLaunchFallback() {
+        handler.removeCallbacks(lockFallbackRunnable);
+        lockFallbackScheduled = false;
+        if (lockNotificationFallbackShown) {
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) nm.cancel(LOCK_FALLBACK_NOTIFICATION_ID);
+            } catch (Exception ignore) {
+            }
+            lockNotificationFallbackShown = false;
+        }
     }
 
     private final Runnable lockStartVerifyRunnable = new Runnable() {
@@ -838,9 +921,11 @@ public class LockService extends Service {
             if (lockScreenVisible || !pref.isLocked()) return;
 
             if (overlayAttached) {
-                // 覆盖层已真实挂载，锁屏已经生效，不强制叠加 Activity。
+                // 悬浮层挂载不等于答题页已到前台；继续尝试 PendingIntent/无障碍兜底。
                 pref.setLastLockSurface("overlay");
                 pref.setLastLockShown(true);
+                scheduleLockLaunchFallback();
+                fallbackToAccessibility();
                 return;
             }
 
@@ -888,6 +973,7 @@ public class LockService extends Service {
         pref.stopTimer();
         pref.resetPinFailures();
         hideOverlay();
+        cancelLockLaunchFallback();
         stopLockAlert();
         cancelLockUiRetries();
         releaseWakeLock();
