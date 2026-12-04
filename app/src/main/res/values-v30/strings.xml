@@ -1,5 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="adb_notification_access_on">电视设置没有入口时，在电脑执行（Android 11+）：\n\nadb shell cmd notification allow_listener com.kidslock.app/.NowPlayingService\n\n查看：\nadb shell settings get secure enabled_notification_listeners</string>
-    <string name="adb_notification_access_off">电视设置没有入口时，可在电脑上关闭（Android 11+）：\n\nadb shell cmd notification disallow_listener com.kidslock.app/.NowPlayingService</string>
 </resources>
