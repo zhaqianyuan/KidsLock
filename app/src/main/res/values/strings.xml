@@ -330,7 +330,6 @@
     <string name="device_owner_release_confirm">解除</string>
     <string name="device_owner_release_failed">解除失败：%1$s</string>
     <string name="device_owner_help_title">启用防卸载需要「设备所有者」或「配置文件所有者」</string>
-    <string name="device_owner_help_message">普通安装的应用无法阻止系统卸载。请在电脑上执行一次（电视需未登录任何账号，已登录需恢复出厂设置后再执行）：\n\nadb shell dpm set-device-owner com.kidslock.app/.KidsDeviceAdminReceiver\n\n部分设备也支持配置文件所有者（Profile Owner）：\n\nAndroid 5.1：\nadb shell dpm set-profile-owner com.kidslock.app/.KidsDeviceAdminReceiver 0\n\nAndroid 6+：\nadb shell dpm set-profile-owner --user 0 com.kidslock.app/.KidsDeviceAdminReceiver\n\n设置成功后回到本页即可开启「禁止卸载」。\n\n以后要卸载：先在本应用设置页点「释放管理员」，再执行 adb uninstall com.kidslock.app。\n应用已无法进入时，只能恢复出厂设置。</string>
 
     <string name="confirm_disable_accessibility_title">关闭锁屏守护</string>
     <string name="confirm_disable_accessibility_message">关闭后将无法阻止孩子切换到其他应用，确定进入关闭页面吗？</string>
@@ -342,16 +341,9 @@
     <string name="confirm_disable_notifications_message">关闭后前台服务通知和通知兜底可能不可见，确定进入系统通知设置吗？</string>
 
     <string name="adb_accessibility_off_title">关闭锁屏守护（无障碍）</string>
-    <string name="adb_accessibility_off">电视设置里没有找到无障碍入口，可在电脑上关闭：\n\n1) 先读取原列表：\nadb shell settings get secure enabled_accessibility_services\n\n2) 从列表中删掉本应用后写回（保留其它服务）：\nadb shell settings put secure enabled_accessibility_services \"&lt;去掉本应用后的列表&gt;\"\n\n只有确认没有其它无障碍服务时，才执行：\nadb shell settings delete secure enabled_accessibility_services\nadb shell settings put secure accessibility_enabled 0</string>
-    <string name="adb_accessibility_on">电视设置里没有找到无障碍入口，请在电脑上执行：\n\n1) 先读取原列表：\nadb shell settings get secure enabled_accessibility_services\n\n2) 把本应用追加到原列表后写回（保留其它无障碍服务）：\nadb shell settings put secure enabled_accessibility_services \"&lt;原列表&gt;:com.kidslock.app/com.kidslock.app.GuardAccessibilityService\"\nadb shell settings put secure accessibility_enabled 1\n\nTCL 等机型如果完整类名不生效，改用短类名：\ncom.kidslock.app/.GuardAccessibilityService\n\n执行后回到本页，状态会显示「已开启」。</string>
-    <string name="adb_overlay_off">Android 5 无法用 adb 单独关闭悬浮窗（系统不支持 appops），请在系统设置或安装时处理。</string>
-    <string name="adb_overlay_on">Android 5 无法用 adb 单独开关悬浮窗（系统不支持 appops），请在系统设置或安装时授权。</string>
-    <string name="adb_battery_message">Android 5 没有电池优化（Doze）功能，不需要设置。</string>
     <string name="adb_notification_title">开启允许通知</string>
-    <string name="adb_notification_message">电视系统里没有找到通知设置入口，可以在电脑上执行：\n\n打开系统通知设置页（部分电视支持）：\nadb shell am start -a android.settings.APP_NOTIFICATION_SETTINGS --es android.provider.extra.APP_PACKAGE com.kidslock.app\n\nAndroid 13 以下没有 POST_NOTIFICATIONS 权限，直接在系统设置里允许通知即可。</string>
+    <string name="adb_help_unavailable">未能读取 ADB 命令模板，请查看 docs/ADB.md 或重新安装/升级 App。</string>
     <string name="adb_app_info_message">电视系统里没有找到「应用信息 / 自启动管理」入口，可以在电脑上执行：\n\n# 打开应用详情页（部分系统支持）\nadb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.kidslock.app\n\n# 确认应用是否处于 stopped（stopped 状态收不到开机广播）\nadb shell dumpsys package com.kidslock.app | findstr /i stopped\n\n# 观察开机广播是否到达应用（应看到 received: ...）\nadb logcat -s BootReceiver:*\n\n自启动开关通常在电视的「安全中心 / 电视管家 / 应用管理」里，需要手动找到并允许本应用自启动。</string>
-    <string name="adb_notification_access_off">电视设置没有入口时，可在电脑上关闭（Android 10 及以下）：\n\nadb shell settings get secure enabled_notification_listeners\n\n只关闭本应用：先读取列表，去掉本应用后写回。\n如果列表里只有本应用，直接清空：\nadb shell settings delete secure enabled_notification_listeners</string>
-    <string name="adb_notification_access_on">电视设置没有入口时，在电脑执行（Android 10 及以下）：\n\nadb shell settings get secure enabled_notification_listeners\nadb shell settings put secure enabled_notification_listeners com.kidslock.app/.NowPlayingService\n\n注意：settings put 会覆盖原列表，只保留本应用；系统里已有其它通知使用权应用时，先读取原列表再追加。</string>
 
     <string name="desktop_mode_help_title">桌面模式：设为默认电视桌面</string>
     <string name="desktop_mode_help_message">桌面模式开启后（按钮显示「桌面模式：开」），可以在电脑上执行：\n\nadb shell cmd package set-home-activity com.kidslock.app/.KidsHomeAlias\n\n关闭桌面模式后，本应用会重新出现在电视的应用列表里。\n\n恢复原桌面：电视「设置 → 应用 → 默认应用 → 桌面」里改回，或\nadb shell cmd package set-home-activity &lt;原桌面包名&gt;/.&lt;桌面Activity&gt;\n\n说明：桌面模式不是必须的；只有收不到开机广播、又不想开悬浮窗时才需要。</string>

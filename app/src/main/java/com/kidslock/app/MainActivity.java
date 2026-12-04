@@ -1169,8 +1169,8 @@ public class MainActivity extends AppCompatActivity {
     /** 电视设置没有无障碍入口时，用 adb 开启。 */
     private void showAccessibilityAdbHelp(boolean disable) {
         String message = disable
-                ? AdbCommands.hint(this, "accessibility", false, R.string.adb_accessibility_off)
-                : AdbCommands.hint(this, "accessibility", true, R.string.adb_accessibility_on);
+                ? AdbCommands.hint(this, "accessibility", false, R.string.adb_help_unavailable)
+                : AdbCommands.hint(this, "accessibility", true, R.string.adb_help_unavailable);
         showAdbHelp(disable ? R.string.adb_accessibility_off_title : R.string.accessibility_enable, message);
     }
 
@@ -1207,8 +1207,8 @@ public class MainActivity extends AppCompatActivity {
     /** 电视设置没有悬浮窗入口时，用 adb 开启。 */
     private void showOverlayAdbHelp(boolean disable) {
         String message = disable
-                ? AdbCommands.hint(this, "overlay", false, R.string.adb_overlay_off)
-                : AdbCommands.hint(this, "overlay", true, R.string.adb_overlay_on);
+                ? AdbCommands.hint(this, "overlay", false, R.string.adb_help_unavailable)
+                : AdbCommands.hint(this, "overlay", true, R.string.adb_help_unavailable);
         showAdbHelp(disable ? R.string.confirm_disable_overlay_title : R.string.overlay_permission_enable, message);
     }
 
@@ -1582,10 +1582,7 @@ public class MainActivity extends AppCompatActivity {
     private void showBatteryAdbHelp(boolean disable) {
         String message = AdbCommands.hint(this, "battery", !disable, 0);
         if (message.isEmpty()) {
-            String command = disable
-                    ? "adb shell \"dumpsys deviceidle whitelist -com.kidslock.app\""
-                    : "adb shell dumpsys deviceidle whitelist +com.kidslock.app";
-            message = getString(R.string.adb_battery_message, command);
+            message = getString(R.string.adb_help_unavailable);
         }
         showAdbHelp(disable ? R.string.confirm_disable_battery_title : R.string.battery_whitelist_add, message);
     }
@@ -1663,7 +1660,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showNotificationAdbHelp() {
         showAdbHelp(R.string.adb_notification_title,
-                AdbCommands.hint(this, "notifications", true, R.string.adb_notification_message));
+                AdbCommands.hint(this, "notifications", true, R.string.adb_help_unavailable));
     }
 
     @Override
@@ -2453,8 +2450,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void showNotificationAccessAdbHelp(boolean disable) {
         String message = disable
-                ? AdbCommands.hint(this, "notification_access", false, R.string.adb_notification_access_off)
-                : AdbCommands.hint(this, "notification_access", true, R.string.adb_notification_access_on);
+                ? AdbCommands.hint(this, "notification_access", false, R.string.adb_help_unavailable)
+                : AdbCommands.hint(this, "notification_access", true, R.string.adb_help_unavailable);
         showAdbHelp(disable ? R.string.settings_notif_disable_title
                 : R.string.notification_access_enable, message);
     }

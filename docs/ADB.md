@@ -662,6 +662,8 @@ Active admin set to component {com.kidslock.app/com.kidslock.app.KidsDeviceAdmin
 
 ## 5. App 内提示对照
 
+App 内的 ADB 提示现在由 [`shared/adb-commands.json`](../shared/adb-commands.json) 生成（按权限与 Android SDK 分段），本表只做人工对照。
+
 | 权限 | App 内提示 | 本文建议 | 结论 |
 |---|---|---|---|
 | 无障碍开启 | 先读原列表再追加；TCL 可用完整类名 | 先读取原列表，再追加本应用 | 已一致（Android 5 / 6+ 文案） |

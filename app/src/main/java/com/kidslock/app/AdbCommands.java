@@ -33,7 +33,7 @@ public final class AdbCommands {
     public static String ownerHelp(Context context) {
         String text = hintInternal(context, "device_owner", true);
         if (text == null || text.isEmpty()) {
-            return context.getString(R.string.device_owner_help_message);
+            return context.getString(R.string.adb_help_unavailable);
         }
         return text;
     }
