@@ -244,11 +244,17 @@
         page = 1;
         render(Object.assign({}, lastOpts, {resetPage: false}));
       };
-      pager.appendChild(prev);
-      pager.appendChild(info);
-      pager.appendChild(pageInfo);
-      pager.appendChild(size);
-      pager.appendChild(next);
+      var infoWrap = document.createElement('div');
+      infoWrap.className = 'pager-info';
+      infoWrap.appendChild(info);
+      infoWrap.appendChild(pageInfo);
+      var actions = document.createElement('div');
+      actions.className = 'pager-actions';
+      actions.appendChild(prev);
+      actions.appendChild(size);
+      actions.appendChild(next);
+      pager.appendChild(infoWrap);
+      pager.appendChild(actions);
       if (tableBox.parentNode) tableBox.parentNode.insertBefore(pager, tableBox.nextSibling);
     }
 
