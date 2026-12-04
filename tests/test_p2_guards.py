@@ -384,7 +384,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=16"></script>', html)
+        self.assertIn('<script src="/settings.js?v=17"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -724,7 +724,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("showUpdateRefreshHint", js)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn('id="updateRefresh"', html)
-        self.assertIn("/settings.js?v=16", html)
+        self.assertIn("/settings.js?v=17", html)
         css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
         self.assertIn(".modal-actions button[hidden]", css)
         boot = read("BootReceiver.java")
@@ -732,6 +732,20 @@ class P2GuardsTest(unittest.TestCase):
         update = read("UpdateManager.java")
         self.assertIn("scheduleWebRestart", update)
         self.assertIn("AlarmManager", update)
+
+
+
+    def test_adb_tcp_unsupported_state(self):
+        """ADB 开关已开但 5555 未监听时，提示固件未开启 TCP ADB 并禁用按钮。"""
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
+        self.assertIn("tcpUnsupported", js)
+        self.assertIn("adbBlocked", js)
+        self.assertIn("ADB_TCP_UNSUPPORTED", js)
+        java = read("WebRemoteServer.java")
+        self.assertIn("tcpUnsupported", java)
+        self.assertIn("ADB_TCP_UNSUPPORTED", java)
+        messages = json.loads((ROOT / "shared" / "admin-messages.json").read_text(encoding="utf-8"))
+        self.assertIn("ADB_TCP_UNSUPPORTED", messages.get("errors", {}))
 
 
 

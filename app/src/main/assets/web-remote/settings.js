@@ -17,6 +17,7 @@ window.SETTINGS_TEXT = {
     ADB_RESTORE_FAILED: '已尝试恢复开启但失败，请立刻在系统设置或工厂模式中开启 ADB 调试。',
     ADB_RESTORE_UNSUPPORTED: '该设备固件不支持通过本应用设置 ADB 调试开关，需在系统设置或工厂模式中修改。已自动恢复为开启，避免 ADB 被锁死。',
     ADB_TOGGLE_FAILED: '修改 ADB 调试失败，请查看日志',
+    ADB_TCP_UNSUPPORTED: '调试开关已开，但 5555 未监听：当前固件未开启 TCP ADB，无法通过本应用切换。',
     ADB_NOT_OWNER: '修改失败：需要设备所有者权限',
     UPDATE_NOT_OWNER: '需要设备所有者',
     INTERVAL_BAD_PACKAGE: '应用包名无效',
@@ -33,6 +34,7 @@ window.SETTINGS_TEXT = {
     switchUnknown: '未知',
     portPrefix: '端口：',
     switchPrefix: '；调试开关：',
+    tcpUnsupported: '调试开关已开，但 5555 未监听：当前固件未开启 TCP ADB，无法通过本应用切换。',
     statusReadFailed: '状态读取失败：',
     pinRequired: '请输入家长 PIN',
     executing: '正在执行…',
@@ -1012,8 +1014,10 @@ function closeRebootModal() {
   if (b) b.disabled = true;
 }
 
+var adbBlocked = false;
+
 function adbToggleButtons() {
-  var ok = document.getElementById('adbConfirm').checked;
+  var ok = document.getElementById('adbConfirm').checked && !adbBlocked;
   document.getElementById('adbOn').disabled = !ok;
   document.getElementById('adbOff').disabled = !ok;
 }
@@ -1024,6 +1028,7 @@ function openAdbModal() {
   document.getElementById('adbConfirm').checked = false;
   adbToggleButtons();
   var s = document.getElementById('adbStatus');
+  adbBlocked = false;
   s.style.color = '';
   s.textContent = SETTINGS_TEXT.adb.checking;
   fetch('/api/app/adb/status', {cache: 'no-store'}).then(function (r) {
@@ -1033,7 +1038,10 @@ function openAdbModal() {
     if (!j.ok) throw new Error(apiErrorText(j.code || j.error));
     var port = j.listening === true ? SETTINGS_TEXT.adb.listening : (j.listening === false ? SETTINGS_TEXT.adb.notListening : SETTINGS_TEXT.adb.restricted);
     var sw = j.enabled === 1 ? SETTINGS_TEXT.adb.switchOn : (j.enabled === 0 ? SETTINGS_TEXT.adb.switchOff : SETTINGS_TEXT.adb.switchUnknown);
-    s.textContent = SETTINGS_TEXT.adb.portPrefix + port + SETTINGS_TEXT.adb.switchPrefix + sw;
+    adbBlocked = j.tcpUnsupported === true;
+    s.textContent = adbBlocked ? SETTINGS_TEXT.adb.tcpUnsupported
+      : SETTINGS_TEXT.adb.portPrefix + port + SETTINGS_TEXT.adb.switchPrefix + sw;
+    adbToggleButtons();
   }).catch(function (e) {
     s.textContent = SETTINGS_TEXT.adb.statusReadFailed + e.message;
   });
@@ -1043,6 +1051,7 @@ function closeAdbModal() {
   var m = document.getElementById('adbModal');
   m.classList.remove('open');
   document.getElementById('adbConfirm').checked = false;
+  adbBlocked = false;
   adbToggleButtons();
 }
 
@@ -1268,7 +1277,13 @@ function adbSubmit(action) {
   }).then(function (r) {
     return r.json().catch(function () { return {ok: false, error: SETTINGS_TEXT.common.requestFailed}; });
   }).then(function (j) {
-    if (!j.ok) throw new Error(apiErrorText(j.code || j.error));
+    if (!j.ok) {
+      if (j.code === 'ADB_TCP_UNSUPPORTED') {
+        adbBlocked = true;
+        adbToggleButtons();
+      }
+      throw new Error(apiErrorText(j.code || j.error));
+    }
     var port = j.listening === true ? SETTINGS_TEXT.adb.listening : (j.listening === false ? SETTINGS_TEXT.adb.notListening : SETTINGS_TEXT.adb.restricted);
     var sw = j.enabled === 1 ? SETTINGS_TEXT.adb.switchOn : (j.enabled === 0 ? SETTINGS_TEXT.adb.switchOff : SETTINGS_TEXT.adb.switchUnknown);
     if (j.restored) {
