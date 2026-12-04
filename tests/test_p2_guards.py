@@ -656,9 +656,12 @@ class P2GuardsTest(unittest.TestCase):
 
         devices = (ROOT / "shared" / "devices.css").read_text(encoding="utf-8")
         self.assertIn("grid-template-columns:repeat(5,minmax(0,1fr))", devices)
+        self.assertIn("container-type:inline-size", devices)
+        self.assertIn("@container (max-width: 660px)", devices)
+        self.assertIn("grid-template-columns: repeat(auto-fit, minmax(120px, 1fr))", devices)
         self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", devices)
         self.assertIn("display: contents", devices)
-        self.assertIn("/devices.css?v=14", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
+        self.assertIn("/devices.css?v=15", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
 
 
 
