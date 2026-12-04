@@ -689,5 +689,18 @@ class P2GuardsTest(unittest.TestCase):
 
 
 
+    def test_schedule_tick_epoch_guard(self):
+        """日程孩子时段首 tick 不得把 epoch 秒当观看增量（2026-12-04 事故）。"""
+        lock = read("LockService.java")
+        self.assertIn("MAX_TICK_DELTA_SECONDS", lock)
+        self.assertIn("lastWatchTickAt <= 0", lock)
+        self.assertIn("lastWatchTickAt = System.currentTimeMillis();", lock)
+        pref = read("PrefManager.java")
+        self.assertIn("sanitizeDailyTotals();", pref)
+        self.assertIn("MAX_REASONABLE_DAILY_SECONDS", pref)
+        self.assertIn("MAX_WATCH_DELTA_SECONDS", pref)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
