@@ -464,7 +464,7 @@ public class WebRemoteServer {
                     }
                     if ("POST".equals(method) && !path.startsWith("/api/questions")
                             && !path.startsWith("/api/subjects") && !path.startsWith("/api/import")
-                            && !path.startsWith("/api/update/")) {
+                            && !path.startsWith("/api/app/update/")) {
                         params.putAll(parseForm(new String(body, 0, filled, StandardCharsets.UTF_8)));
                     }
                 }
@@ -4132,7 +4132,7 @@ public class WebRemoteServer {
     /** 按路由返回请求体上限，与 NAS 服务端保持同一套数值（DECISIONS D-10）。 */
     private static int bodyLimitFor(String path) {
         if (path.startsWith("/api/import")) return MAX_BODY_IMPORT;
-        if (path.startsWith("/api/update/")) return MAX_BODY_UPDATE;
+        if (path.startsWith("/api/app/update/")) return MAX_BODY_UPDATE;
         if (path.startsWith("/api/questions")) return MAX_BODY_QUESTION;
         if (path.startsWith("/api/subjects")) return MAX_BODY_SUBJECT;
         return MAX_BODY_DEFAULT;

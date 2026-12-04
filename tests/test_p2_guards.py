@@ -614,6 +614,12 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("attr(data-label)", audit)
 
 
+    def test_update_upload_path_prefix(self):
+        """本机升级 APK 上传必须命中 /api/app/update 前缀（2026-12-04 复审 R-01）。"""
+        java = read("WebRemoteServer.java")
+        self.assertEqual(java.count('path.startsWith("/api/app/update/")'), 2)
+        self.assertNotIn('path.startsWith("/api/update/")', java)
+
     def test_desktop_apps_live_refresh(self):
         """保存桌面应用列表后，正在显示的桌面通过应用内广播立即重建。"""
         pref = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
@@ -625,6 +631,8 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("ContextCompat.registerReceiver(this, appsChangedReceiver", home)
         self.assertIn("PrefManager.ACTION_DESKTOP_APPS_CHANGED", home)
         self.assertIn("buildAppList();", home)
+
+
 
 
 if __name__ == "__main__":
