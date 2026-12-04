@@ -226,6 +226,37 @@ check('页面警告显示并写入文案',
   !doc.getElementById('pageWarn').classList.contains('hidden')
   && doc.getElementById('pageWarn').textContent === '提示');
 
+// ---------- 6b. AdminCore 统计/空态 + 副标题/删除按钮（DOM 渲染） ----------
+const statsHost = doc.createElement('span');
+statsHost.appendChild(global.AdminCore.statsNode({
+  total: 12, shown: 5, hasFilter: true, totalBad: 2, totalDup: 1
+}));
+check('统计栏文字与徽标',
+  statsHost.textContent.indexOf('共 12 题 · 显示 5 题（已筛选）') === 0
+  && statsHost.querySelectorAll('.bad').length === 2,
+  statsHost.textContent);
+const emptyNode = global.AdminCore.emptyNode(true);
+check('空态节点',
+  emptyNode.className === 'empty'
+  && emptyNode.textContent.indexOf('没有匹配的题目（试试清空筛选）') >= 0,
+  emptyNode.textContent);
+
+global.AdminPage.updateDeleteButton(new Set(['a', 'b']));
+const delBtn = doc.getElementById('delSelBtn');
+check('删除按钮文案带计数',
+  !!delBtn && delBtn.textContent.indexOf('删除选中 (2)') >= 0,
+  delBtn ? delBtn.textContent : 'null');
+
+global.AdminPage.updateSubhead({ path: '/data/questions.json', questions: 12, subjects: 3 });
+const subhead = doc.getElementById('subhead');
+check('副标题改用 DOM 填充',
+  !!subhead && subhead.textContent.indexOf('/data/questions.json') >= 0
+  && !!doc.getElementById('saveStatus'),
+  subhead ? subhead.textContent : 'null');
+check('副标题路径用 subhead-code 类',
+  !!subhead && !!subhead.querySelector('code')
+  && subhead.querySelector('code').className === 'subhead-code');
+
 // ---------- 7. 按需加载（P-28） ----------
 const before = scriptLoads.length;
 global.AdminCommon.ensureModule('form').then(function () {

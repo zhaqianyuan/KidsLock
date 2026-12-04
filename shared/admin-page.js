@@ -14,6 +14,9 @@
     autoSave: '修改立即保存',
     allSubjects: '全部学科',
     allTypes: '全部题型',
+    allGrades: '全部年级',
+    allUnits: '全部单元',
+    allKnowledge: '全部知识点',
     loadFailed: '加载失败',
     deleteFailed: '删除失败',
     saved: '已保存',
@@ -30,7 +33,11 @@
   function fillSelect(id, values, allText, current, labelFn) {
     var sel = document.getElementById(id);
     if (!sel) return;
-    sel.innerHTML = '<option value="">' + allText + '</option>';
+    sel.textContent = '';
+    var all = document.createElement('option');
+    all.value = '';
+    all.textContent = allText;
+    sel.appendChild(all);
     values.forEach(function (v) {
       var o = document.createElement('option');
       o.value = v;
@@ -50,12 +57,12 @@
     qs.forEach(function (q) { if (q.subject && subjects.indexOf(q.subject) < 0) subjects.push(q.subject); });
 
     fillSelect('filterSubject', subjects, TEXT.allSubjects, f.subject);
-    fillSelect('filterGrade', Array.from(new Set(qs.map(function (q) { return q.grade; }))).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; }), '全部年级', f.grade);
+    fillSelect('filterGrade', Array.from(new Set(qs.map(function (q) { return q.grade; }))).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; }), TEXT.allGrades, f.grade);
     var types = ['choice', 'bool'];
     qs.forEach(function (q) { if (q.type && types.indexOf(q.type) < 0) types.push(q.type); });
     fillSelect('filterType', types, TEXT.allTypes, f.type, function (v) { return (o.typeLabel || {})[v] || v; });
-    fillSelect('filterUnit', Array.from(new Set(qs.map(function (q) { return q.unit; }).filter(Boolean))).sort(function (a, b) { return String(a).localeCompare(String(b), 'zh'); }), '全部单元', f.unit);
-    fillSelect('filterKnowledge', Array.from(new Set(qs.map(function (q) { return q.knowledge; }).filter(Boolean))).sort(function (a, b) { return String(a).localeCompare(String(b), 'zh'); }), '全部知识点', f.knowledge);
+    fillSelect('filterUnit', Array.from(new Set(qs.map(function (q) { return q.unit; }).filter(Boolean))).sort(function (a, b) { return String(a).localeCompare(String(b), 'zh'); }), TEXT.allUnits, f.unit);
+    fillSelect('filterKnowledge', Array.from(new Set(qs.map(function (q) { return q.knowledge; }).filter(Boolean))).sort(function (a, b) { return String(a).localeCompare(String(b), 'zh'); }), TEXT.allKnowledge, f.knowledge);
 
     var dup = document.getElementById('filterDup');
     if (dup) { dup.value = f.dup || ''; dup.classList.toggle('active', !!f.dup); }
@@ -152,13 +159,14 @@
     var statsText = opts.statsText;
 
     if (statsText) {
-      statsText.innerHTML = global.AdminCore.statsHtml({
+      statsText.textContent = '';
+      statsText.appendChild(global.AdminCore.statsNode({
         total: total,
         shown: list.length,
         hasFilter: opts.hasFilter,
         totalBad: opts.totalBad,
         totalDup: opts.totalDup
-      });
+      }));
     }
 
     if (!tableBox) return;
@@ -166,7 +174,8 @@
     if (oldPager) oldPager.remove();
 
     if (list.length === 0) {
-      tableBox.innerHTML = global.AdminCore.emptyHtml(opts.hasFilter);
+      tableBox.textContent = '';
+      tableBox.appendChild(global.AdminCore.emptyNode(opts.hasFilter));
       return;
     }
 
@@ -269,8 +278,12 @@
     var btn = document.getElementById('delSelBtn');
     if (!btn) return;
     btn.disabled = !selected || selected.size === 0;
-    btn.innerHTML = '<i class="fas fa-trash-alt"></i> ' + TEXT.deleteSelected +
-      (selected && selected.size ? ' (' + selected.size + ')' : '');
+    btn.textContent = '';
+    var icon = document.createElement('i');
+    icon.className = 'fas fa-trash-alt';
+    btn.appendChild(icon);
+    btn.appendChild(document.createTextNode(' ' + TEXT.deleteSelected +
+      (selected && selected.size ? ' (' + selected.size + ')' : '')));
   }
 
   async function deleteQuestions(o) {
@@ -393,14 +406,25 @@
   function updateSubhead(o) {
     var el = document.getElementById('subhead');
     if (!el) return;
-    var esc = o.esc || global.AdminCommon.escapeHtml;
-    var oldStatus = document.getElementById('saveStatus');
-    // 不把 saveStatus 的 innerHTML 读出来再拼回去，避免 HTML round-trip
-    var statusNode = oldStatus ? oldStatus.cloneNode(true) : null;
-    el.innerHTML = '<i class="fas fa-database"></i> ' + TEXT.bankFile + '<code style="background:#fff;padding:1px 6px;border-radius:6px">' + esc(o.path) + '</code> · ' +
-      (o.questions || 0) + TEXT.questionsUnit + (o.subjects || 0) + TEXT.subjectsUnit + TEXT.autoSave + ' <span class="status" id="saveStatus"></span>';
-    var slot = document.getElementById('saveStatus');
-    if (slot && statusNode) slot.parentNode.replaceChild(statusNode, slot);
+    var statusNode = document.getElementById('saveStatus');
+    if (statusNode && statusNode.parentNode === el) el.removeChild(statusNode);
+    el.textContent = '';
+    var icon = document.createElement('i');
+    icon.className = 'fas fa-database';
+    el.appendChild(icon);
+    el.appendChild(document.createTextNode(' ' + TEXT.bankFile));
+    var code = document.createElement('code');
+    code.className = 'subhead-code';
+    code.textContent = o.path == null ? '' : String(o.path);
+    el.appendChild(code);
+    el.appendChild(document.createTextNode(' · ' + (o.questions || 0) + TEXT.questionsUnit
+      + (o.subjects || 0) + TEXT.subjectsUnit + TEXT.autoSave + ' '));
+    if (!statusNode || statusNode.parentNode !== el) {
+      statusNode = document.createElement('span');
+      statusNode.className = 'status';
+      statusNode.setAttribute('id', 'saveStatus');
+    }
+    el.appendChild(statusNode);
   }
 
   function initPanels(o) {
@@ -466,7 +490,7 @@
       });
     }
 
-    function fail(e) { notify(e && e.message ? e.message : '面板加载失败', true); }
+    function fail(e) { notify(e && e.message ? e.message : TEXT.panelFailed, true); }
 
     function openQuestion() {
       ensurePanel('form').then(function () { global.AdminQuestionForm.open(null); }).catch(fail);

@@ -102,6 +102,10 @@ const refreshBtn = refreshCard.querySelector('.device-refresh-btn');
 check('强制刷新按钮使用 device-refresh-btn 样式', !!refreshBtn && refreshBtn.getAttribute('data-action') === 'refresh');
 const portCard = Devices.card(Object.assign({}, renamed, {can_edit_port: true}));
 check('可编辑端口时显示修改端口按钮', !!portCard.querySelector('[data-action="port"]'));
+const portEdit = portCard.querySelector('[data-action="port"]');
+check('修改端口按钮带图标文案',
+  !!portEdit && portEdit.textContent.indexOf('修改端口') >= 0,
+  portEdit ? portEdit.textContent : 'null');
 
 // ---------- 升级弹窗默认隐藏（D-36：不用内联 style） ----------
 const upgradeTpl = global.document.templates.upgradeModalTpl
