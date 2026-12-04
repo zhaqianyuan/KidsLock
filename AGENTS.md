@@ -11,4 +11,5 @@
 - **临时文件**：不提交、不进发布目录，用完删除；优先使用工作区外 scratch；详见开发规则 §5。
 - **兼容与发布**：保持 `/api/next`、`/api/submit` 等旧接口兼容；发版检查详见开发规则 §6–§7。
 - **代码习惯**：不直接改 `main`，除非用户明确要求；大范围重构先给清单；详见开发规则 §8。
+- **API 路径**：共享协议留 `/api/*`，App 专属进 `/api/app/*`，设备运维进 `/api/devices/*`，管理运维进 `/api/admin/*`；页面用 `/online-qbank`、`/builtin-qbank`；路径改名不留别名（旧路径 404）。详见开发规则 §2.6。
 - **分层与文案**：后端只回数据/code，不拼 HTML；HTML 不写内联 script/style/事件；`strings.xml` 只放原生文案，App Web 文案在前端 `TEXT` 表（静态 HTML 可直接硬编码）；不再使用 `shared/ui-messages.json`；NAS 消息沿用 `shared/*-messages.json`，内置题库错误仍返回 `error` 文本（D-37）。详见开发规则 §2/§3，存量债务见 allowlist。
