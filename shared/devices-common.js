@@ -92,6 +92,13 @@ var TEXT = {
     full_screen_intent: '全屏通知',
     device_owner: '设备所有者',
     profile_owner: '配置文件所有者',
+    owner: '所有者',
+    ownerNoneTitle: '没有设备所有者/配置文件所有者',
+    ownerUnknownTitle: '所有者状态未知',
+    uninstallOnTitle: '已显式开启禁止卸载',
+    uninstallWarnTitle: '未显式开启，建议开启；所有者通常仍可阻止卸载',
+    uninstallNoOwnerTitle: '没有所有者权限，禁止卸载无法保证',
+    uninstallUnknownTitle: '状态未知',
     uninstall_blocked: '禁止卸载'
   },
   battery: {
@@ -228,7 +235,7 @@ function statusText(d) {
   // 三排展示：第一排能力权限、第二排所有权、第三排辅助状态
   var PERM_ROWS = [
     ['overlay', 'accessibility', 'full_screen_intent', 'notifications'],
-    ['device_owner', 'profile_owner', 'uninstall_blocked'],
+    [],
     ['notification_access']
   ];
   var currentDevices = [];
@@ -339,6 +346,55 @@ function statusText(d) {
     return node;
   }
 
+  function ownerChip(d) {
+    var dev = d.device_owner === true;
+    var prof = d.profile_owner === true;
+    var text, cls, title;
+    if (dev) {
+      text = '✔ ' + TEXT.perms.device_owner;
+      cls = 'ok';
+      title = TEXT.perms.device_owner;
+    } else if (prof) {
+      text = '✔ ' + TEXT.perms.profile_owner;
+      cls = 'ok';
+      title = TEXT.perms.profile_owner;
+    } else if (d.device_owner === false && d.profile_owner === false) {
+      text = '✘ ' + TEXT.perms.owner;
+      cls = 'bad';
+      title = TEXT.perms.ownerNoneTitle;
+    } else {
+      text = TEXT.perms.owner;
+      cls = 'unknown';
+      title = TEXT.perms.ownerUnknownTitle;
+    }
+    var node = badgeNode(text, 'perm ' + cls);
+    node.title = title;
+    return node;
+  }
+
+  function uninstallChip(d) {
+    var owns = d.device_owner === true || d.profile_owner === true;
+    var value = d.permissions ? d.permissions.uninstall_blocked : null;
+    if (value === null || value === undefined) value = d.uninstall_blocked;
+    var text, cls, title;
+    if (value === true) {
+      text = '✔ ' + TEXT.perms.uninstall_blocked;
+      if (owns) { cls = 'ok'; title = TEXT.perms.uninstallOnTitle; }
+      else { cls = 'bad'; title = TEXT.perms.uninstallNoOwnerTitle; }
+    } else if (value === false) {
+      text = '✘ ' + TEXT.perms.uninstall_blocked;
+      if (owns) { cls = 'warn'; title = TEXT.perms.uninstallWarnTitle; }
+      else { cls = 'bad'; title = TEXT.perms.uninstallNoOwnerTitle; }
+    } else {
+      text = TEXT.perms.uninstall_blocked;
+      cls = 'unknown';
+      title = TEXT.perms.uninstallUnknownTitle;
+    }
+    var node = badgeNode(text, 'perm ' + cls);
+    node.title = title;
+    return node;
+  }
+
   function permissionHtml(d) {
     var frag = document.createDocumentFragment();
     if (!d.permissions_reported) {
@@ -356,6 +412,12 @@ function statusText(d) {
     PERM_ROWS.forEach(function (row, index) {
       var rowNode = cloneTpl('permRowTpl');
       if (!rowNode) return;
+      if (index === 1) {
+        rowNode.appendChild(ownerChip(d));
+        rowNode.appendChild(uninstallChip(d));
+        box.appendChild(rowNode);
+        return;
+      }
       row.forEach(function (key) {
         var value = d.permissions ? d.permissions[key] : null;
         var chip = cloneTpl('permChipTpl');

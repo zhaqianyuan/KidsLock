@@ -749,5 +749,21 @@ class P2GuardsTest(unittest.TestCase):
 
 
 
+    def test_owner_badge_merge_and_uninstall_warning(self):
+        """所有者只显示一枚；有所有者但未开启禁止卸载用黄色警告。"""
+        js = (ROOT / "shared" / "devices-common.js").read_text(encoding="utf-8")
+        self.assertIn("function ownerChip", js)
+        self.assertIn("function uninstallChip", js)
+        self.assertIn("owner: '所有者'", js)
+        self.assertIn("未显式开启，建议开启；所有者通常仍可阻止卸载", js)
+        self.assertIn("/devices-common.js?v=32", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("| App 锁屏与答题 | 题库管理 | 集中管控 |", readme)
+        shots = (ROOT / "docs" / "screenshots.md").read_text(encoding="utf-8")
+        self.assertIn("## 6. 题库管理", shots)
+        self.assertIn("### 集中管控", shots)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
