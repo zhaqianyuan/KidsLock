@@ -2174,8 +2174,8 @@ def _adb_verify_once(addr, permission, action, values, sdk=0):
             match = re.search(r"SYSTEM_ALERT_WINDOW:\s*granted=(true|false)", dump or "")
             if match:
                 granted = match.group(1) == "true"
-                return app_ok and granted == on, text[:100] + " / granted=" + match.group(1)
-        return app_ok, text[:120]
+                return (app_ok == on) and (granted == on), text[:100] + " / granted=" + match.group(1)
+        return app_ok == on, text[:120]
     if permission == "battery":
         _, out, _ = _adb_run(["-s", addr, "shell", "dumpsys", "deviceidle",
                               "whitelist"], timeout=8)

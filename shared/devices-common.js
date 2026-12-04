@@ -1024,7 +1024,7 @@ function confirmOwnerEnable(permission, btn) {
         }
       }, 4500);
     } catch (e) {
-      status.textContent = TEXT.upgradeUi.failed + (e.message || e);
+      status.textContent = TEXT.hints.failed + (e.message || e);
       btn.disabled = false;
     }
   }
