@@ -149,6 +149,11 @@ public class LockScreenActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         currentInstance = this;
         pref = new PrefManager(this);
+        if (getIntent().getBooleanExtra(LockService.EXTRA_FALLBACK_LOCK, false)
+                && !pref.isLocked()) {
+            finish();
+            return;
+        }
         PromptManager.registerHost(this);
         applyQuizOrientation();
         promptOnlyMode = getIntent().getBooleanExtra(EXTRA_PROMPT_ONLY, false)
