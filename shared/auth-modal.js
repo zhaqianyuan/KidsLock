@@ -1,43 +1,43 @@
 (function () {
-  var TEXT = {
-    title: '管理员登录', account: '账号', password: '密码', cancel: '取消', submit: '登录',
-    passwordChanged: '密码已修改，请重新登录。', changeFailed: '修改失败'};
-
   'use strict';
+
+  var TEXT = {
+    changeTitle: '修改管理员密码',
+    current: '当前密码',
+    newPassword: '新密码',
+    confirm: '确认新密码',
+    cancel: '取消',
+    submit: '保存',
+    passwordChanged: '密码已修改，请重新登录。',
+    changeFailed: '修改失败'
+  };
 
   if (document.getElementById('authPasswordModal')) return;
 
-  var html = ''
-    + '<div class="modal" id="authPasswordModal" aria-hidden="true">'
-    + '  <div class="modal-box auth-modal-box">'
-    + '    <h2>' + TEXT.changeTitle + '</h2>'
-    + '    <p class="auth-hint">默认密码期间管理页为全局只读，修改密码后即可恢复管理。</p>'
-    + '    <div id="authPasswordMsg"></div>'
-    + '    <form id="authPasswordForm" class="auth-form">'
-    + '      <label>' + TEXT.current + '<input type="password" id="authCurrent" autocomplete="current-password"></label>'
-    + '      <label>' + TEXT.newPassword + '<input type="password" id="authNew" autocomplete="new-password"></label>'
-    + '      <label>' + TEXT.confirm + '<input type="password" id="authConfirm" autocomplete="new-password"></label>'
-    + '      <div class="auth-actions">'
-    + '        <button type="button" id="authCancel">' + TEXT.cancel + '</button>'
-    + '        <button type="submit" class="primary">' + TEXT.submit + '</button>'
-    + '      </div>'
-    + '    </form>'
-    + '  </div>'
-    + '</div>';
+  var tpl = document.getElementById('authPasswordTpl');
+  if (!tpl || !tpl.content) return;
 
-  document.body.insertAdjacentHTML('beforeend', html);
+  var modal = tpl.content.firstElementChild.cloneNode(true);
+  [['changeTitle', TEXT.changeTitle], ['current', TEXT.current],
+    ['newPassword', TEXT.newPassword], ['confirm', TEXT.confirm],
+    ['cancel', TEXT.cancel], ['submit', TEXT.submit]].forEach(function (pair) {
+    var el = modal.querySelector('[data-text="' + pair[0] + '"]');
+    if (el) el.textContent = pair[1];
+  });
+  document.body.appendChild(modal);
 
-  var modal = document.getElementById('authPasswordModal');
-  var form = document.getElementById('authPasswordForm');
-  var msg = document.getElementById('authPasswordMsg');
+  var form = modal.querySelector('#authPasswordForm');
+  var msg = modal.querySelector('#authPasswordMsg');
+  var currentInput = modal.querySelector('#authCurrent');
+  var newInput = modal.querySelector('#authNew');
+  var confirmInput = modal.querySelector('#authConfirm');
 
   function open() {
     msg.className = '';
     msg.textContent = '';
     modal.classList.add('active');
     modal.setAttribute('aria-hidden', 'false');
-    var input = document.getElementById('authCurrent');
-    if (input) input.focus();
+    if (currentInput) currentInput.focus();
   }
 
   function close() {
@@ -52,7 +52,7 @@
     open();
   });
 
-  var cancel = document.getElementById('authCancel');
+  var cancel = modal.querySelector('#authCancel');
   if (cancel) cancel.addEventListener('click', close);
 
   form.addEventListener('submit', async function (event) {
@@ -64,9 +64,9 @@
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
-          current: document.getElementById('authCurrent').value,
-          new_password: document.getElementById('authNew').value,
-          confirm: document.getElementById('authConfirm').value
+          current: currentInput ? currentInput.value : '',
+          new_password: newInput ? newInput.value : '',
+          confirm: confirmInput ? confirmInput.value : ''
         })
       });
       var data = await res.json().catch(function () { return {}; });

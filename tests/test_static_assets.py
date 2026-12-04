@@ -9,6 +9,8 @@ SHARED = ROOT / "shared"
 FA_CSS = SHARED / "fa.css"
 FA_FONT = SHARED / "fa-solid-900.woff2"
 EXTERNAL = re.compile(r"(cdnjs\.cloudflare|cdn\.jsdelivr|unpkg\.com|fontawesome.*\.css)", re.I)
+AUTH_CSS_LINK = re.compile(r'<link rel="stylesheet" href="/auth\.css\?v=\d+">')
+AUTH_MODAL_SCRIPT = re.compile(r'<script src="/auth-modal\.js\?v=\d+" defer></script>')
 
 
 class StaticAssetsTest(unittest.TestCase):
@@ -57,8 +59,8 @@ class StaticAssetsTest(unittest.TestCase):
         这里先模拟同样的剥离，再检查剩下的资源。
         """
         html = (SHARED / "admin-page.html").read_text(encoding="utf-8")
-        html = html.replace('<link rel="stylesheet" href="/auth.css?v=1">', "")
-        html = html.replace('<script src="/auth-modal.js?v=4" defer></script>', "")
+        html = AUTH_CSS_LINK.sub("", html)
+        html = AUTH_MODAL_SCRIPT.sub("", html)
         refs = {name for name, _ in self.ASSET_REF.findall(html)}
         self.assertTrue(refs)
         java = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
@@ -70,7 +72,7 @@ class StaticAssetsTest(unittest.TestCase):
         """R-06：App 内置题库没有登录/改密，渲染时必须剥掉 NAS 的鉴权资源。"""
         html = (SHARED / "admin-page.html").read_text(encoding="utf-8")
         self.assertIn("/auth.css?v=1", html)
-        self.assertIn("/auth-modal.js?v=4", html)
+        self.assertRegex(html, r"/auth-modal\.js\?v=\d+")
         # 账号入口与默认密码横幅是 NAS 专属，内置题库必须置空
         self.assertIn("{{ACCOUNT_ROW}}", html)
         self.assertIn("{{AUTH_WARNING}}", html)
@@ -90,8 +92,8 @@ class StaticAssetsTest(unittest.TestCase):
                     .replace("{{AUTH_WARNING}}", "")
                     .replace("{{BODY_CLASS}}", "admin-builtin")
                     .replace("{{CSRF_META}}", ""))
-        page = page.replace('<link rel="stylesheet" href="/auth.css?v=1">', "")
-        page = page.replace('<script src="/auth-modal.js?v=4" defer></script>', "")
+        page = AUTH_CSS_LINK.sub("", page)
+        page = AUTH_MODAL_SCRIPT.sub("", page)
         for bad in ("/password", "/logout", "account-row", "{{AUTH_WARNING}}",
                     "{{ACCOUNT_ROW}}"):
             self.assertNotIn(bad, page)
@@ -155,6 +157,20 @@ class StaticAssetsTest(unittest.TestCase):
             capture_output=True, text=True)
         self.assertEqual(0, result.returncode, result.stderr[-500:])
         self.assertIn("D-34 copy layering", result.stdout)
+
+    def test_shared_modal_templates_present(self):
+        """改密弹窗三页共用模板；日志页含表格行/空态模板；两个脚本不拼 HTML。"""
+        for page in ("admin-page.html", "audit-page.html", "devices-page.html"):
+            html = (SHARED / page).read_text(encoding="utf-8")
+            self.assertIn('id="authPasswordTpl"', html, page)
+        audit = (SHARED / "audit-page.html").read_text(encoding="utf-8")
+        for tpl in ("auditRowTpl", "auditEmptyTpl"):
+            self.assertIn('id="%s"' % tpl, audit)
+        for name in ("audit.js", "auth-modal.js"):
+            js = (SHARED / name).read_text(encoding="utf-8")
+            self.assertNotIn("<div", js, name)
+            self.assertNotIn("<tr", js, name)
+            self.assertNotIn("insertAdjacentHTML", js, name)
 
     def test_pages_link_local_fa_css(self):
         # 断言必须在循环内，否则只校验最后一个页面（R-04）

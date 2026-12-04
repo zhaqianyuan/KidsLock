@@ -19,7 +19,7 @@ final class BuiltinAdminPage {
                 .replace("{{CSRF_META}}", csrfToken == null ? "" : csrfToken);
         // 内置题库没有管理员登录/改密（用家长 PIN）：剥掉 NAS 侧的鉴权资源（复审 R-06）
         page = page.replace("<link rel=\"stylesheet\" href=\"/auth.css?v=1\">", "")
-                   .replace("<script src=\"/auth-modal.js?v=4\" defer></script>", "");
+                   .replace("<script src=\"/auth-modal.js?v=5\" defer></script>", "");
         if (message != null && !message.isEmpty()) {
             page = page.replace("<div id=\"adminPageWarn\"></div>",
                     "<div id=\"adminPageWarn\"></div><div class=\"msg\">" + message + "</div>");
