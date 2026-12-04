@@ -346,3 +346,9 @@
 .lv-fair{background:#e6b23c}
 .lv-weak{background:#e07a5f}
 .lv-none{background:#e6eef5}
+
+/* ===== 管理页外壳（模板化） ===== */
+.menu-caret{font-size:11px}
+.status-dot{color:#7f9eb3;font-size:8px}
+.footer-note{margin-left:auto}
+.search-clear.show{display:flex}

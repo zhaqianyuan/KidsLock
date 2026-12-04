@@ -131,19 +131,36 @@
     return tpl && tpl.content ? tpl.content.firstElementChild.cloneNode(true) : null;
   }
 
+  /** 克隆多根模板（fragment），用于 `<template>` 内有多个并列根节点的情况。 */
+  function cloneTplAll(id) {
+    var tpl = document.getElementById(id);
+    return tpl && tpl.content ? tpl.content.cloneNode(true) : null;
+  }
+
+  /** 支持 `shell.filterSubject` 这类嵌套键。 */
+  function lookup(table, key) {
+    if (!table || key == null) return undefined;
+    if (key.indexOf('.') < 0) return table[key];
+    var cur = table;
+    key.split('.').forEach(function (part) {
+      cur = cur == null ? cur : cur[part];
+    });
+    return cur;
+  }
+
   /** 模板静态文案填充：data-text / data-placeholder / data-title（D-36 文案归前端 TEXT）。 */
   function applyText(root, table) {
     if (!root || !table) return root;
     root.querySelectorAll('[data-text]').forEach(function (el) {
-      var value = table[el.getAttribute('data-text')];
+      var value = lookup(table, el.getAttribute('data-text'));
       if (value != null) el.textContent = value;
     });
     root.querySelectorAll('[data-placeholder]').forEach(function (el) {
-      var value = table[el.getAttribute('data-placeholder')];
+      var value = lookup(table, el.getAttribute('data-placeholder'));
       if (value != null) el.setAttribute('placeholder', value);
     });
     root.querySelectorAll('[data-title]').forEach(function (el) {
-      var value = table[el.getAttribute('data-title')];
+      var value = lookup(table, el.getAttribute('data-title'));
       if (value != null) el.setAttribute('title', value);
     });
     return root;
@@ -184,6 +201,7 @@
     escapeHtml: escapeHtml,
     escapeAttr: escapeAttr,
     cloneTpl: cloneTpl,
+    cloneTplAll: cloneTplAll,
     applyText: applyText,
     ensureModule: ensureModule,
     dupKey: dupKey,
