@@ -75,7 +75,6 @@
     "ASSET_BANK_UNREADABLE": "assets/questions.json 不可读",
     "BANK_FORMAT_INVALID": "题库文件格式错误：需要顶层包含 questions 数组",
     "DATA_FORMAT_INVALID": "数据格式错误：需要顶层包含 questions 数组",
-    "READ_ASSET_FAILED": "读取资源失败：{detail}",
     "UNKNOWN_ACTION": "未知操作：{action}",
     "MASTERY_CHILD_REQUIRED": "缺少 child_id 或 all=true",
     "MASTERY_WRITE_FAILED": "写入 mastery.json 失败：{detail}",
@@ -89,7 +88,17 @@
     "EXPORT_FAILED": "导出失败：{detail}",
     "TYPE_UNSUPPORTED": "题型不支持：{type}（仅支持选择题、判断题）",
     "CSRF_INVALID": "会话校验失败，请刷新页面后重试",
-    "SERVER_BUSY": "服务器忙，请稍后重试"
+    "SERVER_BUSY": "服务器忙，请稍后重试",
+    "UPDATE_NOT_OWNER": "需要设备所有者",
+    "ADB_CONFIRM_REQUIRED": "请先勾选确认后再操作",
+    "ADB_PIN_LOCKED": "PIN 错误次数过多，请稍后重试",
+    "ADB_PIN_WRONG": "家长 PIN 错误",
+    "ADB_NOT_OWNER": "修改失败：需要设备所有者权限",
+    "ADB_TOGGLE_FAILED": "修改 ADB 调试失败，请查看日志",
+    "ADB_RESTORE_FAILED": "已尝试恢复开启但失败，请立刻在系统设置或工厂模式中开启 ADB 调试。",
+    "INTERVAL_BAD_PACKAGE": "应用包名无效",
+    "INTERVAL_SELF": "不能把儿童锁屏自己加入白名单",
+    "INTERVAL_APP_MISSING": "应用未安装"
   },
   "logs": {
     "OPENPYXL_INSTALLED": "openpyxl：已安装",

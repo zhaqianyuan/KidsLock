@@ -10,6 +10,7 @@
 默认退出码恒为 0（只报告）；`--strict` 时有问题退出 1。
 """
 import argparse
+import ast
 import json
 import re
 import sys
@@ -19,8 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "dev-docs" / "copy-layering-baseline.json"
 STRINGS = ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml"
 SERVER = ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app" / "WebRemoteServer.java"
+SERVER_PY = ROOT / "server" / "server.py"
 
 CJK_LITERAL = re.compile(r'"[^"]*[\u4e00-\u9fff][^"]*"')
+CJK_CHAR = re.compile(r'[\u4e00-\u9fff]')
 
 
 def web_string_keys():
@@ -32,6 +35,24 @@ def server_cjk_lines():
     lines = SERVER.read_text(encoding="utf-8").splitlines()
     return [line.strip() for line in lines if CJK_LITERAL.search(line)]
 
+def server_py_cjk_lines():
+    """NAS 后端中文字符串字面量所在行（排除 docstring，避免注释被误算）。"""
+    tree = ast.parse(SERVER_PY.read_text(encoding="utf-8"))
+    docstrings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            body = node.body
+            if (body and isinstance(body[0], ast.Expr)
+                    and isinstance(body[0].value, ast.Constant)
+                    and isinstance(body[0].value.value, str)):
+                docstrings.add(id(body[0].value))
+    lines = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Constant) and isinstance(node.value, str)
+                and id(node) not in docstrings and CJK_CHAR.search(node.value)):
+            lines.add(node.lineno)
+    return sorted(lines)
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -41,9 +62,11 @@ def main():
 
     keys = web_string_keys()
     cjk = server_cjk_lines()
+    py_cjk = server_py_cjk_lines()
     current = {
         "web_string_keys": keys,
         "webremote_cjk_lines": len(cjk),
+        "server_cjk_lines": len(py_cjk),
         "note": "D-34 基线：Web 页面不得新增 web_*；WebRemoteServer 不得新增中文字面量。",
     }
 
@@ -51,8 +74,8 @@ def main():
         BASELINE.parent.mkdir(parents=True, exist_ok=True)
         BASELINE.write_text(json.dumps(current, ensure_ascii=False, indent=2) + "\n",
                             encoding="utf-8")
-        print("baseline updated: %d web_* keys, %d CJK lines in WebRemoteServer"
-              % (len(keys), len(cjk)))
+        print("baseline updated: %d web_* keys, %d CJK lines in WebRemoteServer, "
+              "%d CJK literals in server.py" % (len(keys), len(cjk), len(py_cjk)))
         return 0
 
     baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
@@ -60,16 +83,21 @@ def main():
     added_keys = sorted(set(keys) - base_keys)
     removed_keys = sorted(base_keys - set(keys))
     base_cjk = int(baseline["webremote_cjk_lines"])
+    base_py = int(baseline.get("server_cjk_lines", len(py_cjk)))
     grew = len(cjk) - base_cjk
+    grew_py = len(py_cjk) - base_py
 
-    print("D-34 copy layering: web_* %d (baseline %d); WebRemoteServer CJK lines %d (baseline %d)"
-          % (len(keys), len(base_keys), len(cjk), base_cjk))
+    print("D-34 copy layering: web_* %d (baseline %d); WebRemoteServer CJK lines %d (baseline %d); "
+          "server.py CJK literals %d (baseline %d)"
+          % (len(keys), len(base_keys), len(cjk), base_cjk, len(py_cjk), base_py))
 
     problems = []
     for key in added_keys:
         problems.append("strings.xml 新增 web_* 文案：%s" % key)
     if grew > 0:
         problems.append("WebRemoteServer 新增中文字面量 %d 行" % grew)
+    if grew_py > 0:
+        problems.append("server.py 新增中文字面量 %d 处" % grew_py)
 
     for problem in problems:
         print("::warning::" + problem)
