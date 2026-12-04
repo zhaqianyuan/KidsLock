@@ -174,6 +174,10 @@ public class PrefManager {
     private static final String KEY_DAILY_WATCH_SECONDS = "daily_watch_seconds";
     /** 今日实际自由观看总秒数；只在次日清零，家长解锁不清零。 */
     private static final String KEY_DAILY_TOTAL_SECONDS = "daily_total_seconds";
+    /** 单次观看增量上限：防止时钟跳变/服务重启把 epoch 秒写入统计。 */
+    private static final long MAX_WATCH_DELTA_SECONDS = 300L;
+    /** 今日数据的合理上限：超过 7 天视为历史脏数据，启动时清理。 */
+    private static final long MAX_REASONABLE_DAILY_SECONDS = 7L * 24 * 3600;
     private static final String KEY_DAILY_LOCK_ROUNDS = "daily_lock_rounds";
     private static final String KEY_DAILY_PRACTICE_ROUNDS = "daily_practice_rounds";
     private static final String KEY_DAILY_ANSWERED = "daily_answered";
@@ -218,6 +222,7 @@ public class PrefManager {
     public PrefManager(Context context) {
         appContext = context.getApplicationContext();
         prefs = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        sanitizeDailyTotals();
     }
 
     // --- Auto Start ---
@@ -918,6 +923,23 @@ public class PrefManager {
         }
     }
 
+    /**
+     * 清理历史脏数据：旧版本/日程首 tick 曾把 epoch 秒写入今日统计，
+     * 数值会远大于 7 天；启动时一次性归零并记日志，避免继续显示 99 万小时。
+     */
+    private void sanitizeDailyTotals() {
+        long total = prefs.getLong(KEY_DAILY_TOTAL_SECONDS, 0L);
+        long used = prefs.getLong(KEY_DAILY_WATCH_SECONDS, 0L);
+        if (total <= MAX_REASONABLE_DAILY_SECONDS && used <= MAX_REASONABLE_DAILY_SECONDS) {
+            return;
+        }
+        Log.w(TAG, "reset abnormal daily totals: total=" + total + " used=" + used);
+        prefs.edit()
+                .putLong(KEY_DAILY_TOTAL_SECONDS, 0L)
+                .putLong(KEY_DAILY_WATCH_SECONDS, 0L)
+                .apply();
+    }
+
     /** 是否启用每日总时长限制（0 分钟视为关闭）。 */
     public boolean isDailyLimitEnabled() {
         ensureDailyReset();
@@ -978,6 +1000,10 @@ public class PrefManager {
 
     public void addDailyWatchSeconds(long seconds) {
         if (seconds <= 0) return;
+        if (seconds > MAX_WATCH_DELTA_SECONDS) {
+            Log.w(TAG, "skip abnormal daily delta: " + seconds);
+            return;
+        }
         synchronized (DAILY_LOCK) {
             ensureDailyReset();
             ensureDailyTotalInitialized();

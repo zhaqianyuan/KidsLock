@@ -55,6 +55,8 @@ public class LockService extends Service {
     private static final long HEARTBEAT_WRITE_INTERVAL_MS = 5_000L;
     /** 锁屏守护轮询间隔（用自身可见性判断，不再依赖 getRunningTasks）。 */
     private static final long WATCHDOG_TICK_MS = 2_000L;
+    /** 单次观看增量上限：时钟跳变/服务重启时丢弃异常 delta，避免把 epoch 秒写入统计。 */
+    private static final long MAX_TICK_DELTA_SECONDS = 300L;
 
     private PrefManager pref;
     private Handler handler;
@@ -288,6 +290,9 @@ public class LockService extends Service {
                 tickSchedule();
             }
         };
+        // 日程模式可能在孩子时段内启动/重启：首 tick 前先建立基准，
+        // 否则 lastWatchTickAt=0 会把当前 epoch 秒当成观看增量（2026-12-04 事故）。
+        lastWatchTickAt = System.currentTimeMillis();
         handler.post(scheduleRunnable);
     }
 
@@ -317,11 +322,20 @@ public class LockService extends Service {
                     return;
                 }
                 long now = System.currentTimeMillis();
-                if (shouldCountDailyWatch()) {
-                    long deltaSec = (now - lastWatchTickAt) / 1000;
-                    if (deltaSec > 0) pref.addDailyWatchSeconds(deltaSec);
+                if (lastWatchTickAt <= 0) {
+                    // 服务刚启动/切换时段：只建立基准，不把开机以来的时间算成观看时长
+                    lastWatchTickAt = now;
+                } else {
+                    if (shouldCountDailyWatch()) {
+                        long deltaSec = (now - lastWatchTickAt) / 1000;
+                        if (deltaSec > 0 && deltaSec <= MAX_TICK_DELTA_SECONDS) {
+                            pref.addDailyWatchSeconds(deltaSec);
+                        } else if (deltaSec > MAX_TICK_DELTA_SECONDS) {
+                            Log.w(TAG, "skip abnormal schedule delta: " + deltaSec);
+                        }
+                    }
+                    lastWatchTickAt = now;
                 }
-                lastWatchTickAt = now;
                 touchHeartbeat(false);
                 updateNotification();
             }
@@ -386,13 +400,19 @@ public class LockService extends Service {
                 }
                 // 每日自由观看总时长统计（桌面/设置页/待机/主动答题暂停均不计）
                 long now = System.currentTimeMillis();
-                if (shouldCountDailyWatch()) {
-                    long deltaSec = (now - lastWatchTickAt) / 1000;
-                    if (deltaSec > 0) {
-                        pref.addDailyWatchSeconds(deltaSec);
+                if (lastWatchTickAt <= 0) {
+                    lastWatchTickAt = now;
+                } else {
+                    if (shouldCountDailyWatch()) {
+                        long deltaSec = (now - lastWatchTickAt) / 1000;
+                        if (deltaSec > 0 && deltaSec <= MAX_TICK_DELTA_SECONDS) {
+                            pref.addDailyWatchSeconds(deltaSec);
+                        } else if (deltaSec > MAX_TICK_DELTA_SECONDS) {
+                            Log.w(TAG, "skip abnormal tick delta: " + deltaSec);
+                        }
                     }
+                    lastWatchTickAt = now;
                 }
-                lastWatchTickAt = now;
                 // 达到每日上限：立即锁屏答题
                 if (pref.isChildMode() && pref.isDailyLimitReached()) {
                     Log.i(TAG, "Daily free watch limit reached, locking");
