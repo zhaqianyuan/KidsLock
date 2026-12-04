@@ -36,7 +36,9 @@
     "APK_EMPTY": "APK 为空",
     "APK_TOO_LARGE": "APK 超过 20MB",
     "BAD_SHA": "sha256 无效",
-    "APK_NOT_FOUND": "服务端没有该 APK"
+    "APK_NOT_FOUND": "服务端没有该 APK",
+    "KEY_REQUIRED": "缺少设备 key",
+    "LOG_NOT_FOUND": "失败日志不存在"
   },
   "logs": {
     "IPUTILS_INSTALLED": "iputils-ping：已安装",
@@ -50,10 +52,6 @@
     "PING_BACKEND_PING3": "Ping 探测：使用 ping3",
     "PING_DISABLED": "Ping 探测：已关闭",
     "PROBE_FAILED": "设备探测异常：{detail}",
-    "ADB_INSTALLED": "ADB：已安装（{path}）",
-    "ADB_MISSING": "ADB：未安装（远程权限功能不可用）",
-    "ADB_VERSION": "ADB：版本 {detail}",
-    "ADB_CHECK_FAILED": "ADB：版本检查失败（{detail}）",
     "ADB_INSTALLED": "ADB：已安装（{path}）",
     "ADB_MISSING": "ADB：未安装（远程权限功能不可用）",
     "ADB_VERSION": "ADB：版本 {detail}",

@@ -1,5 +1,6 @@
 """第 3 批（P2）源码级护栏：防止已修的问题被后续改动悄悄改回去。"""
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -658,6 +659,33 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", devices)
         self.assertIn("display: contents", devices)
         self.assertIn("/devices.css?v=14", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
+
+
+
+    def test_app_only_error_codes_in_catalog(self):
+        """App 专属错误码必须在 admin-messages.json 里有文案（2026-12-04 复审 R-02）。"""
+        messages = json.loads((ROOT / "shared" / "admin-messages.json")
+                              .read_text(encoding="utf-8"))
+        codes = [
+            "UPDATE_NOT_OWNER", "ADB_CONFIRM_REQUIRED", "ADB_PIN_LOCKED",
+            "ADB_PIN_WRONG", "ADB_NOT_OWNER", "ADB_TOGGLE_FAILED",
+            "ADB_RESTORE_FAILED", "INTERVAL_BAD_PACKAGE", "INTERVAL_SELF",
+            "INTERVAL_APP_MISSING",
+        ]
+        missing = [code for code in codes if not messages.get("errors", {}).get(code)]
+        self.assertEqual(missing, [])
+
+
+
+    def test_nas_error_texts_are_cataloged(self):
+        """NAS 错误文案必须走 devices-messages.json（2026-12-04 复审 R-03）。"""
+        server = (ROOT / "server" / "server.py").read_text(encoding="utf-8")
+        for text in ("失败日志不存在", "缺少设备 key", "sha256 无效", "服务端没有该 APK"):
+            self.assertNotIn(text, server, text)
+        dev = json.loads((ROOT / "shared" / "devices-messages.json")
+                         .read_text(encoding="utf-8"))
+        for key in ("KEY_REQUIRED", "LOG_NOT_FOUND"):
+            self.assertTrue(dev.get("errors", {}).get(key), key)
 
 
 

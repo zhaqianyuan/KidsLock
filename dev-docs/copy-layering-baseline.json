@@ -1,5 +1,6 @@
 {
   "web_string_keys": [],
   "webremote_cjk_lines": 19,
+  "server_cjk_lines": 40,
   "note": "D-34 基线：Web 页面不得新增 web_*；WebRemoteServer 不得新增中文字面量。"
 }

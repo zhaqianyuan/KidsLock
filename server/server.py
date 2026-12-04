@@ -3543,7 +3543,7 @@ class H(BaseHTTPRequestHandler):
             path = _adb_fail_log_path(m.group(1))
             if not os.path.isfile(path):
                 return self._send_json(404, {"ok": False, "code": "LOG_NOT_FOUND",
-                                              "error": "失败日志不存在"})
+                                              "error": devices_msg("errors", "LOG_NOT_FOUND")})
             with open(path, "r", encoding="utf-8") as f:
                 data = f.read().encode("utf-8")
             return self._send_binary(200, data, "text/plain; charset=utf-8")
@@ -4143,7 +4143,7 @@ class H(BaseHTTPRequestHandler):
             q = parse_qs(u.query)
             key = (q.get("key") or [""])[0]
             if not key:
-                return self._send_json(400, {"ok": False, "code": "KEY_REQUIRED", "error": "缺少设备 key"})
+                return self._send_json(400, {"ok": False, "code": "KEY_REQUIRED", "error": devices_msg("errors", "KEY_REQUIRED")})
             data = self._read_body(MAX_BODY_APK)
             try:
                 sha_hint = (q.get("sha") or [""])[0]
@@ -4180,11 +4180,11 @@ class H(BaseHTTPRequestHandler):
             if sha_hint:
                 if not re.fullmatch(r"[0-9a-f]{64}", sha_hint):
                     return self._send_json(400, {"ok": False, "code": "BAD_SHA",
-                                                  "error": "sha256 无效"})
+                                                  "error": devices_msg("errors", "BAD_SHA")})
                 apk_path = os.path.join(UPDATES_DIR, sha_hint + ".apk")
                 if not os.path.isfile(apk_path):
                     return self._send_json(404, {"ok": False, "code": "APK_NOT_FOUND",
-                                                  "error": "服务端没有该 APK"})
+                                                  "error": devices_msg("errors", "APK_NOT_FOUND")})
                 sha = sha_hint
                 meta = next((it for it in _load_updates_index() if it.get("sha256") == sha), {})
                 name = meta.get("original_name") or name
