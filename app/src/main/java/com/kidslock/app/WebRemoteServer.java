@@ -3065,15 +3065,29 @@ public class WebRemoteServer {
             return;
         }
         File apk = new File(dir, "local.apk");
-        try (FileOutputStream fos = new FileOutputStream(apk)) {
+        File temp = new File(dir, "local.apk.tmp");
+        try (FileOutputStream fos = new FileOutputStream(temp)) {
             fos.write(body);
         }
         try {
-            JSONObject info = UpdateManager.inspectLocal(context, apk);
+            JSONObject info = UpdateManager.inspectLocal(context, temp);
+            boolean valid = info.optBoolean("packageOk") && info.optBoolean("signatureOk");
+            if (valid) {
+                apk.delete();
+                if (!temp.renameTo(apk)) {
+                    throw new IOException("rename local.apk failed");
+                }
+            } else {
+                // 包名/签名不匹配：不保留上传文件，避免后续误装旧包或坏包。
+                temp.delete();
+                apk.delete();
+            }
             info.put("ok", true);
             info.put("silent", Build.VERSION.SDK_INT >= 22);
             writeJson(out, 200, info.toString());
         } catch (Exception e) {
+            temp.delete();
+            apk.delete();
             writeJson(out, 400, jsonError("UPDATE_FAILED", String.valueOf(e.getMessage())));
         }
     }

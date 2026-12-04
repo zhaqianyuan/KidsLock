@@ -100,6 +100,9 @@ MAX_BODY_SUBJECT = 64 * 1024
 MAX_BODY_QUESTION = 256 * 1024
 MAX_XLSX_UNCOMPRESSED = 128 * 1024 * 1024
 
+# R-08：默认不 fsync 审计；设 KIDSLOCK_AUDIT_FSYNC=1 恢复每条强持久化。
+AUDIT_FSYNC = os.environ.get("KIDSLOCK_AUDIT_FSYNC", "0") == "1"
+
 # 设备刷新只允许连接这些网段；多网段环境可通过环境变量追加。
 DEFAULT_DEVICE_ALLOWED_CIDRS = (
     "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7")
@@ -624,7 +627,10 @@ def _audit_write(event, **fields):
             with open(path, "a", encoding="utf-8") as f:
                 f.write(line)
                 f.flush()
-                os.fsync(f.fileno())
+                # 审计是高频低价值数据；默认只 flush，避免每条记录 fsync 串行拖慢登录/管理 POST。
+                # 需要强持久化时设 KIDSLOCK_AUDIT_FSYNC=1。
+                if AUDIT_FSYNC:
+                    os.fsync(f.fileno())
             try:
                 os.chmod(path, 0o600)
             except OSError:
@@ -3082,7 +3088,8 @@ class H(BaseHTTPRequestHandler):
     # 管理页一次加载要拉十几个静态资源：HTTP/1.1 允许 keep-alive（所有响应都带 Content-Length）
     protocol_version = "HTTP/1.1"
     """题库后台 HTTP 处理器。"""
-    timeout = 20
+    # keep-alive 空闲连接会占 worker；默认 10 秒释放，可用环境变量覆盖（R-07）。
+    timeout = int(os.environ.get("KIDSLOCK_HTTP_TIMEOUT", "10"))
 
     def log_message(self, fmt, *args):
         # 访问日志：路径里的 query 可能带 token，统一打码；401/403/413/500 也能留下痕迹（复审 R-25）
@@ -3217,6 +3224,9 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        # API 响应即用即关，避免空闲 keep-alive 一直占 worker；静态资源仍保持连接复用。
+        self.send_header("Connection", "close")
+        self.close_connection = True
         self.end_headers(); self._write_body(body)
 
     _DEVICE_ERROR_STATUS = {

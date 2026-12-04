@@ -209,7 +209,7 @@ WEB_SSO_UNAVAILABLE
 
 ### GET /api/device-updates
 
-返回服务端已保存的 APK：
+返回服务端已保存的 APK。实际下载地址 `/updates/<sha256>.apk` **不鉴权**，供电视端升级使用；不要上传含隐私或密钥的 APK。
 
 ```json
 {
