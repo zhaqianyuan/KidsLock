@@ -7,7 +7,7 @@ NAS 服务端 API 边界、通用约定、接口和错误码见 [`docs/SERVER_AP
 ## 0. 文档边界
 
 - `docs/` 放面向使用者的文档、接口说明和 OpenAPI 契约。
-- `dev-docs/` 只放内部开发规则（`DEVELOPMENT_RULES.md`）；修复计划与远程授权记录属于本地文档，放工作区 `local-docs/`。
+- `dev-docs/` 只放内部开发规则与其守卫基线（`DEVELOPMENT_RULES.md`、`frontend-layering-allowlist.json`、`copy-layering-baseline.json`）。
 - README 只描述当前功能、安装和使用方式；不展示内部修复计划，也不链接任何修复计划文档。
 - 修复计划属于**本地文档**，只放在工作区 `local-docs/`，不进入仓库。
 - OpenAPI 契约固定放在 `docs/server-api.yaml`，不移动到 `tests/`。
@@ -33,6 +33,8 @@ NAS 服务端 API 边界、通用约定、接口和错误码见 [`docs/SERVER_AP
 `shared/**` 会被 App 内置题库打包，因此修改 shared 时需要判断是否影响 APK；无论是否构建 APK，都必须跑后端测试。
 
 只做后端或文档修改时，不生成 APK 测试包。
+
+APK 默认通过 GitHub Actions 构建；只有 CI 不可用或用户明确要求时才手工构建，且先说明原因。测试包版本以最近一次 Release 的 tag 为准，只有用户明确要求时才出指定版本。
 
 ## 2. 后端消息
 
@@ -66,7 +68,7 @@ shared/devices-messages.json
 
 ## 3. 历史硬编码
 
-题库前端静态文案可以继续放在 HTML/JS；App 原生文案已统一到 `strings.xml`，新增文案必须进资源，不再写进 Java（见文末「前端文案」）。
+题库前端静态文案可以继续放在 HTML/JS；App 原生文案已统一到 `strings.xml`，新增文案必须进资源，不再写进 Java（见「前端与文案分层」§3）。
 
 后端错误、日志、状态文案必须进入 JSON；旧代码如有残留，按以下策略迁移：
 
@@ -152,13 +154,6 @@ shared/              HTML/CSS/JS 公共资源
 - 修改后说明构建、安装、测试状态。
 
 
-## 前端文案
-
-- 前端不再使用 `shared/ui-messages.json`。
-- 题库前端静态文案直接保留在 JS/HTML。
-- 不为前端静态文案新增 JSON 文案层。
-- App 原生文案统一使用 `strings.xml`，不在 Java 中硬编码。
-
 ## 前端与文案分层（D-36）
 
 适用于 `WebRemoteServer.java`、`app/src/main/assets/web-remote/`、`server/server.py`、`shared/`。
@@ -178,7 +173,7 @@ shared/              HTML/CSS/JS 公共资源
 ### 3. 文案归属
 - `strings.xml` 只放 Android 原生界面文案；
 - App Web 页面文案归前端资源：静态 HTML 直接硬编码，JS 动态文案进页面 `TEXT` 表；
-- `WebRemoteServer` 接口只返回 `code`，前端 `TEXT` 负责映射；
+- **错误/状态文案**：App Web 不再新增 token 文案，也不使用 `shared/ui-messages.json`；内置题库错误**继续返回 `error` 文本**（来自 `admin-messages.json`，与在线题库一致，见 D-37），`code` 同时返回供程序判断；
 - NAS 后端消息继续使用 `shared/admin-messages.json` / `shared/devices-messages.json`，这是既有约定，不要求 code 化；
 - 学科名、题型别名、答案值、字段名等协议数据不是 UI 文案，允许留在 Java，但需注释说明。
 
