@@ -86,7 +86,8 @@ window.SETTINGS_TEXT = {
     installing: '正在安装…',
     installFailedPrefix: '安装失败：',
     submittedConfirm: '已提交，请在电视上确认安装',
-    installingRefresh: '正在安装，页面稍后会自动刷新…'
+    installingRefresh: '正在安装，页面稍后会自动刷新…',
+    refreshHint: '升级已完成，请点「立即刷新」；若仍打不开，请回到电视打开儿童锁屏。',
   },
   section: {
     loadingHtml: '<p class=hint>加载中…</p>',
@@ -1074,9 +1075,23 @@ function addForegroundApp() {
 
 var updateReady = false;
 var updateTimer = null;
+var updatePolling = false;
+var updatePollStartedAt = 0;
+var UPDATE_POLL_INTERVAL_MS = 3000;
+var UPDATE_POLL_MAX_MS = 60000;
+var UPDATE_POLL_REQUEST_TIMEOUT_MS = 5000;
+
+var updateRefreshBtn = document.getElementById('updateRefresh');
+if (updateRefreshBtn) updateRefreshBtn.addEventListener('click', function () { location.reload(); });
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && updatePolling) pollUpdateHealth();
+});
 
 function openUpdateModal() {
   updateReady = false;
+  stopUpdatePolling();
+  var refresh = document.getElementById('updateRefresh');
+  if (refresh) refresh.hidden = true;
   var m = document.getElementById('updateModal');
   m.classList.add('open');
   document.getElementById('updateFile').value = '';
@@ -1088,7 +1103,9 @@ function openUpdateModal() {
 function closeUpdateModal() {
   var m = document.getElementById('updateModal');
   if (m) m.classList.remove('open');
-  if (updateTimer) { clearTimeout(updateTimer); updateTimer = null; }
+  stopUpdatePolling();
+  var refresh = document.getElementById('updateRefresh');
+  if (refresh) refresh.hidden = true;
 }
 
 function updateCsrf() {
@@ -1169,22 +1186,72 @@ async function updateInstall() {
     s.textContent = (j.silent === false)
       ? SETTINGS_TEXT.update.submittedConfirm
       : SETTINGS_TEXT.update.installingRefresh;
-    pollUpdateHealth();
+    beginUpdatePolling();
   } catch (e) {
     // 静默安装时进程会被杀，fetch 可能直接断连，按“安装中”处理
     s.textContent = SETTINGS_TEXT.update.installingRefresh;
-    pollUpdateHealth();
+    beginUpdatePolling();
   }
 }
 
+function beginUpdatePolling() {
+  updatePolling = true;
+  updatePollStartedAt = Date.now();
+  var refresh = document.getElementById('updateRefresh');
+  if (refresh) refresh.hidden = true;
+  pollUpdateHealth();
+}
+
+function stopUpdatePolling() {
+  updatePolling = false;
+  if (updateTimer) { clearTimeout(updateTimer); updateTimer = null; }
+}
+
+function showUpdateRefreshHint() {
+  stopUpdatePolling();
+  var s = document.getElementById('updateStatus');
+  if (s) s.textContent = SETTINGS_TEXT.update.refreshHint;
+  var b = document.getElementById('updateRefresh');
+  if (b) b.hidden = false;
+}
+
 function pollUpdateHealth() {
+  if (!updatePolling) return;
+  if (Date.now() - updatePollStartedAt > UPDATE_POLL_MAX_MS) {
+    showUpdateRefreshHint();
+    return;
+  }
   if (updateTimer) clearTimeout(updateTimer);
   updateTimer = setTimeout(function () {
-    fetch('/api/app/web-health', {cache: 'no-store'}).then(function (r) {
-      if (r.ok) { location.reload(); return; }
+    updateTimer = null;
+    if (!updatePolling) return;
+    var finished = false;
+    var controller = window.AbortController ? new AbortController() : null;
+    var requestTimer = setTimeout(function () {
+      if (finished) return;
+      finished = true;
+      if (controller) controller.abort();
       pollUpdateHealth();
-    }).catch(function () { pollUpdateHealth(); });
-  }, 3000);
+    }, UPDATE_POLL_REQUEST_TIMEOUT_MS);
+    var opts = {cache: 'no-store'};
+    if (controller) opts.signal = controller.signal;
+    fetch('/api/app/web-health', opts).then(function (r) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(requestTimer);
+      if (r.ok) {
+        updatePolling = false;
+        location.reload();
+      } else {
+        pollUpdateHealth();
+      }
+    }, function () {
+      if (finished) return;
+      finished = true;
+      clearTimeout(requestTimer);
+      pollUpdateHealth();
+    });
+  }, UPDATE_POLL_INTERVAL_MS);
 }
 
 function adbSubmit(action) {

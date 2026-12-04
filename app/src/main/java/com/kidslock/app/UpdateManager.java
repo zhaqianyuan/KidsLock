@@ -1,6 +1,7 @@
 package com.kidslock.app;
 
 import android.app.PendingIntent;
+import android.app.AlarmManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -11,6 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.SystemClock;
 import android.util.Log;
 
 import org.json.JSONObject;
@@ -473,6 +475,7 @@ public final class UpdateManager {
             throw new IllegalArgumentException("SIGNATURE_MISMATCH");
         }
         markLocalInstall(context);
+        scheduleWebRestart(context);
         install(context, apk, pkg, "local-" + System.currentTimeMillis());
         JSONObject o = new JSONObject();
         o.put("ok", true);
@@ -480,6 +483,33 @@ public final class UpdateManager {
         o.put("versionCode", archive.versionCode);
         o.put("versionName", String.valueOf(archive.versionName));
         return o;
+    }
+
+    /**
+     * 本机升级会杀掉进程，MY_PACKAGE_REPLACED 只尝试一次；
+     * 这里再安排两次延迟广播，确保 Web 服务在新进程里被拉起。
+     */
+    private static void scheduleWebRestart(Context context) {
+        scheduleWebRestart(context, 0x51, 20_000L);
+        scheduleWebRestart(context, 0x52, 60_000L);
+    }
+
+    private static void scheduleWebRestart(Context context, int requestCode, long delayMs) {
+        try {
+            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent intent = new Intent(context, BootReceiver.class)
+                    .setAction(BootReceiver.ACTION_POST_UPDATE_RESTART);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getBroadcast(context, requestCode, intent, flags);
+            am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    SystemClock.elapsedRealtime() + delayMs, pi);
+        } catch (Exception e) {
+            Log.w(TAG, "schedule post-update web restart failed", e);
+        }
     }
 
     private static String signatureHash(PackageInfo info) {

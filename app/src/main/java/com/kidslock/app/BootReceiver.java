@@ -27,6 +27,8 @@ public class BootReceiver extends BroadcastReceiver {
     private static final String ACTION_VENDOR_BOOT = "com.android.intent.action.BOOT_COMPLETED";
     private static final String ACTION_LOCKED_BOOT = "android.intent.action.LOCKED_BOOT_COMPLETED";
     private static final String ACTION_USER_UNLOCKED = "android.intent.action.USER_UNLOCKED";
+    /** 本机升级后延迟拉起 Web 服务，避免 MY_PACKAGE_REPLACED 单次启动失败。 */
+    static final String ACTION_POST_UPDATE_RESTART = "com.kidslock.app.POST_UPDATE_RESTART";
     private static final String DIRECT_BOOT_PREF = "kids_lock_directboot";
 
     @Override
@@ -87,6 +89,8 @@ public class BootReceiver extends BroadcastReceiver {
                 pref.setHomeModeEnabled(false);
                 Log.i(TAG, "default home lost after upgrade, desktop mode disabled");
             }
+            handleReconcile(context, pref);
+        } else if (ACTION_POST_UPDATE_RESTART.equals(action)) {
             handleReconcile(context, pref);
         } else if (Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
