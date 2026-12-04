@@ -87,6 +87,28 @@ shared/              HTML/CSS/JS 公共资源
 - 只被一个页面引用的文件，改哪个就升哪个页面的版本号；
 - `common.css` 被登录页、密码页、设备页、题库页同时引用，修改后这 4 个页面的 `?v=` 都要加 1；`common.js` 只被设备页、题库页引用，改它则升这 2 个页面。不要只改本次动到的页面。
 
+### 2.6 API 路径命名空间
+
+新增接口先按归属放命名空间，不再往 `/api/` 根堆 App/运维接口：
+
+| 前缀 | 归属 | 示例 |
+|---|---|---|
+| `/api/*`（其余） | 在线与内置题库共用协议 | `/api/questions`、`/api/next`、`/api/submit`、`/api/device/heartbeat`、`/api/admin/bootstrap` |
+| `/api/app/*` | App 内置 Web 服务专属 | `/api/app/web-sso`、`/api/app/refresh`、`/api/app/adb`、`/api/app/settings/apps`、`/api/app/update/install` |
+| `/api/devices/*` | 设备运维 | `/api/devices`、`/api/devices/rename`、`/api/devices/<key>/adb-grant` |
+| `/api/device-updates` | 服务端 APK 列表与 ADB 升级日志 | `/api/device-updates`、`/api/device-updates/adb/{sha256}/log` |
+| `/api/admin/*` | 管理运维 | `/api/admin/bootstrap`、`/api/admin/password`、`/api/admin/audit` |
+
+页面路径：`/online-qbank`（在线题库）、`/builtin-qbank`（内置题库）、`/devices`、`/audit`、`/login`、`/password`；不再使用 `/admin`、`/builtin-admin`。
+
+规则：
+
+- App 专属接口不得放在 `/api/*` 根，NAS 专属接口不得放在 `/api/app/*`；
+- `/api/devices/` 下的 `upgrade`、`port`、`clear`、`refresh`、`delete`、`merge`、`rename` 是保留字，设备 key 不得与它们重名；
+- 路径改名**不保留别名、不做 302**：旧路径直接 404，由测试断言（`tests/test_api_contract.py` 的 `test_route_renames_cutover`、`tests/test_p2_guards.py` 的 `test_api_paths_are_app_namespaced`）；
+- NAS 接口写进 `docs/SERVER_API.md` 与 `docs/server-api.yaml`；App 专属接口文档只放本地 `local-docs/APP_WEB_API.md`；
+- 跨端调用（如 NAS 请求设备 `POST /api/app/refresh`）要求两端同版本，旧版本会 404。
+
 ## 3. 文案与消息
 
 文案分两类：后端消息（错误/日志/状态）与前端文案（原生 `strings.xml`、Web 静态 HTML 与 `TEXT` 表）。
