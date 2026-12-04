@@ -35,12 +35,18 @@
       filterDupOnly: '仅疑似重复',
       filterDupNo: '仅非重复',
       clearFilters: '清空筛选',
+      clearSearch: '清空搜索',
       searchPlaceholder: '搜索ID/学科/知识点/题目/选项/答案...（多个关键字用空格分隔）',
       loading: '加载中...',
       waiting: '等待加载',
       loadingBank: '正在加载题库...'
     }
-  }
+  };
+
+  var C = global.AdminCommon;
+
+  function byId(id) { return document.getElementById(id); }
+
   // 管理页弹窗：统一支持 Esc 关闭（复审 N-66）
   function bindModalEscape() {
     document.addEventListener('keydown', function (e) {
@@ -60,79 +66,115 @@
     bindModalEscape();
   }
 
-  function toolbarHtml(features) {
+  /** 工具栏按钮：模板克隆 + 属性/文案填充。 */
+  function toolbarButton(spec, tplId) {
+    var btn = C.cloneTpl(tplId || 'adminToolbarBtnTpl');
+    if (!btn) return null;
+    if (spec.id) btn.setAttribute('id', spec.id);
+    if (spec.className) btn.className = spec.className;
+    if (spec.title) btn.setAttribute('title', spec.title);
+    if (spec.href) btn.setAttribute('data-href', spec.href);
+    if (spec.disabled) btn.disabled = true;
+    var icon = btn.querySelector('i');
+    if (icon && spec.icon) icon.className = 'fas ' + spec.icon;
+    var label = btn.querySelector('[data-field="label"]');
+    if (label) label.textContent = spec.label || '';
+    return btn;
+  }
+
+  /** 导入/导出下拉组：外层模板 + 菜单项模板。 */
+  function menuGroup(spec) {
+    var wrap = C.cloneTpl('adminMenuTpl');
+    if (!wrap) return null;
+    var btn = wrap.querySelector('button');
+    btn.setAttribute('id', spec.id);
+    btn.setAttribute('title', spec.title);
+    btn.querySelector('i').className = 'fas ' + spec.icon;
+    btn.querySelector('[data-field="label"]').textContent = spec.label;
+    var menu = wrap.querySelector('.import-menu');
+    menu.setAttribute('id', spec.menuId);
+    (spec.items || []).forEach(function (item) {
+      var node = toolbarButton(item, 'adminMenuItemTpl');
+      if (node) menu.appendChild(node);
+    });
+    return wrap;
+  }
+
+  function toolbarNodes(features) {
     var f = features || {};
-    var html = [
-      '<button class="primary" id="addBtn" disabled><i class="fas fa-plus-circle"></i> ' + TEXT.shell.addQuestion + '</button>',
-      '<button id="delSelBtn" disabled><i class="fas fa-trash-alt"></i> ' + TEXT.shell.deleteSelected + '</button>',
-      '<button id="subjectsBtn" disabled><i class="fas fa-tags"></i> ' + TEXT.shell.manageSubjects + '</button>'
+    var nodes = [
+      toolbarButton({ id: 'addBtn', className: 'primary', icon: 'fa-plus-circle', label: TEXT.shell.addQuestion, disabled: true }),
+      toolbarButton({ id: 'delSelBtn', icon: 'fa-trash-alt', label: TEXT.shell.deleteSelected, disabled: true }),
+      toolbarButton({ id: 'subjectsBtn', icon: 'fa-tags', label: TEXT.shell.manageSubjects, disabled: true })
     ];
     if (f.mastery) {
-      html.push('<button id="masteryBtn" disabled><i class="fas fa-chart-simple"></i> ' + TEXT.shell.mastery + '</button>');
+      nodes.push(toolbarButton({ id: 'masteryBtn', icon: 'fa-chart-simple', label: TEXT.shell.mastery, disabled: true }));
     }
     if (f.excel) {
-      html.push(
-        '<div class="import-menu-wrap">',
-        '<button id="importBtn" title="' + TEXT.shell.importMenu + '"><i class="fas fa-file-import"></i> ' + TEXT.shell.import + ' <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
-        '<div class="import-menu" id="importMenu">',
-        '<button id="importExcelBtn"><i class="fas fa-file-excel"></i> ' + TEXT.shell.importExcel + '</button>',
-        '<button id="importJsonBtn"><i class="fas fa-file-code"></i> ' + TEXT.shell.importJson + '</button>',
-        '</div></div>',
-        '<div class="import-menu-wrap">',
-        '<button id="exportMenuBtn" title="' + TEXT.shell.exportMenu + '"><i class="fas fa-file-export"></i> ' + TEXT.shell.export + ' <i class="fas fa-caret-down" style="font-size:11px"></i></button>',
-        '<div class="import-menu" id="exportMenu">',
-        '<button id="exportExcelBtn"><i class="fas fa-file-excel"></i> ' + TEXT.shell.exportExcel + '</button>',
-        '<button id="exportJsonBtn"><i class="fas fa-file-code"></i> ' + TEXT.shell.exportJson + '</button>',
-        '</div></div>'
-      );
+      nodes.push(menuGroup({
+        id: 'importBtn', title: TEXT.shell.importMenu, icon: 'fa-file-import',
+        label: TEXT.shell.import, menuId: 'importMenu',
+        items: [
+          { id: 'importExcelBtn', icon: 'fa-file-excel', label: TEXT.shell.importExcel },
+          { id: 'importJsonBtn', icon: 'fa-file-code', label: TEXT.shell.importJson }
+        ]
+      }));
+      nodes.push(menuGroup({
+        id: 'exportMenuBtn', title: TEXT.shell.exportMenu, icon: 'fa-file-export',
+        label: TEXT.shell.export, menuId: 'exportMenu',
+        items: [
+          { id: 'exportExcelBtn', icon: 'fa-file-excel', label: TEXT.shell.exportExcel },
+          { id: 'exportJsonBtn', icon: 'fa-file-code', label: TEXT.shell.exportJson }
+        ]
+      }));
     } else {
-      html.push(
-        '<button id="importJsonBtn"><i class="fas fa-file-import"></i> ' + TEXT.shell.importJsonShort + '</button>',
-        '<button id="exportJsonBtn" disabled><i class="fas fa-file-export"></i> ' + TEXT.shell.exportJsonShort + '</button>'
-      );
+      nodes.push(toolbarButton({ id: 'importJsonBtn', icon: 'fa-file-import', label: TEXT.shell.importJsonShort }));
+      nodes.push(toolbarButton({ id: 'exportJsonBtn', icon: 'fa-file-export', label: TEXT.shell.exportJsonShort, disabled: true }));
     }
     if (f.restore) {
-      html.push('<button id="restoreBtn"><i class="fas fa-clock-rotate-left"></i> ' + TEXT.shell.restoreBackup + '</button>');
+      nodes.push(toolbarButton({ id: 'restoreBtn', icon: 'fa-clock-rotate-left', label: TEXT.shell.restoreBackup }));
     }
     if (f.backToDevices) {
-      html.push('<button type="button" data-href="/devices"><i class="fas fa-server"></i> ' + TEXT.shell.backDevices + '</button>');
+      nodes.push(toolbarButton({ icon: 'fa-server', label: TEXT.shell.backDevices, href: '/devices' }));
     }
     if (f.reset) {
-      html.push('<button class="danger" id="resetBtn"><i class="fas fa-rotate-left"></i> ' + TEXT.shell.resetDefault + '</button>');
+      nodes.push(toolbarButton({ id: 'resetBtn', className: 'danger', icon: 'fa-rotate-left', label: TEXT.shell.resetDefault }));
     }
     if (f.backToWeb) {
-      html.push('<button type="button" data-href="/dashboard"><i class="fas fa-arrow-left"></i> ' + TEXT.shell.backWeb + '</button>');
+      nodes.push(toolbarButton({ icon: 'fa-arrow-left', label: TEXT.shell.backWeb, href: '/dashboard' }));
     }
-    return html.join('');
+    return nodes.filter(Boolean);
   }
 
-  var filtersHtml = [
-    '<select id="filterSubject"><option value="">' + TEXT.shell.filterSubject + '</option></select>',
-    '<select id="filterGrade"><option value="">' + TEXT.shell.filterGrade + '</option></select>',
-    '<select id="filterType"><option value="">' + TEXT.shell.filterType + '</option><option value="choice">选择题</option><option value="bool">判断题</option></select>',
-    '<select id="filterUnit"><option value="">' + TEXT.shell.filterUnit + '</option></select>',
-    '<select id="filterKnowledge"><option value="">' + TEXT.shell.filterKnowledge + '</option></select>',
-    '<select id="filterDup"><option value="">' + TEXT.shell.filterDupAll + '</option><option value="dup">' + TEXT.shell.filterDupOnly + '</option><option value="nodup">' + TEXT.shell.filterDupNo + '</option></select>',
-    '<button id="clearFiltersBtn" title="' + TEXT.shell.clearFilters + '"><i class="fas fa-filter-circle-xmark"></i></button>'
-  ].join('');
+  function mountToolbar(features) {
+    var box = byId('adminToolbar');
+    if (!box) return;
+    box.textContent = '';
+    var frag = document.createDocumentFragment();
+    toolbarNodes(features).forEach(function (node) { frag.appendChild(node); });
+    box.appendChild(frag);
+    Array.prototype.forEach.call(box.querySelectorAll('[data-href]'), function (btn) {
+      var href = btn.getAttribute('data-href') || '';
+      if (href !== '/devices' && href !== '/dashboard') return;
+      btn.addEventListener('click', function () { location.href = href; });
+    });
+  }
 
   function mountFilters() {
-    var box = document.getElementById('adminFilters');
-    if (box) box.innerHTML = filtersHtml;
+    var box = byId('adminFilters');
+    if (!box) return;
+    var frag = C.cloneTplAll('adminFiltersTpl');
+    if (!frag) return;
+    C.applyText(frag, TEXT);
+    box.textContent = '';
+    box.appendChild(frag);
   }
 
-
-
-  var searchStatsHtml = [
-    '<div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="' + TEXT.shell.searchPlaceholder + '"><button type="button" class="search-clear" id="searchClearBtn" title="清空搜索" aria-label="清空搜索"><i class="fas fa-times"></i></button></div>',
-    '<span class="stats" id="statsText">' + TEXT.shell.loading + '</span>'
-  ].join('');
-
   function bindSearchClear() {
-    var input = document.getElementById('searchInput');
-    var btn = document.getElementById('searchClearBtn');
+    var input = byId('searchInput');
+    var btn = byId('searchClearBtn');
     if (!input || !btn) return;
-    function sync() { btn.style.display = input.value ? 'flex' : 'none'; }
+    function sync() { btn.classList.toggle('show', !!input.value); }
     input.addEventListener('input', sync);
     btn.onclick = function () {
       input.value = '';
@@ -144,33 +186,44 @@
   }
 
   function mountSearchStats() {
-    var box = document.getElementById('adminSearchStats');
-    if (box) { box.innerHTML = searchStatsHtml; bindSearchClear(); }
+    var box = byId('adminSearchStats');
+    if (!box) return;
+    var frag = C.cloneTplAll('adminSearchStatsTpl');
+    if (!frag) return;
+    C.applyText(frag, TEXT);
+    box.textContent = '';
+    box.appendChild(frag);
+    bindSearchClear();
   }
-
-
-
-  var esc = global.AdminCommon.escapeHtml;
-;
-
 
   function mountHeader(config) {
     var c = config || {};
+    var box = byId('adminHeader');
+    if (!box) return;
+    var frag = C.cloneTplAll('adminHeaderTpl');
+    if (!frag) return;
+    var builtin = c.mode === 'builtin';
     var icon = safeClass(c.headerIcon, 'fa-pen-to-square');
     var color = safeColor(c.headerIconColor);
     var subIcon = c.subtitleIcon === undefined ? 'fa-database' : safeClass(c.subtitleIcon, '');
-    var builtin = c.mode === 'builtin';
-    var title = esc(c.title || (builtin ? TEXT.titleBuiltin : TEXT.titleDefault));
-    var version = c.version ? ' <span class="admin-version">' + esc(c.version) + '</span>' : '';
-    var subtitle = esc(c.subtitle || (builtin ? TEXT.subtitleBuiltin : TEXT.subtitleDefault));
-    var box = document.getElementById('adminHeader');
-    if (box) {
-      box.innerHTML = '<h1><i class="fas ' + icon + '" style="color:' + color + '"></i> ' + title + version + '</h1>' +
-        '<div class="subhead" id="subhead">' +
-        (subIcon ? '<i class="fas ' + subIcon + '"></i> ' : '') + subtitle +
-        ' <span class="status" id="saveStatus"><i class="fas fa-circle" style="color:#7f9eb3;font-size:8px"></i> ' + TEXT.shell.waiting + '</span>' +
-        '</div>';
-    }
+
+    var iconEl = frag.querySelector('#headerIcon');
+    iconEl.className = 'fas ' + icon;
+    iconEl.style.color = color;
+    frag.querySelector('#headerTitle').textContent =
+      c.title || (builtin ? TEXT.titleBuiltin : TEXT.titleDefault);
+    var versionEl = frag.querySelector('#headerVersion');
+    if (c.version) versionEl.textContent = c.version;
+    else versionEl.remove();
+    var subEl = frag.querySelector('#subheadIcon');
+    if (subIcon) subEl.className = 'fas ' + subIcon;
+    else subEl.remove();
+    frag.querySelector('#subheadText').textContent =
+      c.subtitle || (builtin ? TEXT.subtitleBuiltin : TEXT.subtitleDefault);
+    frag.querySelector('#saveStatusText').textContent = TEXT.shell.waiting;
+
+    box.textContent = '';
+    box.appendChild(frag);
   }
 
   /** 只允许 fa- 图标类名，防止注入额外 class/style。 */
@@ -188,45 +241,55 @@
 
   function mountFooter(config) {
     var c = config || {};
-    var note = esc(c.footerNote || (c.mode === 'builtin' ? TEXT.footerBuiltin : ''));
-    var box = document.getElementById('adminFooter');
-    if (box) {
-    box.innerHTML = note ? '<div class="footer"><span class="muted" style="margin-left:auto">' + note + '</span></div>' : '';
-    }
+    var note = c.footerNote || (c.mode === 'builtin' ? TEXT.footerBuiltin : '');
+    var box = byId('adminFooter');
+    if (!box) return;
+    box.textContent = '';
+    if (!note) return;
+    var frag = C.cloneTplAll('adminFooterTpl');
+    if (!frag) return;
+    frag.querySelector('[data-field="note"]').textContent = note;
+    box.appendChild(frag);
   }
-
-  var tableFrameHtml = '<div class="table-container" id="tableBox"><div class="loading"><i class="fas fa-spinner fa-spin"></i> ' + TEXT.shell.loadingBank + '</div></div>';
 
   function mountTableFrame() {
-    var box = document.getElementById('adminTableFrame');
-    if (box) box.innerHTML = tableFrameHtml;
+    var box = byId('adminTableFrame');
+    if (!box) return;
+    var node = C.cloneTpl('adminTableFrameTpl');
+    if (!node) return;
+    C.applyText(node, TEXT);
+    box.textContent = '';
+    box.appendChild(node);
   }
-
-
 
   function mountToast() {
-    var box = document.getElementById('adminToast');
-    if (box) box.innerHTML = '<div class="toast" id="toast"></div>';
+    var box = byId('adminToast');
+    if (!box) return;
+    var node = C.cloneTpl('adminToastTpl');
+    if (!node) return;
+    box.textContent = '';
+    box.appendChild(node);
   }
 
-
-
   function mountPageWarn() {
-    var box = document.getElementById('adminPageWarn');
-    if (box) box.innerHTML = '<div class="warn" id="pageWarn" style="display:none"></div>';
+    var box = byId('adminPageWarn');
+    if (!box) return;
+    var node = C.cloneTpl('adminPageWarnTpl');
+    if (!node) return;
+    box.textContent = '';
+    box.appendChild(node);
   }
 
   function showPageWarn(text) {
-    var el = document.getElementById('pageWarn');
+    var el = byId('pageWarn');
     if (!el) return;
     el.textContent = text;
-    el.style.display = 'block';
+    el.classList.remove('hidden');
   }
-
 
   var toastTimer = null;
   function toast(text, isError) {
-    var el = document.getElementById('toast');
+    var el = byId('toast');
     if (!el) return;
     el.textContent = text;
     el.classList.add('show');
@@ -235,41 +298,29 @@
     toastTimer = setTimeout(function () { el.classList.remove('show', 'error'); }, isError ? 2600 : 2200);
   }
 
-
   function setStatus(state, text) {
-    var el = document.getElementById('saveStatus');
-    if (!el) return;
-    var c = { saving: '#e6a23c', saved: '#67c23a', error: '#f56c6c', idle: '#7f9eb3' }[state] || '#7f9eb3';
+    var icon = byId('saveStatusIcon');
+    var label = byId('saveStatusText');
+    if (!icon && !label) return;
+    var color = { saving: '#e6a23c', saved: '#67c23a', error: '#f56c6c', idle: '#7f9eb3' }[state] || '#7f9eb3';
     var ico = { saving: 'fa-spinner fa-spin', saved: 'fa-check-circle', error: 'fa-exclamation-circle', idle: 'fa-circle' }[state] || 'fa-circle';
-    var sz = state === 'idle' ? '8px' : '14px';
-    el.textContent = '';
-    var icon = document.createElement('i');
-    icon.className = 'fas ' + ico;
-    icon.style.color = c;
-    icon.style.fontSize = sz;
-    el.appendChild(icon);
-    el.appendChild(document.createTextNode(' ' + (text == null ? '' : String(text))));
-  }
-
-  function mountToolbar(features) {
-    var box = document.getElementById('adminToolbar');
-    if (!box) return;
-    box.innerHTML = toolbarHtml(features);
-    Array.prototype.forEach.call(box.querySelectorAll('[data-href]'), function (btn) {
-      var href = btn.getAttribute('data-href') || '';
-      if (href !== '/devices' && href !== '/dashboard') return;
-      btn.addEventListener('click', function () { location.href = href; });
-    });
+    var size = state === 'idle' ? '8px' : '14px';
+    if (icon) {
+      icon.className = 'fas ' + ico + ' status-dot';
+      icon.style.color = color;
+      icon.style.fontSize = size;
+    }
+    if (label) label.textContent = text == null ? '' : String(text);
   }
 
   function clearFieldError(fieldId, errorId) {
-    var el = document.getElementById(fieldId);
+    var el = byId(fieldId);
     if (el) {
       el.classList.remove('bad-input', 'bad-action');
       el.removeAttribute('aria-invalid');
       el.removeAttribute('aria-describedby');
     }
-    var w = document.getElementById(errorId || (fieldId + 'Error'));
+    var w = byId(errorId || (fieldId + 'Error'));
     if (w) { w.style.display = 'none'; w.textContent = ''; }
   }
 
@@ -293,9 +344,9 @@
 
   function showFieldError(fieldId, msg, opts) {
     opts = opts || {};
-    var el = document.getElementById(fieldId);
+    var el = byId(fieldId);
     var errorId = opts.errorId || (fieldId + 'Error');
-    var w = document.getElementById(errorId);
+    var w = byId(errorId);
     if (el) {
       if (opts.action) el.classList.add('bad-action');
       else if (opts.mark !== false) el.classList.add('bad-input');
@@ -313,17 +364,18 @@
   }
 
   function showFormError(formId, msg) {
-    var el = document.getElementById(formId);
+    var el = byId(formId);
     if (!el) return;
     el.textContent = msg;
     el.style.display = 'block';
   }
 
   function clearFormError(formId) {
-    var el = document.getElementById(formId);
+    var el = byId(formId);
     if (!el) return;
     el.textContent = '';
     el.style.display = 'none';
   }
+
   global.AdminShell = { mountToolbar: mountToolbar, mountFilters: mountFilters, mountSearchStats: mountSearchStats, mountHeader: mountHeader, mountFooter: mountFooter, mountTableFrame: mountTableFrame, mountToast: mountToast, toast: toast, setStatus: setStatus, mountPageWarn: mountPageWarn, showPageWarn: showPageWarn, showFieldError: showFieldError, clearFieldError: clearFieldError, clearFieldErrors: clearFieldErrors, showFormError: showFormError, clearFormError: clearFormError };
 })(window);

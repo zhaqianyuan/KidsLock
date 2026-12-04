@@ -7,15 +7,15 @@
 <title>{{TITLE}}</title>
 <link rel="stylesheet" href="fa.css?v=1">
 <link rel="stylesheet" href="/common.css?v=4">
-<link rel="stylesheet" href="/admin.css?v=10">
+<link rel="stylesheet" href="/admin.css?v=11">
 <link rel="stylesheet" href="/auth.css?v=1">
 <script src="/common.js?v=6"></script>
-<script src="/admin-common.js?v=9"></script>
+<script src="/admin-common.js?v=10"></script>
 <script src="/admin-core.js?v=11"></script>
 <script src="/admin-api.js?v=9"></script>
 <script src="/admin-page.js?v=15"></script>
 <script src="/admin-boot.js?v=13"></script>
-<script src="/admin-shell.js?v=11"></script>
+<script src="/admin-shell.js?v=12"></script>
 </head>
 <body class="{{BODY_CLASS}}" data-mode="{{MODE}}">
 <div class="app">{{AUTH_WARNING}}
@@ -212,6 +212,47 @@
     <div class="m-val" data-field="value"></div>
   </div>
 </template>
+
+<template id="adminHeaderTpl">
+  <h1><i class="fas" id="headerIcon"></i><span id="headerTitle"></span><span class="admin-version" id="headerVersion"></span></h1>
+  <div class="subhead" id="subhead"><i class="fas" id="subheadIcon"></i> <span id="subheadText"></span>
+    <span class="status" id="saveStatus"><i class="fas fa-circle status-dot" id="saveStatusIcon"></i><span id="saveStatusText"></span></span>
+  </div>
+</template>
+
+<template id="adminToolbarBtnTpl"><button type="button"><i class="fas"></i> <span data-field="label"></span></button></template>
+
+<template id="adminMenuItemTpl"><button type="button"><i class="fas"></i> <span data-field="label"></span></button></template>
+
+<template id="adminMenuTpl">
+  <div class="import-menu-wrap">
+    <button type="button"><i class="fas"></i> <span data-field="label"></span> <i class="fas fa-caret-down menu-caret"></i></button>
+    <div class="import-menu"></div>
+  </div>
+</template>
+
+<template id="adminFiltersTpl">
+  <select id="filterSubject"><option value="" data-text="shell.filterSubject"></option></select>
+  <select id="filterGrade"><option value="" data-text="shell.filterGrade"></option></select>
+  <select id="filterType"><option value="" data-text="shell.filterType"></option><option value="choice">选择题</option><option value="bool">判断题</option></select>
+  <select id="filterUnit"><option value="" data-text="shell.filterUnit"></option></select>
+  <select id="filterKnowledge"><option value="" data-text="shell.filterKnowledge"></option></select>
+  <select id="filterDup"><option value="" data-text="shell.filterDupAll"></option><option value="dup" data-text="shell.filterDupOnly"></option><option value="nodup" data-text="shell.filterDupNo"></option></select>
+  <button type="button" id="clearFiltersBtn" data-title="shell.clearFilters"><i class="fas fa-filter-circle-xmark"></i></button>
+</template>
+
+<template id="adminSearchStatsTpl">
+  <div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" data-placeholder="shell.searchPlaceholder"><button type="button" class="search-clear" id="searchClearBtn" data-title="shell.clearSearch" aria-label="清空搜索"><i class="fas fa-times"></i></button></div>
+  <span class="stats" id="statsText" data-text="shell.loading"></span>
+</template>
+
+<template id="adminFooterTpl"><div class="footer"><span class="muted footer-note" data-field="note"></span></div></template>
+
+<template id="adminTableFrameTpl"><div class="table-container" id="tableBox"><div class="loading"><i class="fas fa-spinner fa-spin"></i> <span data-text="shell.loadingBank"></span></div></div></template>
+
+<template id="adminToastTpl"><div class="toast" id="toast"></div></template>
+
+<template id="adminPageWarnTpl"><div class="warn hidden" id="pageWarn"></div></template>
 
 </body>
 </html>
