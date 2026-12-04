@@ -141,7 +141,8 @@ window.SETTINGS_TEXT = {
     PIN_CSRF: '页面已过期，请刷新后重试',
     REBOOT_CONFIRM: '请先勾选确认',
     PIN_LOCKED: 'PIN 尝试次数过多，请稍后再试',
-    PIN_WRONG: '家长 PIN 错误，已取消重启',
+    PIN_WRONG: '家长 PIN 错误',
+    REBOOT_PIN_WRONG: '家长 PIN 错误，已取消重启',
     REBOOT_UNSUPPORTED: '当前设备不支持远程重启',
     SUBJECT_REQUIRED: '请至少选择一个学科',
     SAVED: '已保存，设置立即生效',
@@ -692,8 +693,6 @@ document.addEventListener('change', function (e) {
     var data;
     try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
     var t = SETTINGS_TEXT.statusCards;
-    var warn = document.getElementById('defaultPinWarning');
-    if (warn) warn.hidden = !data.defaultPin;
     var mode = data.mode || '';
     var modeIds = {child: 'modeChild', parent: 'modeParent', schedule: 'modeSchedule'};
     for (var key in modeIds) {

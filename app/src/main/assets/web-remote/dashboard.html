@@ -4,11 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>儿童锁屏 · WEB 远程管理</title>
-<link rel="stylesheet" href="/web.css?v=23">
+<link rel="stylesheet" href="/web.css?v=24">
 </head>
 <body>
 <h1>儿童锁屏 · WEB 远程管理</h1>
-<div id="defaultPinWarning" class="pin-warning" hidden>⚠ 默认PIN码：1234，请尽快修改</div>
 <div id="flashBox" class="msg" hidden></div>
 <script type="application/json" id="flashData">{{flash_json}}</script>
 <script src="/flash.js?v=2"></script>
@@ -38,7 +37,7 @@
 <button type=submit>发送消息</button></form>
 <div class="hint-small">发送的消息会实时显示在电视上。</div></div>
 
-<div>
+<div class="mode-actions">
 <form method="post" action="/mode/schedule">
 <input type="hidden" name="csrf" value="{{csrf}}">
 <button type="submit" class="btn-unlock" id="btnSchedule">切换到日程模式</button></form>
@@ -67,6 +66,6 @@
 <input type="hidden" name="csrf" value="{{csrf}}">
 <button type="submit" class="btn-refresh">退出登录</button></form>
 <script type="application/json" id="dashboardData">{{dashboard_json}}</script>
-<script src="/dashboard.js?v=4"></script>
+<script src="/dashboard.js?v=5"></script>
 <script src="/web.js?v=4"></script>
 </body></html>

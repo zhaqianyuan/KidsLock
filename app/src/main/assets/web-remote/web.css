@@ -19,6 +19,9 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 .btn-refresh{width:auto;padding:8px 18px;font-size:15px;margin:4px 0 0;background:#415a77;color:#fff;border:0;border-radius:8px}
 .btn-unlock{width:auto;padding:10px 20px;font-size:16px;margin:6px 0;background:#2a9d5c;color:#fff;border:0;border-radius:8px}
 .toolbar-row .btn-refresh { margin:0; }
+.mode-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.mode-actions form{flex:1 1 0;margin:0;min-width:0}
+.mode-actions .btn-unlock{width:100%;margin:0}
 
 /* 浮窗（重启二次验证 / 修改 PIN）
    浮窗本体只用 top/right/bottom/left + inline-block，不依赖 inset，
@@ -124,7 +127,6 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 .status-bad{color:#e63946}
 .status-idle{color:#607d8b}
 
-.pin-warning{background:#e0a800;color:#1b263b;padding:10px;border-radius:8px;margin:12px 0;font-weight:bold}
 
 .warn-text{color:#e63946}
 

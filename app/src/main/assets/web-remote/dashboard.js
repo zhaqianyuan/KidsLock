@@ -160,8 +160,6 @@
     }
     var toggleBtn = document.getElementById('btnToggle');
     if (toggleBtn) toggleBtn.textContent = mode.child ? TEXT.toggleParent : TEXT.toggleChild;
-    var warn = document.getElementById('defaultPinWarning');
-    if (warn) warn.hidden = !data.defaultPin;
 
     setText('dashVersion', TEXT.version + (data.version || ''));
     var mode = data.mode || {};

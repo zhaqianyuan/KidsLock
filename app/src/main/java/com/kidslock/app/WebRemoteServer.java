@@ -914,7 +914,7 @@ public class WebRemoteServer {
                 }
                 if (!value(params, "pin").trim().equals(pref.getParentPin())) {
                     recordRebootPinFailure(rebootIp);
-                    setFlash(session, "PIN_WRONG");
+                    setFlash(session, "REBOOT_PIN_WRONG");
                     redirect(out, "/settings");
                     return;
                 }

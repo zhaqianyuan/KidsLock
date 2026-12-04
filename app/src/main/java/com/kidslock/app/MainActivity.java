@@ -924,10 +924,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openTitleAppsPicker() {
+        if (!requireEditMode()) return;
         openAppPicker(AppPickerActivity.MODE_TITLE, REQ_TITLE_PICKER);
     }
 
     private void openIntervalWhitelistPicker() {
+        if (!requireEditMode()) return;
         openAppPicker(AppPickerActivity.MODE_INTERVAL, REQ_INTERVAL_PICKER);
     }
 
