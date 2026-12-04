@@ -2,6 +2,7 @@ package com.kidslock.app;
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.util.Log;
 import android.content.pm.PackageManager;
@@ -34,6 +35,9 @@ public class PrefManager {
     public static final String MODE_CHILD = "CHILD";
     public static final String MODE_PARENT = "PARENT";
     public static final String MODE_SCHEDULE = "SCHEDULE";
+    /** 桌面应用筛选/顺序变化（仅应用内广播，KidsHomeActivity 收到后重建桌面）。 */
+    public static final String ACTION_DESKTOP_APPS_CHANGED =
+            "com.kidslock.app.action.DESKTOP_APPS_CHANGED";
     private static final String KEY_SCHEDULE_JSON = "schedule_json";
     private static final String KEY_SCHEDULE_DEFAULT = "schedule_default";
 
@@ -639,6 +643,7 @@ public class PrefManager {
             }
         }
         prefs.edit().putString(KEY_APP_FILTER, arr.toString()).apply();
+        notifyDesktopAppsChanged();
     }
 
     /** 桌面模式下该应用是否显示；未配置筛选时默认全部显示。 */
@@ -848,6 +853,18 @@ public class PrefManager {
             }
         }
         prefs.edit().putString(KEY_APP_ORDER, arr.toString()).apply();
+        notifyDesktopAppsChanged();
+    }
+
+    /** 通知正在显示的桌面立即重建应用列表（仅应用内，避免外部伪造）。 */
+    private void notifyDesktopAppsChanged() {
+        try {
+            Intent intent = new Intent(ACTION_DESKTOP_APPS_CHANGED);
+            intent.setPackage(appContext.getPackageName());
+            appContext.sendBroadcast(intent);
+        } catch (Exception e) {
+            Log.w(TAG, "notify desktop apps failed", e);
+        }
     }
 
     // --- 每日自由观看限制与统计 ---

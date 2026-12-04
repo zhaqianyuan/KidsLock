@@ -1,7 +1,9 @@
 package com.kidslock.app;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
@@ -20,6 +22,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -65,6 +68,16 @@ public class KidsHomeActivity extends AppCompatActivity {
     /** 长按确认键进入调整模式时，吞掉松手那一次确认键，避免刚进入就退出。 */
     private boolean swallowNextCenterUp;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    /** 桌面应用列表变化（Web/设置保存后）立即重建，无需退出再进桌面。 */
+    private boolean appsReceiverRegistered;
+    private final BroadcastReceiver appsChangedReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (pref == null || isFinishing() || adjustMode) return;
+            if (pref.isLocked()) return;
+            buildAppList();
+        }
+    };
 
     private final Runnable refreshRunnable = new Runnable() {
         @Override
@@ -125,6 +138,12 @@ public class KidsHomeActivity extends AppCompatActivity {
         if (initialized) return;
         initialized = true;
         pref = new PrefManager(this);
+        if (!appsReceiverRegistered) {
+            ContextCompat.registerReceiver(this, appsChangedReceiver,
+                    new IntentFilter(PrefManager.ACTION_DESKTOP_APPS_CHANGED),
+                    ContextCompat.RECEIVER_NOT_EXPORTED);
+            appsReceiverRegistered = true;
+        }
 
         // 桌面随开机启动时，用 wall clock 重建单调时钟基准（没有开机广播也能对齐）
         pref.rebaseTimerElapsed();
@@ -228,6 +247,13 @@ public class KidsHomeActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         handler.removeCallbacks(unlockPollRunnable);
+        if (appsReceiverRegistered) {
+            try {
+                unregisterReceiver(appsChangedReceiver);
+            } catch (Exception ignore) {
+            }
+            appsReceiverRegistered = false;
+        }
     }
 
     // ==================== 调整应用顺序（菜单键） ====================
