@@ -1,7 +1,7 @@
 .devices-page .subhead { margin-bottom: 18px; }
 .devices-summary { color:#54738a; font-size:13px; margin:0 0 14px; }
 .devices-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:14px; }
-.device-card { border:1px solid #d8e4ed; border-radius:18px; background:#fff; padding:16px 18px; box-shadow:0 4px 12px rgba(0,20,30,.04); min-width:0; display:flex; flex-direction:column; }
+.device-card { border:1px solid #d8e4ed; border-radius:18px; background:#fff; padding:16px 18px; box-shadow:0 4px 12px rgba(0,20,30,.04); min-width:0; display:flex; flex-direction:column; container-type:inline-size; }
 .device-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
 .device-name { font-size:17px; font-weight:600; color:#0b2b3c; display:flex; align-items:center; gap:8px; }
 .device-os { color:#54738a; font-size:12.5px; }
@@ -121,6 +121,20 @@
   white-space: normal;
   overflow-wrap: anywhere;
   border-radius: 20px;
+}
+
+/* 卡片自身宽度决定列数：宽卡片 5 个一行，窄卡片 3+2；不依赖视口宽度。 */
+@container (max-width: 660px) {
+  .device-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* 不支持容器查询的旧浏览器：按最小宽度自动换行兜底。 */
+@supports not (container-type: inline-size) {
+  .device-actions {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
