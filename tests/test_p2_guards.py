@@ -765,5 +765,22 @@ class P2GuardsTest(unittest.TestCase):
 
 
 
+    def test_lock_launch_pending_intent_fallback(self):
+        """后台 startActivity 被 stopped 拦截时，用系统闹钟拉起服务再启动答题页。"""
+        lock = read("LockService.java")
+        self.assertIn("scheduleLockLaunchFallback", lock)
+        self.assertIn("cancelLockLaunchFallback", lock)
+        self.assertIn("ACTION_LAUNCH_LOCK", lock)
+        self.assertIn("launchingFromAlarm", lock)
+        self.assertIn("overlaySuppressUntil", lock)
+        self.assertIn("EXTRA_FALLBACK_LOCK", lock)
+        keepalive = read("KeepAlive.java")
+        self.assertIn("armLockLaunch", keepalive)
+        self.assertIn("ACTION_LAUNCH_LOCK", keepalive)
+        activity = read("LockScreenActivity.java")
+        self.assertIn("LockService.EXTRA_FALLBACK_LOCK", activity)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

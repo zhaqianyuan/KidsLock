@@ -37,6 +37,8 @@ public final class KeepAlive {
     public static final String ACTION_FREE_WINDOW = "com.kidslock.app.ACTION_FREE_WINDOW";
     /** 计时到期闹钟触发。 */
     public static final String ACTION_TIMER_EXPIRED = "com.kidslock.app.ACTION_TIMER_EXPIRED";
+    /** 锁屏拉起兜底：由系统闹钟启动 LockService，再由服务启动答题页。 */
+    public static final String ACTION_LAUNCH_LOCK = "com.kidslock.app.ACTION_LAUNCH_LOCK";
 
     /** 看门狗检查间隔：5 分钟。 */
     public static final long WATCHDOG_INTERVAL_MS = 5 * 60 * 1000L;
@@ -50,6 +52,7 @@ public final class KeepAlive {
 
     private static final int REQ_WATCHDOG = 1201;
     private static final int REQ_TIMER = 1202;
+    private static final int REQ_LOCK_LAUNCH = 1203;
 
     private KeepAlive() {
     }
@@ -223,6 +226,42 @@ public final class KeepAlive {
             am.cancel(timerIntent(context));
         } catch (Exception ignore) {
         }
+    }
+
+    public static void armLockLaunch(Context context, long delayMs) {
+        if (context == null) return;
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        long triggerAt = System.currentTimeMillis() + Math.max(100L, delayMs);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, lockLaunchIntent(context));
+            } else {
+                am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, lockLaunchIntent(context));
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "armLockLaunch failed", e);
+        }
+    }
+
+    public static void cancelLockLaunch(Context context) {
+        if (context == null) return;
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        try {
+            am.cancel(lockLaunchIntent(context));
+        } catch (Exception ignore) {
+        }
+    }
+
+    private static PendingIntent lockLaunchIntent(Context context) {
+        Intent intent = new Intent(context, LockService.class).setAction(ACTION_LAUNCH_LOCK);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return PendingIntent.getForegroundService(context, REQ_LOCK_LAUNCH, intent, flags);
+        }
+        return PendingIntent.getService(context, REQ_LOCK_LAUNCH, intent, flags);
     }
 
     private static PendingIntent timerIntent(Context context) {
