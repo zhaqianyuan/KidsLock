@@ -614,5 +614,18 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("attr(data-label)", audit)
 
 
+    def test_desktop_apps_live_refresh(self):
+        """保存桌面应用列表后，正在显示的桌面通过应用内广播立即重建。"""
+        pref = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
+                / "PrefManager.java").read_text(encoding="utf-8")
+        self.assertIn("ACTION_DESKTOP_APPS_CHANGED", pref)
+        self.assertIn("notifyDesktopAppsChanged();", pref)
+        home = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app"
+                / "KidsHomeActivity.java").read_text(encoding="utf-8")
+        self.assertIn("ContextCompat.registerReceiver(this, appsChangedReceiver", home)
+        self.assertIn("PrefManager.ACTION_DESKTOP_APPS_CHANGED", home)
+        self.assertIn("buildAppList();", home)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
