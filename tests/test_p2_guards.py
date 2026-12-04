@@ -633,6 +633,32 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("buildAppList();", home)
 
 
+    def test_web_ui_batch_2026_12_04(self):
+        """审计 401 跳登录、概览锁屏/解锁布局、设备卡片按钮换行。"""
+        audit = (ROOT / "shared" / "audit.js").read_text(encoding="utf-8")
+        self.assertIn("res.status === 401", audit)
+        self.assertIn("location.href = '/login'", audit)
+        self.assertIn("/audit.js?v=6", (ROOT / "shared" / "audit-page.html").read_text(encoding="utf-8"))
+
+        dash = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn('class="lock-actions"', dash)
+        self.assertIn("btn-danger", dash)
+        self.assertLess(dash.index('action="/child-lock"'), dash.index('id="unlockForm"'))
+        self.assertNotIn('action="/child-lock"', dash[dash.index('class="mode-actions"'):])
+        self.assertIn('action=/reset-reward', dash)
+
+        css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
+        self.assertIn(".lock-actions", css)
+        self.assertIn(".btn-danger", css)
+        for page in ("dashboard.html", "login.html", "logs.html", "reboot.html", "settings.html"):
+            self.assertIn("/web.css?v=25", (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / page).read_text(encoding="utf-8"), page)
+
+        devices = (ROOT / "shared" / "devices.css").read_text(encoding="utf-8")
+        self.assertIn("grid-template-columns:repeat(5,minmax(0,1fr))", devices)
+        self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", devices)
+        self.assertIn("display: contents", devices)
+        self.assertIn("/devices.css?v=14", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
+
 
 
 if __name__ == "__main__":

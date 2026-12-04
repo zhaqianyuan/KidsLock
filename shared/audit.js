@@ -16,6 +16,10 @@
     var rows = document.getElementById('rows');
     try {
       var res = await fetch('/api/admin/audit?limit=200' + (type ? '&type=' + encodeURIComponent(type) : ''));
+      if (res.status === 401) {
+        location.href = '/login';
+        return;
+      }
       var data = await res.json();
       var frag = document.createDocumentFragment();
       var list = data.events || [];
@@ -55,7 +59,14 @@
 
   document.getElementById('refresh').addEventListener('click', load);
   document.getElementById('type').addEventListener('change', load);
-  fetch('/api/admin/bootstrap').then(function (r) { return r.json(); }).then(function (d) {
+  fetch('/api/admin/bootstrap').then(function (r) {
+    if (r.status === 401) {
+      location.href = '/login';
+      return null;
+    }
+    return r.json();
+  }).then(function (d) {
+    if (!d) return;
     var el = document.getElementById('auditVersion');
     if (el && d && d.version) el.textContent = d.version;
   }).catch(function () {});
