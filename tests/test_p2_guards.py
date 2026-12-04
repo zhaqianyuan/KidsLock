@@ -600,5 +600,19 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("typeof d.child_mode === 'boolean'", dev)
 
 
+    def test_audit_mobile_scope_and_pager_rows(self):
+        """审计表不再套用题库手机卡片样式；分页栏拆成 info/actions 两行。"""
+        css = (ROOT / "shared" / "admin.css").read_text(encoding="utf-8")
+        self.assertIn("#tableBox tbody td:nth-child(3)::before", css)
+        self.assertNotIn("\n  tbody td:nth-child(3)::before", css)
+        self.assertIn(".pager-info,.pager-actions", css)
+        self.assertIn(".table-pager{flex-direction:column", css)
+        js = (ROOT / "shared" / "admin-page.js").read_text(encoding="utf-8")
+        self.assertIn("infoWrap.className = 'pager-info'", js)
+        self.assertIn("actions.className = 'pager-actions'", js)
+        audit = (ROOT / "shared" / "audit.css").read_text(encoding="utf-8")
+        self.assertIn("attr(data-label)", audit)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
