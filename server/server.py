@@ -84,7 +84,9 @@ FIELD_LABELS = {
 
 # HTTP 防护上限：按请求路由限制 body，避免未认证大请求耗尽内存/线程。
 MAX_CONNECTIONS = int(os.environ.get("KIDSLOCK_MAX_CONNECTIONS", "64"))
-MAX_WORKERS = int(os.environ.get("KIDSLOCK_MAX_WORKERS", "8"))
+# HTTP/1.1 keep-alive 下空闲连接会占住 worker：默认 8 时两台终端同时访问会排队卡死，
+# 实测 32 可覆盖“电脑 + 手机 + 若干预连接”的并发（可用环境变量覆盖）。
+MAX_WORKERS = int(os.environ.get("KIDSLOCK_MAX_WORKERS", "32"))
 MAX_REQUEST_LINE_BYTES = 2 * 1024
 MAX_HEADER_LINE_BYTES = 8 * 1024
 MAX_HEADER_BYTES = 16 * 1024
