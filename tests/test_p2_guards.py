@@ -705,5 +705,15 @@ class P2GuardsTest(unittest.TestCase):
 
 
 
+    def test_update_inspect_stages_temp_file(self):
+        """R-11：本机升级先写临时文件并校验，通过后才替换 local.apk。"""
+        java = read("WebRemoteServer.java")
+        self.assertIn('"local.apk.tmp"', java)
+        self.assertIn("packageOk", java)
+        self.assertIn("signatureOk", java)
+        self.assertIn("renameTo(apk)", java)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

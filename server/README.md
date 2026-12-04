@@ -635,3 +635,4 @@ pip install openpyxl
 - 建议只允许局域网设备访问 NAS 管理端口；
 - 首次启动后请立即修改默认密码；忘记密码可用 `RESET_ADMIN_PASSWORD` 重置；
 - 恢复备份、删除题库、重置掌握度等操作不可撤销，操作前请自行备份 `questions.json`。
+- 更新包 `/updates/<sha256>.apk` 不鉴权，供电视端升级下载；不要上传含隐私或密钥的 APK。
