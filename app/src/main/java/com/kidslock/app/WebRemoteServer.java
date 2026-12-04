@@ -740,8 +740,9 @@ public class WebRemoteServer {
             boolean owner = isDeviceOwner();
             int enabled = adbEnabledValue();
             Boolean listening = owner ? isAdbPortListening() : null;
+            boolean tcpUnsupported = owner && enabled == 1 && Boolean.FALSE.equals(listening);
             writeJson(out, 200, "{\"ok\":true,\"owner\":" + owner
-                    + ",\"enabled\":" + enabled + ",\"listening\":" + listening + "}");
+                    + ",\"enabled\":" + enabled + ",\"listening\":" + listening + ",\"tcpUnsupported\":" + tcpUnsupported + "}");
             return;
         }
         if ("/api/app/adb".equals(path) && "POST".equals(method)) {
@@ -3389,6 +3390,23 @@ public class WebRemoteServer {
         }
         int enabled = adbEnabledValue();
         Boolean listening = isAdbPortListening();
+        if (wantOn && enabled == 1 && Boolean.FALSE.equals(listening)) {
+            // 写入 ADB_ENABLED 后 adbd 可能要片刻才监听 TCP，最多等 1 秒再判定。
+            long deadline = System.currentTimeMillis() + 1000L;
+            while (Boolean.FALSE.equals(listening) && System.currentTimeMillis() < deadline) {
+                try {
+                    Thread.sleep(200L);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+                listening = isAdbPortListening();
+            }
+        }
+        if (wantOn && enabled == 1 && Boolean.FALSE.equals(listening)) {
+            writeJson(out, 400, jsonErrorCode("ADB_TCP_UNSUPPORTED"));
+            return;
+        }
         boolean restored = false;
         String warningCode = null;
         // 固件不受控：开关已写成关但端口仍在监听，自动恢复为开，避免重启后 ADB 被锁死
