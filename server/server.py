@@ -191,7 +191,7 @@ def _request_device_refresh(rec):
     conn = None
     try:
         conn = http.client.HTTPConnection(ip, port, timeout=3)
-        conn.request("POST", "/api/device/refresh", body=b"",
+        conn.request("POST", "/api/app/refresh", body=b"",
                      headers={"X-KidsLock-Device-Token": token,
                               "Connection": "close"})
         resp = conn.getresponse()
@@ -3407,7 +3407,7 @@ class H(BaseHTTPRequestHandler):
             self._redirect(location)
             return True
         is_api = p.startswith("/api/")
-        is_page = p in ("/admin", "/admin/", "/admin.html", "/devices", "/devices/")
+        is_page = p in ("/online-qbank", "/devices", "/devices/")
         if is_api or is_page:
             if not self._session():
                 if is_api:
@@ -3515,7 +3515,7 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        if p in ("/admin", "/admin/", "/admin.html"):
+        if p == "/online-qbank":
             return self._send_html(200, self._with_auth_warning(ADMIN_HTML))
         if p in ("/devices", "/devices/"):
             try:
@@ -3524,7 +3524,7 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send_json(500, {"ok": False, "code": "PAGE_LOAD_FAILED",
                                             "error": devices_msg("errors", "PAGE_LOAD_FAILED", detail=e)})
-        if p == "/api/audit":
+        if p == "/api/admin/audit":
             q = parse_qs(u.query)
             event = (q.get("type") or [""])[0]
             limit = (q.get("limit") or ["200"])[0]
@@ -3534,9 +3534,9 @@ class H(BaseHTTPRequestHandler):
                 read_asset("audit-page.html", AUDIT_PAGE_HTML).decode("utf-8")))
         if p == "/api/devices":
             return self._send_json(200, devices_payload())
-        if p == "/api/updates":
+        if p == "/api/device-updates":
             return self._send_json(200, {"ok": True, "files": list_updates()})
-        m = re.fullmatch(r"/api/updates/adb/([0-9a-f]{64})/log", p)
+        m = re.fullmatch(r"/api/device-updates/adb/([0-9a-f]{64})/log", p)
         if m:
             path = _adb_fail_log_path(m.group(1))
             if not os.path.isfile(path):
@@ -4223,7 +4223,7 @@ class H(BaseHTTPRequestHandler):
                 return self._send_json(status, {
                     "ok": False, "code": code, "error": error,
                     "sha256": sha, "name": name,
-                    "log_url": "/api/updates/adb/" + sha + "/log",
+                    "log_url": "/api/device-updates/adb/" + sha + "/log",
                 })
             return self._send_json(200, {"ok": True, "method": "adb",
                                           "sha256": sha, "name": name,

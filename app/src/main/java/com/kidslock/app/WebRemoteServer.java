@@ -470,7 +470,7 @@ public class WebRemoteServer {
                 }
             }
 
-            if ("/api/web-sso".equals(path) && "POST".equals(method)) {
+            if ("/api/app/web-sso".equals(path) && "POST".equals(method)) {
             handleWebSso(out, params);
             return;
         }
@@ -535,7 +535,7 @@ public class WebRemoteServer {
                 redirect(out, "/");
                 return;
             }
-            if ("/api/device/refresh".equals(path) && "POST".equals(method)) {
+            if ("/api/app/refresh".equals(path) && "POST".equals(method)) {
                 String token = value(headers, "x-kidslock-device-token");
                 String prev = pref.getPreviousWebRefreshToken();
                 if (token.isEmpty()
@@ -612,7 +612,7 @@ public class WebRemoteServer {
                 }
                 return;
             }
-            if (("/admin.css".equals(path) || "/builtin-admin.css".equals(path)) && "GET".equals(method)) {
+            if ("/admin.css".equals(path) && "GET".equals(method)) {
                 writeAsset(out, "admin.css", "text/css; charset=utf-8");
                 return;
             }
@@ -720,7 +720,7 @@ public class WebRemoteServer {
                 writeAsset(out, "admin-shell.js", "application/javascript; charset=utf-8");
                 return;
             }
-            if ("/builtin-admin".equals(path) && "GET".equals(method)) {
+            if ("/builtin-qbank".equals(path) && "GET".equals(method)) {
                 if (session == null) {
                     redirect(out, "/");
                     return;
@@ -728,11 +728,11 @@ public class WebRemoteServer {
                 handleBuiltinPage(out, session);
                 return;
             }
-            if ("/api/web-health".equals(path) && "GET".equals(method)) {
+            if ("/api/app/web-health".equals(path) && "GET".equals(method)) {
             writeJson(out, 200, "{\"ok\":true}");
             return;
         }
-        if ("/api/debug/adb/status".equals(path) && "GET".equals(method)) {
+        if ("/api/app/adb/status".equals(path) && "GET".equals(method)) {
             if (session == null) {
                 writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
@@ -744,7 +744,7 @@ public class WebRemoteServer {
                     + ",\"enabled\":" + enabled + ",\"listening\":" + listening + "}");
             return;
         }
-        if ("/api/debug/adb".equals(path) && "POST".equals(method)) {
+        if ("/api/app/adb".equals(path) && "POST".equals(method)) {
             if (session == null) {
                 writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
@@ -752,7 +752,7 @@ public class WebRemoteServer {
             handleAdbAction(out, body, clientIp);
             return;
         }
-        if ("/api/foreground-app".equals(path) && "GET".equals(method)) {
+        if ("/api/app/foreground-app".equals(path) && "GET".equals(method)) {
             if (session == null) {
                 writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
@@ -760,7 +760,7 @@ public class WebRemoteServer {
             handleForegroundApp(out);
             return;
         }
-        if ("/api/settings/interval-whitelist".equals(path) && "POST".equals(method)) {
+        if ("/api/app/settings/interval-whitelist".equals(path) && "POST".equals(method)) {
             if (session == null) {
                 writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
@@ -768,7 +768,7 @@ public class WebRemoteServer {
             handleIntervalWhitelist(out, body);
             return;
         }
-        if ("/api/update/inspect".equals(path) && "POST".equals(method)) {
+        if ("/api/app/update/inspect".equals(path) && "POST".equals(method)) {
             if (session == null) {
                 writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
@@ -776,7 +776,7 @@ public class WebRemoteServer {
             handleUpdateInspect(out, body);
             return;
         }
-        if ("/api/update/install".equals(path) && "POST".equals(method)) {
+        if ("/api/app/update/install".equals(path) && "POST".equals(method)) {
             if (session == null) {
                 writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
@@ -784,7 +784,7 @@ public class WebRemoteServer {
             handleUpdateInstall(out, body);
             return;
         }
-        if ("/api/settings/apps".equals(path) && "POST".equals(method)) {
+        if ("/api/app/settings/apps".equals(path) && "POST".equals(method)) {
             if (session == null) {
                 writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
@@ -1483,7 +1483,7 @@ public class WebRemoteServer {
     /** 为会话生成/复用 CSRF token。 */
     /** 哪些 POST 需要 CSRF：登录、设备令牌刷新不需要，其余都要。 */
     private boolean csrfRequired(String path) {
-        return !"/login".equals(path) && !"/api/device/refresh".equals(path);
+        return !"/login".equals(path) && !"/api/app/refresh".equals(path);
     }
 
     /** 表单走 csrf 字段，内置题库 JSON API 走 X-CSRF-Token 头。 */

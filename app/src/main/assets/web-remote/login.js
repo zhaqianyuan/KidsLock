@@ -51,7 +51,7 @@
   if (!m) return;
   var ticket = m[1];
   history.replaceState(null, '', location.pathname + location.search);
-  fetch('/api/web-sso', {
+  fetch('/api/app/web-sso', {
     method: 'POST',
     credentials: 'same-origin',
     headers: {'Content-Type': 'application/x-www-form-urlencoded'},

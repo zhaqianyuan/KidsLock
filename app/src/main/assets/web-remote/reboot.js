@@ -8,7 +8,7 @@
   window.checkWebHealth = function () {
     var s = document.getElementById('rebootStatus');
     if (s) s.textContent = TEXT.checking;
-    fetch('/api/web-health', {cache: 'no-store'}).then(function (r) {
+    fetch('/api/app/web-health', {cache: 'no-store'}).then(function (r) {
       if (!r.ok) throw new Error('not ready');
       return r.json();
     }).then(function () {

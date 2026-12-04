@@ -25,7 +25,7 @@ Excel 导入导出需要 `openpyxl`，未安装也不影响出题和答题。
 | 登录页 | `/login` | 管理员密码登录；仅密码，无用户名。 |
 | 密码修改页 | `/password` | 修改管理员密码；默认密码期间管理端为全局只读。 |
 | 设备信息列表页 | `/devices` | 查看心跳、在线状态、Web 端口、权限和版本；支持强制刷新、合并、清理、修改端口。 |
-| 在线题库页 | `/admin` | 题库增删改查、学科、掌握度、统计、JSON/Excel 导入导出。 |
+| 在线题库页 | `/online-qbank` | 题库增删改查、学科、掌握度、统计、JSON/Excel 导入导出。 |
 
 登录页和密码修改页使用 `shared/login.html`、`shared/password.html`、`shared/auth.css`、`shared/auth-modal.js`；
 设备页使用 `shared/devices-page.html` 和相关静态资源。
@@ -408,7 +408,7 @@ POST /api/devices/<key>/adb-upgrade?name=...   # 请求体为 APK
 - 浮窗显示「下载失败日志」：
 
 ```http
-GET /api/updates/adb/<sha256>/log
+GET /api/device-updates/adb/<sha256>/log
 ```
 
 ### 升级审计
@@ -422,7 +422,7 @@ GET /api/updates/adb/<sha256>/log
 ## 操作审计
 
 - 页面：`/audit`
-- 接口：`GET /api/audit?type=adb_grant&limit=200`
+- 接口：`GET /api/admin/audit?type=adb_grant&limit=200`
 - 存储：`audit/audit-YYYYMMDD.jsonl`，按天切分，保留 90 天
 - 记录：
 
