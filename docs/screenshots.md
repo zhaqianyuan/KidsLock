@@ -77,9 +77,9 @@
 
 ![Web 日志](screenshots/web-remote-logs.png)
 
-## 6. 内置题库
+## 6. 题库管理
 
-![内置题库](screenshots/app-builtin-admin.png)
+![题库管理](screenshots/app-builtin-admin.png)
 
 ## 7. 服务端页面
 
@@ -87,9 +87,9 @@
 
 ![管理登录](screenshots/server-login.png)
 
-### 设备状态
+### 集中管控
 
-![设备状态](screenshots/server-devices.png)
+![集中管控](screenshots/server-devices.png)
 
 ### 操作日志
 

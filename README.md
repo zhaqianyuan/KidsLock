@@ -4,7 +4,7 @@
 
 ## 界面预览
 
-| App 锁屏与答题 | 内置题库 | 设备状态 |
+| App 锁屏与答题 | 题库管理 | 集中管控 |
 |---|---|---|
 | <img src="docs/screenshots/app-lock.png" width="320"> | <img src="docs/screenshots/app-builtin-admin.png" width="320"> | <img src="docs/screenshots/server-devices.png" width="320"> |
 
