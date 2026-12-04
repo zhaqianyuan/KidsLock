@@ -345,8 +345,6 @@
     if (!node) return;
     var data;
     try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
-    var warn = document.getElementById('defaultPinWarning');
-    if (warn) warn.hidden = !data.defaultPin;
     renderForms(data);
     var line = document.getElementById('lastRebootLine');
     var err = document.getElementById('lastRebootError');

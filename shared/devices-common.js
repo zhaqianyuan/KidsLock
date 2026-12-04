@@ -483,7 +483,7 @@ function statusText(d) {
       live.appendChild(fieldNode(TEXT.labels.status, liveStatus));
       liveCount++;
     }
-    if (d.schedule_mode === true) {
+    if (typeof d.child_mode === 'boolean') {
       live.appendChild(fieldNode(TEXT.labels.mode, roleBadge(d)));
       liveCount++;
     }

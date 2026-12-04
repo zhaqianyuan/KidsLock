@@ -383,7 +383,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=14"></script>', html)
+        self.assertIn('<script src="/settings.js?v=15"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -454,10 +454,10 @@ class P2GuardsTest(unittest.TestCase):
         assets = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (assets / "dashboard.html").read_text(encoding="utf-8")
         self.assertIn('id="dashboardData"', html)
-        self.assertIn("/dashboard.js?v=4", html)
+        self.assertIn("/dashboard.js?v=5", html)
         self.assertIn('id="dashStatus"', html)
         self.assertIn('id="unlockForm"', html)
-        self.assertIn('id="defaultPinWarning"', html)
+        self.assertNotIn('id="defaultPinWarning"', html)
         js = (assets / "dashboard.js").read_text(encoding="utf-8")
         for key in ("todayAnswered", "todayRounds", "dashVersion", "FLASH_TEXT",
                     "TEXT.mode + fill(TEXT.schedule"):
@@ -576,6 +576,28 @@ class P2GuardsTest(unittest.TestCase):
             self.assertIn('"' + new + '"', java, new)
         self.assertIn("/builtin-qbank", java)
         self.assertNotIn('"/builtin-admin"', java)
+
+
+    def test_settings_gate_dashboard_row_and_pin_flash(self):
+        """未解锁时关键词/间隔白名单入口先弹 PIN；概览三按钮同排；PIN 提示分场景。"""
+        main = read("MainActivity.java")
+        self.assertIn(
+            "private void openTitleAppsPicker() {\n        if (!requireEditMode()) return;",
+            main)
+        self.assertIn(
+            "private void openIntervalWhitelistPicker() {\n        if (!requireEditMode()) return;",
+            main)
+        dash = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn('class="mode-actions"', dash)
+        for name in ("dashboard.html", "logs.html", "settings.html"):
+            html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / name).read_text(encoding="utf-8")
+            self.assertNotIn("defaultPinWarning", html, name)
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
+        self.assertIn("PIN_WRONG: '家长 PIN 错误'", js)
+        self.assertIn("REBOOT_PIN_WRONG: '家长 PIN 错误，已取消重启'", js)
+        self.assertIn('setFlash(session, "REBOOT_PIN_WRONG")', read("WebRemoteServer.java"))
+        dev = (ROOT / "shared" / "devices-common.js").read_text(encoding="utf-8")
+        self.assertIn("typeof d.child_mode === 'boolean'", dev)
 
 
 if __name__ == "__main__":
