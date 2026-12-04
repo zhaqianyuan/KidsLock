@@ -317,7 +317,8 @@
 .pager-actions{flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:760px){
   .table-pager{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px}
-  .pager-info,.pager-actions{justify-content:space-between;width:100%}
+  .pager-info{justify-content:center;width:100%}
+  .pager-actions{justify-content:space-between;width:100%}
 }
 .table-pager button{padding:6px 12px;border:1px solid #b9cfdd;background:#fff;border-radius:6px;cursor:pointer}
 .table-pager button:disabled{opacity:.5;cursor:default}
