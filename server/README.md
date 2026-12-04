@@ -226,6 +226,7 @@ docker compose up -d
 - 容器内监听 `8000`，宿主机映射为 `8080`，电视端和浏览器都填 `http://<NAS_IP>:8080`
 - `questions.json`、`devices.json`、`mastery.json`、`admin_auth.json` 会生成在挂载目录，重建容器不丢数据
 - `init: true` 建议保留，用于回收 adb daemon 产生的孤儿进程
+- 并发：`KIDSLOCK_MAX_WORKERS`（默认 32）/ `KIDSLOCK_MAX_CONNECTIONS`（默认 64）；多终端同时访问出现卡顿时可调大 worker
 - HTTP 明文，仅限家庭可信局域网，不要把端口映射到公网
 
 ## 远程 ADB 权限（可选）
