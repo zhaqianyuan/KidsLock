@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>儿童锁屏 · 设置</title>
-<link rel="stylesheet" href="/web.css?v=25">
+<link rel="stylesheet" href="/web.css?v=26">
 </head>
 <body>
 <h1>儿童锁屏 · 设置</h1>
@@ -173,7 +173,8 @@
     <p class=modal-hint id="updateStatus"></p>
     <div class=modal-actions>
       <button type=button class=modal-cancel data-action="closeUpdateModal">取消</button>
-      <button type=button id="updateCheck" data-action="updateInspect">解析 APK</button>
+      <button type=button id="updateRefresh" class="modal-ok" hidden>立即刷新</button>
+<button type=button id="updateCheck" data-action="updateInspect">解析 APK</button>
       <button type=button id="updateInstall" class="modal-ok" disabled data-action="updateInstall">确认安装</button>
     </div>
   </div>
@@ -205,6 +206,6 @@
 <script type="application/json" id="cardsData">{{cards_json}}</script>
 <script type="application/json" id="appModeData">{{app_mode_json}}</script>
 <script src="/settings-cards.js?v=2"></script>
-<script src="/settings.js?v=15"></script>
+<script src="/settings.js?v=16"></script>
 <script src="/web.js?v=4"></script>
 </body></html>

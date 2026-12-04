@@ -384,7 +384,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=15"></script>', html)
+        self.assertIn('<script src="/settings.js?v=16"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -652,7 +652,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn(".lock-actions", css)
         self.assertIn(".btn-danger", css)
         for page in ("dashboard.html", "login.html", "logs.html", "reboot.html", "settings.html"):
-            self.assertIn("/web.css?v=25", (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / page).read_text(encoding="utf-8"), page)
+            self.assertIn("/web.css?v=26", (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / page).read_text(encoding="utf-8"), page)
 
         devices = (ROOT / "shared" / "devices.css").read_text(encoding="utf-8")
         self.assertIn("grid-template-columns:repeat(5,minmax(0,1fr))", devices)
@@ -712,6 +712,26 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("packageOk", java)
         self.assertIn("signatureOk", java)
         self.assertIn("renameTo(apk)", java)
+
+
+
+    def test_update_poll_timeout_and_manual_refresh(self):
+        """升级后 health 轮询必须有超时/继续轮询/手动刷新，且原生有延迟重试。"""
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
+        self.assertIn("UPDATE_POLL_REQUEST_TIMEOUT_MS", js)
+        self.assertIn("AbortController", js)
+        self.assertIn("beginUpdatePolling", js)
+        self.assertIn("showUpdateRefreshHint", js)
+        html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn('id="updateRefresh"', html)
+        self.assertIn("/settings.js?v=16", html)
+        css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
+        self.assertIn(".modal-actions button[hidden]", css)
+        boot = read("BootReceiver.java")
+        self.assertIn("ACTION_POST_UPDATE_RESTART", boot)
+        update = read("UpdateManager.java")
+        self.assertIn("scheduleWebRestart", update)
+        self.assertIn("AlarmManager", update)
 
 
 
