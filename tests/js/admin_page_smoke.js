@@ -262,6 +262,7 @@ global.AdminCommon.ensureModule('form').then(function () {
   check('pickJson 加载并打开导入面板',
     global.AdminImportPanel && global.AdminImportPanel.inited && global.AdminImportPanel.openedWith === 'json');
 }).then(function () {
+  runAuthModalChecks();
   runQuestionFormDomChecks();
   return runPanelDomChecks();
 }).then(function () {
@@ -274,6 +275,25 @@ global.AdminCommon.ensureModule('form').then(function () {
   console.error('SMOKE ERROR: ' + (err && err.stack ? err.stack : err));
   process.exit(1);
 });
+
+// ---------- 改密弹窗模板（admin / audit / devices 三页共用） ----------
+function runAuthModalChecks() {
+  const authDoc = templateDocument();
+  global.document = authDoc;
+  check('题库页含改密弹窗模板', !!authDoc.templates.authPasswordTpl);
+  loadScriptFile('auth-modal.js');
+  const modal = authDoc.getElementById('authPasswordModal');
+  check('改密弹窗从模板克隆', !!modal && !!authDoc.getElementById('authPasswordForm'));
+  check('改密弹窗标题',
+    !!modal && modal.querySelector('h2').textContent === '修改管理员密码');
+  check('改密弹窗字段标签', !!modal && ['当前密码', '新密码', '确认新密码'].every(function (t) {
+    return modal.textContent.indexOf(t) >= 0;
+  }), modal ? modal.textContent.slice(0, 80) : 'null');
+  check('改密弹窗无 undefined 文案',
+    !!modal && modal.textContent.indexOf('undefined') < 0);
+  check('改密弹窗三个密码框',
+    !!modal && modal.querySelectorAll('input').length === 3);
+}
 
 // ---------- 题目表单模板（D-35 / D-36） ----------
 function runQuestionFormDomChecks() {

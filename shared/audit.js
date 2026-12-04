@@ -1,10 +1,14 @@
 (function () {
   var TEXT = {loading: '加载中...', empty: '暂无记录', loadFailed: '加载失败：', time: '时间', event: '事件', admin: '管理员', device: '设备', action: '操作', result: '结果', duration: '耗时'};
 
-  function esc(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
-      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
-    });
+  function cloneTpl(id) {
+    var tpl = document.getElementById(id);
+    return tpl && tpl.content ? tpl.content.firstElementChild.cloneNode(true) : null;
+  }
+
+  function setField(root, name, value) {
+    var el = root.querySelector('[data-field="' + name + '"]');
+    if (el) el.textContent = value == null ? '' : String(value);
   }
 
   async function load() {
@@ -13,21 +17,39 @@
     try {
       var res = await fetch('/api/audit?limit=200' + (type ? '&type=' + encodeURIComponent(type) : ''));
       var data = await res.json();
-      var html = '';
-      (data.events || []).forEach(function (e) {
-        var dev = e.device || {};
-        var adm = e.admin || {};
-        var action = [e.permission, e.action].filter(Boolean).join(' ');
-        html += '<tr><td data-label="' + TEXT.time + '">' + esc(e.ts) + '</td><td data-label="' + TEXT.event + '">' + esc(e.event) + '</td>'
-          + '<td data-label="' + TEXT.admin + '">' + esc(adm.session) + '<br>' + esc(adm.ip) + '</td>'
-          + '<td data-label="' + TEXT.device + '">' + esc(dev.model || dev.key || '') + '<br>' + esc(dev.ip || '') + '</td>'
-          + '<td data-label="' + TEXT.action + '">' + esc(action || e.path || '') + '</td>'
-          + '<td data-label="' + TEXT.result + '">' + esc(e.result) + ' ' + esc(e.code || '') + '</td>'
-          + '<td data-label="' + TEXT.duration + '">' + esc(e.duration_ms || '') + '</td></tr>';
-      });
-      rows.innerHTML = html || '<tr><td colspan="7">' + TEXT.empty + '</td></tr>';
+      var frag = document.createDocumentFragment();
+      var list = data.events || [];
+      if (!list.length) {
+        var empty = cloneTpl('auditEmptyTpl');
+        if (empty) { setField(empty, 'message', TEXT.empty); frag.appendChild(empty); }
+      } else {
+        list.forEach(function (e) {
+          var tr = cloneTpl('auditRowTpl');
+          if (!tr) return;
+          var dev = e.device || {};
+          var adm = e.admin || {};
+          var action = [e.permission, e.action].filter(Boolean).join(' ');
+          setField(tr, 'ts', e.ts);
+          setField(tr, 'event', e.event);
+          setField(tr, 'adminSession', adm.session);
+          setField(tr, 'adminIp', adm.ip);
+          setField(tr, 'deviceName', dev.model || dev.key || '');
+          setField(tr, 'deviceIp', dev.ip || '');
+          setField(tr, 'action', action || e.path || '');
+          setField(tr, 'result', e.result);
+          setField(tr, 'code', e.code || '');
+          setField(tr, 'duration', e.duration_ms || '');
+          frag.appendChild(tr);
+        });
+      }
+      rows.textContent = '';
+      rows.appendChild(frag);
     } catch (err) {
-      rows.innerHTML = '<tr><td colspan="7">' + TEXT.loadFailed + esc(err.message || err) + '</td></tr>';
+      var row = cloneTpl('auditEmptyTpl');
+      if (!row) return;
+      setField(row, 'message', TEXT.loadFailed + (err.message || err));
+      rows.textContent = '';
+      rows.appendChild(row);
     }
   }
 

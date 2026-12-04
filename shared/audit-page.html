@@ -10,8 +10,8 @@
 <link rel="stylesheet" href="/auth.css?v=1">
 <link rel="stylesheet" href="/audit.css?v=2">
 <script src="/common.js?v=6"></script>
-<script src="/audit.js?v=3" defer></script>
-<script src="/auth-modal.js?v=4" defer></script>
+<script src="/audit.js?v=4" defer></script>
+<script src="/auth-modal.js?v=5" defer></script>
 </head>
 <body class="devices-page">
 <div class="app">{{AUTH_WARNING}}
@@ -58,5 +58,39 @@
     </table>
   </div>
 </div>
+
+<template id="auditRowTpl">
+  <tr>
+    <td data-label="时间" data-field="ts"></td>
+    <td data-label="事件" data-field="event"></td>
+    <td data-label="管理员"><span data-field="adminSession"></span><br><span data-field="adminIp"></span></td>
+    <td data-label="设备"><span data-field="deviceName"></span><br><span data-field="deviceIp"></span></td>
+    <td data-label="操作" data-field="action"></td>
+    <td data-label="结果"><span data-field="result"></span> <span data-field="code"></span></td>
+    <td data-label="耗时" data-field="duration"></td>
+  </tr>
+</template>
+
+<template id="auditEmptyTpl"><tr><td colspan="7" data-field="message"></td></tr></template>
+
+<template id="authPasswordTpl">
+  <div class="modal" id="authPasswordModal" aria-hidden="true">
+    <div class="modal-box auth-modal-box">
+      <h2 data-text="changeTitle"></h2>
+      <p class="auth-hint">默认密码期间管理页为全局只读，修改密码后即可恢复管理。</p>
+      <div id="authPasswordMsg"></div>
+      <form id="authPasswordForm" class="auth-form">
+        <label><span data-text="current"></span><input type="password" id="authCurrent" autocomplete="current-password"></label>
+        <label><span data-text="newPassword"></span><input type="password" id="authNew" autocomplete="new-password"></label>
+        <label><span data-text="confirm"></span><input type="password" id="authConfirm" autocomplete="new-password"></label>
+        <div class="auth-actions">
+          <button type="button" id="authCancel" data-text="cancel"></button>
+          <button type="submit" class="primary" data-text="submit"></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
+
 </body>
 </html>

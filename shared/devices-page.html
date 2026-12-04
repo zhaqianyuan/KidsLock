@@ -47,7 +47,7 @@
   </div>
 </div>
 <div id="adminToast" class="toast"></div>
-<script src="/auth-modal.js?v=4" defer></script>
+<script src="/auth-modal.js?v=5" defer></script>
 
 <template id="deviceCardTpl">
   <div class="device-card">
@@ -138,6 +138,25 @@
     <span class="adb-grant-name" data-field="name"></span>
     <span class="adb-grant-state" data-field="state"></span>
     <button type="button" data-field="action"></button>
+  </div>
+</template>
+
+<template id="authPasswordTpl">
+  <div class="modal" id="authPasswordModal" aria-hidden="true">
+    <div class="modal-box auth-modal-box">
+      <h2 data-text="changeTitle"></h2>
+      <p class="auth-hint">默认密码期间管理页为全局只读，修改密码后即可恢复管理。</p>
+      <div id="authPasswordMsg"></div>
+      <form id="authPasswordForm" class="auth-form">
+        <label><span data-text="current"></span><input type="password" id="authCurrent" autocomplete="current-password"></label>
+        <label><span data-text="newPassword"></span><input type="password" id="authNew" autocomplete="new-password"></label>
+        <label><span data-text="confirm"></span><input type="password" id="authConfirm" autocomplete="new-password"></label>
+        <div class="auth-actions">
+          <button type="button" id="authCancel" data-text="cancel"></button>
+          <button type="submit" class="primary" data-text="submit"></button>
+        </div>
+      </form>
+    </div>
   </div>
 </template>
 
