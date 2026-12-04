@@ -84,6 +84,9 @@ jobs:
       - name: Run audit page JS smoke test
         run: python3 tests/test_audit_js_smoke.py
 
+      - name: Check WebRemote error shape
+        run: python3 tests/test_webremote_error_shape.py
+
       - name: Run schedule modal JS smoke test
         run: python3 tests/test_schedule_js_smoke.py
 

@@ -541,9 +541,7 @@ public class WebRemoteServer {
                 if (token.isEmpty()
                         || (!token.equals(pref.getWebRefreshToken())
                         && (prev.isEmpty() || !token.equals(prev)))) {
-                    writeJson(out, 403, "{\"ok\":false,\"code\":\"UNAUTHORIZED\","
-                            + "\"error\":" + JSONObject.quote(
-                            AdminMessages.get("errors", "UNAUTHORIZED")) + "}");
+                    writeJson(out, 403, errorCode("UNAUTHORIZED"));
                     return;
                 }
                 DeviceHeartbeat.requestNow(context);
@@ -736,7 +734,7 @@ public class WebRemoteServer {
         }
         if ("/api/debug/adb/status".equals(path) && "GET".equals(method)) {
             if (session == null) {
-                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
             }
             boolean owner = isDeviceOwner();
@@ -748,7 +746,7 @@ public class WebRemoteServer {
         }
         if ("/api/debug/adb".equals(path) && "POST".equals(method)) {
             if (session == null) {
-                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
             }
             handleAdbAction(out, body, clientIp);
@@ -756,7 +754,7 @@ public class WebRemoteServer {
         }
         if ("/api/foreground-app".equals(path) && "GET".equals(method)) {
             if (session == null) {
-                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
             }
             handleForegroundApp(out);
@@ -764,7 +762,7 @@ public class WebRemoteServer {
         }
         if ("/api/settings/interval-whitelist".equals(path) && "POST".equals(method)) {
             if (session == null) {
-                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
             }
             handleIntervalWhitelist(out, body);
@@ -772,7 +770,7 @@ public class WebRemoteServer {
         }
         if ("/api/update/inspect".equals(path) && "POST".equals(method)) {
             if (session == null) {
-                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
             }
             handleUpdateInspect(out, body);
@@ -780,7 +778,7 @@ public class WebRemoteServer {
         }
         if ("/api/update/install".equals(path) && "POST".equals(method)) {
             if (session == null) {
-                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
             }
             handleUpdateInstall(out, body);
@@ -788,7 +786,7 @@ public class WebRemoteServer {
         }
         if ("/api/settings/apps".equals(path) && "POST".equals(method)) {
             if (session == null) {
-                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
             }
             handleAppListSave(out, body);
@@ -796,7 +794,7 @@ public class WebRemoteServer {
         }
         if (path.startsWith("/api/questions") || path.startsWith("/api/subjects") || path.startsWith("/api/import") || path.startsWith("/api/export") || path.startsWith("/api/admin/") || "/api/restore".equals(path) || "/api/reset".equals(path) || "/api/mastery".equals(path) || "/api/mastery/reset".equals(path)) {
                 if (session == null) {
-                    writeJson(out, 401, "{\"ok\":false,\"error\":" + JSONObject.quote(AdminMessages.get("errors", "UNAUTHORIZED")) + "}");
+                    writeJson(out, 401, errorCode("UNAUTHORIZED"));
                     return;
                 }
                 synchronized (apiLock) {
@@ -978,7 +976,7 @@ public class WebRemoteServer {
         if ((path.equals("/settings/section") || path.startsWith("/settings/section/"))
                 && "POST".equals(method)) {
             if (session == null) {
-                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
             }
             String section = path.startsWith("/settings/section/")
@@ -994,7 +992,7 @@ public class WebRemoteServer {
         }
         if ("/settings/mode".equals(path) && "POST".equals(method)) {
             if (session == null) {
-                writeJson(out, 401, "{\"ok\":false,\"error\":\"UNAUTHORIZED\"}");
+                writeJson(out, 401, errorCode("UNAUTHORIZED"));
                 return;
             }
             String mode = value(params, "mode");
@@ -1050,7 +1048,7 @@ public class WebRemoteServer {
                 writeHtml(out, 404, "Not Found", "");
                 return;
             }
-            writeHtml(out, 404, "Not Found", "<html><body>404</body></html>");
+            writeHtml(out, 404, "Not Found", "404 Not Found");
         } catch (Exception e) {
             Log.w(TAG, "handle failed", e);
         }
@@ -2321,8 +2319,8 @@ public class WebRemoteServer {
         try {
             html = readAssetText(asset);
         } catch (IOException e) {
-            return "<html><body>" + esc(AdminMessages.get("errors", "READ_ASSET_FAILED",
-                    "detail", e.getMessage() == null ? "" : e.getMessage())) + "</body></html>";
+            // 资源缺失属于不可恢复错误：交给请求层输出 JSON 错误，不再拼 HTML 兜底页（D-36）
+            throw new IllegalStateException("read asset failed: " + asset, e);
         }
         for (Map.Entry<String, String> token : tokens.entrySet()) {
             String value = token.getValue();
@@ -3058,12 +3056,12 @@ public class WebRemoteServer {
             return;
         }
         if (body.length == 0) {
-            writeJson(out, 400, jsonError("BAD_APK"));
+            writeJson(out, 400, jsonError("BAD_APK", ""));
             return;
         }
         File dir = new File(context.getFilesDir(), "update");
         if (!dir.isDirectory() && !dir.mkdirs()) {
-            writeJson(out, 500, jsonError("SAVE_FAILED"));
+            writeJson(out, 500, jsonError("SAVE_FAILED", ""));
             return;
         }
         File apk = new File(dir, "local.apk");
@@ -3076,7 +3074,7 @@ public class WebRemoteServer {
             info.put("silent", Build.VERSION.SDK_INT >= 22);
             writeJson(out, 200, info.toString());
         } catch (Exception e) {
-            writeJson(out, 400, jsonError(String.valueOf(e.getMessage())));
+            writeJson(out, 400, jsonError("UPDATE_FAILED", String.valueOf(e.getMessage())));
         }
     }
 
@@ -3094,13 +3092,13 @@ public class WebRemoteServer {
         }
         File apk = new File(new File(context.getFilesDir(), "update"), "local.apk");
         if (!apk.isFile()) {
-            writeJson(out, 400, jsonError("BAD_APK"));
+            writeJson(out, 400, jsonError("BAD_APK", ""));
             return;
         }
         try {
             writeJson(out, 200, UpdateManager.installLocal(context, apk, force).toString());
         } catch (Exception e) {
-            writeJson(out, 400, jsonError(String.valueOf(e.getMessage())));
+            writeJson(out, 400, jsonError("UPDATE_FAILED", String.valueOf(e.getMessage())));
         }
     }
 
@@ -3342,7 +3340,7 @@ public class WebRemoteServer {
         try {
             json = new JSONObject(new String(body, StandardCharsets.UTF_8));
         } catch (Exception e) {
-            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_JSON\"}");
+            writeJson(out, 400, errorCode("BAD_JSON"));
             return;
         }
         String ip = clientIp == null || clientIp.isEmpty() ? "unknown" : clientIp;
@@ -3401,8 +3399,8 @@ public class WebRemoteServer {
         writeJson(out, 200, adbJson.toString());
     }
 
-    private String jsonError(String text) {
-        return "{\"ok\":false,\"error\":" + JSONObject.quote(text) + "}";
+    private String jsonError(String code, String detail) {
+        return errorJson(code, "", AdminMessages.get("errors", code, "detail", detail == null ? "" : detail));
     }
 
     /** 错误码：前端 TEXT 映射，后端不传中文。 */
@@ -3434,7 +3432,7 @@ public class WebRemoteServer {
             action = json.optString("action", "");
             pkg = json.optString("pkg", "").trim();
         } catch (Exception e) {
-            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_JSON\"}");
+            writeJson(out, 400, errorCode("BAD_JSON"));
             return;
         }
         if (pkg.isEmpty() || pkg.length() > 200 || !pkg.matches("[A-Za-z0-9_.]+")) {
@@ -3455,7 +3453,7 @@ public class WebRemoteServer {
         } else if ("remove".equals(action)) {
             set.remove(pkg);
         } else {
-            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_ACTION\"}");
+            writeJson(out, 400, errorCode("BAD_ACTION"));
             return;
         }
         pref.setIntervalLockWhitelist(set);
@@ -3497,7 +3495,7 @@ public class WebRemoteServer {
                 }
             }
         } catch (Exception e) {
-            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_JSON\"}");
+            writeJson(out, 400, errorCode("BAD_JSON"));
             return;
         }
         if ("blocked".equals(kind)) {
@@ -3509,7 +3507,7 @@ public class WebRemoteServer {
         } else if ("interval".equals(kind)) {
             pref.setIntervalLockWhitelist(packages);
         } else {
-            writeJson(out, 400, "{\"ok\":false,\"error\":\"BAD_KIND\"}");
+            writeJson(out, 400, errorCode("BAD_KIND"));
             return;
         }
         writeJson(out, 200, "{\"ok\":true,\"count\":" + packages.size() + "}");
@@ -3552,7 +3550,8 @@ public class WebRemoteServer {
             JSONObject root = BuiltinBank.loadRoot(context);
             String text = new String(body == null ? new byte[0] : body, StandardCharsets.UTF_8);
             if ("/api/export.xlsx".equals(path) || "/api/mastery".equals(path) || "/api/mastery/reset".equals(path)) {
-                writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":" + JSONObject.quote(AdminMessages.get("errors", "BUILTIN_UNSUPPORTED")) + "}");
+                writeJson(out, 501, errorJson("FEATURE_UNAVAILABLE", "",
+                    AdminMessages.get("errors", "BUILTIN_UNSUPPORTED")));
                 return;
             }
             if ("/api/questions".equals(path) && "GET".equals(method)) {
@@ -3885,7 +3884,8 @@ public class WebRemoteServer {
             if ("/api/import".equals(path) && "POST".equals(method)) {
                 String importType = params.containsKey("type") ? params.get("type") : "json";
                 if (!"json".equals(importType)) {
-                    writeJson(out, 501, "{\"ok\":false,\"code\":\"FEATURE_UNAVAILABLE\",\"error\":" + JSONObject.quote(AdminMessages.get("errors", "BUILTIN_XLSX_UNSUPPORTED")) + "}");
+                    writeJson(out, 501, errorJson("FEATURE_UNAVAILABLE", "",
+                    AdminMessages.get("errors", "BUILTIN_XLSX_UNSUPPORTED")));
                     return;
                 }
                 JSONArray imported;
@@ -3996,17 +3996,14 @@ public class WebRemoteServer {
                         + ",\"skipped_options_low\":" + skippedOptionsLow + "}");
                 return;
             }
-            writeJson(out, 404, "{\"ok\":false,\"error\":" + JSONObject.quote(AdminMessages.get("errors", "NOT_FOUND")) + "}");
+            writeJson(out, 404, errorCode("NOT_FOUND"));
         } catch (ApiException e) {
-            writeJson(out, e.status, "{\"ok\":false,\"code\":" + JSONObject.quote(e.code)
-                    + ",\"field\":" + JSONObject.quote(e.field == null ? "" : e.field)
-                    + ",\"error\":" + JSONObject.quote(e.getMessage() == null ? AdminMessages.get("errors", "API_ERROR", "detail", "") : e.getMessage()) + "}");
+            writeJson(out, e.status, errorJson(e.code, e.field,
+                    e.getMessage() == null ? AdminMessages.get("errors", e.code) : e.getMessage()));
         } catch (Exception e) {
             // 未预期的异常一律 500 + 通用文案，内部细节只进日志（复审 N-24）
             Log.w(TAG, "unhandled error on " + path, e);
-            writeJson(out, 500, "{\"ok\":false,\"code\":\"INTERNAL_ERROR\",\"field\":\"\""
-                    + ",\"error\":" + JSONObject.quote(
-                    AdminMessages.get("errors", "GENERIC_ERROR")) + "}");
+            writeJson(out, 500, errorCode("INTERNAL_ERROR"));
         }
     }
 
@@ -4146,6 +4143,11 @@ public class WebRemoteServer {
         if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)) + "MB";
         if (bytes >= 1024) return (bytes / 1024) + "KB";
         return bytes + "B";
+    }
+
+    /** 错误码 + 目录文案（D-37：内置题库与在线题库一样返回 error 文本）。 */
+    private static String errorCode(String code) {
+        return errorJson(code, "", AdminMessages.get("errors", code, "detail", ""));
     }
 
     /** 组装错误 JSON，供请求解析阶段的早期返回使用。 */
