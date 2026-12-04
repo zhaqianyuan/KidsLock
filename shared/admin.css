@@ -352,3 +352,5 @@
 .status-dot{color:#7f9eb3;font-size:8px}
 .footer-note{margin-left:auto}
 .search-clear.show{display:flex}
+.empty-error{color:#b13e3e}
+.subhead-code{background:#fff;padding:1px 6px;border-radius:6px}

@@ -68,10 +68,10 @@
         render: render,
         onError: c.onError || function (e) {
           var box = byId('tableBox');
-          if (box) {
-            box.innerHTML = '<div class="empty" style="color:#b13e3e"><i class="fas fa-exclamation-triangle"></i> ' + TEXT.loadFailed + '' +
-              global.AdminCommon.escapeHtml(e.message) + '</div>';
-          }
+          if (!box) return;
+          box.textContent = '';
+          box.appendChild(statusBox('empty empty-error', 'fa-exclamation-triangle',
+            TEXT.loadFailed + (e && e.message ? e.message : e)));
         },
         onLoaded: function () {
           ['addBtn', 'subjectsBtn', 'masteryBtn', 'exportJsonBtn'].forEach(function (id) {
@@ -134,7 +134,7 @@
         if (exportMenu) exportMenu.classList.toggle('show');
       });
       document.addEventListener('click', function (e) {
-        // 用按钮包含判断：点在按钮里的图标 <i> 上时 e.target 不是按钮本身（复审 N-35）
+        // 用按钮包含判断：点在图标元素上时 e.target 不是按钮本身（复审 N-35）
         var importBtn = byId('importBtn');
         var exportBtn = byId('exportMenuBtn');
         if (importMenu && !importMenu.contains(e.target)
@@ -169,11 +169,25 @@
   }
 
 
+  function statusBox(className, iconClass, text) {
+    var box = document.createElement('div');
+    box.className = className;
+    var icon = document.createElement('i');
+    icon.className = 'fas ' + iconClass;
+    box.appendChild(icon);
+    box.appendChild(document.createTextNode(' ' + text));
+    return box;
+  }
+
   function renderLoadError(e) {
     var frame = document.getElementById('adminTableFrame');
     var msg = TEXT.loadFailed + (e && e.message ? e.message : e);
     if (frame) {
-      frame.innerHTML = '<div class="err">' + msg.replace(/[<>&"]/g, '') + '</div>';
+      frame.textContent = '';
+      var box = document.createElement('div');
+      box.className = 'err';
+      box.textContent = msg;
+      frame.appendChild(box);
     }
     var stats = document.getElementById('adminSearchStats');
     if (stats) stats.textContent = '';

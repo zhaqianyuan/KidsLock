@@ -37,29 +37,14 @@
     }
   },
   "shared_js": {
-    "admin-boot.js": {
-      "chinese_lines": 0,
-      "html_tags": 4,
-      "style": 1
-    },
     "admin-core.js": {
       "chinese_lines": 2,
-      "html_tags": 6,
+      "html_tags": 0,
       "style": 0
-    },
-    "admin-page.js": {
-      "chinese_lines": 4,
-      "html_tags": 4,
-      "style": 1
     },
     "admin-question-form.js": {
       "chinese_lines": 9,
       "html_tags": 0,
-      "style": 0
-    },
-    "devices-common.js": {
-      "chinese_lines": 0,
-      "html_tags": 6,
       "style": 0
     }
   }

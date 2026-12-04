@@ -390,17 +390,21 @@ function statusText(d) {
     return btn;
   }
 
+  function appendIconLabel(node, iconClass, label) {
+    var icon = document.createElement('i');
+    icon.className = 'fas ' + iconClass;
+    node.appendChild(icon);
+    node.appendChild(document.createTextNode(' ' + label));
+    return node;
+  }
+
   function actionButton(label, iconClass, action, key, danger) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.setAttribute('data-action', action);
     btn.setAttribute('data-key', key);
     if (danger) btn.className = 'danger';
-    var icon = document.createElement('i');
-    icon.className = 'fas ' + iconClass;
-    btn.appendChild(icon);
-    btn.appendChild(document.createTextNode(' ' + label));
-    return btn;
+    return appendIconLabel(btn, iconClass, label);
   }
 
   function card(d) {
@@ -438,7 +442,7 @@ function statusText(d) {
       edit.setAttribute('data-key', key);
       edit.setAttribute('data-port', String(Number(d.web_port || 8080)));
       edit.title = TEXT.upgradeUi.editPortTitle;
-      edit.innerHTML = '<i class="fas fa-pen"></i> ' + TEXT.buttons.editPort;
+      appendIconLabel(edit, 'fa-pen', TEXT.buttons.editPort);
       port.appendChild(edit);
     }
     fields.appendChild(fieldNode(TEXT.labels.webPort, port));
@@ -495,7 +499,7 @@ function statusText(d) {
       link.rel = 'noopener';
       link.setAttribute('data-sso-key', key);
       link.title = TEXT.upgradeUi.manageTitle;
-      link.innerHTML = '<i class="fas fa-arrow-up-right-from-square"></i> ' + TEXT.buttons.manage;
+      appendIconLabel(link, 'fa-arrow-up-right-from-square', TEXT.buttons.manage);
       row1.appendChild(link);
     }
     if ((d.device_owner === true && d.update_supported === true) || d.adb_state === 'ENABLED') {
@@ -684,17 +688,25 @@ function openUpgrade(key) {
   if (upgradeMethod === 'owner') pollUpgrade();
 }
 
+function selectPlaceholder(select, text) {
+  select.textContent = '';
+  var opt = document.createElement('option');
+  opt.value = '';
+  opt.textContent = text;
+  select.appendChild(opt);
+}
+
 async function loadUpdateFiles() {
   var m = document.getElementById('upgradeModal');
   if (!m) return;
   var select = m.querySelector('#upgradeExisting');
-  select.innerHTML = '<option value="">' + TEXT.hints.loading + '</option>';
+  selectPlaceholder(select, TEXT.hints.loading);
   try {
     var data = await Common.fetchJson('/api/updates');
     var files = data.files || [];
-    select.innerHTML = '';
+    select.textContent = '';
     if (!files.length) {
-      select.innerHTML = '<option value="">' + TEXT.hints.noApk + '</option>';
+      selectPlaceholder(select, TEXT.hints.noApk);
       return;
     }
     files.forEach(function (f) {
@@ -706,7 +718,7 @@ async function loadUpdateFiles() {
       select.appendChild(opt);
     });
   } catch (e) {
-    select.innerHTML = '<option value="">' + TEXT.hints.readFailed + (e.message || e) + TEXT.hints.closeParen + '</option>';
+    selectPlaceholder(select, TEXT.hints.readFailed + (e.message || e) + TEXT.hints.closeParen);
   }
 }
 
@@ -1041,11 +1053,16 @@ function confirmOwnerEnable(permission, btn) {
       return;
     }
     var select = document.getElementById('mergeTarget');
-    select.innerHTML = targets.map(function (d) {
-      return '<option value="' + Common.esc(d.key) + '">'
-        + Common.esc(d.model || d.key) + ' · ' + Common.esc(d.ip || '-')
-        + ' · ' + Common.esc(d.child_id || d.device_id || '') + '</option>';
-    }).join('');
+    select.textContent = '';
+    var frag = document.createDocumentFragment();
+    targets.forEach(function (d) {
+      var opt = document.createElement('option');
+      opt.value = d.key;
+      opt.textContent = (d.model || d.key) + ' · ' + (d.ip || '-')
+        + ' · ' + (d.child_id || d.device_id || '');
+      frag.appendChild(opt);
+    });
+    select.appendChild(frag);
     mergeSource = key;
     var modal = document.getElementById('mergeModal');
     if (modal) {

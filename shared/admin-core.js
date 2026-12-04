@@ -250,17 +250,35 @@
     return table;
   }
 
-  function statsHtml(o) {
-    o = o || {};
-    var s = TEXT.summary.replace('{0}', o.total || 0).replace('{1}', o.shown || 0)
-      + (o.hasFilter ? TEXT.filtered : '');
-    if (o.totalBad > 0) s += '<span class="bad"><i class="fas fa-triangle-exclamation"></i> ' + o.totalBad + TEXT.badAnswers + '</span>';
-    if (o.totalDup > 0) s += '<span class="bad"><i class="fas fa-copy"></i> ' + o.totalDup + TEXT.dupQuestions + '</span>';
-    return s;
+  function badSpan(iconClass, text) {
+    var span = document.createElement('span');
+    span.className = 'bad';
+    var icon = document.createElement('i');
+    icon.className = 'fas ' + iconClass;
+    span.appendChild(icon);
+    span.appendChild(document.createTextNode(' ' + text));
+    return span;
   }
 
-  function emptyHtml(hasFilter) {
-    return '<div class="empty"><i class="fas fa-inbox"></i> ' + TEXT.noMatch + (hasFilter ? TEXT.clearFilterHint : '') + '</div>';
+  function statsNode(o) {
+    o = o || {};
+    var frag = document.createDocumentFragment();
+    frag.appendChild(document.createTextNode(
+      TEXT.summary.replace('{0}', o.total || 0).replace('{1}', o.shown || 0)
+      + (o.hasFilter ? TEXT.filtered : '')));
+    if (o.totalBad > 0) frag.appendChild(badSpan('fa-triangle-exclamation', o.totalBad + TEXT.badAnswers));
+    if (o.totalDup > 0) frag.appendChild(badSpan('fa-copy', o.totalDup + TEXT.dupQuestions));
+    return frag;
+  }
+
+  function emptyNode(hasFilter) {
+    var box = document.createElement('div');
+    box.className = 'empty';
+    var icon = document.createElement('i');
+    icon.className = 'fas fa-inbox';
+    box.appendChild(icon);
+    box.appendChild(document.createTextNode(' ' + TEXT.noMatch + (hasFilter ? TEXT.clearFilterHint : '')));
+    return box;
   }
 
 
@@ -286,7 +304,7 @@
     answerProblem: answerProblem,
     nextQuestionId: nextQuestionId,
     tableHtml: tableHtml,
-    statsHtml: statsHtml,
-    emptyHtml: emptyHtml
+    statsNode: statsNode,
+    emptyNode: emptyNode
   };
 })(window);
