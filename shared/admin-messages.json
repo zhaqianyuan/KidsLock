@@ -1,6 +1,12 @@
 {
   "errors": {
     "BAD_JSON": "无效 JSON：{detail}",
+    "BAD_APK": "安装包无效",
+    "BAD_ACTION": "未知操作",
+    "BAD_KIND": "未知类型",
+    "UPDATE_FAILED": "升级失败：{detail}",
+    "INTERNAL_ERROR": "服务器内部错误",
+    "READ_ASSET_FAILED": "读取资源失败：{detail}",
     "PAYLOAD_TOO_LARGE": "请求内容过大，上限 {limit}",
     "LENGTH_REQUIRED": "缺少 Content-Length",
     "BAD_CONTENT_LENGTH": "Content-Length 无效",
