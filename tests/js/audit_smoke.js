@@ -83,7 +83,7 @@ global.location = { href: '' };
 
 global.fetch = function (url) {
   const u = String(url);
-  if (u.indexOf('/api/audit') === 0) {
+  if (u.indexOf('/api/admin/audit') === 0) {
     return Promise.resolve({ ok: true, json: async () => ({ events: eventsData }) });
   }
   return Promise.resolve({ ok: true, json: async () => ({ version: '2.3.7' }) });

@@ -987,5 +987,32 @@ class AdminApiContractTest(unittest.TestCase):
             module._reset_login_failures("10.7.7.7")
 
 
+    def test_route_renames_cutover(self):
+        """路径改名后：新路径可用，旧路径不再保留（404）。"""
+        status, body = self.request("GET", "/api/device-updates")
+        self.assertEqual(status, 200)
+        self.assertIn("files", body)
+
+        status, body = self.request("GET", "/api/admin/audit")
+        self.assertEqual(status, 200)
+        self.assertIn("events", body)
+
+        status, _ = self.request("GET", "/api/device-updates/adb/" + "0" * 64 + "/log")
+        self.assertEqual(status, 404)
+
+        for old in ("/api/updates", "/api/audit"):
+            status, _ = self.request("GET", old)
+            self.assertEqual(status, 404, old)
+
+        base = "http://127.0.0.1:%d" % self.port
+        with self.opener.open(base + "/online-qbank", timeout=5) as resp:
+            self.assertEqual(resp.status, 200)
+        for old in ("/admin", "/admin/", "/admin.html"):
+            with self.assertRaises(urllib.error.HTTPError, msg=old) as ctx:
+                self.opener.open(base + old, timeout=5)
+            self.assertEqual(ctx.exception.code, 404, old)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

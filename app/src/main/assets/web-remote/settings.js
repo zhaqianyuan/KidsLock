@@ -975,7 +975,7 @@ document.addEventListener('change', function (e) {
     btn.disabled = true; if (msg) msg.textContent = SETTINGS_TEXT.common.saving;
     var csrf = document.querySelector('form[action="/save"] input[name=csrf]');
     var xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/settings/apps', true);
+    xhr.open('POST', '/api/app/settings/apps', true);
     xhr.setRequestHeader('Content-Type', 'application/json');
     xhr.setRequestHeader('X-CSRF-Token', csrf ? csrf.value : '');
     xhr.onload = function () {
@@ -1026,7 +1026,7 @@ function openAdbModal() {
   var s = document.getElementById('adbStatus');
   s.style.color = '';
   s.textContent = SETTINGS_TEXT.adb.checking;
-  fetch('/api/debug/adb/status', {cache: 'no-store'}).then(function (r) {
+  fetch('/api/app/adb/status', {cache: 'no-store'}).then(function (r) {
     if (!r.ok) throw new Error('unauthorized');
     return r.json();
   }).then(function (j) {
@@ -1047,7 +1047,7 @@ function closeAdbModal() {
 }
 
 function addForegroundApp() {
-  fetch('/api/foreground-app', {cache: 'no-store'}).then(function (r) {
+  fetch('/api/app/foreground-app', {cache: 'no-store'}).then(function (r) {
     if (r.status === 401) throw new Error(SETTINGS_TEXT.common.loginExpired);
     return r.json();
   }).then(function (j) {
@@ -1060,7 +1060,7 @@ function addForegroundApp() {
     if (!confirm(msg + SETTINGS_TEXT.foreground.addConfirm)) return;
     var csrfInput = document.querySelector('form[action="/save"] input[name=csrf]');
     var csrf = csrfInput ? csrfInput.value : '';
-    fetch('/api/settings/interval-whitelist', {
+    fetch('/api/app/settings/interval-whitelist', {
       method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
       body: JSON.stringify({action: 'add', pkg: j.pkg})
@@ -1123,7 +1123,7 @@ function updateInspect() {
   s.textContent = SETTINGS_TEXT.update.uploading;
   updateReady = false;
   document.getElementById('updateInstall').disabled = true;
-  fetch('/api/update/inspect?name=' + encodeURIComponent(file.name), {
+  fetch('/api/app/update/inspect?name=' + encodeURIComponent(file.name), {
     method: 'POST',
     headers: {'Content-Type': 'application/octet-stream', 'X-CSRF-Token': updateCsrf()},
     body: file
@@ -1153,7 +1153,7 @@ async function updateInstall() {
   s.textContent = SETTINGS_TEXT.update.installing;
   btn.disabled = true;
   try {
-    var res = await fetch('/api/update/install', {
+    var res = await fetch('/api/app/update/install', {
       method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': updateCsrf()},
       body: JSON.stringify({force: force})
@@ -1181,7 +1181,7 @@ async function updateInstall() {
 function pollUpdateHealth() {
   if (updateTimer) clearTimeout(updateTimer);
   updateTimer = setTimeout(function () {
-    fetch('/api/web-health', {cache: 'no-store'}).then(function (r) {
+    fetch('/api/app/web-health', {cache: 'no-store'}).then(function (r) {
       if (r.ok) { location.reload(); return; }
       pollUpdateHealth();
     }).catch(function () { pollUpdateHealth(); });
@@ -1195,7 +1195,7 @@ function adbSubmit(action) {
   var csrfInput = document.querySelector('form[action="/save"] input[name=csrf]');
   var csrf = csrfInput ? csrfInput.value : '';
   s.textContent = SETTINGS_TEXT.adb.executing;
-  fetch('/api/debug/adb', {
+  fetch('/api/app/adb', {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
     body: JSON.stringify({pin: pin, confirm: true, action: action})

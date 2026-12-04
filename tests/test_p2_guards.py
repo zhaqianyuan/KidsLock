@@ -125,10 +125,10 @@ class P2GuardsTest(unittest.TestCase):
     def test_app_picker_saves_immediately(self):
         """应用选择浮窗「完成」直接保存，不再依赖整页保存。"""
         java = read("WebRemoteServer.java")
-        self.assertIn("/api/settings/apps", java)
+        self.assertIn("/api/app/settings/apps", java)
         self.assertIn("handleAppListSave", java)
         js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "app-picker.js").read_text(encoding="utf-8")
-        self.assertIn("/api/settings/apps", js)
+        self.assertIn("/api/app/settings/apps", js)
         self.assertIn("X-CSRF-Token", js)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         content_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote"
@@ -174,7 +174,7 @@ class P2GuardsTest(unittest.TestCase):
     def test_local_update_via_web(self):
         """Web 设备维护卡片可上传 APK 本机升级。"""
         java = read("WebRemoteServer.java")
-        self.assertIn("/api/update/inspect", java)
+        self.assertIn("/api/app/update/inspect", java)
         self.assertIn("handleUpdateInspect", java)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn('id="btnUpdate"', html)
@@ -383,7 +383,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=13"></script>', html)
+        self.assertIn('<script src="/settings.js?v=14"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -493,9 +493,9 @@ class P2GuardsTest(unittest.TestCase):
     def test_web_health_and_adb_api(self):
         """重启后探测 Web、ADB 状态/操作都走 JSON 接口；设置页不再探测 5555。"""
         java = read("WebRemoteServer.java")
-        self.assertIn("/api/web-health", java)
-        self.assertIn("/api/debug/adb/status", java)
-        self.assertIn("/api/debug/adb", java)
+        self.assertIn("/api/app/web-health", java)
+        self.assertIn("/api/app/adb/status", java)
+        self.assertIn("/api/app/adb", java)
         self.assertIn("handleAdbAction", java)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
@@ -522,7 +522,7 @@ class P2GuardsTest(unittest.TestCase):
     def test_interval_whitelist_add_foreground(self):
         """Web 白名单支持加入当前前台应用（含无 launcher 入口的包）。"""
         java = read("WebRemoteServer.java")
-        self.assertIn("/api/foreground-app", java)
+        self.assertIn("/api/app/foreground-app", java)
         self.assertIn("handleIntervalWhitelist", java)
         interval_tpl = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "section-interval.html").read_text(encoding="utf-8")
         self.assertIn("加入当前前台应用", interval_tpl)
@@ -559,6 +559,23 @@ class P2GuardsTest(unittest.TestCase):
         idx = src.index("handleChallengeAnswer(correct, index)")
         window = src[max(0, idx - 400):idx]
         self.assertIn("recordAnswer(current.knowledge, correct)", window)
+
+
+    def test_api_paths_are_app_namespaced(self):
+        """App 专属 API 统一在 /api/app，内置题库页改为 /builtin-qbank。"""
+        java = read("WebRemoteServer.java")
+        for old in ("/api/web-sso", "/api/device/refresh", "/api/web-health",
+                    "/api/debug/adb", "/api/foreground-app", "/api/settings/apps",
+                    "/api/settings/interval-whitelist", "/api/update/inspect",
+                    "/api/update/install"):
+            self.assertNotIn('"' + old + '"', java, old)
+        for new in ("/api/app/web-sso", "/api/app/refresh", "/api/app/web-health",
+                    "/api/app/adb/status", "/api/app/adb", "/api/app/foreground-app",
+                    "/api/app/settings/interval-whitelist", "/api/app/settings/apps",
+                    "/api/app/update/inspect", "/api/app/update/install"):
+            self.assertIn('"' + new + '"', java, new)
+        self.assertIn("/builtin-qbank", java)
+        self.assertNotIn('"/builtin-admin"', java)
 
 
 if __name__ == "__main__":

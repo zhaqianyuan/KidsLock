@@ -15,7 +15,7 @@
     var type = document.getElementById('type').value;
     var rows = document.getElementById('rows');
     try {
-      var res = await fetch('/api/audit?limit=200' + (type ? '&type=' + encodeURIComponent(type) : ''));
+      var res = await fetch('/api/admin/audit?limit=200' + (type ? '&type=' + encodeURIComponent(type) : ''));
       var data = await res.json();
       var frag = document.createDocumentFragment();
       var list = data.events || [];

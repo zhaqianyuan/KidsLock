@@ -157,7 +157,7 @@
     var okBtn = overlay.querySelector('.app-picker-ok');
     okBtn.disabled = true;
     hideError();
-    fetch('/api/settings/apps', {
+    fetch('/api/app/settings/apps', {
       method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf()},
       body: JSON.stringify({kind: kind, packages: collect()})

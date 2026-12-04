@@ -577,7 +577,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/PasswordChangeRequired"
-  /api/updates:
+  /api/device-updates:
     get:
       tags: [devices]
       summary: List APKs stored on the server
@@ -596,7 +596,7 @@ paths:
                     items: { type: object, additionalProperties: true }
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /api/updates/adb/{sha256}/log:
+  /api/device-updates/adb/{sha256}/log:
     get:
       tags: [devices]
       summary: Download failed ADB upgrade log
@@ -703,7 +703,7 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
-  /api/audit:
+  /api/admin/audit:
     get:
       tags: [devices]
       summary: Query audit events

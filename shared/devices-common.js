@@ -702,7 +702,7 @@ async function loadUpdateFiles() {
   var select = m.querySelector('#upgradeExisting');
   selectPlaceholder(select, TEXT.hints.loading);
   try {
-    var data = await Common.fetchJson('/api/updates');
+    var data = await Common.fetchJson('/api/device-updates');
     var files = data.files || [];
     select.textContent = '';
     if (!files.length) {

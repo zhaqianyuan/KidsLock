@@ -15,6 +15,7 @@
 
 - 请求 / 响应均为 UTF-8。
 - Admin API 成功响应通常为 `{"ok": true, ...}`。
+- 路径改名**不保留兼容别名**：旧路径（如 `/api/updates`、`/api/audit`、页面 `/admin`）直接返回 404，由 `tests/test_api_contract.py` 的 `test_route_renames_cutover` 断言。
 - Admin API 错误统一为：
 
 ```json
@@ -42,7 +43,7 @@
 | `/logout` | GET | 退出登录并清除会话 |
 | `/password` | GET | 管理员密码修改页 |
 | `/devices` | GET | 设备信息列表页 |
-| `/admin` | GET | 在线题库管理页 |
+| `/online-qbank` | GET | 在线题库管理页 |
 | `/audit` | GET | 操作审计日志页 |
 | `/api/admin/password` | POST | 修改管理员密码（默认密码只读期间仍允许） |
 
@@ -58,11 +59,11 @@
 | `/api/devices/port` | POST | 设置手动 Web 端口 |
 | `/api/devices/refresh` | POST | 请求电视强制刷新 Web 状态 |
 | `/api/devices/upgrade` | POST | 上传 APK 或使用已有 APK 创建远程升级任务 |
-| `/api/updates` | GET | 服务端已存 APK 列表 |
+| `/api/device-updates` | GET | 服务端已存 APK 列表 |
 | `/api/devices/{key}/adb-grant` | POST | 通过 ADB 开关设备权限 |
 | `/api/devices/{key}/adb-upgrade` | POST | 通过 ADB 直接安装 APK |
-| `/api/updates/adb/{sha256}/log` | GET | 下载 ADB 升级失败日志 |
-| `/api/audit` | GET | 查询审计事件 |
+| `/api/device-updates/adb/{sha256}/log` | GET | 下载 ADB 升级失败日志 |
+| `/api/admin/audit` | GET | 查询审计事件 |
 | `/api/questions` | GET | 读取完整题库 |
 | `/api/questions/save` | POST | 新增或更新单道题 |
 | `/api/questions/delete` | POST | 批量删除题目 |
@@ -89,7 +90,7 @@
 
 ## Admin API
 
-### GET /admin
+### GET /online-qbank
 
 返回管理后台 HTML，无参数。
 
@@ -206,7 +207,7 @@ POST /api/devices/upgrade?key=<key>&sha=<sha256>&force=0
 WEB_SSO_UNAVAILABLE
 ```
 
-### GET /api/updates
+### GET /api/device-updates
 
 返回服务端已保存的 APK：
 
@@ -280,7 +281,7 @@ OWNER_CONFLICT
 
 - 每设备 10 秒限流
 - 执行后回读系统状态，未生效返回 `ADB_FAILED`
-- 操作写入 `/api/audit` 的 `adb_grant`
+- 操作写入 `/api/admin/audit` 的 `adb_grant`
 
 ### POST /api/devices/{key}/adb-upgrade
 
@@ -314,24 +315,24 @@ POST /api/devices/<key>/adb-upgrade?sha=<sha256>
   "code": "ADB_INSTALL_FAILED",
   "error": "...",
   "sha256": "...",
-  "log_url": "/api/updates/adb/<sha256>/log"
+  "log_url": "/api/device-updates/adb/<sha256>/log"
 }
 ```
 
 - 失败保留 APK 与日志，最多 5 份
-- 成功后服务端 APK 仍保留在 `/api/updates`
+- 成功后服务端 APK 仍保留在 `/api/device-updates`
 - 写入审计 `adb_upgrade`
 
-### GET /api/updates/adb/{sha256}/log
+### GET /api/device-updates/adb/{sha256}/log
 
 下载 ADB 升级失败日志，返回 `text/plain`。
 
-### GET /api/audit
+### GET /api/admin/audit
 
 查询审计事件。
 
 ```http
-GET /api/audit?type=adb_grant&limit=200
+GET /api/admin/audit?type=adb_grant&limit=200
 ```
 
 - 事件：`login_success`、`login_failed`、`logout`、`admin_post`、`adb_grant`、`update_create`、`update_result`、`adb_upgrade`
