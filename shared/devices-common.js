@@ -347,19 +347,30 @@ function statusText(d) {
     return node;
   }
 
+  /** 兼容旧 NAS：顶层没有 owner 时从 permissions 里取；明确 true/false，缺失返回 null。 */
+  function ownerState(d, key) {
+    var v = d ? d[key] : null;
+    if (v === true || v === false) return v;
+    if (d && d.permissions) {
+      v = d.permissions[key];
+      if (v === true || v === false) return v;
+    }
+    return null;
+  }
+
   function ownerChip(d) {
-    var dev = d.device_owner === true;
-    var prof = d.profile_owner === true;
+    var dev = ownerState(d, 'device_owner');
+    var prof = ownerState(d, 'profile_owner');
     var text, cls, title;
-    if (dev) {
+    if (dev === true) {
       text = '✔ ' + TEXT.perms.device_owner;
       cls = 'ok';
       title = TEXT.perms.device_owner;
-    } else if (prof) {
+    } else if (prof === true) {
       text = '✔ ' + TEXT.perms.profile_owner;
       cls = 'ok';
       title = TEXT.perms.profile_owner;
-    } else if (d.device_owner === false && d.profile_owner === false) {
+    } else if (dev === false && prof === false) {
       text = '✘ ' + TEXT.perms.owner;
       cls = 'bad';
       title = TEXT.perms.ownerNoneTitle;
@@ -374,7 +385,8 @@ function statusText(d) {
   }
 
   function uninstallChip(d) {
-    var owns = d.device_owner === true || d.profile_owner === true;
+    var owns = ownerState(d, 'device_owner') === true
+      || ownerState(d, 'profile_owner') === true;
     var value = d.permissions ? d.permissions.uninstall_blocked : null;
     if (value === null || value === undefined) value = d.uninstall_blocked;
     var text, cls, title;
@@ -667,7 +679,7 @@ var lastAdbSha = '';
 function upgradeMethodAvailable(device, method) {
   if (!device) return false;
   if (method === 'adb') return device.adb_state === 'ENABLED' && adbAvailable;
-  return device.device_owner === true && device.update_supported === true;
+  return ownerState(device, 'device_owner') === true && device.update_supported === true;
 }
 
 function renderUpgradeMethods() {
@@ -879,8 +891,9 @@ var adbGrantKey = '';
   var adbOwnerConfirmed = false;
 
   function adbGrantState(d, permission) {
-    if (permission === 'device_owner') return d.device_owner === true;
-    if (permission === 'profile_owner') return d.profile_owner === true;
+    if (permission === 'device_owner' || permission === 'profile_owner') {
+      return ownerState(d, permission);
+    }
     if (permission === 'battery') {
       if (d.battery_state === 'IGNORED') return true;
       if (d.battery_state === 'NOT_IGNORED') return false;
