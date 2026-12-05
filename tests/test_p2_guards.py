@@ -794,5 +794,16 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("stopScheduleTicking();\n            if (pref.isChildMode())", lock)
 
 
+    def test_schedule_child_switch_keeps_lock_state(self):
+        """切日程孩子时段保留锁屏，家长时段清锁并收界面。"""
+        web = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app" / "WebRemoteServer.java").read_text(encoding="utf-8")
+        self.assertIn("boolean childPeriod = pref.isChildMode();", web)
+        self.assertIn("if (childPeriod) {", web)
+        self.assertNotIn("pref.setMode(PrefManager.MODE_SCHEDULE);\n        pref.setLocked(false);", web)
+        lock = read("LockService.java")
+        self.assertIn("schedule child with stale lock ui, restoring locked", lock)
+        self.assertIn("即使 locked 已被外部清掉", lock)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
