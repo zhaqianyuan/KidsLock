@@ -2362,6 +2362,7 @@ public class WebRemoteServer {
         put(status, "dailyRemainingSeconds", pref.getDailyRemainingSeconds());
         put(status, "dailyLimitMinutes", pref.getDailyLimitMinutes());
         put(status, "paused", pref.isTimerPaused());
+        put(status, "pauseReason", pref.getTimerPauseReason());
         put(status, "timerActive", pref.isTimerActive());
         put(status, "remainingSeconds", pref.getRemainingMillis() / 1000L);
         put(root, "status", status);

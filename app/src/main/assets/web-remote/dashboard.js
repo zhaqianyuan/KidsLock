@@ -30,6 +30,7 @@
     lockedDailyRemaining: '已锁屏（剩余观看时间 {0}）',
     lockedWait: '已锁屏（等待答题解锁）',
     practice: '主动答题中（计时暂停）',
+    promptPaused: '家长留言/受限提示中（计时暂停）',
     free: '自由观看中，距下次答题 ',
     idle: '待命（未计时）',
     countdownDone: '时间到',
@@ -132,7 +133,7 @@
           line += TEXT.lockedWait;
         }
       } else if (status.paused) {
-        line += TEXT.practice;
+        line += status.pauseReason === 'prompt' ? TEXT.promptPaused : TEXT.practice;
       } else if (status.timerActive) {
         line += TEXT.free;
         countdown = true;

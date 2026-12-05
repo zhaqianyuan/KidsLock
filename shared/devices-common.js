@@ -7,6 +7,7 @@ var TEXT = {
     locked_daily_remaining: '已锁屏（剩余观看时间 {0}）',
     locked_wait: '已锁屏（等待答题解锁）',
     practice: '主动答题中（计时暂停）',
+    prompt_paused: '家长留言/受限提示中（计时暂停）',
     free: '自由观看中，距下次答题 {0}',
     idle: '待命（未计时）'
   },

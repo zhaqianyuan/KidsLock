@@ -490,7 +490,7 @@ public class LockScreenActivity extends AppCompatActivity {
         if (promptPausedTimer) return;
         if (pref == null || !pref.isChildMode() || pref.isLocked()) return;
         if (!pref.isTimerActive() || pref.isTimerPaused()) return;
-        pref.pauseTimer();
+        pref.pauseTimer(PrefManager.PAUSE_REASON_PROMPT);
         promptPausedTimer = true;
     }
 

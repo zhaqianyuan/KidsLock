@@ -367,7 +367,8 @@ public final class DeviceHeartbeat {
                     code = "locked_wait";
                 }
             } else if (pref.isTimerPaused()) {
-                code = "practice";
+                code = PrefManager.PAUSE_REASON_PROMPT.equals(pref.getTimerPauseReason())
+                        ? "prompt_paused" : "practice";
             } else if (pref.isTimerActive()) {
                 remaining = Math.max(0, pref.getRemainingMillis() / 1000L);
                 code = "free";
