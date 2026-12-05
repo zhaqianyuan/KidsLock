@@ -103,9 +103,9 @@
   }
 
   function usedText(usedSeconds, limitMinutes) {
-    if (usedSeconds <= 0) return duration(0);
+    if (usedSeconds <= 0) return duration(0) + ' / 剩 ' + duration((limitMinutes || 0) * 60, true);
     var remaining = Math.max(0, (limitMinutes || 0) * 60 - usedSeconds);
-    return duration(usedSeconds) + ' / 剩 ' + duration(remaining);
+    return duration(usedSeconds) + ' / 剩 ' + duration(remaining, true);
   }
 
   function render() {
