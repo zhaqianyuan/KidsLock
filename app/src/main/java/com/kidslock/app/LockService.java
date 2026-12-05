@@ -275,6 +275,7 @@ public class LockService extends Service {
 
     /** 家长模式的统一收尾：闹钟、唤醒锁、覆盖层、通知、服务本身一次清干净。 */
     private void stopEverything() {
+        stopScheduleTicking();
         hideOverlay();
         stopLockAlert();
         cancelLockUiRetries();
@@ -289,10 +290,15 @@ public class LockService extends Service {
 
     private Runnable scheduleRunnable;
 
-    private void startScheduleTicking() {
+    private void stopScheduleTicking() {
         if (scheduleRunnable != null) {
             handler.removeCallbacks(scheduleRunnable);
+            scheduleRunnable = null;
         }
+    }
+
+    private void startScheduleTicking() {
+        stopScheduleTicking();
         scheduleRunnable = new Runnable() {
             @Override
             public void run() {
@@ -308,6 +314,19 @@ public class LockService extends Service {
     /** 日程模式：按当前有效模式启动/释放孩子锁屏，不重置每日已用时长。 */
     private void tickSchedule() {
         if (!pref.isScheduleMode()) {
+            stopScheduleTicking();
+            if (pref.isChildMode()) {
+                // Dashboard / 设置页已切回孩子模式：保留服务，交给 onStartCommand 的锁屏链路。
+                if (pref.isLocked()) {
+                    Log.i(TAG, "schedule left, keep child lock ui");
+                    startWatchdog();
+                    return;
+                }
+                stopEverything();
+                return;
+            }
+            // 切到家长模式：释放日程锁屏后再停止服务。
+            releaseScheduleParent();
             stopEverything();
             return;
         }
