@@ -32,10 +32,9 @@ public final class OverlayState {
         boolean can = Settings.canDrawOverlays(context);
         if (!can) return false;
         if (!isStrictRom(context)) return true;
-        if (context.checkSelfPermission("android.permission.SYSTEM_ALERT_WINDOW")
-                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            return false;
-        }
+        // SYSTEM_ALERT_WINDOW 是特殊权限/appop，Android 14 等机型上
+        // checkSelfPermission 可能在系统设置已开启时仍返回 DENIED。
+        // 严格 ROM 只额外检查 appops deny，避免误判“未开启”。
         return !isAppOpsDenied(context);
     }
 
