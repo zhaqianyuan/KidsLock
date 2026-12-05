@@ -15,6 +15,7 @@ import android.os.SystemClock;
 import android.os.UserManager;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
@@ -695,6 +696,18 @@ public class GuardAccessibilityService extends AccessibilityService {
         guardHandler.removeCallbacks(deferredInitRunnable);
         if (pref != null) pref.unregisterPreferenceChangeListener(preferenceListener);
         super.onDestroy();
+    }
+
+    @Override
+    public boolean onKeyEvent(KeyEvent event) {
+        if (event != null
+                && pref != null && pref.isLocked()
+                && event.getKeyCode() == KeyEvent.KEYCODE_HOME
+                && LockService.isLockUiActive()) {
+            Log.i(TAG, "consume HOME while lock UI active");
+            return true;
+        }
+        return super.onKeyEvent(event);
     }
 
     @Override

@@ -774,5 +774,17 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("return app_ok == on,", server)
 
 
+    def test_accessibility_home_consumed_only_with_lock_ui(self):
+        """锁屏 HOME 由无障碍消费，但只在锁屏 UI 真正可见时。"""
+        xml = (ROOT / "app" / "src" / "main" / "res" / "xml" / "guard_accessibility.xml").read_text(encoding="utf-8")
+        self.assertIn("flagRequestFilterKeyEvents", xml)
+        self.assertIn('canRequestFilterKeyEvents="true"', xml)
+        guard = read("GuardAccessibilityService.java")
+        self.assertIn("KeyEvent.KEYCODE_HOME", guard)
+        self.assertIn("LockService.isLockUiActive()", guard)
+        lock = read("LockService.java")
+        self.assertIn("public static boolean isLockUiActive()", lock)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

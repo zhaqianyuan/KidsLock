@@ -129,6 +129,15 @@ public class LockService extends Service {
         }
     }
 
+    /**
+     * 是否有锁屏 UI 真正可见（答题页在前台，或悬浮层已挂载）。
+     * 无障碍只在此时消费 HOME，避免锁屏失败时把用户困在当前应用。
+     */
+    public static boolean isLockUiActive() {
+        LockService service = sInstance;
+        return lockScreenVisible || (service != null && service.overlayAttached);
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
