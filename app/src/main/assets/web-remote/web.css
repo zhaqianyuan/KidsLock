@@ -106,6 +106,7 @@ button{margin-top:20px;width:100%;padding:14px;font-size:17px;border-radius:10px
 .sched-overrides-toggle{display:block;width:100%;text-align:left;background:transparent;color:#e0e1dd;border:0;padding:4px 0;font-size:14px}
 .sched-overrides-summary{color:#a8b9cc;font-size:13px;margin-left:4px}
 .sched-overrides-body[hidden]{display:none}
+.schedule-summary{margin-top:8px;color:#a8b9cc;font-size:13px;line-height:1.6;white-space:pre-line}
 .sched-overrides-arrow{display:inline-block;width:14px;color:#a8b9cc}
 .sched-override-group{margin:8px 0}
 .sched-override-group>b{display:block;margin-bottom:4px}

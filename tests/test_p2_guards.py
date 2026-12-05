@@ -385,7 +385,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=17"></script>', html)
+        self.assertIn('<script src="/settings.js?v=18"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -725,7 +725,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("showUpdateRefreshHint", js)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn('id="updateRefresh"', html)
-        self.assertIn("/settings.js?v=17", html)
+        self.assertIn("/settings.js?v=18", html)
         css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
         self.assertIn(".modal-actions button[hidden]", css)
         boot = read("BootReceiver.java")
@@ -896,6 +896,10 @@ class P2GuardsTest(unittest.TestCase):
         css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
         self.assertIn(".sched-overrides{", css)
         self.assertIn(".sched-overrides-body[hidden]", css)
+        self.assertIn('id=scheduleTodaySummary', (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8"))
+        self.assertIn("function renderScheduleSummary(data)", (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8"))
+        self.assertIn("scheduleTodayJson()", web)
+        self.assertIn('put(root, "schedule"', web)
 
 
 if __name__ == "__main__":

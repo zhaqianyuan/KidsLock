@@ -433,6 +433,16 @@ public class PrefManager {
                 : o.optBoolean("rewardLimitEnabled", false);
     }
 
+    /** 当前日是否有独立的每日限时覆盖。 */
+    public boolean hasDailyLimitOverrideToday() {
+        return scheduleOverride("daily") != null;
+    }
+
+    /** 当前日是否有独立的答题挑战覆盖。 */
+    public boolean hasChallengeOverrideToday() {
+        return scheduleOverride("challenge") != null;
+    }
+
     /** 当前日生效的每日奖励时长（分钟）。 */
     public int getRewardMinutesToday() {
         JSONObject o = scheduleOverride("challenge");
