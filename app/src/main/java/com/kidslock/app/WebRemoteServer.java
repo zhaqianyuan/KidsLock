@@ -2481,6 +2481,7 @@ public class WebRemoteServer {
         put(today, "limitRounds", pref.getDailyLimitRounds());
         put(today, "challengeRounds", pref.getDailyChallengeRounds());
         put(today, "enabled", pref.isDailyLimitEnabledToday());
+        put(today, "limitMinutes", pref.getDailyLimitMinutesToday());
         put(today, "remainingSeconds", pref.getDailyRemainingSeconds());
         put(today, "totalSeconds", pref.getDailyTotalSeconds());
         put(today, "badgePeriod", pref.getBadgePeriod());

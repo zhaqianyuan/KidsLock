@@ -385,7 +385,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=19"></script>', html)
+        self.assertIn('<script src="/settings.js?v=20"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -725,7 +725,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("showUpdateRefreshHint", js)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn('id="updateRefresh"', html)
-        self.assertIn("/settings.js?v=19", html)
+        self.assertIn("/settings.js?v=20", html)
         css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
         self.assertIn(".modal-actions button[hidden]", css)
         boot = read("BootReceiver.java")
@@ -920,6 +920,15 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("Math.ceil((item.remainingSeconds || 0) / 60)", cards)
         js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
         self.assertIn("durationText(daily.remainingSeconds || 0, true)", js)
+
+
+    def test_run_record_limit_and_challenge_count_text(self):
+        """运行记录要拿到今日限时；挑战奖励次数不能多出尾部斜杠。"""
+        web = read("WebRemoteServer.java")
+        self.assertIn('put(today, "limitMinutes", pref.getDailyLimitMinutesToday());', web)
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
+        self.assertIn("奖励次数 {3}'", js)
+        self.assertNotIn("奖励次数 {3}/{4}", js)
 
 
 if __name__ == "__main__":

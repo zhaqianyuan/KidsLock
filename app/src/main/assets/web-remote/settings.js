@@ -206,7 +206,7 @@ window.SETTINGS_TEXT = {
     dailyOn: '已开启 {0} · 已用 {1} · 剩余 {2}',
     dailyOff: '未开启',
     challengeSummary: '答题挑战：{0} · {1}',
-    challengeOn: '已开启 · {0}题/允许错{1}题 · 奖励{2} · 奖励次数 {3}/{4}',
+    challengeOn: '已开启 · {0}题/允许错{1}题 · 奖励{2} · 奖励次数 {3}',
     challengeUnlimited: '不限',
     challengeOff: '未开启',
     sourceIndependent: '独立',
