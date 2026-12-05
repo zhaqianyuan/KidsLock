@@ -805,5 +805,26 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("即使 locked 已被外部清掉", lock)
 
 
+    def test_accessibility_first_lock_ui(self):
+        """有可用无障碍时先由无障碍拉 Activity，超时再悬浮层/通知。"""
+        lock = read("LockService.java")
+        self.assertIn("ACCESSIBILITY_FIRST_TIMEOUT_MS", lock)
+        self.assertIn("accessibility first, waiting for activity", lock)
+        self.assertIn("accessibility first timeout, fallback to overlay/activity", lock)
+        self.assertIn("if (isAccessibilityEnabled() && !accessibilityFirstAttempted)", lock)
+
+
+    def test_schedule_child_uses_unified_lock_surface(self):
+        """日程孩子时段走统一锁屏入口；远程解锁先收 UI，不立刻重锁。"""
+        lock = read("LockService.java")
+        free_pos = lock.index("if (KeepAlive.ACTION_FREE_WINDOW.equals(action))")
+        schedule_pos = lock.index("if (pref.isScheduleMode())")
+        self.assertLess(free_pos, schedule_pos)
+        self.assertIn("lastFreeWindowAt = System.currentTimeMillis();", lock)
+        self.assertIn("attemptLockUi();", lock)
+        self.assertIn("!pref.isTimerActive()", lock)
+        self.assertIn("System.currentTimeMillis() - lastFreeWindowAt > 3_000L", lock)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
