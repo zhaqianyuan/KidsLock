@@ -39,6 +39,7 @@
     <string name="lock_prompt_app_block">应用受限</string>
     <string name="lock_prompt_title_block">内容受限</string>
     <string name="lock_prompt_message">家长留言</string>
+    <string name="schedule_child_notice">已进入孩子时段，今日限时开始计算。</string>
     <string name="lock_prompt_next">下一条消息</string>
     <string name="lock_prompt_back">返回</string>
     <string name="lock_prompt_back_home">返回桌面</string>

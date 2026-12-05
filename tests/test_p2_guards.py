@@ -902,5 +902,17 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn('put(root, "schedule"', web)
 
 
+    def test_schedule_child_entry_sends_parent_notice(self):
+        """家长时段进入孩子时段时发一条家长消息，提示限时开始。"""
+        pref = read("PrefManager.java")
+        self.assertIn("getLastScheduleEffectiveMode", pref)
+        self.assertIn("setLastScheduleEffectiveMode", pref)
+        lock = read("LockService.java")
+        self.assertIn("schedule entered child period, send parent notice", lock)
+        self.assertIn("PromptManager.showMessage", lock)
+        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
+        self.assertIn("schedule_child_notice", strings)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
