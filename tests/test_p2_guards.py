@@ -456,7 +456,7 @@ class P2GuardsTest(unittest.TestCase):
         assets = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (assets / "dashboard.html").read_text(encoding="utf-8")
         self.assertIn('id="dashboardData"', html)
-        self.assertIn("/dashboard.js?v=5", html)
+        self.assertIn("/dashboard.js?v=6", html)
         self.assertIn('id="dashStatus"', html)
         self.assertIn('id="unlockForm"', html)
         self.assertNotIn('id="defaultPinWarning"', html)
@@ -929,6 +929,8 @@ class P2GuardsTest(unittest.TestCase):
         js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
         self.assertIn("奖励次数 {3}'", js)
         self.assertNotIn("奖励次数 {3}/{4}", js)
+        dash = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "dashboard.js").read_text(encoding="utf-8")
+        self.assertIn("duration(remaining, true)", dash)
 
 
 if __name__ == "__main__":
