@@ -1585,7 +1585,7 @@ public class WebRemoteServer {
     /** 远程家长解锁：与锁屏页家长 PIN 解锁一致，进入自由观看并关闭锁屏页。 */
     private void remoteUnlock() {
         if (pref.isDailyLimitReached()) {
-            pref.startReward(pref.getRewardMinutes());
+            pref.startReward(pref.getRewardMinutesToday());
         }
         pref.setLocked(false);
         pref.setHomeAliasEnabled(context, false);
@@ -1995,10 +1995,79 @@ public class WebRemoteServer {
             } catch (Exception ignore) {
             }
         }
+        JSONObject overrides = root.optJSONObject("overrides");
+        JSONObject normalizedOverrides = new JSONObject();
+        if (overrides != null) {
+            for (String key : keys) {
+                JSONObject inputDay = overrides.optJSONObject(key);
+                if (inputDay == null) continue;
+                JSONObject outDay = new JSONObject();
+                JSONObject daily = inputDay.optJSONObject("daily");
+                if (daily != null) {
+                    if (daily.optBoolean("inherit", false)) {
+                        try {
+                            outDay.put("daily", new JSONObject().put("inherit", true));
+                        } catch (Exception ignore) {
+                        }
+                    } else {
+                        int minutes = daily.optInt("minutes", 0);
+                        if (minutes < 0 || minutes > 1439) {
+                            return scheduleError("SCHEDULE_DAILY_INVALID", "day", key);
+                        }
+                        try {
+                            outDay.put("daily", new JSONObject()
+                                    .put("inherit", false)
+                                    .put("enabled", daily.optBoolean("enabled", false))
+                                    .put("minutes", minutes));
+                        } catch (Exception ignore) {
+                        }
+                    }
+                }
+                JSONObject challenge = inputDay.optJSONObject("challenge");
+                if (challenge != null) {
+                    if (challenge.optBoolean("inherit", false)) {
+                        try {
+                            outDay.put("challenge", new JSONObject().put("inherit", true));
+                        } catch (Exception ignore) {
+                        }
+                    } else {
+                        int questions = challenge.optInt("questions", 20);
+                        int maxWrong = challenge.optInt("maxWrong", 0);
+                        int rewardMinutes = challenge.optInt("rewardMinutes", pref.getRewardMinutes());
+                        int rewardLimit = challenge.optInt("rewardLimit", 3);
+                        if (questions < 1 || questions > 100
+                                || maxWrong < 0 || maxWrong > questions - 1
+                                || rewardMinutes < 1 || rewardMinutes > 1439
+                                || rewardLimit < 1 || rewardLimit > 20) {
+                            return scheduleError("SCHEDULE_CHALLENGE_INVALID", "day", key);
+                        }
+                        try {
+                            outDay.put("challenge", new JSONObject()
+                                    .put("inherit", false)
+                                    .put("enabled", challenge.optBoolean("enabled", false))
+                                    .put("questions", questions)
+                                    .put("maxWrong", maxWrong)
+                                    .put("rewardMinutes", rewardMinutes)
+                                    .put("rewardLimitEnabled", challenge.optBoolean("rewardLimitEnabled", false))
+                                    .put("rewardLimit", rewardLimit));
+                        } catch (Exception ignore) {
+                        }
+                    }
+                }
+                if (outDay.length() > 0) {
+                    try {
+                        normalizedOverrides.put(key, outDay);
+                    } catch (Exception ignore) {
+                    }
+                }
+            }
+        }
+
         JSONObject normalized = new JSONObject();
         try {
             normalized.put("default", defaultMode);
             normalized.put("days", normalizedDays);
+            normalized.put("overrides", normalizedOverrides);
         } catch (Exception ignore) {
         }
         pref.setScheduleDefaultMode(defaultMode);
@@ -2357,10 +2426,10 @@ public class WebRemoteServer {
         put(status, "rewardActive", pref.isRewardActive());
         put(status, "rewardRemainingSeconds", pref.getRewardRemainingMillis() / 1000L);
         put(status, "dailyReached", pref.isDailyLimitReached());
-        put(status, "challengeEnabled", pref.isChallengeEnabled());
-        put(status, "dailyEnabled", pref.isDailyLimitEnabled());
+        put(status, "challengeEnabled", pref.isChallengeEnabledToday());
+        put(status, "dailyEnabled", pref.isDailyLimitEnabledToday());
         put(status, "dailyRemainingSeconds", pref.getDailyRemainingSeconds());
-        put(status, "dailyLimitMinutes", pref.getDailyLimitMinutes());
+        put(status, "dailyLimitMinutes", pref.getDailyLimitMinutesToday());
         put(status, "paused", pref.isTimerPaused());
         put(status, "pauseReason", pref.getTimerPauseReason());
         put(status, "timerActive", pref.isTimerActive());
@@ -2411,7 +2480,7 @@ public class WebRemoteServer {
         put(today, "practiceRounds", pref.getDailyPracticeRounds());
         put(today, "limitRounds", pref.getDailyLimitRounds());
         put(today, "challengeRounds", pref.getDailyChallengeRounds());
-        put(today, "enabled", pref.isDailyLimitEnabled());
+        put(today, "enabled", pref.isDailyLimitEnabledToday());
         put(today, "remainingSeconds", pref.getDailyRemainingSeconds());
         put(today, "totalSeconds", pref.getDailyTotalSeconds());
         put(today, "badgePeriod", pref.getBadgePeriod());
@@ -2438,10 +2507,85 @@ public class WebRemoteServer {
     }
 
     /** 设置页三张状态卡的数据（D-35）：Java 只给枚举/时间，文案在 settings.html / settings.js。 */
+    /** 日程模式下运行模式卡片的今日只读摘要数据；文案由 settings.js 组装。 */
+    private JSONObject scheduleTodayJson() {
+        JSONObject out = new JSONObject();
+        try {
+            String dayKey = pref.currentScheduleDayKey();
+            put(out, "dayKey", dayKey);
+            put(out, "effectiveMode", pref.isChildMode() ? "child" : "parent");
+            JSONObject root = new JSONObject(pref.getScheduleJson());
+            JSONObject days = root.optJSONObject("days");
+            JSONArray input = days == null ? null : days.optJSONArray(dayKey);
+            List<JSONObject> slots = new ArrayList<>();
+            if (input != null) {
+                for (int i = 0; i < input.length(); i++) {
+                    JSONObject item = input.optJSONObject(i);
+                    if (item == null) continue;
+                    int start = scheduleMinute(item.optString("start", ""));
+                    int end = scheduleMinute(item.optString("end", ""));
+                    if (start < 0 || end <= start) continue;
+                    JSONObject slot = new JSONObject();
+                    put(slot, "start", scheduleTime(start));
+                    put(slot, "end", scheduleTime(end));
+                    put(slot, "mode", "PARENT".equals(item.optString("mode", "CHILD")) ? "parent" : "child");
+                    slot.put("_start", start);
+                    slots.add(slot);
+                }
+            }
+            Collections.sort(slots, (a, b) -> Integer.compare(a.optInt("_start", 0), b.optInt("_start", 0)));
+            int minute = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) * 60
+                    + java.util.Calendar.getInstance().get(java.util.Calendar.MINUTE);
+            JSONObject current = null;
+            JSONObject next = null;
+            JSONArray slotArray = new JSONArray();
+            for (JSONObject slot : slots) {
+                int start = slot.optInt("_start", 0);
+                int end = scheduleMinute(slot.optString("end", ""));
+                if (current == null && minute >= start && minute < end) {
+                    current = new JSONObject(slot.toString());
+                }
+                if (next == null && start > minute) {
+                    next = new JSONObject(slot.toString());
+                }
+                JSONObject clean = new JSONObject(slot.toString());
+                clean.remove("_start");
+                slotArray.put(clean);
+            }
+            if (current != null) current.remove("_start");
+            if (next != null) next.remove("_start");
+            put(out, "slots", slotArray);
+            if (current != null) put(out, "current", current);
+            if (next != null) put(out, "next", next);
+
+            JSONObject daily = new JSONObject();
+            put(daily, "independent", pref.hasDailyLimitOverrideToday());
+            put(daily, "enabled", pref.isDailyLimitEnabledToday());
+            put(daily, "minutes", pref.getDailyLimitMinutesToday());
+            put(daily, "usedSeconds", pref.getDailyUsedSeconds());
+            put(daily, "remainingSeconds", pref.getDailyRemainingSeconds());
+            put(out, "daily", daily);
+
+            JSONObject challenge = new JSONObject();
+            put(challenge, "independent", pref.hasChallengeOverrideToday());
+            put(challenge, "enabled", pref.isChallengeEnabledToday());
+            put(challenge, "questions", pref.getChallengeQuestionsToday());
+            put(challenge, "maxWrong", pref.getChallengeMaxWrongToday());
+            put(challenge, "rewardMinutes", pref.getRewardMinutesToday());
+            put(challenge, "rewardLimitEnabled", pref.isChallengeRewardLimitEnabledToday());
+            put(challenge, "rewardLimit", pref.getChallengeRewardLimitToday());
+            put(challenge, "rewardsUsed", pref.getDailyChallengeRewards());
+            put(out, "challenge", challenge);
+        } catch (Exception ignore) {
+        }
+        return out;
+    }
+
     private String cardsJson() {
         JSONObject root = new JSONObject();
         put(root, "defaultPin", pref.isUsingDefaultPin());
         put(root, "mode", pref.isScheduleMode() ? "schedule" : (pref.isChildMode() ? "child" : "parent"));
+        put(root, "schedule", scheduleTodayJson());
         String versionName = "";
         int versionCode = 0;
         try {

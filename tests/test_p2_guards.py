@@ -338,7 +338,7 @@ class P2GuardsTest(unittest.TestCase):
     def test_schedule_modal_is_external_script(self):
         """日程浮窗脚本已抽到 assets/schedule.js；每次打开从已保存日程重建。"""
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/schedule.js?v=2"></script>', html)
+        self.assertIn('<script src="/schedule.js?v=3"></script>', html)
         self.assertIn('id="scheduleData"', html)
         self.assertNotIn("function copyWeekdays()", html)
         js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "schedule.js").read_text(encoding="utf-8")
@@ -358,7 +358,8 @@ class P2GuardsTest(unittest.TestCase):
         """D-34：日程保存错误直接返回 code，不在 Java 里拼中文句子。"""
         java = read("WebRemoteServer.java")
         for code in ("SCHEDULE_TOO_LARGE", "SCHEDULE_INVALID_JSON", "SCHEDULE_OVERLAP",
-                     "SCHEDULE_TIME_INVALID", "SCHEDULE_TIME_ORDER", "SCHEDULE_MODE_INVALID"):
+                     "SCHEDULE_TIME_INVALID", "SCHEDULE_TIME_ORDER", "SCHEDULE_MODE_INVALID",
+                     "SCHEDULE_DAILY_INVALID", "SCHEDULE_CHALLENGE_INVALID"):
             self.assertIn('"' + code + '"', java)
         self.assertNotIn('"日程数据过大"', java)
         self.assertNotIn('"同一天时段不能重叠"', java)
@@ -384,7 +385,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=17"></script>', html)
+        self.assertIn('<script src="/settings.js?v=18"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -652,7 +653,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn(".lock-actions", css)
         self.assertIn(".btn-danger", css)
         for page in ("dashboard.html", "login.html", "logs.html", "reboot.html", "settings.html"):
-            self.assertIn("/web.css?v=26", (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / page).read_text(encoding="utf-8"), page)
+            self.assertIn("/web.css?v=27", (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / page).read_text(encoding="utf-8"), page)
 
         devices = (ROOT / "shared" / "devices.css").read_text(encoding="utf-8")
         self.assertIn("grid-template-columns:repeat(5,minmax(0,1fr))", devices)
@@ -724,7 +725,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("showUpdateRefreshHint", js)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn('id="updateRefresh"', html)
-        self.assertIn("/settings.js?v=17", html)
+        self.assertIn("/settings.js?v=18", html)
         css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
         self.assertIn(".modal-actions button[hidden]", css)
         boot = read("BootReceiver.java")
@@ -869,6 +870,36 @@ class P2GuardsTest(unittest.TestCase):
         self.assertNotIn('checkSelfPermission("android.permission.SYSTEM_ALERT_WINDOW")', src)
         self.assertIn("isAppOpsDenied", src)
         self.assertIn("Settings.canDrawOverlays", src)
+
+
+    def test_schedule_per_day_overrides(self):
+        """日程每日限时/答题挑战覆盖：继承全局、按天生效、后端校验。"""
+        pref = read("PrefManager.java")
+        for name in ("currentScheduleDayKey", "isDailyLimitEnabledToday",
+                     "getDailyLimitMinutesToday", "isChallengeEnabledToday",
+                     "getChallengeQuestionsToday", "getChallengeMaxWrongToday",
+                     "isChallengeRewardLimitEnabledToday", "getChallengeRewardLimitToday",
+                     "getRewardMinutesToday"):
+            self.assertIn(name, pref)
+        web = read("WebRemoteServer.java")
+        self.assertIn("SCHEDULE_DAILY_INVALID", web)
+        self.assertIn("SCHEDULE_CHALLENGE_INVALID", web)
+        self.assertIn("normalizedOverrides", web)
+        self.assertIn('"rewardMinutes"', web)
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "schedule.js").read_text(encoding="utf-8")
+        self.assertIn("function overrideHtml()", js)
+        self.assertIn("function readOverrides(wrap)", js)
+        self.assertIn("TEXT.useGlobal", js)
+        self.assertIn("out.overrides", js)
+        self.assertIn("schedChallengeRewardHour", js)
+        self.assertIn("sched-overrides-toggle", js)
+        css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
+        self.assertIn(".sched-overrides{", css)
+        self.assertIn(".sched-overrides-body[hidden]", css)
+        self.assertIn('id=scheduleTodaySummary', (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8"))
+        self.assertIn("function renderScheduleSummary(data)", (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8"))
+        self.assertIn("scheduleTodayJson()", web)
+        self.assertIn('put(root, "schedule"', web)
 
 
 if __name__ == "__main__":

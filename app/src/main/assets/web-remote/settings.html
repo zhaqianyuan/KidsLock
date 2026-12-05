@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>儿童锁屏 · 设置</title>
-<link rel="stylesheet" href="/web.css?v=26">
+<link rel="stylesheet" href="/web.css?v=27">
 </head>
 <body>
 <h1>儿童锁屏 · 设置</h1>
@@ -32,6 +32,7 @@
 <span id=modeSaveMsg class=hint></span>
 </div>
 <p class=hint>日程模式：按星期和时段自动切换家长/孩子；空档按默认模式。</p>
+<div id=scheduleTodaySummary class=schedule-summary hidden></div>
 </div>
 
 
@@ -105,7 +106,7 @@
 </div>
 </div>
 <script type="application/json" id="scheduleData">{{schedule_json}}</script>
-<script src="/schedule.js?v=2"></script>
+<script src="/schedule.js?v=3"></script>
 
 <div class="card"><b>设备维护</b>
 <div>Android 版本：<span id="deviceAndroid"></span></div>
@@ -206,6 +207,6 @@
 <script type="application/json" id="cardsData">{{cards_json}}</script>
 <script type="application/json" id="appModeData">{{app_mode_json}}</script>
 <script src="/settings-cards.js?v=2"></script>
-<script src="/settings.js?v=17"></script>
+<script src="/settings.js?v=18"></script>
 <script src="/web.js?v=4"></script>
 </body></html>

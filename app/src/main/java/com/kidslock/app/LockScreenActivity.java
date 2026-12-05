@@ -165,8 +165,8 @@ public class LockScreenActivity extends AppCompatActivity {
         bank = QuestionBank.loadFromAssets(this);
         practiceMode = getIntent().getBooleanExtra(EXTRA_PRACTICE, false);
         challengeMode = !practiceMode && pref.isDailyLimitReached()
-                && pref.isChallengeEnabled();
-        requiredCount = challengeMode ? pref.getChallengeQuestions() : pref.getUnlockCount();
+                && pref.isChallengeEnabledToday();
+        requiredCount = challengeMode ? pref.getChallengeQuestionsToday() : pref.getUnlockCount();
 
         // 家长模式不参与锁屏：防止模式切换竞态下残留的锁屏界面
         if (!practiceMode && pref.isParentMode()) {
@@ -449,16 +449,16 @@ public class LockScreenActivity extends AppCompatActivity {
             if (pref.isRewardActive()) {
                 tvLockTitle.setText(getString(R.string.lock_locked_reward, formatRemaining(pref.getRewardRemainingMillis())));
             } else if (pref.isDailyLimitReached() && challengeMode) {
-                if (pref.isChallengeRewardLimitEnabled() && !pref.canRewardChallenge()) {
+                if (pref.isChallengeRewardLimitEnabledToday() && !pref.canRewardChallenge()) {
                     tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge_noreward,
                             pref.getDailyChallengeRewards()));
                 } else {
                     tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge,
-                            formatExceeded(pref.getDailyLimitMinutes())));
+                            formatExceeded(pref.getDailyLimitMinutesToday())));
                 }
             } else if (pref.isDailyLimitReached()) {
-                tvLockTitle.setText(getString(R.string.lock_locked_daily_parent, formatExceeded(pref.getDailyLimitMinutes())));
-            } else if (pref.isDailyLimitEnabled()) {
+                tvLockTitle.setText(getString(R.string.lock_locked_daily_parent, formatExceeded(pref.getDailyLimitMinutesToday())));
+            } else if (pref.isDailyLimitEnabledToday()) {
                 tvLockTitle.setText(getString(R.string.lock_locked_daily_remaining, formatRemaining(pref.getDailyRemainingSeconds() * 1000L)));
             } else {
                 tvLockTitle.setText(R.string.screen_locked);
@@ -1004,7 +1004,7 @@ public class LockScreenActivity extends AppCompatActivity {
     private void updateProgress() {
         int total = round != null ? round.size() : requiredCount;
         if (challengeMode) {
-            tvProgress.setText(getString(R.string.lock_progress_challenge, roundIndex + 1, total, challengeWrong, pref.getChallengeMaxWrong()));
+            tvProgress.setText(getString(R.string.lock_progress_challenge, roundIndex + 1, total, challengeWrong, pref.getChallengeMaxWrongToday()));
         } else if (pref.isDailyLimitReached()) {
             tvProgress.setText(getString(R.string.lock_progress_round, roundIndex + 1, total, pref.getDailyLimitRounds()));
         } else {
@@ -1155,12 +1155,12 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 今日时限用完后，家长解锁/挑战成功发放奖励时长，不再清零每日已用时长。 */
     private void startRewardUnlock() {
-        pref.startReward(pref.getRewardMinutes());
+        pref.startReward(pref.getRewardMinutesToday());
         unlockChild();
     }
 
     private void onChallengeComplete() {
-        if (challengeWrong > pref.getChallengeMaxWrong()) {
+        if (challengeWrong > pref.getChallengeMaxWrongToday()) {
             finishAnswerLog("fail");
             startChallengeRound();
             return;
@@ -1176,7 +1176,7 @@ public class LockScreenActivity extends AppCompatActivity {
         }
         // 今日奖励已用完：仍记录成功（金星），但不发放时长、不解锁
         Toast.makeText(this, getString(R.string.lock_challenge_no_reward,
-                        pref.getDailyChallengeRewards(), pref.getChallengeRewardLimit()),
+                        pref.getDailyChallengeRewards(), pref.getChallengeRewardLimitToday()),
                 Toast.LENGTH_LONG).show();
         startChallengeRound();
     }
@@ -1266,7 +1266,7 @@ public class LockScreenActivity extends AppCompatActivity {
         challengeMode = true;
         challengeWrong = 0;
         challengeResetPending = false;
-        requiredCount = pref.getChallengeQuestions();
+        requiredCount = pref.getChallengeQuestionsToday();
         loadRound();
     }
 
@@ -1308,11 +1308,11 @@ public class LockScreenActivity extends AppCompatActivity {
         if (current.explanation != null && !current.explanation.isEmpty()) {
             fb += " " + current.explanation;
         }
-        boolean reset = challengeWrong > pref.getChallengeMaxWrong();
+        boolean reset = challengeWrong > pref.getChallengeMaxWrongToday();
         if (reset) {
             fb += getString(R.string.lock_challenge_exceeded);
         } else {
-            fb += getString(R.string.lock_challenge_progress, challengeWrong, pref.getChallengeMaxWrong());
+            fb += getString(R.string.lock_challenge_progress, challengeWrong, pref.getChallengeMaxWrongToday());
         }
         if (pref.isWrongAdvanceDelay()) {
             int sec = pref.getWrongDelaySeconds();

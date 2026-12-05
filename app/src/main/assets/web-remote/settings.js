@@ -192,6 +192,25 @@ window.SETTINGS_TEXT = {
     },
     lastLockNone: '上次锁屏：无',
     lastLock: '上次锁屏：{0} · {1}',
+    scheduleToday: '今日：{0}',
+    scheduleCurrent: '当前：{0} {1}-{2}',
+    scheduleEmpty: '当前空档，按默认{0}',
+    scheduleNext: '下一段：{0} {1}-{2}',
+    scheduleSlots: '今日时段：{0}',
+    scheduleNoSlots: '今天未设置时段，按默认模式',
+    scheduleChild: '孩子',
+    scheduleParent: '家长',
+    scheduleChildPeriod: '孩子时段',
+    scheduleParentPeriod: '家长时段',
+    dailySummary: '每日限时：{0} · {1}',
+    dailyOn: '已开启 {0} · 已用 {1} · 剩余 {2}',
+    dailyOff: '未开启',
+    challengeSummary: '答题挑战：{0} · {1}',
+    challengeOn: '已开启 · {0}题/允许错{1}题 · 奖励{2} · 奖励次数 {3}/{4}',
+    challengeUnlimited: '不限',
+    challengeOff: '未开启',
+    sourceIndependent: '独立',
+    sourceGlobal: '全局',
     lockError: '上次锁屏失败：{0}',
     surface: {
       shown: '已显示',
@@ -690,6 +709,67 @@ document.addEventListener('change', function (e) {
     if (window.AppPicker && window.AppPicker.prepare) window.AppPicker.prepare();
   }
 
+  function renderScheduleSummary(data) {
+    var box = document.getElementById('scheduleTodaySummary');
+    if (!box) return;
+    if (data.mode !== 'schedule' || !data.schedule) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    var t = SETTINGS_TEXT.statusCards;
+    var s = data.schedule;
+    var dayNames = {mon: '周一', tue: '周二', wed: '周三', thu: '周四',
+                    fri: '周五', sat: '周六', sun: '周日'};
+    var modeName = function (mode) {
+      return mode === 'child' ? t.scheduleChildPeriod : t.scheduleParentPeriod;
+    };
+    var source = function (independent) {
+      return independent ? t.sourceIndependent : t.sourceGlobal;
+    };
+    var lines = [];
+    lines.push(fill(t.scheduleToday, [dayNames[s.dayKey] || s.dayKey || '']));
+    var current = s.current;
+    if (current) {
+      lines.push(fill(t.scheduleCurrent, [modeName(current.mode), current.start, current.end]));
+    } else {
+      var fallback = s.effectiveMode === 'child' ? t.scheduleChild : t.scheduleParent;
+      lines.push(fill(t.scheduleEmpty, [fallback]));
+    }
+    if (s.next) {
+      lines.push(fill(t.scheduleNext, [modeName(s.next.mode), s.next.start, s.next.end]));
+    }
+    var slots = s.slots || [];
+    if (slots.length) {
+      lines.push(fill(t.scheduleSlots, [slots.map(function (slot) {
+        return slot.start + '-' + slot.end + ' ' + modeName(slot.mode);
+      }).join(' · ')]));
+    } else {
+      lines.push(t.scheduleNoSlots);
+    }
+    var daily = s.daily || {};
+    if (daily.enabled) {
+      lines.push(fill(t.dailySummary, [source(daily.independent),
+        fill(t.dailyOn, [durationText((daily.minutes || 0) * 60),
+          durationText(daily.usedSeconds || 0), durationText(daily.remainingSeconds || 0)])]));
+    } else {
+      lines.push(fill(t.dailySummary, [source(daily.independent), t.dailyOff]));
+    }
+    var challenge = s.challenge || {};
+    if (challenge.enabled) {
+      var limit = challenge.rewardLimitEnabled
+        ? (challenge.rewardsUsed || 0) + '/' + challenge.rewardLimit
+        : t.challengeUnlimited;
+      lines.push(fill(t.challengeSummary, [source(challenge.independent),
+        fill(t.challengeOn, [challenge.questions, challenge.maxWrong,
+          durationText((challenge.rewardMinutes || 0) * 60), limit])]));
+    } else {
+      lines.push(fill(t.challengeSummary, [source(challenge.independent), t.challengeOff]));
+    }
+    box.textContent = lines.join('\n');
+    box.hidden = false;
+  }
+
   function renderCards() {
     var node = document.getElementById('cardsData');
     if (!node) return;
@@ -703,6 +783,7 @@ document.addEventListener('change', function (e) {
       var radio = document.getElementById(modeIds[key]);
       if (radio) radio.checked = (key === mode);
     }
+    renderScheduleSummary(data);
     var version = document.getElementById('updateCurrentVersion');
     if (version) {
       version.textContent = fill(t.updateCurrent,

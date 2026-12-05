@@ -361,6 +361,102 @@ public class PrefManager {
         scheduleCacheMode = MODE_PARENT;
     }
 
+    /** 当前星期对应的日程 key：mon…sun。 */
+    public String currentScheduleDayKey() {
+        return dayKey(java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK));
+    }
+
+    /**
+     * 取当前日的独立覆盖；没有配置或 inherit=true 时返回 null，表示用全局设置。
+     */
+    private JSONObject scheduleOverride(String section) {
+        try {
+            JSONObject root = new JSONObject(getScheduleJson());
+            JSONObject overrides = root.optJSONObject("overrides");
+            if (overrides == null) return null;
+            JSONObject day = overrides.optJSONObject(currentScheduleDayKey());
+            if (day == null) return null;
+            JSONObject value = day.optJSONObject(section);
+            if (value == null || value.optBoolean("inherit", false)) return null;
+            return value;
+        } catch (Exception ignore) {
+            return null;
+        }
+    }
+
+    private int clampDailyMinutes(int minutes) {
+        return Math.min(1439, Math.max(0, minutes));
+    }
+
+    /** 当前日生效的每日限时开关；无独立覆盖时沿用全局。 */
+    public boolean isDailyLimitEnabledToday() {
+        JSONObject o = scheduleOverride("daily");
+        if (o == null) return isDailyLimitEnabled();
+        return o.optBoolean("enabled", false)
+                && clampDailyMinutes(o.optInt("minutes", getDailyLimitMinutes())) > 0;
+    }
+
+    /** 当前日生效的每日限时分钟数。 */
+    public int getDailyLimitMinutesToday() {
+        JSONObject o = scheduleOverride("daily");
+        return o == null ? getDailyLimitMinutes()
+                : clampDailyMinutes(o.optInt("minutes", getDailyLimitMinutes()));
+    }
+
+    /** 当前日生效的答题挑战开关。 */
+    public boolean isChallengeEnabledToday() {
+        JSONObject o = scheduleOverride("challenge");
+        return o == null ? isChallengeEnabled() : o.optBoolean("enabled", false);
+    }
+
+    /** 当前日生效的挑战题数。 */
+    public int getChallengeQuestionsToday() {
+        JSONObject o = scheduleOverride("challenge");
+        int value = o == null ? getChallengeQuestions()
+                : Math.min(100, Math.max(1, o.optInt("questions", getChallengeQuestions())));
+        return value;
+    }
+
+    /** 当前日生效的允许错题数。 */
+    public int getChallengeMaxWrongToday() {
+        JSONObject o = scheduleOverride("challenge");
+        int questions = getChallengeQuestionsToday();
+        int value = o == null ? getChallengeMaxWrong()
+                : Math.max(0, Math.min(50, o.optInt("maxWrong", getChallengeMaxWrong())));
+        return Math.min(Math.max(0, questions - 1), value);
+    }
+
+    /** 当前日生效的每日奖励次数开关。 */
+    public boolean isChallengeRewardLimitEnabledToday() {
+        JSONObject o = scheduleOverride("challenge");
+        return o == null ? isChallengeRewardLimitEnabled()
+                : o.optBoolean("rewardLimitEnabled", false);
+    }
+
+    /** 当前日是否有独立的每日限时覆盖。 */
+    public boolean hasDailyLimitOverrideToday() {
+        return scheduleOverride("daily") != null;
+    }
+
+    /** 当前日是否有独立的答题挑战覆盖。 */
+    public boolean hasChallengeOverrideToday() {
+        return scheduleOverride("challenge") != null;
+    }
+
+    /** 当前日生效的每日奖励时长（分钟）。 */
+    public int getRewardMinutesToday() {
+        JSONObject o = scheduleOverride("challenge");
+        if (o == null || !o.has("rewardMinutes")) return getRewardMinutes();
+        return Math.min(1439, Math.max(1, o.optInt("rewardMinutes", getRewardMinutes())));
+    }
+
+    /** 当前日生效的每日奖励次数。 */
+    public int getChallengeRewardLimitToday() {
+        JSONObject o = scheduleOverride("challenge");
+        return o == null ? getChallengeRewardLimit()
+                : Math.min(20, Math.max(1, o.optInt("rewardLimit", getChallengeRewardLimit())));
+    }
+
     public boolean isChildMode() {
         return MODE_CHILD.equals(getEffectiveMode());
     }
@@ -993,8 +1089,8 @@ public class PrefManager {
 
     /** 今日可观看剩余秒数（限制未启用时为 0）。 */
     public long getDailyRemainingSeconds() {
-        if (!isDailyLimitEnabled()) return 0L;
-        return Math.max(0L, getDailyLimitMinutes() * 60L - getDailyUsedSeconds());
+        if (!isDailyLimitEnabledToday()) return 0L;
+        return Math.max(0L, getDailyLimitMinutesToday() * 60L - getDailyUsedSeconds());
     }
 
     /** 兼容旧调用：返回限制已用秒数。 */
@@ -1122,8 +1218,8 @@ public class PrefManager {
 
     /** 今日是否还能发放奖励：未开启限制时永远可以。 */
     public boolean canRewardChallenge() {
-        if (!isChallengeRewardLimitEnabled()) return true;
-        return getDailyChallengeRewards() < getChallengeRewardLimit();
+        if (!isChallengeRewardLimitEnabledToday()) return true;
+        return getDailyChallengeRewards() < getChallengeRewardLimitToday();
     }
 
     public void recordChallengeReward() {
@@ -1449,9 +1545,9 @@ public class PrefManager {
 
     /** 今日是否已达自由观看上限。 */
     public boolean isDailyLimitReached() {
-        return isDailyLimitEnabled()
+        return isDailyLimitEnabledToday()
                 && !isRewardActive()
-                && getDailyUsedSeconds() >= getDailyLimitMinutes() * 60L;
+                && getDailyUsedSeconds() >= getDailyLimitMinutesToday() * 60L;
     }
 
     /** 答题轮数：active/practice 分开统计；答错重开也算一轮（方案 A）。 */
