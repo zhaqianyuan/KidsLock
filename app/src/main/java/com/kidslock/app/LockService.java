@@ -89,11 +89,14 @@ public class LockService extends Service {
     private long overlayRetryAt;
     private long accessibilityFallbackAt;
     private int accessibilityFallbackAttempts;
+    private boolean accessibilityFirstAttempted;
     private static final long OVERLAY_RETRY_MS = 15_000L;
     private static final long ACCESSIBILITY_FALLBACK_COOLDOWN_MS = 1_500L;
     private static final int MAX_ACCESSIBILITY_FALLBACKS = 4;
     /** 静默尝试多久仍没显示，才升级到通知兜底（D-17）。 */
     private static final long LOCK_ESCALATE_MS = 1500L;
+    /** 无障碍优先时，等待 Activity 到前台的窗口；超时后回到悬浮层/通知。 */
+    private static final long ACCESSIBILITY_FIRST_TIMEOUT_MS = 1200L;
 
     /** 当前服务实例（同进程），用于锁屏界面主动收起覆盖层。 */
     private static LockService sInstance;
@@ -119,6 +122,8 @@ public class LockService extends Service {
                 service.overlayRetryAt = 0;
                 service.accessibilityFallbackAt = 0;
                 service.accessibilityFallbackAttempts = 0;
+                service.accessibilityFirstAttempted = false;
+                service.handler.removeCallbacks(service.accessibilityFirstTimeoutRunnable);
                 if (service.pref != null && service.pref.isLocked()) {
                     // Activity 确实到了前台，诊断状态必须从 overlay 切到 activity。
                     service.pref.setLastLockSurface("activity");
@@ -630,6 +635,8 @@ public class LockService extends Service {
         overlayRetryAt = 0;
         accessibilityFallbackAt = 0;
         accessibilityFallbackAttempts = 0;
+        accessibilityFirstAttempted = false;
+        handler.removeCallbacks(accessibilityFirstTimeoutRunnable);
         pref.setLastLockAt(System.currentTimeMillis());
         lockEscalateAt = System.currentTimeMillis() + LOCK_ESCALATE_MS;
         pref.setLastLockSurface("");
@@ -641,6 +648,24 @@ public class LockService extends Service {
     private void attemptLockUi() {
         if (!pref.isLocked() || !pref.isChildMode()) return;
         if (lockScreenVisible || lockStartAttemptPending) return;
+
+        // T1 等设备：无障碍启动 Activity 通常比后台 Service 直接启动更稳。
+        // 只在每轮锁屏第一次尝试，失败/超时后交给悬浮层+通知兜底，避免反复拉起。
+        if (isAccessibilityEnabled() && !accessibilityFirstAttempted) {
+            accessibilityFirstAttempted = true;
+            if (fallbackToAccessibility()) {
+                Log.i(TAG, "accessibility first, waiting for activity");
+                handler.removeCallbacks(accessibilityFirstTimeoutRunnable);
+                handler.postDelayed(accessibilityFirstTimeoutRunnable, ACCESSIBILITY_FIRST_TIMEOUT_MS);
+                return;
+            }
+            Log.i(TAG, "accessibility first unavailable, fallback to overlay/activity");
+        }
+
+        showOverlayOrActivity();
+    }
+
+    private void showOverlayOrActivity() {
         if (canDrawOverlays()) {
             // 有悬浮窗：覆盖层会在 400ms 后自动拉起答题界面，不需要反复 startActivity
             showOverlayIfPermitted();
@@ -665,9 +690,24 @@ public class LockService extends Service {
         }
     }
 
+    private final Runnable accessibilityFirstTimeoutRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!pref.isLocked() || lockScreenVisible) return;
+            Log.i(TAG, "accessibility first timeout, fallback to overlay/activity");
+            lockStartAttemptPending = false;
+            handler.removeCallbacks(lockStartVerifyRunnable);
+            showOverlayOrActivity();
+        }
+    };
+
     private void cancelLockUiRetries() {
         lockUiAttempts = 0;
-        if (handler != null) handler.removeCallbacks(lockUiRetryRunnable);
+        accessibilityFirstAttempted = false;
+        if (handler != null) {
+            handler.removeCallbacks(lockUiRetryRunnable);
+            handler.removeCallbacks(accessibilityFirstTimeoutRunnable);
+        }
     }
 
     private final Runnable lockUiRetryRunnable = new Runnable() {

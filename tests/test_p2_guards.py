@@ -805,5 +805,14 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("即使 locked 已被外部清掉", lock)
 
 
+    def test_accessibility_first_lock_ui(self):
+        """有可用无障碍时先由无障碍拉 Activity，超时再悬浮层/通知。"""
+        lock = read("LockService.java")
+        self.assertIn("ACCESSIBILITY_FIRST_TIMEOUT_MS", lock)
+        self.assertIn("accessibility first, waiting for activity", lock)
+        self.assertIn("accessibility first timeout, fallback to overlay/activity", lock)
+        self.assertIn("if (isAccessibilityEnabled() && !accessibilityFirstAttempted)", lock)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
