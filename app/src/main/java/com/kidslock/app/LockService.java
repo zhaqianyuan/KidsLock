@@ -90,6 +90,8 @@ public class LockService extends Service {
     private long accessibilityFallbackAt;
     private int accessibilityFallbackAttempts;
     private boolean accessibilityFirstAttempted;
+    /** 最近一次远程/答题解锁进入自由观看的时间，日程 tick 用其避免立刻重锁。 */
+    private long lastFreeWindowAt;
     private static final long OVERLAY_RETRY_MS = 15_000L;
     private static final long ACCESSIBILITY_FALLBACK_COOLDOWN_MS = 1_500L;
     private static final int MAX_ACCESSIBILITY_FALLBACKS = 4;
@@ -165,6 +167,14 @@ public class LockService extends Service {
 
         String action = intent == null ? null : intent.getAction();
 
+        // 孩子答对/远程解锁：先在日程早退之前收掉覆盖层，否则日程 tick 会看到旧 UI 又锁回去。
+        if (KeepAlive.ACTION_FREE_WINDOW.equals(action)) {
+            hideOverlay();
+            stopLockAlert();
+            cancelLockUiRetries();
+            lastFreeWindowAt = System.currentTimeMillis();
+        }
+
         // 日程模式：即使当前是家长时段，服务也要保持运行以等待下一个时段边界
         if (pref.isScheduleMode()) {
             startScheduleTicking();
@@ -186,12 +196,6 @@ public class LockService extends Service {
             Log.i(TAG, "ACTION_UNLOCK received");
             unlockAndStop();
             return START_NOT_STICKY;
-        }
-
-        // 孩子答对后进入自由观看：隐藏覆盖层，按当前状态继续计时
-        if (KeepAlive.ACTION_FREE_WINDOW.equals(action)) {
-            hideOverlay();
-            stopLockAlert();
         }
 
         // 家长模式不参与锁屏：清理可能残留的锁定/计时状态并退出
@@ -336,7 +340,9 @@ public class LockService extends Service {
             return;
         }
         boolean child = pref.isChildMode();
-        if (child && !pref.isLocked() && isLockUiActive()) {
+        if (child && !pref.isLocked() && isLockUiActive()
+                && !pref.isTimerActive()
+                && System.currentTimeMillis() - lastFreeWindowAt > 3_000L) {
             // 刚切日程/模式竞态下可能只清了 locked，旧答题页或悬浮层还在：
             // 孩子时段应当保持锁屏，先把状态校正回来，避免“状态自由观看、界面仍锁着”。
             Log.i(TAG, "schedule child with stale lock ui, restoring locked");
@@ -345,8 +351,8 @@ public class LockService extends Service {
         if (child) {
             if (pref.isLocked()) {
                 startWatchdog();
-                showOverlayIfPermitted();
-                scheduleEscalation();
+                // 日程孩子时段也走统一入口，遵守“无障碍优先 -> 悬浮层 -> 通知”。
+                attemptLockUi();
             } else if (pref.isDailyLimitReached()) {
                 pref.clearReward();
                 triggerLock();
@@ -636,6 +642,7 @@ public class LockService extends Service {
         accessibilityFallbackAt = 0;
         accessibilityFallbackAttempts = 0;
         accessibilityFirstAttempted = false;
+        lastFreeWindowAt = 0;
         handler.removeCallbacks(accessibilityFirstTimeoutRunnable);
         pref.setLastLockAt(System.currentTimeMillis());
         lockEscalateAt = System.currentTimeMillis() + LOCK_ESCALATE_MS;
