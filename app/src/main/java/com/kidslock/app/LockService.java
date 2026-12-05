@@ -1028,7 +1028,10 @@ public class LockService extends Service {
     /** 常驻通知的文案；内容不变时不重复 notify，避免每秒打扰系统。 */
     private String notificationText() {
         if (pref.isLocked()) return getString(R.string.notif_locked);
-        if (pref.isTimerPaused()) return getString(R.string.notif_practice);
+        if (pref.isTimerPaused()) {
+            return getString(PrefManager.PAUSE_REASON_PROMPT.equals(pref.getTimerPauseReason())
+                    ? R.string.notif_prompt : R.string.notif_practice);
+        }
         if (pref.isTimerActive()) {
             return getString(R.string.notif_free, formatTime(pref.getRemainingMillis()));
         }
@@ -1038,7 +1041,7 @@ public class LockService extends Service {
     private void updateNotification() {
         // 倒计时按 5 秒分桶：状态不变时不每秒打扰系统
         String key = pref.isLocked() ? "locked"
-                : pref.isTimerPaused() ? "paused"
+                : pref.isTimerPaused() ? ("paused:" + pref.getTimerPauseReason())
                 : pref.isTimerActive() ? ("free:" + (pref.getRemainingMillis() / 5000L))
                 : "idle";
         if (key.equals(lastNotificationText)) return;

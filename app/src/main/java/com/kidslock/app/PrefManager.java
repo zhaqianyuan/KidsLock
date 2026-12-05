@@ -80,6 +80,10 @@ public class PrefManager {
     /** 与 wall clock 并行的单调时钟基准：改系统时间不会延长观看时长。 */
     private static final String KEY_TIMER_END_ELAPSED = "timer_end_elapsed";
     private static final String KEY_TIMER_PAUSE_ELAPSED = "timer_pause_at_elapsed";
+    /** 计时暂停原因：practice=主动答题，prompt=家长留言/受限提示页。 */
+    private static final String KEY_TIMER_PAUSE_REASON = "timer_pause_reason";
+    public static final String PAUSE_REASON_PRACTICE = "practice";
+    public static final String PAUSE_REASON_PROMPT = "prompt";
     /** 后台服务心跳（毫秒时间戳），供看门狗判断服务是否已被系统清理。 */
     private static final String KEY_LAST_HEARTBEAT = "last_heartbeat";
     /** 最近一次收到开机广播的时间（毫秒时间戳），用于设置页诊断。 */
@@ -1732,21 +1736,35 @@ public class PrefManager {
      * 计时未激活或已暂停时无副作用。
      */
     public void pauseTimer() {
+        pauseTimer(PAUSE_REASON_PRACTICE);
+    }
+
+    /** 暂停计时并记录原因：practice / prompt。 */
+    public void pauseTimer(String reason) {
         synchronized (TIMER_LOCK) {
-            pauseTimerLocked();
+            pauseTimerLocked(reason);
         }
     }
 
-    private void pauseTimerLocked() {
+    private void pauseTimerLocked(String reason) {
         if (!isTimerActive() || isTimerPaused()) return;
+        if (!PAUSE_REASON_PROMPT.equals(reason)) reason = PAUSE_REASON_PRACTICE;
         prefs.edit()
                 .putLong(KEY_TIMER_PAUSE_AT, System.currentTimeMillis())
                 .putLong(KEY_TIMER_PAUSE_ELAPSED, SystemClock.elapsedRealtime())
+                .putString(KEY_TIMER_PAUSE_REASON, reason)
                 .apply();
     }
 
     public boolean isTimerPaused() {
         return prefs.getLong(KEY_TIMER_PAUSE_AT, 0) > 0;
+    }
+
+    /** 当前暂停原因；未暂停返回空串。旧数据没有原因时按 practice 兼容。 */
+    public String getTimerPauseReason() {
+        if (!isTimerPaused()) return "";
+        String reason = prefs.getString(KEY_TIMER_PAUSE_REASON, "");
+        return PAUSE_REASON_PROMPT.equals(reason) ? PAUSE_REASON_PROMPT : PAUSE_REASON_PRACTICE;
     }
 
     /**
@@ -1772,6 +1790,7 @@ public class PrefManager {
                 .putLong(KEY_TIMER_END_ELAPSED, endElapsed > 0 ? endElapsed + deltaElapsed : 0)
                 .putLong(KEY_TIMER_PAUSE_AT, 0)
                 .putLong(KEY_TIMER_PAUSE_ELAPSED, 0)
+                .remove(KEY_TIMER_PAUSE_REASON)
                 .apply();
     }
 

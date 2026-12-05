@@ -206,6 +206,8 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** onResume/onPause 维护：后台的宿主不能当作“正在显示”（复审 N-28）。 */
     private boolean promptHostResumed;
+    /** prompt-only 页面是否由本页暂停过计时，关闭时只恢复自己暂停的那次。 */
+    private boolean promptPausedTimer;
 
     /** 能否在本 Activity 自己的窗口里渲染：只看是否正在销毁。 */
     private boolean isPromptHostAttached() {
@@ -477,6 +479,27 @@ public class LockScreenActivity extends AppCompatActivity {
     /** 离开答题界面（退出 / 返回桌面 / 答完）→ 恢复倒计时。 */
     private void resumeTimerForPractice() {
         if (!practiceMode) return;
+        pref.resumeTimer();
+    }
+
+    /**
+     * prompt-only 页面（家长留言/应用受限/内容受限）显示时暂停计时。
+     * 只暂停自己真正暂停的那一次；已锁屏/家长模式/本来就暂停时不处理。
+     */
+    private void pauseTimerForPrompt() {
+        if (promptPausedTimer) return;
+        if (pref == null || !pref.isChildMode() || pref.isLocked()) return;
+        if (!pref.isTimerActive() || pref.isTimerPaused()) return;
+        pref.pauseTimer(PrefManager.PAUSE_REASON_PROMPT);
+        promptPausedTimer = true;
+    }
+
+    /** prompt-only 页面关闭时恢复计时；锁屏/家长模式/已解锁为锁屏状态时不恢复。 */
+    private void resumeTimerForPrompt() {
+        if (!promptPausedTimer) return;
+        promptPausedTimer = false;
+        if (pref == null || !pref.isChildMode() || pref.isLocked()) return;
+        if (!pref.isTimerActive()) return;
         pref.resumeTimer();
     }
 
@@ -1431,7 +1454,10 @@ public class LockScreenActivity extends AppCompatActivity {
         super.onPause();
         // 答题界面离开前台：允许守护服务重新显示覆盖层
         LockService.setLockScreenVisible(false);
-        if (promptOnlyMode) return;
+        if (promptOnlyMode) {
+            resumeTimerForPrompt();
+            return;
+        }
         if (practiceMode) {
             // 离开答题界面（退出/返回桌面/答完）→ 计时继续
             resumeTimerForPractice();
@@ -1446,6 +1472,7 @@ public class LockScreenActivity extends AppCompatActivity {
         promptHostResumed = true;
         updateChallengeBadges();
         if (promptOnlyMode) {
+            pauseTimerForPrompt();
             LockService.setLockScreenVisible(true);
             hideSystemUI();
             return;
@@ -1486,6 +1513,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        resumeTimerForPrompt();
         if (currentInstance == this) currentInstance = null;
         handler.removeCallbacksAndMessages(null);
         roundGeneration++; // 让仍在后台的取题结果失效

@@ -756,7 +756,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("function uninstallChip", js)
         self.assertIn("owner: '所有者'", js)
         self.assertIn("未显式开启，建议开启；所有者通常仍可阻止卸载", js)
-        self.assertIn("/devices-common.js?v=33", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
+        self.assertIn("/devices-common.js?v=34", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("| App 锁屏与答题 | 题库管理 | 集中管控 |", readme)
         shots = (ROOT / "docs" / "screenshots.md").read_text(encoding="utf-8")
@@ -824,6 +824,30 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("attemptLockUi();", lock)
         self.assertIn("!pref.isTimerActive()", lock)
         self.assertIn("System.currentTimeMillis() - lastFreeWindowAt > 3_000L", lock)
+
+
+    def test_prompt_only_pauses_timer(self):
+        """家长留言/应用受限/内容受限页面应暂停间隔计时和每日统计。"""
+        activity = read("LockScreenActivity.java")
+        self.assertIn("private boolean promptPausedTimer;", activity)
+        self.assertIn("private void pauseTimerForPrompt()", activity)
+        self.assertIn("private void resumeTimerForPrompt()", activity)
+        self.assertIn("pauseTimerForPrompt();\n            LockService.setLockScreenVisible(true);", activity)
+        self.assertIn("if (promptOnlyMode) {\n            resumeTimerForPrompt();", activity)
+
+
+    def test_prompt_pause_has_separate_status(self):
+        """提示页暂停不能显示成主动答题，需有独立 pauseReason 和状态文案。"""
+        pref = read("PrefManager.java")
+        self.assertIn("PAUSE_REASON_PROMPT", pref)
+        self.assertIn("public String getTimerPauseReason()", pref)
+        self.assertIn("pref.pauseTimer(PrefManager.PAUSE_REASON_PROMPT)", read("LockScreenActivity.java"))
+        self.assertIn('"prompt_paused"', read("DeviceHeartbeat.java"))
+        self.assertIn('"pauseReason"', read("WebRemoteServer.java"))
+        dash = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "dashboard.js").read_text(encoding="utf-8")
+        self.assertIn("promptPaused", dash)
+        devices = (ROOT / "shared" / "devices-common.js").read_text(encoding="utf-8")
+        self.assertIn("prompt_paused", devices)
 
 
 if __name__ == "__main__":
