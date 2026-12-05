@@ -359,8 +359,8 @@ public final class DeviceHeartbeat {
                     remaining = pref.getRewardRemainingMillis() / 1000L;
                     code = "locked_reward";
                 } else if (pref.isDailyLimitReached()) {
-                    code = pref.isChallengeEnabled() ? "locked_daily_challenge" : "locked_daily_parent";
-                } else if (pref.isDailyLimitEnabled()) {
+                    code = pref.isChallengeEnabledToday() ? "locked_daily_challenge" : "locked_daily_parent";
+                } else if (pref.isDailyLimitEnabledToday()) {
                     remaining = pref.getDailyRemainingSeconds();
                     code = "locked_daily_remaining";
                 } else {
@@ -395,7 +395,7 @@ public final class DeviceHeartbeat {
             rounds.put("challenge", pref.getDailyChallengeRounds());
             o.put("rounds", rounds);
             o.put("remaining_seconds", pref.getDailyRemainingSeconds());
-            o.put("limit_enabled", pref.isDailyLimitEnabled());
+            o.put("limit_enabled", pref.isDailyLimitEnabledToday());
             o.put("total_seconds", pref.getDailyTotalSeconds());
             o.put("reward_seconds", pref.getDailyRewardSeconds());
             int[] counts = pref.getBadgeCounts();

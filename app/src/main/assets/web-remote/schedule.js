@@ -19,6 +19,19 @@
     parent: '家长',
     remove: '删除',
     addSlot: '+ 添加时段',
+    useGlobal: '使用全局设置',
+    dailyTitle: '每日自由观看总时长',
+    dailyEnabled: '启用每日总时长限制（0:00 = 关闭）',
+    dailyHour: '小时（0~23）',
+    dailyMinute: '分钟（0~59）',
+    challengeTitle: '答题挑战',
+    challengeEnabled: '启用答题挑战',
+    challengeQuestions: '挑战题数（1~100）',
+    challengeMaxWrong: '允许错题数（0~50）',
+    challengeRewardLimitEnabled: '限制每日奖励次数',
+    challengeRewardLimit: '每日奖励次数（1~20）',
+    errDaily: '{0}：每日限时设置不正确',
+    errChallenge: '{0}：答题挑战设置不正确',
     copyWeekdaysEmpty: '周一没有时段可复制',
     copyWeekdaysConfirm: '用周一的时段覆盖周二到周五？',
     copyWeekendEmpty: '周六没有时段可复制',
@@ -33,6 +46,8 @@
       SCHEDULE_TIME_INVALID: '{0}：时间必须使用 HH:mm',
       SCHEDULE_TIME_ORDER: '{0}：开始时间必须早于结束时间（{1} → {2}）',
       SCHEDULE_MODE_INVALID: '{0}：时段模式错误',
+      SCHEDULE_DAILY_INVALID: '{0}：每日限时设置不正确',
+      SCHEDULE_CHALLENGE_INVALID: '{0}：答题挑战设置不正确',
       SCHEDULE_OVERLAP: '{0}：{1}-{2} 与 {3}-{4} 重叠'
     },
     saveFailed: '保存失败，请重试',
@@ -93,6 +108,130 @@
 
   function cloneRow(t) { return {start: t.start, end: t.end, mode: t.mode}; }
 
+  function inputValue(name, fallback) {
+    var el = doc.querySelector('[name="' + name + '"]');
+    if (!el) return fallback;
+    var n = parseInt(el.value, 10);
+    return isNaN(n) ? fallback : n;
+  }
+
+  function inputChecked(name) {
+    var el = doc.querySelector('[name="' + name + '"]');
+    return !!(el && el.checked);
+  }
+
+  function globalDaily() {
+    return {
+      enabled: inputChecked('daily_on'),
+      minutes: inputValue('daily_hour', 0) * 60 + inputValue('daily_min', 0)
+    };
+  }
+
+  function globalChallenge() {
+    return {
+      enabled: inputChecked('challenge_on'),
+      questions: inputValue('challenge_questions', 20),
+      maxWrong: inputValue('challenge_max_wrong', 3),
+      rewardLimitEnabled: inputChecked('challenge_reward_limit_enabled'),
+      rewardLimit: inputValue('challenge_reward_limit', 3)
+    };
+  }
+
+  function overrideHtml() {
+    return '<div class=sched-overrides>'
+      + '<div class=sched-override-group><b>' + TEXT.dailyTitle + '</b>'
+      + '<label><input type=checkbox class=schedDailyInherit> ' + TEXT.useGlobal + '</label>'
+      + '<div class=schedDailyFields>'
+      + '<label><input type=checkbox class=schedDailyEnabled> ' + TEXT.dailyEnabled + '</label>'
+      + '<div class=sched-override-row>'
+      + '<label>' + TEXT.dailyHour + '<input type=number class=schedDailyHour min=0 max=23></label>'
+      + '<label>' + TEXT.dailyMinute + '<input type=number class=schedDailyMinute min=0 max=59></label>'
+      + '</div></div></div>'
+      + '<div class=sched-override-group><b>' + TEXT.challengeTitle + '</b>'
+      + '<label><input type=checkbox class=schedChallengeInherit> ' + TEXT.useGlobal + '</label>'
+      + '<div class=schedChallengeFields>'
+      + '<label><input type=checkbox class=schedChallengeEnabled> ' + TEXT.challengeEnabled + '</label>'
+      + '<label>' + TEXT.challengeQuestions + '<input type=number class=schedChallengeQuestions min=1 max=100></label>'
+      + '<label>' + TEXT.challengeMaxWrong + '<input type=number class=schedChallengeMaxWrong min=0 max=50></label>'
+      + '<label><input type=checkbox class=schedChallengeRewardLimitEnabled> ' + TEXT.challengeRewardLimitEnabled + '</label>'
+      + '<label>' + TEXT.challengeRewardLimit + '<input type=number class=schedChallengeRewardLimit min=1 max=20></label>'
+      + '</div></div></div>';
+  }
+
+  function setOverrideFields(wrap, ov) {
+    var daily = ov && ov.daily;
+    var challenge = ov && ov.challenge;
+    var gd = globalDaily();
+    var gc = globalChallenge();
+    var dailyIndependent = !!(daily && daily.inherit === false);
+    var challengeIndependent = !!(challenge && challenge.inherit === false);
+    var dailyValues = dailyIndependent ? daily : gd;
+    var challengeValues = challengeIndependent ? challenge : gc;
+    var di = wrap.querySelector('.schedDailyInherit');
+    var ci = wrap.querySelector('.schedChallengeInherit');
+    di.checked = !dailyIndependent;
+    ci.checked = !challengeIndependent;
+    wrap.querySelector('.schedDailyEnabled').checked = !!dailyValues.enabled;
+    wrap.querySelector('.schedDailyHour').value = Math.floor((dailyValues.minutes || 0) / 60);
+    wrap.querySelector('.schedDailyMinute').value = (dailyValues.minutes || 0) % 60;
+    wrap.querySelector('.schedChallengeEnabled').checked = !!challengeValues.enabled;
+    wrap.querySelector('.schedChallengeQuestions').value = challengeValues.questions || 20;
+    wrap.querySelector('.schedChallengeMaxWrong').value = challengeValues.maxWrong || 0;
+    wrap.querySelector('.schedChallengeRewardLimitEnabled').checked = !!challengeValues.rewardLimitEnabled;
+    wrap.querySelector('.schedChallengeRewardLimit').value = challengeValues.rewardLimit || 3;
+    toggleOverrideFields(wrap);
+  }
+
+  function toggleOverrideFields(wrap) {
+    var dailyOn = !wrap.querySelector('.schedDailyInherit').checked;
+    var challengeOn = !wrap.querySelector('.schedChallengeInherit').checked;
+    var dailyFields = wrap.querySelector('.schedDailyFields');
+    var challengeFields = wrap.querySelector('.schedChallengeFields');
+    var inputs = dailyFields.querySelectorAll('input');
+    for (var i = 0; i < inputs.length; i++) inputs[i].disabled = !dailyOn;
+    inputs = challengeFields.querySelectorAll('input');
+    for (var j = 0; j < inputs.length; j++) inputs[j].disabled = !challengeOn;
+  }
+
+  function readOverrides(wrap) {
+    var out = {};
+    if (!wrap.querySelector('.schedDailyInherit').checked) {
+      var minutes = Math.max(0, Math.min(1439,
+        parseInt(wrap.querySelector('.schedDailyHour').value, 10) * 60
+        + parseInt(wrap.querySelector('.schedDailyMinute').value, 10)));
+      out.daily = {
+        inherit: false,
+        enabled: wrap.querySelector('.schedDailyEnabled').checked,
+        minutes: minutes
+      };
+    }
+    if (!wrap.querySelector('.schedChallengeInherit').checked) {
+      out.challenge = {
+        inherit: false,
+        enabled: wrap.querySelector('.schedChallengeEnabled').checked,
+        questions: parseInt(wrap.querySelector('.schedChallengeQuestions').value, 10),
+        maxWrong: parseInt(wrap.querySelector('.schedChallengeMaxWrong').value, 10),
+        rewardLimitEnabled: wrap.querySelector('.schedChallengeRewardLimitEnabled').checked,
+        rewardLimit: parseInt(wrap.querySelector('.schedChallengeRewardLimit').value, 10)
+      };
+    }
+    return out;
+  }
+
+  function copyOverrides(source, sourceKey, targetKeys) {
+    var out = {};
+    for (var key in source) {
+      if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
+      out[key] = clone(source[key]);
+    }
+    var src = out[sourceKey];
+    for (var i = 0; i < targetKeys.length; i++) {
+      if (src) out[targetKeys[i]] = clone(src);
+      else delete out[targetKeys[i]];
+    }
+    return out;
+  }
+
   /** 按开始时间排序并返回新数组（不修改入参）。 */
   function sortByStart(list) {
     var copy = [];
@@ -150,6 +289,28 @@
       var res = validateDayRows(days[key] || []);
       if (res) return dayMessage(name, res);
     }
+    var overrides = data.overrides || {};
+    for (var oi = 0; oi < DAYS.length; oi++) {
+      var okey = DAYS[oi][0], oname = DAY_NAMES[okey];
+      var ov = overrides[okey];
+      if (!ov) continue;
+      if (ov.daily && ov.daily.inherit !== true) {
+        var minutes = parseInt(ov.daily.minutes, 10);
+        if (isNaN(minutes) || minutes < 0 || minutes > 1439) {
+          return fmt(TEXT.errDaily, [oname]);
+        }
+      }
+      if (ov.challenge && ov.challenge.inherit !== true) {
+        var questions = parseInt(ov.challenge.questions, 10);
+        var wrong = parseInt(ov.challenge.maxWrong, 10);
+        var reward = parseInt(ov.challenge.rewardLimit, 10);
+        if (isNaN(questions) || questions < 1 || questions > 100
+            || isNaN(wrong) || wrong < 0 || wrong > questions - 1
+            || isNaN(reward) || reward < 1 || reward > 20) {
+          return fmt(TEXT.errChallenge, [oname]);
+        }
+      }
+    }
     return '';
   }
 
@@ -197,10 +358,12 @@
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function normalize(data) {
-    var out = {default: data.default === 'CHILD' ? 'CHILD' : 'PARENT', days: {}};
+    var out = {default: data.default === 'CHILD' ? 'CHILD' : 'PARENT', days: {}, overrides: {}};
     for (var k = 0; k < DAYS.length; k++) {
       var key = DAYS[k][0];
       out.days[key] = sortByStart((data.days && data.days[key]) || []);
+      var ov = data.overrides && data.overrides[key];
+      if (ov && typeof ov === 'object') out.overrides[key] = clone(ov);
     }
     return out;
   }
@@ -313,16 +476,21 @@
         validateDayAt(wi);
       };
       wrap.appendChild(add);
+      wrap.insertAdjacentHTML('beforeend', overrideHtml());
+      setOverrideFields(wrap, (draft.overrides && draft.overrides[d[0]]) || null);
       box.appendChild(wrap);
     });
     doc.getElementById('schedDefault').value = draft.default === 'CHILD' ? 'CHILD' : 'PARENT';
   }
 
   function collect() {
-    var out = {default: doc.getElementById('schedDefault').value, days: {}};
+    var out = {default: doc.getElementById('schedDefault').value, days: {}, overrides: {}};
     var wraps = dayWraps();
     for (var wi = 0; wi < wraps.length; wi++) {
-      out.days[DAYS[wi][0]] = collectDay(wraps[wi]);
+      var key = DAYS[wi][0];
+      out.days[key] = collectDay(wraps[wi]);
+      var ov = readOverrides(wraps[wi]);
+      if (ov.daily || ov.challenge) out.overrides[key] = ov;
     }
     return out;
   }
@@ -332,6 +500,7 @@
     if (!(data.days.mon || []).length) { setSchedError(TEXT.copyWeekdaysEmpty); return; }
     if (!root.confirm(TEXT.copyWeekdaysConfirm)) return;
     data.days = copyDays(data.days, 'mon', ['tue', 'wed', 'thu', 'fri']);
+    data.overrides = copyOverrides(data.overrides || {}, 'mon', ['tue', 'wed', 'thu', 'fri']);
     draft = data;
     render();
     setSchedError(validateVisibleDays());
@@ -342,6 +511,7 @@
     if (!(data.days.sat || []).length) { setSchedError(TEXT.copyWeekendEmpty); return; }
     if (!root.confirm(TEXT.copyWeekendConfirm)) return;
     data.days = copyDays(data.days, 'sat', ['sun']);
+    data.overrides = copyOverrides(data.overrides || {}, 'sat', ['sun']);
     draft = data;
     render();
     setSchedError(validateVisibleDays());
@@ -365,7 +535,16 @@
 
   // 实时校验：改时间/模式只重算当天，不阻塞编辑。
   doc.getElementById('schedDays').addEventListener('change', function (e) {
-    if (!e.target || e.target.tagName !== 'SELECT') return;
+    if (!e.target) return;
+    if (e.target.classList
+        && (e.target.classList.contains('schedDailyInherit')
+            || e.target.classList.contains('schedChallengeInherit'))) {
+      var node = e.target;
+      while (node && node.className !== 'card') node = node.parentNode;
+      if (node) toggleOverrideFields(node);
+      return;
+    }
+    if (e.target.tagName !== 'SELECT') return;
     var wrap = e.target;
     while (wrap && wrap.className !== 'card') wrap = wrap.parentNode;
     if (!wrap) return;

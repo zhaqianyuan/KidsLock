@@ -1995,10 +1995,76 @@ public class WebRemoteServer {
             } catch (Exception ignore) {
             }
         }
+        JSONObject overrides = root.optJSONObject("overrides");
+        JSONObject normalizedOverrides = new JSONObject();
+        if (overrides != null) {
+            for (String key : keys) {
+                JSONObject inputDay = overrides.optJSONObject(key);
+                if (inputDay == null) continue;
+                JSONObject outDay = new JSONObject();
+                JSONObject daily = inputDay.optJSONObject("daily");
+                if (daily != null) {
+                    if (daily.optBoolean("inherit", false)) {
+                        try {
+                            outDay.put("daily", new JSONObject().put("inherit", true));
+                        } catch (Exception ignore) {
+                        }
+                    } else {
+                        int minutes = daily.optInt("minutes", 0);
+                        if (minutes < 0 || minutes > 1439) {
+                            return scheduleError("SCHEDULE_DAILY_INVALID", "day", key);
+                        }
+                        try {
+                            outDay.put("daily", new JSONObject()
+                                    .put("inherit", false)
+                                    .put("enabled", daily.optBoolean("enabled", false))
+                                    .put("minutes", minutes));
+                        } catch (Exception ignore) {
+                        }
+                    }
+                }
+                JSONObject challenge = inputDay.optJSONObject("challenge");
+                if (challenge != null) {
+                    if (challenge.optBoolean("inherit", false)) {
+                        try {
+                            outDay.put("challenge", new JSONObject().put("inherit", true));
+                        } catch (Exception ignore) {
+                        }
+                    } else {
+                        int questions = challenge.optInt("questions", 20);
+                        int maxWrong = challenge.optInt("maxWrong", 0);
+                        int rewardLimit = challenge.optInt("rewardLimit", 3);
+                        if (questions < 1 || questions > 100
+                                || maxWrong < 0 || maxWrong > questions - 1
+                                || rewardLimit < 1 || rewardLimit > 20) {
+                            return scheduleError("SCHEDULE_CHALLENGE_INVALID", "day", key);
+                        }
+                        try {
+                            outDay.put("challenge", new JSONObject()
+                                    .put("inherit", false)
+                                    .put("enabled", challenge.optBoolean("enabled", false))
+                                    .put("questions", questions)
+                                    .put("maxWrong", maxWrong)
+                                    .put("rewardLimitEnabled", challenge.optBoolean("rewardLimitEnabled", false))
+                                    .put("rewardLimit", rewardLimit));
+                        } catch (Exception ignore) {
+                        }
+                    }
+                }
+                if (outDay.length() > 0) {
+                    try {
+                        normalizedOverrides.put(key, outDay);
+                    } catch (Exception ignore) {
+                    }
+                }
+            }
+        }
+
         JSONObject normalized = new JSONObject();
         try {
             normalized.put("default", defaultMode);
             normalized.put("days", normalizedDays);
+            normalized.put("overrides", normalizedOverrides);
         } catch (Exception ignore) {
         }
         pref.setScheduleDefaultMode(defaultMode);
@@ -2357,10 +2423,10 @@ public class WebRemoteServer {
         put(status, "rewardActive", pref.isRewardActive());
         put(status, "rewardRemainingSeconds", pref.getRewardRemainingMillis() / 1000L);
         put(status, "dailyReached", pref.isDailyLimitReached());
-        put(status, "challengeEnabled", pref.isChallengeEnabled());
-        put(status, "dailyEnabled", pref.isDailyLimitEnabled());
+        put(status, "challengeEnabled", pref.isChallengeEnabledToday());
+        put(status, "dailyEnabled", pref.isDailyLimitEnabledToday());
         put(status, "dailyRemainingSeconds", pref.getDailyRemainingSeconds());
-        put(status, "dailyLimitMinutes", pref.getDailyLimitMinutes());
+        put(status, "dailyLimitMinutes", pref.getDailyLimitMinutesToday());
         put(status, "paused", pref.isTimerPaused());
         put(status, "pauseReason", pref.getTimerPauseReason());
         put(status, "timerActive", pref.isTimerActive());
@@ -2411,7 +2477,7 @@ public class WebRemoteServer {
         put(today, "practiceRounds", pref.getDailyPracticeRounds());
         put(today, "limitRounds", pref.getDailyLimitRounds());
         put(today, "challengeRounds", pref.getDailyChallengeRounds());
-        put(today, "enabled", pref.isDailyLimitEnabled());
+        put(today, "enabled", pref.isDailyLimitEnabledToday());
         put(today, "remainingSeconds", pref.getDailyRemainingSeconds());
         put(today, "totalSeconds", pref.getDailyTotalSeconds());
         put(today, "badgePeriod", pref.getBadgePeriod());
