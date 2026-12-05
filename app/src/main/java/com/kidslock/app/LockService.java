@@ -275,6 +275,7 @@ public class LockService extends Service {
 
     /** 家长模式的统一收尾：闹钟、唤醒锁、覆盖层、通知、服务本身一次清干净。 */
     private void stopEverything() {
+        stopScheduleTicking();
         hideOverlay();
         stopLockAlert();
         cancelLockUiRetries();
@@ -289,10 +290,15 @@ public class LockService extends Service {
 
     private Runnable scheduleRunnable;
 
-    private void startScheduleTicking() {
+    private void stopScheduleTicking() {
         if (scheduleRunnable != null) {
             handler.removeCallbacks(scheduleRunnable);
+            scheduleRunnable = null;
         }
+    }
+
+    private void startScheduleTicking() {
+        stopScheduleTicking();
         scheduleRunnable = new Runnable() {
             @Override
             public void run() {
@@ -308,10 +314,29 @@ public class LockService extends Service {
     /** 日程模式：按当前有效模式启动/释放孩子锁屏，不重置每日已用时长。 */
     private void tickSchedule() {
         if (!pref.isScheduleMode()) {
+            stopScheduleTicking();
+            if (pref.isChildMode()) {
+                // Dashboard / 设置页已切回孩子模式：保留服务，交给 onStartCommand 的锁屏链路。
+                if (pref.isLocked()) {
+                    Log.i(TAG, "schedule left, keep child lock ui");
+                    startWatchdog();
+                    return;
+                }
+                stopEverything();
+                return;
+            }
+            // 切到家长模式：释放日程锁屏后再停止服务。
+            releaseScheduleParent();
             stopEverything();
             return;
         }
         boolean child = pref.isChildMode();
+        if (child && !pref.isLocked() && isLockUiActive()) {
+            // 刚切日程/模式竞态下可能只清了 locked，旧答题页或悬浮层还在：
+            // 孩子时段应当保持锁屏，先把状态校正回来，避免“状态自由观看、界面仍锁着”。
+            Log.i(TAG, "schedule child with stale lock ui, restoring locked");
+            pref.setLocked(true);
+        }
         if (child) {
             if (pref.isLocked()) {
                 startWatchdog();
@@ -360,14 +385,15 @@ public class LockService extends Service {
         if (pref.isLocked()) {
             pref.setLocked(false);
             pref.setHomeAliasEnabled(this, false);
-            hideOverlay();
-            stopLockAlert();
-            cancelLockUiRetries();
-            releaseWakeLock();
-            KeepAlive.cancelTimerExpiry(this);
-            KeepAlive.cancelWatchdog(this);
-            LockScreenActivity.finishForScheduleParent();
         }
+        // 即使 locked 已被外部清掉，也要收掉可能残留的旧锁屏界面。
+        hideOverlay();
+        stopLockAlert();
+        cancelLockUiRetries();
+        releaseWakeLock();
+        KeepAlive.cancelTimerExpiry(this);
+        KeepAlive.cancelWatchdog(this);
+        LockScreenActivity.finishForScheduleParent();
         pref.stopTimer();
     }
 

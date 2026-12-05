@@ -1902,11 +1902,20 @@ public class WebRemoteServer {
     /** 切到日程模式：服务保持运行，由日程 tick 计算当前时段。 */
     private void applyScheduleMode() {
         pref.setMode(PrefManager.MODE_SCHEDULE);
-        pref.setLocked(false);
+        boolean childPeriod = pref.isChildMode();
         pref.setHomeAliasEnabled(context, false);
         pref.stopTimer();
+        if (childPeriod) {
+            // 孩子时段保留原锁屏状态与界面，交给 schedule tick 继续守护。
+            // 不能先 setLocked(false)：否则状态显示自由观看，但旧答题页/悬浮层还在。
+            KeepAlive.startService(context, null);
+            return;
+        }
+        // 家长时段：清锁并关闭旧锁屏界面后再启动日程 tick。
+        pref.setLocked(false);
+        LockService.hideOverlayForPrompt();
+        LockScreenActivity.finishForScheduleParent();
         KeepAlive.startService(context, null);
-        if (pref.isParentMode()) LockScreenActivity.finishForScheduleParent();
     }
 
     /** 保存日程浮窗；返回错误文案，null 表示成功。 */

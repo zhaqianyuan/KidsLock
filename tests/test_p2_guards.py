@@ -786,5 +786,24 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("public static boolean isLockUiActive()", lock)
 
 
+    def test_schedule_tick_does_not_stop_new_lock_ui(self):
+        """日程切回孩子模式后，旧 schedule tick 不能把刚启动的锁屏服务停掉。"""
+        lock = read("LockService.java")
+        self.assertIn("private void stopScheduleTicking()", lock)
+        self.assertIn("schedule left, keep child lock ui", lock)
+        self.assertIn("stopScheduleTicking();\n            if (pref.isChildMode())", lock)
+
+
+    def test_schedule_child_switch_keeps_lock_state(self):
+        """切日程孩子时段保留锁屏，家长时段清锁并收界面。"""
+        web = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app" / "WebRemoteServer.java").read_text(encoding="utf-8")
+        self.assertIn("boolean childPeriod = pref.isChildMode();", web)
+        self.assertIn("if (childPeriod) {", web)
+        self.assertNotIn("pref.setMode(PrefManager.MODE_SCHEDULE);\n        pref.setLocked(false);", web)
+        lock = read("LockService.java")
+        self.assertIn("schedule child with stale lock ui, restoring locked", lock)
+        self.assertIn("即使 locked 已被外部清掉", lock)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
