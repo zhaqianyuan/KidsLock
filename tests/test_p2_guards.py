@@ -878,19 +878,24 @@ class P2GuardsTest(unittest.TestCase):
         for name in ("currentScheduleDayKey", "isDailyLimitEnabledToday",
                      "getDailyLimitMinutesToday", "isChallengeEnabledToday",
                      "getChallengeQuestionsToday", "getChallengeMaxWrongToday",
-                     "isChallengeRewardLimitEnabledToday", "getChallengeRewardLimitToday"):
+                     "isChallengeRewardLimitEnabledToday", "getChallengeRewardLimitToday",
+                     "getRewardMinutesToday"):
             self.assertIn(name, pref)
         web = read("WebRemoteServer.java")
         self.assertIn("SCHEDULE_DAILY_INVALID", web)
         self.assertIn("SCHEDULE_CHALLENGE_INVALID", web)
         self.assertIn("normalizedOverrides", web)
+        self.assertIn('"rewardMinutes"', web)
         js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "schedule.js").read_text(encoding="utf-8")
         self.assertIn("function overrideHtml()", js)
         self.assertIn("function readOverrides(wrap)", js)
         self.assertIn("TEXT.useGlobal", js)
         self.assertIn("out.overrides", js)
+        self.assertIn("schedChallengeRewardHour", js)
+        self.assertIn("sched-overrides-toggle", js)
         css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
         self.assertIn(".sched-overrides{", css)
+        self.assertIn(".sched-overrides-body[hidden]", css)
 
 
 if __name__ == "__main__":

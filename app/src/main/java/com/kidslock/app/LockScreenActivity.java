@@ -1155,7 +1155,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 今日时限用完后，家长解锁/挑战成功发放奖励时长，不再清零每日已用时长。 */
     private void startRewardUnlock() {
-        pref.startReward(pref.getRewardMinutes());
+        pref.startReward(pref.getRewardMinutesToday());
         unlockChild();
     }
 

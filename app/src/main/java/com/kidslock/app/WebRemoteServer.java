@@ -1585,7 +1585,7 @@ public class WebRemoteServer {
     /** 远程家长解锁：与锁屏页家长 PIN 解锁一致，进入自由观看并关闭锁屏页。 */
     private void remoteUnlock() {
         if (pref.isDailyLimitReached()) {
-            pref.startReward(pref.getRewardMinutes());
+            pref.startReward(pref.getRewardMinutesToday());
         }
         pref.setLocked(false);
         pref.setHomeAliasEnabled(context, false);
@@ -2033,9 +2033,11 @@ public class WebRemoteServer {
                     } else {
                         int questions = challenge.optInt("questions", 20);
                         int maxWrong = challenge.optInt("maxWrong", 0);
+                        int rewardMinutes = challenge.optInt("rewardMinutes", pref.getRewardMinutes());
                         int rewardLimit = challenge.optInt("rewardLimit", 3);
                         if (questions < 1 || questions > 100
                                 || maxWrong < 0 || maxWrong > questions - 1
+                                || rewardMinutes < 1 || rewardMinutes > 1439
                                 || rewardLimit < 1 || rewardLimit > 20) {
                             return scheduleError("SCHEDULE_CHALLENGE_INVALID", "day", key);
                         }
@@ -2045,6 +2047,7 @@ public class WebRemoteServer {
                                     .put("enabled", challenge.optBoolean("enabled", false))
                                     .put("questions", questions)
                                     .put("maxWrong", maxWrong)
+                                    .put("rewardMinutes", rewardMinutes)
                                     .put("rewardLimitEnabled", challenge.optBoolean("rewardLimitEnabled", false))
                                     .put("rewardLimit", rewardLimit));
                         } catch (Exception ignore) {

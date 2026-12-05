@@ -20,6 +20,9 @@
     remove: '删除',
     addSlot: '+ 添加时段',
     useGlobal: '使用全局设置',
+    advanced: '每日覆盖设置',
+    useGlobalSummary: '使用全局',
+    independentSummary: '独立设置',
     dailyTitle: '每日自由观看总时长',
     dailyEnabled: '启用每日总时长限制（0:00 = 关闭）',
     dailyHour: '小时（0~23）',
@@ -28,6 +31,8 @@
     challengeEnabled: '启用答题挑战',
     challengeQuestions: '挑战题数（1~100）',
     challengeMaxWrong: '允许错题数（0~50）',
+    rewardHour: '奖励小时（0~23）',
+    rewardMinute: '奖励分钟（0~59）',
     challengeRewardLimitEnabled: '限制每日奖励次数',
     challengeRewardLimit: '每日奖励次数（1~20）',
     errDaily: '{0}：每日限时设置不正确',
@@ -132,6 +137,7 @@
       enabled: inputChecked('challenge_on'),
       questions: inputValue('challenge_questions', 20),
       maxWrong: inputValue('challenge_max_wrong', 3),
+      rewardMinutes: inputValue('reward_hour', 0) * 60 + inputValue('reward_min', 30),
       rewardLimitEnabled: inputChecked('challenge_reward_limit_enabled'),
       rewardLimit: inputValue('challenge_reward_limit', 3)
     };
@@ -139,6 +145,11 @@
 
   function overrideHtml() {
     return '<div class=sched-overrides>'
+      + '<button type=button class=sched-overrides-toggle>'
+      + '<span class=sched-overrides-arrow>▸</span> '
+      + '<span class=sched-overrides-title>' + TEXT.advanced + '</span>'
+      + '<span class=sched-overrides-summary></span></button>'
+      + '<div class=sched-overrides-body hidden>'
       + '<div class=sched-override-group><b>' + TEXT.dailyTitle + '</b>'
       + '<label><input type=checkbox class=schedDailyInherit> ' + TEXT.useGlobal + '</label>'
       + '<div class=schedDailyFields>'
@@ -153,9 +164,13 @@
       + '<label><input type=checkbox class=schedChallengeEnabled> ' + TEXT.challengeEnabled + '</label>'
       + '<label>' + TEXT.challengeQuestions + '<input type=number class=schedChallengeQuestions min=1 max=100></label>'
       + '<label>' + TEXT.challengeMaxWrong + '<input type=number class=schedChallengeMaxWrong min=0 max=50></label>'
+      + '<div class=sched-override-row>'
+      + '<label>' + TEXT.rewardHour + '<input type=number class=schedChallengeRewardHour min=0 max=23></label>'
+      + '<label>' + TEXT.rewardMinute + '<input type=number class=schedChallengeRewardMinute min=0 max=59></label>'
+      + '</div>'
       + '<label><input type=checkbox class=schedChallengeRewardLimitEnabled> ' + TEXT.challengeRewardLimitEnabled + '</label>'
       + '<label>' + TEXT.challengeRewardLimit + '<input type=number class=schedChallengeRewardLimit min=1 max=20></label>'
-      + '</div></div></div>';
+      + '</div></div></div></div>';
   }
 
   function setOverrideFields(wrap, ov) {
@@ -177,9 +192,38 @@
     wrap.querySelector('.schedChallengeEnabled').checked = !!challengeValues.enabled;
     wrap.querySelector('.schedChallengeQuestions').value = challengeValues.questions || 20;
     wrap.querySelector('.schedChallengeMaxWrong').value = challengeValues.maxWrong || 0;
+    var rewardMinutes = challengeValues.rewardMinutes || 30;
+    wrap.querySelector('.schedChallengeRewardHour').value = Math.floor(rewardMinutes / 60);
+    wrap.querySelector('.schedChallengeRewardMinute').value = rewardMinutes % 60;
     wrap.querySelector('.schedChallengeRewardLimitEnabled').checked = !!challengeValues.rewardLimitEnabled;
     wrap.querySelector('.schedChallengeRewardLimit').value = challengeValues.rewardLimit || 3;
     toggleOverrideFields(wrap);
+  }
+
+  function updateOverrideSummary(wrap) {
+    var dailyOn = !wrap.querySelector('.schedDailyInherit').checked;
+    var challengeOn = !wrap.querySelector('.schedChallengeInherit').checked;
+    var summary = wrap.querySelector('.sched-overrides-summary');
+    if (!summary) return;
+    if (!dailyOn && !challengeOn) {
+      summary.textContent = ' · ' + TEXT.useGlobalSummary;
+      return;
+    }
+    var parts = [];
+    if (dailyOn) {
+      var hours = parseInt(wrap.querySelector('.schedDailyHour').value, 10) || 0;
+      var mins = parseInt(wrap.querySelector('.schedDailyMinute').value, 10) || 0;
+      parts.push(TEXT.dailyTitle + ' ' + (hours > 0 ? hours + '小时' : '') + mins + '分钟');
+    }
+    if (challengeOn) {
+      var questions = parseInt(wrap.querySelector('.schedChallengeQuestions').value, 10) || 0;
+      var wrong = parseInt(wrap.querySelector('.schedChallengeMaxWrong').value, 10) || 0;
+      var reward = (parseInt(wrap.querySelector('.schedChallengeRewardHour').value, 10) || 0) * 60
+        + (parseInt(wrap.querySelector('.schedChallengeRewardMinute').value, 10) || 0);
+      parts.push(TEXT.challengeTitle + ' ' + questions + '题/错' + wrong
+        + ' · 奖励' + reward + '分钟');
+    }
+    summary.textContent = ' · ' + TEXT.independentSummary + '：' + parts.join('；');
   }
 
   function toggleOverrideFields(wrap) {
@@ -191,6 +235,7 @@
     for (var i = 0; i < inputs.length; i++) inputs[i].disabled = !dailyOn;
     inputs = challengeFields.querySelectorAll('input');
     for (var j = 0; j < inputs.length; j++) inputs[j].disabled = !challengeOn;
+    updateOverrideSummary(wrap);
   }
 
   function readOverrides(wrap) {
@@ -206,11 +251,14 @@
       };
     }
     if (!wrap.querySelector('.schedChallengeInherit').checked) {
+      var rewardMinutes = (parseInt(wrap.querySelector('.schedChallengeRewardHour').value, 10) || 0) * 60
+        + (parseInt(wrap.querySelector('.schedChallengeRewardMinute').value, 10) || 0);
       out.challenge = {
         inherit: false,
         enabled: wrap.querySelector('.schedChallengeEnabled').checked,
         questions: parseInt(wrap.querySelector('.schedChallengeQuestions').value, 10),
         maxWrong: parseInt(wrap.querySelector('.schedChallengeMaxWrong').value, 10),
+        rewardMinutes: rewardMinutes,
         rewardLimitEnabled: wrap.querySelector('.schedChallengeRewardLimitEnabled').checked,
         rewardLimit: parseInt(wrap.querySelector('.schedChallengeRewardLimit').value, 10)
       };
@@ -303,9 +351,11 @@
       if (ov.challenge && ov.challenge.inherit !== true) {
         var questions = parseInt(ov.challenge.questions, 10);
         var wrong = parseInt(ov.challenge.maxWrong, 10);
+        var rewardMinutes = parseInt(ov.challenge.rewardMinutes, 10);
         var reward = parseInt(ov.challenge.rewardLimit, 10);
         if (isNaN(questions) || questions < 1 || questions > 100
             || isNaN(wrong) || wrong < 0 || wrong > questions - 1
+            || isNaN(rewardMinutes) || rewardMinutes < 1 || rewardMinutes > 1439
             || isNaN(reward) || reward < 1 || reward > 20) {
           return fmt(TEXT.errChallenge, [oname]);
         }
@@ -544,6 +594,22 @@
       if (node) toggleOverrideFields(node);
       return;
     }
+    if (e.target.classList
+        && (e.target.classList.contains('schedDailyEnabled')
+            || e.target.classList.contains('schedDailyHour')
+            || e.target.classList.contains('schedDailyMinute')
+            || e.target.classList.contains('schedChallengeEnabled')
+            || e.target.classList.contains('schedChallengeQuestions')
+            || e.target.classList.contains('schedChallengeMaxWrong')
+            || e.target.classList.contains('schedChallengeRewardHour')
+            || e.target.classList.contains('schedChallengeRewardMinute')
+            || e.target.classList.contains('schedChallengeRewardLimitEnabled')
+            || e.target.classList.contains('schedChallengeRewardLimit'))) {
+      var fieldNode = e.target;
+      while (fieldNode && fieldNode.className !== 'card') fieldNode = fieldNode.parentNode;
+      if (fieldNode) updateOverrideSummary(fieldNode);
+      return;
+    }
     if (e.target.tagName !== 'SELECT') return;
     var wrap = e.target;
     while (wrap && wrap.className !== 'card') wrap = wrap.parentNode;
@@ -555,6 +621,21 @@
 
   // 删除行后重算当天（不再用 inline onclick）。
   doc.getElementById('schedDays').addEventListener('click', function (e) {
+    var toggle = e.target;
+    while (toggle && toggle !== doc && !(toggle.classList
+        && toggle.classList.contains('sched-overrides-toggle'))) {
+      toggle = toggle.parentNode;
+    }
+    if (toggle && toggle !== doc && toggle.classList
+        && toggle.classList.contains('sched-overrides-toggle')) {
+      var body = toggle.parentNode.querySelector('.sched-overrides-body');
+      if (body) {
+        body.hidden = !body.hidden;
+        var arrow = toggle.querySelector('.sched-overrides-arrow');
+        if (arrow) arrow.textContent = body.hidden ? '▸' : '▾';
+      }
+      return;
+    }
     var btn = e.target;
     if (!btn || !btn.classList || !btn.classList.contains('sched-delete')) return;
     var row = btn.parentNode;

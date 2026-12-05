@@ -433,6 +433,13 @@ public class PrefManager {
                 : o.optBoolean("rewardLimitEnabled", false);
     }
 
+    /** 当前日生效的每日奖励时长（分钟）。 */
+    public int getRewardMinutesToday() {
+        JSONObject o = scheduleOverride("challenge");
+        if (o == null || !o.has("rewardMinutes")) return getRewardMinutes();
+        return Math.min(1439, Math.max(1, o.optInt("rewardMinutes", getRewardMinutes())));
+    }
+
     /** 当前日生效的每日奖励次数。 */
     public int getChallengeRewardLimitToday() {
         JSONObject o = scheduleOverride("challenge");
