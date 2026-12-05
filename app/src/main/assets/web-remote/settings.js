@@ -751,7 +751,7 @@ document.addEventListener('change', function (e) {
     if (daily.enabled) {
       lines.push(fill(t.dailySummary, [source(daily.independent),
         fill(t.dailyOn, [durationText((daily.minutes || 0) * 60),
-          durationText(daily.usedSeconds || 0), durationText(daily.remainingSeconds || 0)])]));
+          durationText(daily.usedSeconds || 0), durationText(daily.remainingSeconds || 0, true)])]));
     } else {
       lines.push(fill(t.dailySummary, [source(daily.independent), t.dailyOff]));
     }
