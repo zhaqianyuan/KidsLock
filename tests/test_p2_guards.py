@@ -863,5 +863,13 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn('class=modal-cancel data-action="closeScheduleModal"', settings)
 
 
+    def test_overlay_state_does_not_check_special_permission(self):
+        """SYSTEM_ALERT_WINDOW 不能当普通权限检查，否则 Android 14 会误报未开启。"""
+        src = read("OverlayState.java")
+        self.assertNotIn('checkSelfPermission("android.permission.SYSTEM_ALERT_WINDOW")', src)
+        self.assertIn("isAppOpsDenied", src)
+        self.assertIn("Settings.canDrawOverlays", src)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
