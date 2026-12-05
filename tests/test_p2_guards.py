@@ -756,7 +756,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("function uninstallChip", js)
         self.assertIn("owner: '所有者'", js)
         self.assertIn("未显式开启，建议开启；所有者通常仍可阻止卸载", js)
-        self.assertIn("/devices-common.js?v=34", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
+        self.assertIn("/devices-common.js?v=35", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("| App 锁屏与答题 | 题库管理 | 集中管控 |", readme)
         shots = (ROOT / "docs" / "screenshots.md").read_text(encoding="utf-8")
@@ -848,6 +848,19 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("promptPaused", dash)
         devices = (ROOT / "shared" / "devices-common.js").read_text(encoding="utf-8")
         self.assertIn("prompt_paused", devices)
+
+
+    def test_owner_state_fallback_and_profile_owner_api(self):
+        """设备 API 顶层要返回 profile_owner；前端兼容旧 NAS 的 permissions 兜底。"""
+        server = (ROOT / "server" / "server.py").read_text(encoding="utf-8")
+        self.assertIn('"profile_owner": rec.get("profile_owner"),\n        "update_supported"', server)
+        js = (ROOT / "shared" / "devices-common.js").read_text(encoding="utf-8")
+        self.assertIn("function ownerState(d, key)", js)
+        self.assertIn("d.permissions[key]", js)
+        self.assertIn("ownerState(d, 'profile_owner')", js)
+        settings = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
+        self.assertIn('class=modal-cancel data-action="closeSectionModal"', settings)
+        self.assertIn('class=modal-cancel data-action="closeScheduleModal"', settings)
 
 
 if __name__ == "__main__":

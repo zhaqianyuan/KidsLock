@@ -1938,6 +1938,7 @@ def _device_view(rec, now):
         "adb_port_5555": rec.get("adb_port_5555"),
         "service_heartbeat_at": _safe_int(rec.get("service_heartbeat_at")),
         "device_owner": rec.get("device_owner"),
+        "profile_owner": rec.get("profile_owner"),
         "update_supported": rec.get("update_supported") is True,
         "update": _update_view(rec.get("update")),
         "version_code": _safe_int(rec.get("version_code")),
