@@ -39,7 +39,7 @@
           summary = limit + ' · ' + watched + text.cards.dailyReached;
         } else {
           summary = limit + ' · ' + watched + text.cards.dailyRemainingPrefix
-            + Math.floor((item.remainingSeconds || 0) / 60) + text.cards.minute;
+            + Math.ceil((item.remainingSeconds || 0) / 60) + text.cards.minute;
         }
       } else if (item.key === 'challenge') {
         summary = item.enabled
