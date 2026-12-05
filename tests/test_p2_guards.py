@@ -826,5 +826,15 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("System.currentTimeMillis() - lastFreeWindowAt > 3_000L", lock)
 
 
+    def test_prompt_only_pauses_timer(self):
+        """家长留言/应用受限/内容受限页面应暂停间隔计时和每日统计。"""
+        activity = read("LockScreenActivity.java")
+        self.assertIn("private boolean promptPausedTimer;", activity)
+        self.assertIn("private void pauseTimerForPrompt()", activity)
+        self.assertIn("private void resumeTimerForPrompt()", activity)
+        self.assertIn("pauseTimerForPrompt();\n            LockService.setLockScreenVisible(true);", activity)
+        self.assertIn("if (promptOnlyMode) {\n            resumeTimerForPrompt();", activity)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
