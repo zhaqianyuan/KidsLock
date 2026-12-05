@@ -40,6 +40,8 @@ public class PrefManager {
             "com.kidslock.app.action.DESKTOP_APPS_CHANGED";
     private static final String KEY_SCHEDULE_JSON = "schedule_json";
     private static final String KEY_SCHEDULE_DEFAULT = "schedule_default";
+    /** 上一次日程有效模式，用于识别家长→孩子时段切换。 */
+    private static final String KEY_LAST_SCHEDULE_EFFECTIVE_MODE = "last_schedule_effective_mode";
 
     private static final String PREF_NAME = "kids_lock_prefs";
     private static final String DIRECT_BOOT_PREF = "kids_lock_directboot";
@@ -248,7 +250,11 @@ public class PrefManager {
                 && !MODE_SCHEDULE.equals(mode)) {
             mode = MODE_CHILD;
         }
-        prefs.edit().putString(KEY_MODE, mode).apply();
+        String previousEffective = getEffectiveMode();
+        prefs.edit()
+                .putString(KEY_LAST_SCHEDULE_EFFECTIVE_MODE, previousEffective)
+                .putString(KEY_MODE, mode)
+                .apply();
         clearScheduleCache();
     }
 
@@ -352,6 +358,16 @@ public class PrefManager {
         prefs.edit().putString(KEY_SCHEDULE_DEFAULT,
                 MODE_CHILD.equals(mode) ? MODE_CHILD : MODE_PARENT).apply();
         clearScheduleCache();
+    }
+
+    public String getLastScheduleEffectiveMode() {
+        return prefs.getString(KEY_LAST_SCHEDULE_EFFECTIVE_MODE, "");
+    }
+
+    public void setLastScheduleEffectiveMode(String mode) {
+        if (MODE_CHILD.equals(mode) || MODE_PARENT.equals(mode)) {
+            prefs.edit().putString(KEY_LAST_SCHEDULE_EFFECTIVE_MODE, mode).apply();
+        }
     }
 
     private void clearScheduleCache() {

@@ -340,6 +340,18 @@ public class LockService extends Service {
             return;
         }
         boolean child = pref.isChildMode();
+        String lastScheduleMode = pref.getLastScheduleEffectiveMode();
+        if (child && PrefManager.MODE_PARENT.equals(lastScheduleMode)) {
+            pref.setLastScheduleEffectiveMode(PrefManager.MODE_CHILD);
+            if (!pref.isLocked()) {
+                Log.i(TAG, "schedule entered child period, send parent notice");
+                PromptManager.showMessage(this, getString(R.string.schedule_child_notice));
+            }
+        } else if (!child && !PrefManager.MODE_PARENT.equals(lastScheduleMode)) {
+            pref.setLastScheduleEffectiveMode(PrefManager.MODE_PARENT);
+        } else if (lastScheduleMode.isEmpty()) {
+            pref.setLastScheduleEffectiveMode(child ? PrefManager.MODE_CHILD : PrefManager.MODE_PARENT);
+        }
         if (child && !pref.isLocked() && isLockUiActive()
                 && !pref.isTimerActive()
                 && System.currentTimeMillis() - lastFreeWindowAt > 3_000L) {
