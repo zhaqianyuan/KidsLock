@@ -845,6 +845,9 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("QuestionBank.flagReview(", lock)
         self.assertIn("saveLocalReviewFlag(", lock)
         self.assertIn("R.string.lock_review_unsupported", lock)
+        # 加载题目时整行隐藏，避免只有勾选框浮在空题干下面
+        self.assertIn("layoutProgressRow.setVisibility(View.GONE)", lock)
+        self.assertIn("layoutProgressRow.setVisibility(hasQuestion ? View.VISIBLE : View.GONE)", lock)
         strings = (ROOT / "app" / "src" / "main" / "res" / "values"
                    / "strings.xml").read_text(encoding="utf-8")
         for key in ("lock_review_ask", "lock_review_flagged",

@@ -216,6 +216,8 @@ public class LockScreenActivity extends AppCompatActivity {
     private TextView tvSubject;
     private TextView tvStem;
     private TextView tvProgress;
+    /** 进度行容器（进度 + 错题反馈勾选框）；加载题目时整行隐藏。 */
+    private View layoutProgressRow;
     /** 错题反馈勾选框（D-42 方案 B）。 */
     private CheckBox cbQuestionFlag;
     /** 反馈请求进行中：禁用勾选框，避免连点产生乱序写回。 */
@@ -510,6 +512,7 @@ public class LockScreenActivity extends AppCompatActivity {
         tvSubject = findViewById(R.id.tvSubject);
         tvStem = findViewById(R.id.tvStem);
         tvProgress = findViewById(R.id.tvProgress);
+        layoutProgressRow = findViewById(R.id.layoutProgressRow);
         tvFeedback = findViewById(R.id.tvFeedback);
         tvChallengeBadges = findViewById(R.id.tvChallengeBadges);
         cbQuestionFlag = findViewById(R.id.cbQuestionFlag);
@@ -958,6 +961,7 @@ public class LockScreenActivity extends AppCompatActivity {
             tvFeedback.setVisibility(View.GONE);
             if (layoutOptions != null) layoutOptions.removeAllViews();
             optionButtons.clear();
+            if (layoutProgressRow != null) layoutProgressRow.setVisibility(View.GONE);
             if (cbQuestionFlag != null) {
                 cbQuestionFlag.setChecked(false);
                 cbQuestionFlag.setText(R.string.lock_review_ask);
@@ -1135,12 +1139,17 @@ public class LockScreenActivity extends AppCompatActivity {
 
     // ==================== 错题反馈（D-42 方案 B） ====================
 
-    /** 按当前题刷新勾选状态；没有题目或请求进行中时禁用。 */
+    /** 按当前题刷新勾选状态；没有题目或加载中时整行隐藏，避免只剩一个勾选框。 */
     private void syncQuestionFlagUi() {
         if (cbQuestionFlag == null) return;
-        boolean available = current != null && current.id != null && !current.id.isEmpty();
-        cbQuestionFlag.setEnabled(available && !flagRequestInFlight);
-        applyQuestionFlagUi(available && current.reviewPending);
+        boolean hasQuestion = current != null;
+        if (layoutProgressRow != null) {
+            layoutProgressRow.setVisibility(hasQuestion ? View.VISIBLE : View.GONE);
+        }
+        boolean flaggable = hasQuestion && current.id != null && !current.id.isEmpty();
+        cbQuestionFlag.setVisibility(flaggable ? View.VISIBLE : View.GONE);
+        cbQuestionFlag.setEnabled(flaggable && !flagRequestInFlight);
+        applyQuestionFlagUi(flaggable && current.reviewPending);
     }
 
     private void applyQuestionFlagUi(boolean flagged) {
