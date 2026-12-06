@@ -982,13 +982,21 @@ class P2GuardsTest(unittest.TestCase):
             min_width = button.get(ns + "minWidth")
             if min_width is not None:
                 self.assertTrue(min_width.startswith("@dimen/"), min_width)
+        step_buttons = [b for b in buttons if b.get(ns + "minWidth") == "@dimen/btn_width_step"]
+        self.assertEqual(25, len(step_buttons))
+        for button in step_buttons:
+            self.assertEqual("@dimen/btn_width_step", button.get(ns + "layout_width"))
+            self.assertEqual("true", button.get(ns + "singleLine"))
+        for button_id in ("btnQuizOrientation", "btnResetReward", "btnConfigOnline", "btnAppBlockChoose"):
+            button = next(b for b in buttons if b.get(ns + "id") == "@+id/" + button_id)
+            self.assertEqual("@dimen/btn_width_primary", button.get(ns + "minWidth"))
         dimen = (ROOT / "app" / "src" / "main" / "res" / "values" / "dimens.xml").read_text(encoding="utf-8")
         for name in ("btn_width_step", "btn_width_short", "btn_width_pair",
                      "btn_width_medium", "btn_width_primary", "btn_width_wide"):
             self.assertIn('name="' + name + '"', dimen)
         port = ROOT / "app" / "src" / "main" / "res" / "values-port" / "dimens.xml"
         self.assertTrue(port.exists())
-        self.assertIn('name="btn_width_pair"', port.read_text(encoding="utf-8"))
+        self.assertIn('<dimen name="btn_width_pair">120dp</dimen>', port.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 竖屏收窄成对按钮，避免两列放不下 -->
-    <dimen name="btn_width_pair">140dp</dimen>
+    <dimen name="btn_width_pair">120dp</dimen>
 </resources>
