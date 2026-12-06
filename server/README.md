@@ -2,6 +2,8 @@
 
 儿童锁屏 App 的 NAS 服务端：Python 服务，默认端口 `8000`。
 
+当前发布版本：`v2.4.0`。普通包 `server_v2.4.0.zip` 与单文件包 `server_v2.4.0_single.zip` 功能一致。
+
 发布形态有两种，功能一致：
 
 - **普通包** `server_<tag>.zip`：`server.py` + `shared/` 静态资源 + `VERSION`（README.md 不放入压缩包），脚本从 `shared/` 读取页面；
@@ -606,6 +608,15 @@ pip install openpyxl
 `server-check` 会校验 OpenAPI 语法、`info.version` 与最新 tag、必需接口和公开接口标记。
 
 ---
+
+## v2.4.0 服务端更新
+
+- 设备页继续支持心跳/在线状态、权限、ADB、远程升级和审计；设备所有者、禁止卸载、远程升级状态改为卡片/浮窗展示。
+- 管理页登录、密码修改、设备页、在线题库、审计页继续拆分模板与静态资源；`shared/` 必须整目录同步并包含 `partials/`。
+- API 路径按 `app` / `device` / `admin` 命名空间整理，错误响应结构统一；设备写接口、会话过期、IPv6 同源和 HTTP 并发容量有更新。
+- 审计页增加移动端布局；在线题库管理页支持前端分页和模板化表单。
+- 数据文件格式未改变，原有 `questions.json`、设备心跳和升级包目录可继续使用。
+- 发布包会写入 `VERSION=v2.4.0`，管理页标题和 `/api/admin/bootstrap` 返回同一版本。
 
 ## 发布版本
 
