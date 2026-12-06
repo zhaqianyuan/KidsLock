@@ -18,7 +18,7 @@
 
     var state = {
       bank: c.bank || { meta: {}, subjects: [], questions: [], path: '' },
-      filters: { subject: '', grade: '', type: '', unit: '', knowledge: '', dup: '' },
+      filters: { subject: '', grade: '', type: '', unit: '', knowledge: '', dup: '', review: '' },
       selected: new Set()
     };
 

@@ -102,6 +102,9 @@
     deleteQuestions: function (ids) {
       return jsonPost('/api/questions/delete', { ids: ids });
     },
+    reviewDone: function (id) {
+      return jsonPost('/api/questions/review-done', { id: id });
+    },
     saveSubject: function (payload) { return jsonPost('/api/subjects', payload); },
     deleteSubject: function (name) { return jsonPost('/api/subjects', { action: 'delete', name: name }); },
     importFile: async function (file, type, updateExisting) {

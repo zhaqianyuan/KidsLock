@@ -158,8 +158,11 @@ check('无 excel 时导出默认禁用', doc.getElementById('exportJsonBtn').dis
 // ---------- 3. 筛选器 / 搜索模板 ----------
 global.AdminShell.mountFilters();
 const filters = doc.getElementById('adminFilters');
-check('筛选器 6 个下拉', filters.querySelectorAll('select').length === 6,
+check('筛选器 7 个下拉', filters.querySelectorAll('select').length === 7,
   'n=' + filters.querySelectorAll('select').length);
+check('复核状态筛选含待复核/已复核',
+  doc.getElementById('filterReview').textContent.indexOf('待复核') >= 0
+  && doc.getElementById('filterReview').textContent.indexOf('已复核') >= 0);
 check('筛选器文案来自 TEXT',
   doc.getElementById('filterSubject').textContent.indexOf('全部学科') >= 0);
 check('题型筛选含选择题/判断题',
@@ -167,6 +170,14 @@ check('题型筛选含选择题/判断题',
   && doc.getElementById('filterType').textContent.indexOf('判断题') >= 0);
 check('清空筛选按钮带 title',
   doc.getElementById('clearFiltersBtn').getAttribute('title') === '清空筛选');
+
+const revQ = [{ id: 'a', review_pending: true }, { id: 'b' }];
+const revPending = global.AdminCore.filterQuestions(revQ, { review: 'pending' }, '').list;
+const revDone = global.AdminCore.filterQuestions(revQ, { review: 'done' }, '').list;
+check('复核状态筛选：待复核只留标记题',
+  revPending.length === 1 && revPending[0].id === 'a', JSON.stringify(revPending));
+check('复核状态筛选：已复核只留未标记题',
+  revDone.length === 1 && revDone[0].id === 'b', JSON.stringify(revDone));
 
 global.AdminShell.mountSearchStats();
 check('搜索框占位文案来自 TEXT',

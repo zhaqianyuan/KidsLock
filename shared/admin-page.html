@@ -7,15 +7,15 @@
 <title>{{TITLE}}</title>
 <link rel="stylesheet" href="fa.css?v=1">
 <link rel="stylesheet" href="/common.css?v=4">
-<link rel="stylesheet" href="/admin.css?v=15">
+<link rel="stylesheet" href="/admin.css?v=16">
 <link rel="stylesheet" href="/auth.css?v=1">
 <script src="/common.js?v=6"></script>
-<script src="/admin-common.js?v=10"></script>
-<script src="/admin-core.js?v=12"></script>
-<script src="/admin-api.js?v=9"></script>
-<script src="/admin-page.js?v=17"></script>
-<script src="/admin-boot.js?v=14"></script>
-<script src="/admin-shell.js?v=12"></script>
+<script src="/admin-common.js?v=11"></script>
+<script src="/admin-core.js?v=13"></script>
+<script src="/admin-api.js?v=10"></script>
+<script src="/admin-page.js?v=18"></script>
+<script src="/admin-boot.js?v=15"></script>
+<script src="/admin-shell.js?v=13"></script>
 </head>
 <body class="{{BODY_CLASS}}" data-mode="{{MODE}}">
 <div class="app">{{AUTH_WARNING}}
@@ -81,7 +81,9 @@
           <div class="fld full"><label data-text="explanation"></label><textarea id="aqExplanation" data-placeholder="explanationPlaceholder"></textarea></div>
         </div>
         <div class="warn hidden" id="aqWarn"></div>
-        <div class="modal-acts"><button type="button" id="aqCancel" data-text="cancel"></button><button type="submit" class="primary" id="aqSave"><i class="fas fa-save"></i> <span data-text="save"></span></button></div>
+        <div class="hint hidden" id="aqReviewStatus"></div>
+        <input type="hidden" id="aqReviewIntent" value="">
+        <div class="modal-acts"><button type="button" id="aqReviewDone" class="hidden"><i class="fas fa-check"></i> <span data-text="reviewDone"></span></button><button type="button" id="aqCancel" data-text="cancel"></button><button type="submit" class="primary" id="aqSave"><i class="fas fa-save"></i> <span data-text="save"></span></button></div>
       </form>
     </div>
   </div>
@@ -238,6 +240,7 @@
   <select id="filterUnit"><option value="" data-text="shell.filterUnit"></option></select>
   <select id="filterKnowledge"><option value="" data-text="shell.filterKnowledge"></option></select>
   <select id="filterDup"><option value="" data-text="shell.filterDupAll"></option><option value="dup" data-text="shell.filterDupOnly"></option><option value="nodup" data-text="shell.filterDupNo"></option></select>
+  <select id="filterReview"><option value="" data-text="shell.filterReviewAll"></option><option value="pending" data-text="shell.filterReviewPending"></option><option value="done" data-text="shell.filterReviewDone"></option></select>
   <button type="button" id="clearFiltersBtn" data-title="shell.clearFilters"><i class="fas fa-filter-circle-xmark"></i></button>
 </template>
 
