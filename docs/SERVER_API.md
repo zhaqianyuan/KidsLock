@@ -67,6 +67,7 @@
 | `/api/questions` | GET | 读取完整题库 |
 | `/api/questions/save` | POST | 新增或更新单道题 |
 | `/api/questions/delete` | POST | 批量删除题目 |
+| `/api/questions/review-done` | POST | 清除题目的「待复核」标记（D-42） |
 | `/api/subjects` | GET | 学科列表及题目数量 |
 | `/api/subjects` | POST | 学科新增 / 修改 / 删除 |
 | `/api/import` | POST | 导入 JSON / XLSX |
@@ -84,6 +85,7 @@
 | `/api/availability` | GET | 按年级 / 学科 / 版本统计可用题量 |
 | `/api/next` | GET | 电视端取题 |
 | `/api/submit` | POST | 回传答题结果与今日统计 |
+| `/api/question-review` | POST | 孩子端标记题目待复核（D-42，无需管理员会话） |
 | `/api/device/heartbeat` | POST | 电视端心跳、Web 状态和设备信息上报 |
 
 ---
@@ -356,6 +358,17 @@ GET /api/admin/audit?type=adb_grant&limit=200
 
 `path` 同为文件名；`data` 为题库快照。
 
+题目对象可能带「待复核」字段（D-42，只增不改）：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `review_pending` | bool | 待复核；缺省视为 false |
+| `review_flag_at` | int | 最近一次被反馈的毫秒时间戳 |
+| `review_flag_by` | string | 反馈来源（`child_id`） |
+| `review_done_at` | int | 最近一次复核完成的毫秒时间戳 |
+
+保存题目（`/api/questions/save`）时，请求体没带上述字段则保留原值；导入更新同 ID 时同样保留。
+
 ### POST /api/questions/save
 
 保存单道题。请求体：
@@ -397,6 +410,27 @@ GET /api/admin/audit?type=adb_grant&limit=200
 ```json
 { "ok": true, "deleted": 2 }
 ```
+
+### POST /api/questions/review-done
+
+家长复核完成：清除「待复核」标记（D-42）。请求体支持单条或批量：
+
+```json
+{ "id": "math_g5_q1" }
+```
+
+```json
+{ "ids": ["math_g5_q1", "math_g5_q2"] }
+```
+
+成功：
+
+```json
+{ "ok": true, "updated": 1 }
+```
+
+- 只对 `review_pending=true` 的题计数；重复调用返回 `updated: 0`；
+- 同时写入 `review_done_at`；`review_flag_*` 保留不动，便于追查。
 
 ### GET /api/subjects
 
@@ -532,9 +566,35 @@ TV API 只由在线服务端提供，内置题库不实现。
 
 按年级 / 学科 / 版本统计可用题量。保持旧版响应结构。
 
+可选参数 `exclude_pending=1`：排除待复核题后统计；缺省保持旧行为（包含）。
+
 ### GET /api/next
 
 电视端取题。保持旧版响应结构。
+
+可选参数 `exclude_pending=1`：排除待复核题（D-42）。缺省或 `0` 时**保持旧行为（包含待复核题）**，旧客户端不受影响。
+
+排除后若剩余题量不足一轮，服务端会回退为包含待复核题，并在响应里返回 `"pending_fallback": true`，客户端可据此提示家长。
+
+### POST /api/question-review
+
+孩子端反馈「这道题有问题」，把题目标记为待复核（D-42）。**不需要管理员会话**（与 `/api/submit`、`/api/device/heartbeat` 同级），由局域网内的设备直接调用。
+
+请求体：
+
+```json
+{ "question_id": "chinese_g7_q12", "child_id": "test107", "pending": true }
+```
+
+成功：
+
+```json
+{ "ok": true, "pending": true }
+```
+
+- `pending=false` 表示撤销反馈（孩子再点一次），会写入 `review_done_at`；
+- 题目不存在返回 `404 + ID_NOT_FOUND`（统一错误结构）；
+- 内置题库不走这个接口：App 直接改本地 `questions.json`。
 
 ### POST /api/submit
 
@@ -552,7 +612,7 @@ TV API 的提示和错误继续按旧版兼容方式返回，不使用 admin API
 
 | 接口 | 上限 |
 |---|---|
-| `/api/questions/save`、`/api/questions/delete` | 256 KB |
+| `/api/questions/save`、`/api/questions/delete`、`/api/questions/review-done`、`/api/question-review` | 256 KB |
 | `/api/subjects`、`/api/mastery/reset` | 64 KB |
 | `/api/import` | 32 MB |
 | `/api/device/heartbeat`、`/api/devices/*` | 16 KB |

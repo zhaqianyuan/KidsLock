@@ -184,6 +184,98 @@ class AdminApiContractTest(unittest.TestCase):
             self.assertIsInstance(body[key], int)
         self.assertGreaterEqual(body["skipped_blank_rows"], 1)
 
+    # ==================== 待复核（D-42） ====================
+
+    def _save_question(self, qid, stem):
+        return self.request("POST", "/api/questions/save", {
+            "question": {
+                "id": qid, "subject": "物理", "grade": 7, "type": "choice",
+                "stem": stem, "options": ["甲", "乙"], "answer": "甲",
+            },
+            "old_id": "",
+        })
+
+    def test_question_review_flow(self):
+        """待复核：标记 → 保存不清标记 → 复核完成 → 默认/排除取题。"""
+        for i in (1, 2):
+            status, body = self._save_question("reviewtest_q%d" % i, "待复核测试题 %d" % i)
+            self.assertEqual(status, 200, body)
+
+        # 标记第 1 题
+        status, body = self.request("POST", "/api/question-review", {
+            "question_id": "reviewtest_q1", "child_id": "t1", "pending": True})
+        self.assertEqual(status, 200, body)
+        self.assertTrue(body["pending"])
+
+        status, body = self.request("GET", "/api/questions")
+        q1 = next(q for q in body["data"]["questions"] if q["id"] == "reviewtest_q1")
+        self.assertTrue(q1["review_pending"])
+        self.assertEqual(q1["review_flag_by"], "t1")
+        self.assertIsInstance(q1["review_flag_at"], int)
+
+        # 模拟表单编辑：payload 不带复核字段，标记不能被清掉
+        status, body = self.request("POST", "/api/questions/save", {
+            "question": {
+                "id": "reviewtest_q1", "subject": "物理", "grade": 7, "type": "choice",
+                "stem": "待复核测试题 1（改）", "options": ["甲", "乙"], "answer": "甲",
+            },
+            "old_id": "reviewtest_q1",
+        })
+        self.assertEqual(status, 200, body)
+        self.assertTrue(body["question"]["review_pending"])
+
+        # 旧客户端：不带 exclude_pending，仍能取到待复核题
+        status, body = self.request(
+            "GET", "/api/next?child_id=t1&count=2&grade=7&subjects=%E7%89%A9%E7%90%86")
+        self.assertEqual(status, 200, body)
+        ids = [q["id"] for q in body["questions"]]
+        self.assertIn("reviewtest_q1", ids)
+        self.assertFalse(body.get("pending_fallback", False))
+
+        # 新客户端排除待复核：count=1 时只剩另一题
+        status, body = self.request(
+            "GET", "/api/next?child_id=t1&count=1&grade=7&subjects=%E7%89%A9%E7%90%86&exclude_pending=1")
+        self.assertEqual(status, 200, body)
+        self.assertEqual([q["id"] for q in body["questions"]], ["reviewtest_q2"])
+        self.assertFalse(body.get("pending_fallback", False))
+
+        # 排除后不够一轮：回退为包含，并给出 pending_fallback
+        status, body = self.request(
+            "GET", "/api/next?child_id=t1&count=2&grade=7&subjects=%E7%89%A9%E7%90%86&exclude_pending=1")
+        self.assertEqual(status, 200, body)
+        self.assertTrue(body.get("pending_fallback", False))
+        self.assertEqual(len(body["questions"]), 2)
+
+        # 可用性统计同样支持排除
+        status, body = self.request(
+            "GET", "/api/availability?grade=7&subjects=%E7%89%A9%E7%90%86&exclude_pending=1")
+        self.assertEqual(status, 200, body)
+        physics = next(s for s in body["subjects"] if s["subject"] == "物理")
+        self.assertEqual(physics["any"], 1)
+
+        # 复核完成：清除标记并记录时间
+        status, body = self.request("POST", "/api/questions/review-done",
+                                    {"id": "reviewtest_q1"})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["updated"], 1)
+
+        status, body = self.request("GET", "/api/questions")
+        q1 = next(q for q in body["data"]["questions"] if q["id"] == "reviewtest_q1")
+        self.assertFalse(q1["review_pending"])
+        self.assertIsInstance(q1["review_done_at"], int)
+
+        # 再复核一次不应重复计数
+        status, body = self.request("POST", "/api/questions/review-done",
+                                    {"id": "reviewtest_q1"})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["updated"], 0)
+
+        # 不存在的题：404 + 统一错误结构
+        status, body = self.request("POST", "/api/question-review",
+                                    {"question_id": "no_such_q", "pending": True})
+        self.assertEqual(status, 404)
+        self.assert_error_shape(body)
+
 
     def assert_error_shape(self, body):
         for key in ("ok", "code", "field", "error"):

@@ -13,6 +13,7 @@
     "HEADERS_TOO_LARGE": "请求头过大",
     "BAD_PARAMS": "参数错误",
     "QUESTION_REQUIRED": "缺少 question",
+  "QUESTION_ID_REQUIRED": "缺少题目 ID",
     "ID_INVALID": "ID 只能包含小写字母、数字、下划线，且以字母开头",
     "FIELD_TOO_LONG": "「{field}」超长（上限 {limit}）",
     "FIELD_LABEL_SUBJECT": "学科",

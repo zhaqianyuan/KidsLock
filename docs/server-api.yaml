@@ -60,6 +60,29 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /api/questions/review-done:
+    post:
+      tags: [admin]
+      summary: Clear the pending-review flag on one or more questions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: string }
+                ids:
+                  type: array
+                  items: { type: string }
+      responses:
+        "200":
+          description: Number of questions whose flag was cleared
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400":
+          $ref: "#/components/responses/BadRequest"
   /api/questions/delete:
     post:
       tags: [admin]
@@ -230,6 +253,8 @@ paths:
       tags: [tv]
       security: []
       summary: Online TV availability lookup
+      parameters:
+        - $ref: "#/components/parameters/ExcludePending"
       responses:
         "400":
           description: Legacy TV error response
@@ -247,6 +272,8 @@ paths:
       tags: [tv]
       security: []
       summary: Online TV next question
+      parameters:
+        - $ref: "#/components/parameters/ExcludePending"
       responses:
         "400":
           description: Legacy TV error response
@@ -256,6 +283,39 @@ paths:
                 $ref: "#/components/schemas/TvError"
         "200":
           description: Next question
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /api/question-review:
+    post:
+      tags: [tv]
+      security: []
+      summary: Child flags a question for parent review (D-42)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question_id]
+              properties:
+                question_id: { type: string }
+                child_id: { type: string }
+                pending: { type: boolean, default: true }
+      responses:
+        "200":
+          description: Flag updated
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400":
+          description: Legacy TV error response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TvError"
+        "404":
+          description: Question not found
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
@@ -760,6 +820,16 @@ components:
       type: apiKey
       in: cookie
       name: KIDLOCK_ADMIN
+  parameters:
+    ExcludePending:
+      name: exclude_pending
+      in: query
+      required: false
+      description: >-
+        1/true 时排除待复核题（D-42）；缺省、0 或 false 保持旧行为（包含待复核题）。
+      schema:
+        type: string
+        enum: ["1", "0", "true", "false"]
   schemas:
     Ok:
       type: object

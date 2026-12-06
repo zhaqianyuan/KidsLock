@@ -3872,8 +3872,12 @@ public class WebRemoteServer {
                                 AdminMessages.get("errors", "DUPLICATE_QUESTION", "id", questions.getJSONObject(i).optString("id")));
                     }
                 }
-                if (existing >= 0) questions.put(existing, q);
-                else questions.put(q);
+                if (existing >= 0) {
+                    carryReviewFields(questions.getJSONObject(existing), q);
+                    questions.put(existing, q);
+                } else {
+                    questions.put(q);
+                }
                 try {
                     BuiltinBank.save(context, root);
                 } catch (Exception e) {
@@ -3910,6 +3914,42 @@ public class WebRemoteServer {
                     reloadBank();
                 }
                 writeJson(out, 200, "{\"ok\":true,\"deleted\":" + deleted + "}");
+                return;
+            }
+            if ("/api/questions/review-done".equals(path) && "POST".equals(method)) {
+                JSONObject req = new JSONObject(text);
+                Set<String> ids = new HashSet<>();
+                JSONArray idsArr = req.optJSONArray("ids");
+                if (idsArr != null) {
+                    for (int i = 0; i < idsArr.length(); i++) ids.add(idsArr.optString(i));
+                }
+                String single = req.optString("id", "").trim();
+                if (!single.isEmpty()) ids.add(single);
+                if (ids.isEmpty()) {
+                    throw new ApiException(400, "QUESTION_ID_REQUIRED", "id",
+                            AdminMessages.get("errors", "QUESTION_ID_REQUIRED"));
+                }
+                JSONArray questions = root.getJSONArray("questions");
+                long now = System.currentTimeMillis();
+                int updated = 0;
+                for (int i = 0; i < questions.length(); i++) {
+                    JSONObject q = questions.getJSONObject(i);
+                    if (ids.contains(q.optString("id")) && q.optBoolean("review_pending", false)) {
+                        q.put("review_pending", false);
+                        q.put("review_done_at", now);
+                        updated++;
+                    }
+                }
+                if (updated > 0) {
+                    try {
+                        BuiltinBank.save(context, root);
+                    } catch (Exception e) {
+                        throw new ApiException(500, "SAVE_FAILED", "",
+                                AdminMessages.get("errors", "SAVE_FAILED", "detail", ""));
+                    }
+                    reloadBank();
+                }
+                writeJson(out, 200, "{\"ok\":true,\"updated\":" + updated + "}");
                 return;
             }
             if ("/api/subjects".equals(path) && "POST".equals(method)) {
@@ -4115,6 +4155,7 @@ public class WebRemoteServer {
                             continue;
                         }
                         q.put("id", qid);
+                        carryReviewFields(oldQ, q);
                         questions.put(index.get(qid), q);
                         contentKeys.remove(oldKey);
                         contentKeys.add(key);
@@ -4160,6 +4201,22 @@ public class WebRemoteServer {
 
     private void reloadBank() {
         bank = QuestionBank.loadFromAssets(context);
+    }
+
+    /** 待复核字段（D-42）：表单/导入没带这些键时沿用旧值，避免编辑把标记清掉。 */
+    private static final String[] REVIEW_FIELDS = {
+            "review_pending", "review_flag_at", "review_flag_by", "review_done_at"};
+
+    private static void carryReviewFields(JSONObject from, JSONObject to) {
+        if (from == null || to == null) return;
+        for (String key : REVIEW_FIELDS) {
+            if (!to.has(key) && from.has(key)) {
+                try {
+                    to.put(key, from.get(key));
+                } catch (Exception ignore) {
+                }
+            }
+        }
     }
 
     private static String questionContentKey(JSONObject q) {
