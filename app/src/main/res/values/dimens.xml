@@ -23,6 +23,14 @@
     <dimen name="btn_corner">8dp</dimen>
     <dimen name="btn_margin">8dp</dimen>
 
+    <!-- 设置页按钮宽度：统一为五类，错题处理使用成对宽度 -->
+    <dimen name="btn_width_step">100dp</dimen>
+    <dimen name="btn_width_short">160dp</dimen>
+    <dimen name="btn_width_pair">160dp</dimen>
+    <dimen name="btn_width_medium">240dp</dimen>
+    <dimen name="btn_width_primary">300dp</dimen>
+    <dimen name="btn_width_wide">360dp</dimen>
+
     <!-- 间距 -->
     <dimen name="spacing_small">8dp</dimen>
     <dimen name="spacing_medium">16dp</dimen>

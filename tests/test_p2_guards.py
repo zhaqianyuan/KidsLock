@@ -967,7 +967,28 @@ class P2GuardsTest(unittest.TestCase):
         end = layout.index("</LinearLayout>", start)
         block = layout[start:end]
         self.assertNotIn("layout_weight", block)
-        self.assertIn('android:minWidth="200dp"', block)
+        self.assertEqual(2, block.count('android:layout_width="@dimen/btn_width_pair"'))
+        self.assertEqual(2, block.count('android:singleLine="true"'))
+
+    def test_settings_buttons_use_width_tokens(self):
+        """设置页按钮宽度归一为 5 类，错题处理用成对宽度。"""
+        import xml.etree.ElementTree as ET
+        layout_path = ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml"
+        root = ET.parse(layout_path).getroot()
+        ns = "{http://schemas.android.com/apk/res/android}"
+        buttons = [e for e in root.iter() if e.tag.split("}")[-1] == "Button"]
+        self.assertEqual(64, len(buttons))
+        for button in buttons:
+            min_width = button.get(ns + "minWidth")
+            if min_width is not None:
+                self.assertTrue(min_width.startswith("@dimen/"), min_width)
+        dimen = (ROOT / "app" / "src" / "main" / "res" / "values" / "dimens.xml").read_text(encoding="utf-8")
+        for name in ("btn_width_step", "btn_width_short", "btn_width_pair",
+                     "btn_width_medium", "btn_width_primary", "btn_width_wide"):
+            self.assertIn('name="' + name + '"', dimen)
+        port = ROOT / "app" / "src" / "main" / "res" / "values-port" / "dimens.xml"
+        self.assertTrue(port.exists())
+        self.assertIn('name="btn_width_pair"', port.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
