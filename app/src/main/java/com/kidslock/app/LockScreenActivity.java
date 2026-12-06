@@ -690,34 +690,11 @@ public class LockScreenActivity extends AppCompatActivity {
                     pools.put(subject, pool);
                 }
 
-                // D-42：默认排除待复核题；过滤后一题不剩时回退为包含并提示
-                Map<String, List<QuestionBank.Question>> effectivePools = pools;
-                boolean localPendingFallback = false;
-                if (!pref.isIncludeReviewPending()) {
-                    Map<String, List<QuestionBank.Question>> filtered = new LinkedHashMap<>();
-                    int keptTotal = 0;
-                    int allTotal = 0;
-                    for (Map.Entry<String, List<QuestionBank.Question>> entry : pools.entrySet()) {
-                        List<QuestionBank.Question> kept = new ArrayList<>();
-                        for (QuestionBank.Question q : entry.getValue()) {
-                            allTotal++;
-                            if (q == null || !q.reviewPending) kept.add(q);
-                        }
-                        filtered.put(entry.getKey(), kept);
-                        keptTotal += kept.size();
-                    }
-                    if (keptTotal > 0) {
-                        effectivePools = filtered;
-                    } else if (allTotal > 0) {
-                        localPendingFallback = true;
-                    }
-                }
-
                 List<QuestionBank.Question> result = new ArrayList<>();
                 // 先保证每科尽可能 1 题
                 for (String subject : subjects) {
                     if (result.size() >= requiredCount) break;
-                    List<QuestionBank.Question> pool = effectivePools.get(subject);
+                    List<QuestionBank.Question> pool = pools.get(subject);
                     if (pool != null && !pool.isEmpty()) result.add(pool.remove(0));
                 }
                 // 剩余名额按学科轮转补足
@@ -725,7 +702,7 @@ public class LockScreenActivity extends AppCompatActivity {
                     boolean added = false;
                     for (String subject : subjects) {
                         if (result.size() >= requiredCount) break;
-                        List<QuestionBank.Question> pool = effectivePools.get(subject);
+                        List<QuestionBank.Question> pool = pools.get(subject);
                         if (pool != null && !pool.isEmpty()) {
                             result.add(pool.remove(0));
                             added = true;
@@ -744,11 +721,10 @@ public class LockScreenActivity extends AppCompatActivity {
                 final boolean finalUsedLocal = usedLocal;
                 final List<QuestionBank.Question> finalResult = result;
                 final boolean onlineFetched = onlineStrict != null || onlineAny != null;
-                final boolean finalLocalPendingFallback = localPendingFallback;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     boolean pendingFallback = QuestionBank.consumePendingFallback()
-                            || finalLocalPendingFallback;
+                            || takePendingAdjusted();
                     if (generation != roundGeneration) {
                         // 已有更新的取题请求，丢弃这次晚到的结果
                         return;
@@ -764,6 +740,7 @@ public class LockScreenActivity extends AppCompatActivity {
                         round = finalResult.size() > requiredCount
                                 ? new ArrayList<>(finalResult.subList(0, requiredCount))
                                 : finalResult;
+                        round = applyReviewExclusion(round);
                         if (policy().challenge) padChallengeRound(round);
                         roundIndex = 0;
                         startAnswerLog();
@@ -873,16 +850,9 @@ public class LockScreenActivity extends AppCompatActivity {
         List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(grade));
         round = bank.getRound(grade, subjects, currentEditionScope(grade, subjects),
                 requiredCount, pref.getMasteryJson(), pref.getSelectionJson());
-        if (!pref.isIncludeReviewPending() && round != null && !round.isEmpty()) {
-            List<QuestionBank.Question> kept = new ArrayList<>();
-            for (QuestionBank.Question q : round) {
-                if (q == null || !q.reviewPending) kept.add(q);
-            }
-            if (!kept.isEmpty()) {
-                round = kept;
-            } else {
-                Toast.makeText(this, R.string.lock_review_fallback, Toast.LENGTH_SHORT).show();
-            }
+        round = applyReviewExclusion(round);
+        if (takePendingAdjusted()) {
+            Toast.makeText(this, R.string.lock_review_fallback, Toast.LENGTH_SHORT).show();
         }
         pref.setSelectionJson(bank.getLastSelectionJson());
         if (policy().challenge) padChallengeRound(round);
@@ -901,6 +871,41 @@ public class LockScreenActivity extends AppCompatActivity {
         roundIndex = 0;
         startAnswerLog();
         loadCurrent();
+    }
+
+    /** D-42：上一次取题是否因排除待复核题而回退或补题（用于只提示一次）。 */
+    private boolean pendingReviewAdjusted;
+
+    private boolean takePendingAdjusted() {
+        boolean value = pendingReviewAdjusted;
+        pendingReviewAdjusted = false;
+        return value;
+    }
+
+    /**
+     * D-42：默认排除待复核题。排除后不足一轮时，用同一轮里的待复核题补足并记一次提示，
+     * 避免轮次变短把「解锁题数」变相减少；整轮都被排除时整轮回退为包含。
+     */
+    private List<QuestionBank.Question> applyReviewExclusion(List<QuestionBank.Question> src) {
+        if (pref.isIncludeReviewPending() || src == null || src.isEmpty()) return src;
+        List<QuestionBank.Question> kept = new ArrayList<>();
+        List<QuestionBank.Question> pending = new ArrayList<>();
+        for (QuestionBank.Question q : src) {
+            if (q == null || !q.reviewPending) kept.add(q);
+            else pending.add(q);
+        }
+        if (pending.isEmpty()) return kept;
+        int need = Math.max(1, requiredCount);
+        if (kept.isEmpty()) {
+            pendingReviewAdjusted = true;
+            return src;
+        }
+        if (kept.size() < need) {
+            int top = Math.min(pending.size(), need - kept.size());
+            kept.addAll(pending.subList(0, top));
+            if (top > 0) pendingReviewAdjusted = true;
+        }
+        return kept;
     }
 
     /** 挑战题数固定；题库不足时重复已有题目，避免中途补题。 */
