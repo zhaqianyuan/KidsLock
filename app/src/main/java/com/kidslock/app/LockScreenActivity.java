@@ -53,14 +53,89 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 答题界面，两种模式共用一套布局：
- * 1. 锁屏模式（默认）：本轮全对 → 解锁并进入自由观看；「家长解锁」输入 PIN 临时放行。
- * 2. 主动答题模式（EXTRA_PRACTICE=true，设置页「主动答题」进入）：
+ * 答题界面：四种形态共用一套布局，差异集中在 {@link SessionPolicy}，页面内不再逐处判断。
+ * 1. 间隔锁（INTERVAL，默认）：本轮全对 → 解锁并进入自由观看；「家长解锁」输入 PIN 临时放行。
+ * 2. 超时（TIMEOUT）：每日限时用完，全对也不解锁，只重开一轮；「家长解锁」发奖励时长。
+ * 3. 答题挑战（TIMEOUT + challenge）：限时用完且今日开启挑战，按挑战规则结算。
+ * 4. 主动答题（VOLUNTARY，EXTRA_PRACTICE=true，设置页/桌面进入）：
  *    不计入锁屏解锁；答题期间暂停自由观看计时，底部按钮变为「退出答题」（无需 PIN），
  *    退出/去后台后计时继续。
  * - 按 HOME/BACK 无法绕过；断电重启仍锁（由 PrefManager + BootReceiver 保证）。
  */
 public class LockScreenActivity extends AppCompatActivity {
+
+    /** 答题会话的触发来源：主动进入 / 间隔锁 / 每日限时用完。 */
+    private enum Origin { VOLUNTARY, INTERVAL, TIMEOUT }
+
+    /** 本轮结束后的走向。 */
+    private enum OnComplete { CHALLENGE, EXIT, UNLOCK_OR_NEXT }
+
+    /**
+     * 一套答题会话的展示与结算策略。
+     * 四种形态只是这张表里的四种取值：页面里所有「主动 / 挑战 / 超时 / 间隔」判断都问它，
+     * 避免同一条件在十处各写一遍。
+     */
+    private static final class SessionPolicy {
+        final Origin origin;
+        /** 是否套用挑战规则（挑战题数 / 错题上限 / 徽章 / 错误计数进度）。 */
+        final boolean challenge;
+
+        SessionPolicy(Origin origin, boolean challenge) {
+            this.origin = origin;
+            this.challenge = challenge;
+        }
+
+        /** 主动进入：可退出、暂停计时、不参与锁屏解锁。 */
+        boolean voluntary() {
+            return origin == Origin.VOLUNTARY;
+        }
+
+        /** 答题期间是否暂停自由观看计时。 */
+        boolean pauseTimer() {
+            return voluntary();
+        }
+
+        /** 是否显示左上角挑战徽章。 */
+        boolean badges() {
+            return challenge;
+        }
+
+        /** 本轮答完后的走向。 */
+        OnComplete onComplete() {
+            if (challenge) return OnComplete.CHALLENGE;
+            if (voluntary()) return OnComplete.EXIT;
+            return OnComplete.UNLOCK_OR_NEXT;
+        }
+
+        /** 答题日志类型（active / challenge / timeout / interval）。 */
+        String logType(boolean limitReached) {
+            if (voluntary()) return "active";
+            if (challenge) return "challenge";
+            return limitReached ? "timeout" : "interval";
+        }
+
+        /** 记一轮轮次统计：主动 / 挑战 / 限时用完 / 间隔锁。 */
+        void recordRound(PrefManager pref, boolean limitReached) {
+            if (voluntary()) {
+                pref.recordRound(true);
+            } else if (challenge) {
+                pref.recordChallengeRound();
+            } else if (limitReached) {
+                pref.recordLimitRound();
+            } else {
+                pref.recordRound(false);
+            }
+        }
+    }
+
+    private static final SessionPolicy POLICY_VOLUNTARY =
+            new SessionPolicy(Origin.VOLUNTARY, false);
+    private static final SessionPolicy POLICY_INTERVAL =
+            new SessionPolicy(Origin.INTERVAL, false);
+    private static final SessionPolicy POLICY_TIMEOUT =
+            new SessionPolicy(Origin.TIMEOUT, false);
+    private static final SessionPolicy POLICY_CHALLENGE =
+            new SessionPolicy(Origin.TIMEOUT, true);
 
     /** 主动答题模式标记：从设置页进入时带上，true 表示不参与锁屏解锁。 */
     public static final String EXTRA_PRACTICE = "com.kidslock.app.EXTRA_PRACTICE";
@@ -77,7 +152,8 @@ public class LockScreenActivity extends AppCompatActivity {
     private final BroadcastReceiver remoteUnlockReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (practiceMode && !intent.getBooleanExtra(EXTRA_REMOTE_FORCE_FINISH, false)) return;
+            if (policy().voluntary()
+                    && !intent.getBooleanExtra(EXTRA_REMOTE_FORCE_FINISH, false)) return;
             // 还有没读完的家长消息：不要销毁页面，原地转成「未锁屏提示页」继续显示（复审 R2）
             if (PromptManager.isShowing()) {
                 if (promptOnlyMode) {
@@ -93,7 +169,8 @@ public class LockScreenActivity extends AppCompatActivity {
         }
     };
 
-    private boolean practiceMode;
+    /** 本次答题的触发来源；与 challengeMode 一起决定 {@link SessionPolicy}。 */
+    private Origin origin = Origin.INTERVAL;
     private boolean promptOnlyMode;
     private View promptLayer;
     private TextView tvChallengeBadges;
@@ -144,6 +221,20 @@ public class LockScreenActivity extends AppCompatActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
+    /** 当前答题会话的策略；本轮是否挑战由 challengeMode 单独记录。 */
+    private SessionPolicy policy() {
+        if (challengeMode) return POLICY_CHALLENGE;
+        if (origin == Origin.VOLUNTARY) return POLICY_VOLUNTARY;
+        if (origin == Origin.TIMEOUT) return POLICY_TIMEOUT;
+        return POLICY_INTERVAL;
+    }
+
+    /** 按 Intent 判定触发来源：主动进入 / 每日限时用完 / 间隔锁。 */
+    private Origin sessionOrigin(Intent intent) {
+        if (intent.getBooleanExtra(EXTRA_PRACTICE, false)) return Origin.VOLUNTARY;
+        return pref.isDailyLimitReached() ? Origin.TIMEOUT : Origin.INTERVAL;
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -163,13 +254,13 @@ public class LockScreenActivity extends AppCompatActivity {
         setContentView(R.layout.activity_lock_screen);
 
         bank = QuestionBank.loadFromAssets(this);
-        practiceMode = getIntent().getBooleanExtra(EXTRA_PRACTICE, false);
-        challengeMode = !practiceMode && pref.isDailyLimitReached()
-                && pref.isChallengeEnabledToday();
-        requiredCount = challengeMode ? pref.getChallengeQuestionsToday() : pref.getUnlockCount();
+        origin = sessionOrigin(getIntent());
+        challengeMode = origin == Origin.TIMEOUT && pref.isChallengeEnabledToday();
+        requiredCount = policy().challenge
+                ? pref.getChallengeQuestionsToday() : pref.getUnlockCount();
 
         // 家长模式不参与锁屏：防止模式切换竞态下残留的锁屏界面
-        if (!practiceMode && pref.isParentMode()) {
+        if (!policy().voluntary() && pref.isParentMode()) {
             pref.setLocked(false);
             finish();
             return;
@@ -438,47 +529,48 @@ public class LockScreenActivity extends AppCompatActivity {
         });
     }
 
-    /** 按模式刷新界面：锁屏模式显示「家长解锁」，主动答题模式显示「退出答题」。 */
+    /** 按会话策略刷新界面：主动显示「退出答题」，锁定态显示「家长解锁」。 */
     private void applyPracticeUi() {
-        if (practiceMode) {
+        SessionPolicy p = policy();
+        if (p.voluntary()) {
             boolean timing = pref.isChildMode() && pref.isTimerActive() && !pref.isTimerPaused();
             tvLockTitle.setText(timing ? R.string.lock_practice_title_timing : R.string.lock_practice_title);
             btnParentUnlock.setText(R.string.lock_exit_practice);
             btnParentUnlock.setOnClickListener(v -> exitPractice());
-        } else {
-            if (pref.isRewardActive()) {
-                tvLockTitle.setText(getString(R.string.lock_locked_reward, formatRemaining(pref.getRewardRemainingMillis())));
-            } else if (pref.isDailyLimitReached() && challengeMode) {
-                if (pref.isChallengeRewardLimitEnabledToday() && !pref.canRewardChallenge()) {
-                    tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge_noreward,
-                            pref.getDailyChallengeRewards()));
-                } else {
-                    tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge,
-                            formatExceeded(pref.getDailyLimitMinutesToday())));
-                }
-            } else if (pref.isDailyLimitReached()) {
-                tvLockTitle.setText(getString(R.string.lock_locked_daily_parent, formatExceeded(pref.getDailyLimitMinutesToday())));
-            } else if (pref.isDailyLimitEnabledToday()) {
-                tvLockTitle.setText(getString(R.string.lock_locked_daily_remaining, formatRemaining(pref.getDailyRemainingSeconds() * 1000L)));
-            } else {
-                tvLockTitle.setText(R.string.screen_locked);
-            }
-            btnParentUnlock.setText(R.string.parent_unlock);
-            btnParentUnlock.setOnClickListener(v -> showPinPad());
+            return;
         }
+        if (pref.isRewardActive()) {
+            tvLockTitle.setText(getString(R.string.lock_locked_reward, formatRemaining(pref.getRewardRemainingMillis())));
+        } else if (pref.isDailyLimitReached() && p.challenge) {
+            if (pref.isChallengeRewardLimitEnabledToday() && !pref.canRewardChallenge()) {
+                tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge_noreward,
+                        pref.getDailyChallengeRewards()));
+            } else {
+                tvLockTitle.setText(getString(R.string.lock_locked_daily_challenge,
+                        formatExceeded(pref.getDailyLimitMinutesToday())));
+            }
+        } else if (pref.isDailyLimitReached()) {
+            tvLockTitle.setText(getString(R.string.lock_locked_daily_parent, formatExceeded(pref.getDailyLimitMinutesToday())));
+        } else if (pref.isDailyLimitEnabledToday()) {
+            tvLockTitle.setText(getString(R.string.lock_locked_daily_remaining, formatRemaining(pref.getDailyRemainingSeconds() * 1000L)));
+        } else {
+            tvLockTitle.setText(R.string.screen_locked);
+        }
+        btnParentUnlock.setText(R.string.parent_unlock);
+        btnParentUnlock.setOnClickListener(v -> showPinPad());
     }
 
     // ==================== 主动答题：计时暂停/恢复 ====================
 
     /** 答题界面在前台 → 冻结锁屏倒计时。 */
     private void pauseTimerForPractice() {
-        if (!practiceMode) return;
+        if (!policy().pauseTimer()) return;
         pref.pauseTimer();
     }
 
     /** 离开答题界面（退出 / 返回桌面 / 答完）→ 恢复倒计时。 */
     private void resumeTimerForPractice() {
-        if (!practiceMode) return;
+        if (!policy().pauseTimer()) return;
         pref.resumeTimer();
     }
 
@@ -507,7 +599,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     private void loadRound() {
         waitingAdvance = false;
-        if (challengeMode) challengeWrong = 0;
+        if (policy().challenge) challengeWrong = 0;
         updateChallengeBadges();
         // 重新抽题前先清干净上一题的题干/学科/解析，避免加载期间残留
         clearQuestionUi();
@@ -618,7 +710,7 @@ public class LockScreenActivity extends AppCompatActivity {
                         round = finalResult.size() > requiredCount
                                 ? new ArrayList<>(finalResult.subList(0, requiredCount))
                                 : finalResult;
-                        if (challengeMode) padChallengeRound(round);
+                        if (policy().challenge) padChallengeRound(round);
                         roundIndex = 0;
                         startAnswerLog();
                         loadCurrent();
@@ -720,7 +812,7 @@ public class LockScreenActivity extends AppCompatActivity {
         round = bank.getRound(grade, subjects, currentEditionScope(grade, subjects),
                 requiredCount, pref.getMasteryJson(), pref.getSelectionJson());
         pref.setSelectionJson(bank.getLastSelectionJson());
-        if (challengeMode) padChallengeRound(round);
+        if (policy().challenge) padChallengeRound(round);
         if (!pref.isOnline() || pref.getServerUrl().isEmpty() || pref.getChildId().isEmpty()) {
             pref.setLastFetchResult(round.isEmpty() ? "local_empty" : "local_ok");
         }
@@ -740,7 +832,7 @@ public class LockScreenActivity extends AppCompatActivity {
 
     /** 挑战题数固定；题库不足时重复已有题目，避免中途补题。 */
     private void padChallengeRound(List<QuestionBank.Question> list) {
-        if (!challengeMode || list == null || list.isEmpty()) return;
+        if (!policy().challenge || list == null || list.isEmpty()) return;
         List<QuestionBank.Question> base = new ArrayList<>(list);
         int i = 0;
         while (list.size() < requiredCount) {
@@ -750,15 +842,7 @@ public class LockScreenActivity extends AppCompatActivity {
     }
 
     private void recordRoundStart() {
-        if (practiceMode) {
-            pref.recordRound(true);
-        } else if (challengeMode) {
-            pref.recordChallengeRound();
-        } else if (pref.isDailyLimitReached()) {
-            pref.recordLimitRound();
-        } else {
-            pref.recordRound(false);
-        }
+        policy().recordRound(pref, pref.isDailyLimitReached());
     }
 
     /** 竖屏一列；横屏最多 4 个/行，按 balanced 行数排列。 */
@@ -899,7 +983,7 @@ public class LockScreenActivity extends AppCompatActivity {
         boolean correct = selected.equals(current.answer);
         recordResult(current.knowledge, correct);
 
-        if (challengeMode) {
+        if (policy().challenge) {
             // 挑战模式也要更新本地知识点掌握度（复审 R-23）
             pref.recordAnswer(current.knowledge, correct);
             handleChallengeAnswer(correct, index);
@@ -953,7 +1037,7 @@ public class LockScreenActivity extends AppCompatActivity {
     private void advanceWrongAnswer() {
         if (!waitingAdvance) return;
         waitingAdvance = false;
-        if (challengeMode) {
+        if (policy().challenge) {
             if (challengeResetPending) {
                 challengeResetPending = false;
                 startChallengeRound();
@@ -1002,13 +1086,15 @@ public class LockScreenActivity extends AppCompatActivity {
     }
 
     private void updateProgress() {
+        SessionPolicy p = policy();
         int total = round != null ? round.size() : requiredCount;
-        if (challengeMode) {
+        if (p.challenge) {
             tvProgress.setText(getString(R.string.lock_progress_challenge, roundIndex + 1, total, challengeWrong, pref.getChallengeMaxWrongToday()));
         } else if (pref.isDailyLimitReached()) {
             tvProgress.setText(getString(R.string.lock_progress_round, roundIndex + 1, total, pref.getDailyLimitRounds()));
         } else {
-            tvProgress.setText(getString(R.string.lock_progress_normal, roundIndex + 1, total, getString(practiceMode ? R.string.lock_all_correct_practice : R.string.lock_all_correct_unlock)));
+            tvProgress.setText(getString(R.string.lock_progress_normal, roundIndex + 1, total,
+                    getString(p.voluntary() ? R.string.lock_all_correct_practice : R.string.lock_all_correct_unlock)));
         }
     }
 
@@ -1032,9 +1118,7 @@ public class LockScreenActivity extends AppCompatActivity {
     private void finishAnswerLog(String result) {
         if (answerLogStartedAt <= 0) return;
         long endedAt = System.currentTimeMillis();
-        String type = practiceMode ? "active"
-                : challengeMode ? "challenge"
-                : pref.isDailyLimitReached() ? "timeout" : "interval";
+        String type = policy().logType(pref.isDailyLimitReached());
         LogStore.get(this).recordAnswer(
                 answerLogStartedAt,
                 endedAt,
@@ -1078,15 +1162,17 @@ public class LockScreenActivity extends AppCompatActivity {
         finishAffinity();
     }
 
-    /** 本轮全对：锁屏模式走解锁；主动答题模式直接退出。 */
+    /** 本轮结束：挑战走挑战结算，主动答题直接退出，锁屏形态按限时判断解锁或继续下一轮。 */
     private void onRoundComplete() {
-        if (challengeMode) {
-            onChallengeComplete();
-            return;
-        }
-        if (practiceMode) {
-            exitPractice();
-            return;
+        switch (policy().onComplete()) {
+            case CHALLENGE:
+                onChallengeComplete();
+                return;
+            case EXIT:
+                exitPractice();
+                return;
+            default:
+                break;
         }
         finishAnswerLog("complete");
         // 今日自由观看已用完：答完本轮也不解锁，继续下一轮，直到家长解锁或第二天
@@ -1189,7 +1275,7 @@ public class LockScreenActivity extends AppCompatActivity {
             tvChallengeBadges.setVisibility(View.GONE);
             return;
         }
-        if (!challengeMode) {
+        if (!policy().badges()) {
             tvChallengeBadges.setVisibility(View.GONE);
             return;
         }
@@ -1416,8 +1502,9 @@ public class LockScreenActivity extends AppCompatActivity {
             return;
         }
         boolean nowPractice = intent.getBooleanExtra(EXTRA_PRACTICE, false);
-        if (nowPractice != practiceMode) {
-            practiceMode = nowPractice;
+        if (nowPractice != policy().voluntary()) {
+            origin = nowPractice ? Origin.VOLUNTARY
+                    : (pref.isDailyLimitReached() ? Origin.TIMEOUT : Origin.INTERVAL);
             applyPracticeUi();
             loadRound();
         }
@@ -1433,7 +1520,7 @@ public class LockScreenActivity extends AppCompatActivity {
             handlePromptAction();
             return;
         }
-        if (practiceMode) {
+        if (policy().voluntary()) {
             // 主动答题：返回键等同于「退出答题」
             exitPractice();
             return;
@@ -1458,7 +1545,7 @@ public class LockScreenActivity extends AppCompatActivity {
             resumeTimerForPrompt();
             return;
         }
-        if (practiceMode) {
+        if (policy().pauseTimer()) {
             // 离开答题界面（退出/返回桌面/答完）→ 计时继续
             resumeTimerForPractice();
         } else if (pref.isLocked()) {
