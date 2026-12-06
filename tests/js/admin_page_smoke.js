@@ -158,8 +158,11 @@ check('无 excel 时导出默认禁用', doc.getElementById('exportJsonBtn').dis
 // ---------- 3. 筛选器 / 搜索模板 ----------
 global.AdminShell.mountFilters();
 const filters = doc.getElementById('adminFilters');
-check('筛选器 6 个下拉', filters.querySelectorAll('select').length === 6,
+check('筛选器 7 个下拉', filters.querySelectorAll('select').length === 7,
   'n=' + filters.querySelectorAll('select').length);
+check('复核状态筛选含待复核/已复核',
+  doc.getElementById('filterReview').textContent.indexOf('待复核') >= 0
+  && doc.getElementById('filterReview').textContent.indexOf('已复核') >= 0);
 check('筛选器文案来自 TEXT',
   doc.getElementById('filterSubject').textContent.indexOf('全部学科') >= 0);
 check('题型筛选含选择题/判断题',
@@ -167,6 +170,14 @@ check('题型筛选含选择题/判断题',
   && doc.getElementById('filterType').textContent.indexOf('判断题') >= 0);
 check('清空筛选按钮带 title',
   doc.getElementById('clearFiltersBtn').getAttribute('title') === '清空筛选');
+
+const revQ = [{ id: 'a', review_pending: true }, { id: 'b' }];
+const revPending = global.AdminCore.filterQuestions(revQ, { review: 'pending' }, '').list;
+const revDone = global.AdminCore.filterQuestions(revQ, { review: 'done' }, '').list;
+check('复核状态筛选：待复核只留标记题',
+  revPending.length === 1 && revPending[0].id === 'a', JSON.stringify(revPending));
+check('复核状态筛选：已复核只留未标记题',
+  revDone.length === 1 && revDone[0].id === 'b', JSON.stringify(revDone));
 
 global.AdminShell.mountSearchStats();
 check('搜索框占位文案来自 TEXT',
@@ -424,6 +435,30 @@ function runQuestionFormDomChecks() {
 
   formDoc.getElementById('aqCancel').onclick();
   check('取消关闭 modal', !modal.classList.contains('active'));
+
+  // ---------- 复核状态（D-42 PR-C） ----------
+  const pendingQ = {
+    id: 'review_q1', subject: '数学', grade: 5, type: 'choice',
+    stem: '待复核测试题', options: ['甲', '乙'], answer: '甲',
+    review_pending: true, review_flag_at: 1765000000000, review_flag_by: 'test107'
+  };
+  Form.open(pendingQ);
+  const rvBtn = formDoc.getElementById('aqReviewDone');
+  const rvStatus = formDoc.getElementById('aqReviewStatus');
+  check('待复核时显示复核完成按钮', !!rvBtn && !rvBtn.classList.contains('hidden'));
+  check('复核完成按钮有文案',
+    (rvBtn.textContent || '').indexOf('复核完成') >= 0, rvBtn ? rvBtn.textContent : 'null');
+  check('待复核状态行含反馈来源',
+    (rvStatus.textContent || '').indexOf('待复核') >= 0
+    && (rvStatus.textContent || '').indexOf('test107') >= 0, rvStatus.textContent);
+  check('待复核状态行不出现 undefined',
+    (rvStatus.textContent || '').indexOf('undefined') < 0, rvStatus.textContent);
+
+  Form.open({ id: 'review_q2', subject: '数学', grade: 5, type: 'choice',
+    stem: '普通题', options: ['甲', '乙'], answer: '甲' });
+  check('非待复核时隐藏按钮与状态行',
+    rvBtn.classList.contains('hidden') && rvStatus.classList.contains('hidden'));
+  formDoc.getElementById('aqCancel').onclick();
 }
 
 // ---------- 学科 / 导入 / 掌握度面板模板（D-35） ----------

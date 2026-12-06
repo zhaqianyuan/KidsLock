@@ -17,6 +17,7 @@
     allGrades: '全部年级',
     allUnits: '全部单元',
     allKnowledge: '全部知识点',
+    reviewPendingTag: '待复核',
     loadFailed: '加载失败',
     deleteFailed: '删除失败',
     saved: '已保存',
@@ -66,8 +67,10 @@
 
     var dup = document.getElementById('filterDup');
     if (dup) { dup.value = f.dup || ''; dup.classList.toggle('active', !!f.dup); }
+    var review = document.getElementById('filterReview');
+    if (review) { review.value = f.review || ''; review.classList.toggle('active', !!f.review); }
 
-    ['filterSubject', 'filterGrade', 'filterType', 'filterUnit', 'filterKnowledge', 'filterDup'].forEach(function (id) {
+    ['filterSubject', 'filterGrade', 'filterType', 'filterUnit', 'filterKnowledge', 'filterDup', 'filterReview'].forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;
       el.onchange = function () {
@@ -82,7 +85,7 @@
     if (clear) {
       clear.onclick = function () {
         Object.keys(f).forEach(function (k) { f[k] = ''; });
-        ['filterSubject', 'filterGrade', 'filterType', 'filterUnit', 'filterKnowledge', 'filterDup'].forEach(function (id) {
+        ['filterSubject', 'filterGrade', 'filterType', 'filterUnit', 'filterKnowledge', 'filterDup', 'filterReview'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el) { el.value = ''; el.classList.remove('active'); }
         });
@@ -185,6 +188,7 @@
       typeLabel: opts.typeLabel,
       appEligible: opts.appEligible,
       answerProblem: opts.answerProblem,
+      reviewLabel: TEXT.reviewPendingTag,
       esc: opts.esc,
       attr: opts.attr
     });
@@ -349,7 +353,7 @@
     var result = global.AdminCore.filterQuestions(data.questions || [], o.filters || {}, keyword, { sortDuplicates: true });
     var hasFilter = (o.filters || {}).subject || (o.filters || {}).grade !== '' ||
       (o.filters || {}).type || (o.filters || {}).unit ||
-      (o.filters || {}).knowledge || (o.filters || {}).dup;
+      (o.filters || {}).knowledge || (o.filters || {}).dup || (o.filters || {}).review;
 
     var totalBad = 0;
     if (o.answerProblem) {
@@ -498,13 +502,31 @@
 
     function fail(e) { notify(e && e.message ? e.message : TEXT.panelFailed, true); }
 
+    function bindReviewDone() {
+      var btn = document.getElementById('aqReviewDone');
+      var form = document.getElementById('aqForm');
+      var intent = document.getElementById('aqReviewIntent');
+      if (!btn || !form || !intent || btn.dataset.bound === '1') return;
+      btn.dataset.bound = '1';
+      btn.onclick = function () {
+        intent.value = '1';
+        if (form.requestSubmit) form.requestSubmit();
+        else form.dispatchEvent(new Event('submit', { cancelable: true }));
+      };
+    }
     function openQuestion() {
-      ensurePanel('form').then(function () { global.AdminQuestionForm.open(null); }).catch(fail);
+      ensurePanel('form').then(function () {
+        global.AdminQuestionForm.open(null);
+        bindReviewDone();
+      }).catch(fail);
     }
     function editQuestion(id) {
       var q = (o.getQuestions ? o.getQuestions() : []).find(function (x) { return x.id === id; });
       if (!q) return;
-      ensurePanel('form').then(function () { global.AdminQuestionForm.open(q); }).catch(fail);
+      ensurePanel('form').then(function () {
+        global.AdminQuestionForm.open(q);
+        bindReviewDone();
+      }).catch(fail);
     }
     function openSubjects() {
       ensurePanel('subjects').then(function () { global.AdminSubjectPanel.open(); }).catch(fail);

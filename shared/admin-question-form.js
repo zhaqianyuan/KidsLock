@@ -4,6 +4,9 @@
   var TEXT = {
     titleAdd: '新增题目',
     titleEdit: '编辑题目',
+    reviewDone: '复核完成',
+    reviewStatusPending: '待复核 · {0} · {1}',
+    reviewStatusDone: '已复核 · {0}',
     idLabel: 'ID（唯一标识）',
     idPlaceholder: '如 math_g5_q1',
     idTitle: '只能包含小写字母、数字、下划线，且以字母开头',
@@ -193,6 +196,24 @@
     byId('aqIdManual').textContent = editing ? TEXT.editingHint : TEXT.manualFill;
     renderSubjects(editing ? editing.subject : ((opts.getSubjects()[0] || {}).name || ''));
     byId('aqGrade').value = String(editing ? editing.grade : 5);
+    var intent = byId('aqReviewIntent');
+    if (intent) intent.value = '';
+    var status = byId('aqReviewStatus');
+    if (status) {
+      if (editing && editing.review_pending) {
+        var when = editing.review_flag_at ? new Date(editing.review_flag_at).toLocaleString() : '';
+        status.textContent = fill(TEXT.reviewStatusPending, [when, editing.review_flag_by || '']).trim();
+        status.classList.remove('hidden');
+      } else if (editing && editing.review_done_at) {
+        status.textContent = fill(TEXT.reviewStatusDone, [new Date(editing.review_done_at).toLocaleString()]);
+        status.classList.remove('hidden');
+      } else {
+        status.textContent = '';
+        status.classList.add('hidden');
+      }
+    }
+    var doneBtn = byId('aqReviewDone');
+    if (doneBtn) doneBtn.classList.toggle('hidden', !(editing && editing.review_pending));
     byId('aqEdition').value = editing ? (editing.edition || '') : '';
     byId('aqUnit').value = editing ? (editing.unit || '') : '';
     byId('aqKnowledge').value = editing ? (editing.knowledge || '') : '';
@@ -277,6 +298,11 @@
   async function submit(e) {
     e.preventDefault();
     var q = collect();
+    var reviewIntent = byId('aqReviewIntent');
+    if (reviewIntent && reviewIntent.value === '1') {
+      q.review_pending = false;
+      reviewIntent.value = '';
+    }
     var err = validate(q);
     if (err) {
       touched = true;

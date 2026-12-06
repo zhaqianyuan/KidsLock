@@ -68,6 +68,8 @@
       if (filters.knowledge && q.knowledge !== filters.knowledge) return false;
       if (filters.dup === 'dup' && !isDup(q)) return false;
       if (filters.dup === 'nodup' && isDup(q)) return false;
+      if (filters.review === 'pending' && !q.review_pending) return false;
+      if (filters.review === 'done' && q.review_pending) return false;
       if (!kws.length) return true;
       var hay = [
         q.id, q.subject, q.grade, q.edition, q.unit, q.knowledge,
@@ -199,6 +201,12 @@
         warn.className = 'warn-tag';
         warn.appendChild(document.createTextNode(' ' + TEXT.appUnavailable));
         stem.appendChild(warn);
+      }
+      if (q.review_pending && opts.reviewLabel) {
+        var rtag = document.createElement('span');
+        rtag.className = 'review-tag';
+        rtag.textContent = opts.reviewLabel;
+        stem.appendChild(rtag);
       }
 
       var optsBox = row.querySelector('[data-field="opts"]');

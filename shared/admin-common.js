@@ -168,7 +168,7 @@
 
   /** 按需加载的管理页模块；只在真正打开对应面板时下载。 */
   var MODULE_SRC = {
-    form: '/admin-question-form.js?v=14',
+    form: '/admin-question-form.js?v=16',
     subjects: '/admin-subject-panel.js?v=10',
     import: '/admin-import-panel.js?v=12',
     mastery: '/admin-mastery.js?v=11'

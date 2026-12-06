@@ -361,3 +361,15 @@
 .search-clear.show{display:flex}
 .empty-error{color:#b13e3e}
 .subhead-code{background:#fff;padding:1px 6px;border-radius:6px}
+
+/* 待复核标记（D-42） */
+.review-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(244, 162, 97, .18);
+  color: #f4a261;
+  font-size: 12px;
+  vertical-align: middle;
+}

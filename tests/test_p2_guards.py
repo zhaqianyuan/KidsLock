@@ -855,6 +855,33 @@ class P2GuardsTest(unittest.TestCase):
             self.assertIn('name="%s"' % key, strings)
 
 
+    def test_admin_review_ui(self):
+        """D-42 PR-C：管理页复核筛选、行内徽章、弹窗「复核完成」。"""
+        html = (ROOT / "shared" / "admin-page.html").read_text(encoding="utf-8")
+        self.assertIn('id="filterReview"', html)
+        self.assertIn('id="aqReviewDone"', html)
+        self.assertIn('id="aqReviewIntent"', html)
+        self.assertIn('id="aqReviewStatus"', html)
+        core = (ROOT / "shared" / "admin-core.js").read_text(encoding="utf-8")
+        self.assertIn("filters.review === 'pending'", core)
+        self.assertIn("filters.review === 'done'", core)
+        self.assertIn("review-tag", core)
+        form = (ROOT / "shared" / "admin-question-form.js").read_text(encoding="utf-8")
+        self.assertIn("q.review_pending = false", form)
+        self.assertIn("aqReviewIntent", form)
+        self.assertIn("reviewStatusPending", form)
+        self.assertIn("reviewDone", form)
+        page_js = (ROOT / "shared" / "admin-page.js").read_text(encoding="utf-8")
+        self.assertIn("reviewPendingTag", page_js)
+        api = (ROOT / "shared" / "admin-api.js").read_text(encoding="utf-8")
+        self.assertIn("reviewDone", api)
+        self.assertIn("/api/questions/review-done", api)
+        boot = (ROOT / "shared" / "admin-boot.js").read_text(encoding="utf-8")
+        self.assertIn("review: ''", boot)
+        css = (ROOT / "shared" / "admin.css").read_text(encoding="utf-8")
+        self.assertIn(".review-tag", css)
+
+
     def test_accessibility_first_lock_ui(self):
         """有可用无障碍时先由无障碍拉 Activity，超时再悬浮层/通知。"""
         lock = read("LockService.java")
