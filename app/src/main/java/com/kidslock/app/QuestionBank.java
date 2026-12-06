@@ -101,6 +101,8 @@ public class QuestionBank {
         public String explanation;
         /** 待复核（D-42）：由家长在题库侧标记，孩子端默认排除。 */
         public boolean reviewPending;
+        /** 题目来源：local=内置题库，online=NAS 在线题库（D-42 反馈按来源写回）。 */
+        public String source = "local";
     }
 
     private final List<Question> all = new ArrayList<>();
@@ -222,6 +224,39 @@ public class QuestionBank {
         } catch (Exception e) {
             Log.w(TAG, "fetchRoundFromServer failed: " + e.getMessage());
             return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    /**
+     * 上报「待复核」标记到 NAS（D-42）。返回 HTTP 状态码，-1 表示网络失败。
+     * 必须在后台线程调用；404 表示旧服务端不支持。
+     */
+    public static int flagReview(String baseUrl, String childId, String questionId, boolean pending) {
+        HttpURLConnection conn = null;
+        try {
+            String url = normalizeBase(baseUrl) + "/api/question-review";
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestMethod("POST");
+            conn.setDoOutput(true);
+            conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            conn.setReadTimeout(READ_TIMEOUT_MS);
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            JSONObject body = new JSONObject();
+            body.put("question_id", questionId);
+            body.put("child_id", childId);
+            body.put("pending", pending);
+            OutputStream os = conn.getOutputStream();
+            try {
+                os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+            } finally {
+                os.close();
+            }
+            return conn.getResponseCode();
+        } catch (Exception e) {
+            Log.w(TAG, "flagReview failed: " + e.getMessage());
+            return -1;
         } finally {
             if (conn != null) conn.disconnect();
         }

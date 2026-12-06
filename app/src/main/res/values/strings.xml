@@ -67,6 +67,10 @@
     <string name="lock_progress_normal">第 %1$d/%2$d 题 · %3$s</string>
     <string name="lock_all_correct_practice">全部答对即可结束</string>
     <string name="lock_all_correct_unlock">本轮全部答对即可解锁</string>
+    <string name="lock_review_ask">这题有问题？</string>
+    <string name="lock_review_flagged">已反馈，等待家长复核</string>
+    <string name="lock_review_failed">反馈未提交，请稍后再试</string>
+    <string name="lock_review_unsupported">在线题库不支持反馈，请升级服务端</string>
     <string name="interval_whitelist_a11y_on">无障碍：已开启（白名单生效）</string>
     <string name="interval_whitelist_a11y_off">无障碍：未开启（白名单暂不生效，仍会间隔锁屏）</string>
     <string name="keepalive_channel_name">锁屏守护提醒</string>
