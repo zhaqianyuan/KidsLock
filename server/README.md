@@ -4,6 +4,8 @@
 
 当前发布版本：`v2.4.0`。普通包 `server_v2.4.0.zip` 与单文件包 `server_v2.4.0_single.zip` 功能一致。
 
+> v2.4.0 App 的 API 路径和错误结构有调整；App 升级后请同步更新服务端。普通包需同步整个 `shared/`（包含 `partials/`），单文件包直接替换 `server.py`。
+
 发布形态有两种，功能一致：
 
 - **普通包** `server_<tag>.zip`：`server.py` + `shared/` 静态资源 + `VERSION`（README.md 不放入压缩包），脚本从 `shared/` 读取页面；
