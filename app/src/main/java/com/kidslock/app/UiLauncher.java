@@ -62,4 +62,35 @@ public final class UiLauncher {
         Log.i(TAG, "requestPrompt: " + reason);
         PromptManager.relaunch(app);
     }
+
+    /**
+     * 「立即锁屏」统一入口（D-41）。
+     *
+     * <ul>
+     *   <li>固定模式：切孩子模式后锁屏，与旧行为一致；</li>
+     *   <li>日程模式：<b>只锁不切模式</b>，否则 schedule tick 会因「已不是日程模式」永久停表，
+     *       到家长时段不再自动解锁；</li>
+     *   <li>日程家长时段：直接拒绝（锁屏页会被家长模式守卫结束，tick 也会立刻清锁）。</li>
+     * </ul>
+     *
+     * @return 是否已经发起锁屏；false 表示当前是日程家长时段。
+     */
+    public static boolean requestLockNow(Context context, String reason) {
+        if (context == null) return false;
+        Context app = context.getApplicationContext();
+        PrefManager pref = new PrefManager(app);
+        boolean schedule = pref.isScheduleMode();
+        if (schedule && !pref.isChildMode()) {
+            Log.i(TAG, "requestLockNow rejected (schedule parent period): " + reason);
+            return false;
+        }
+        if (!schedule) {
+            pref.setMode(PrefManager.MODE_CHILD);
+        }
+        pref.setLocked(true);
+        pref.setHomeAliasEnabled(app, true);
+        pref.stopTimer();
+        requestLock(app, reason);
+        return true;
+    }
 }

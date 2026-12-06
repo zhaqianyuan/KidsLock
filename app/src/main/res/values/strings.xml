@@ -255,6 +255,7 @@
     <!-- 文案去重后的统一键 -->
     <string name="default_pin_warning">⚠ 默认PIN码：1234，请尽快修改</string>
     <string name="child_mode_now">立即锁屏</string>
+    <string name="lock_now_parent_period">当前是家长时段，无需锁屏</string>
     <string name="reset_reward">重置剩余奖励时长</string>
     <string name="permission_notifications">允许通知栏</string>
     <string name="status_on">已开启</string>
@@ -531,6 +532,7 @@
     <string name="schedule_web_needed">需开启 Web 远程管理并进行日程设置</string>
     <string name="schedule_need_config">请通过 Web 管理页进行日程设置</string>
     <string name="schedule_configured">日程已配置，可在 Web 管理页修改</string>
+    <string name="schedule_override_today">今日独立覆盖生效中（日程模式未启用）</string>
     <string name="schedule_today">今日：%1$s</string>
     <string name="schedule_current">当前：%1$s %2$s-%3$s</string>
     <string name="schedule_current_empty">当前空档，按默认%1$s</string>

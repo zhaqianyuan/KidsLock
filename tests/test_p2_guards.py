@@ -385,7 +385,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=20"></script>', html)
+        self.assertIn('<script src="/settings.js?v=21"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -456,7 +456,7 @@ class P2GuardsTest(unittest.TestCase):
         assets = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (assets / "dashboard.html").read_text(encoding="utf-8")
         self.assertIn('id="dashboardData"', html)
-        self.assertIn("/dashboard.js?v=6", html)
+        self.assertIn("/dashboard.js?v=7", html)
         self.assertIn('id="dashStatus"', html)
         self.assertIn('id="unlockForm"', html)
         self.assertNotIn('id="defaultPinWarning"', html)
@@ -725,7 +725,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("showUpdateRefreshHint", js)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn('id="updateRefresh"', html)
-        self.assertIn("/settings.js?v=20", html)
+        self.assertIn("/settings.js?v=21", html)
         css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
         self.assertIn(".modal-actions button[hidden]", css)
         boot = read("BootReceiver.java")
@@ -804,6 +804,33 @@ class P2GuardsTest(unittest.TestCase):
         lock = read("LockService.java")
         self.assertIn("schedule child with stale lock ui, restoring locked", lock)
         self.assertIn("即使 locked 已被外部清掉", lock)
+
+
+    def test_lock_now_keeps_schedule_mode(self):
+        """D-41：日程模式下「立即锁屏」只锁不切模式；切成 MODE_CHILD 会让 schedule tick 永久停表。"""
+        ui = read("UiLauncher.java")
+        self.assertIn("public static boolean requestLockNow(Context context, String reason)", ui)
+        self.assertIn("if (schedule && !pref.isChildMode())", ui)
+        self.assertIn("if (!schedule) {", ui)
+        main = read("MainActivity.java")
+        self.assertIn('UiLauncher.requestLockNow(this, "settings_lock_now")', main)
+        self.assertNotIn(
+            "btnEnableChild.setOnClickListener(v -> {\n            pref.setMode(PrefManager.MODE_CHILD);",
+            main)
+        web = read("WebRemoteServer.java")
+        self.assertIn('remoteChildLock() ? "CHILD_MODE_ON" : "LOCK_NOW_PARENT_PERIOD"', web)
+        self.assertIn("return UiLauncher.requestLockNow(context, \"web_child_lock\");", web)
+
+
+    def test_schedule_override_visible_without_schedule_mode(self):
+        """D-41：非日程模式也要显示今日独立覆盖，不能只靠隐藏摘要掩饰。"""
+        main = read("MainActivity.java")
+        self.assertIn("boolean dailyOverride = pref.hasDailyLimitOverrideToday();", main)
+        self.assertIn("scheduleOverridesText(info, true)", main)
+        self.assertIn("!schedule && !dailyOverride && !challengeOverride", main)
+        js = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.js").read_text(encoding="utf-8")
+        self.assertIn("if (!scheduled && !dailyOverride && !challengeOverride)", js)
+        self.assertIn("lines.push(t.overrideToday);", js)
 
 
     def test_accessibility_first_lock_ui(self):
