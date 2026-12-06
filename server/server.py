@@ -2636,6 +2636,26 @@ def _mutate_bank(mutate):
         return result
 
 
+# ==================== 待复核（D-42） ====================
+REVIEW_FIELDS = ("review_pending", "review_flag_at", "review_flag_by", "review_done_at")
+
+
+def _flag_on(value) -> bool:
+    """把 1/true/yes/on 解释为 True；缺省或其它值为 False。"""
+    if value is True:
+        return True
+    if value is None:
+        return False
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _carry_review_fields(new_q: dict, old_q: dict) -> None:
+    """保存/导入时保留旧记录的复核字段：表单没带这些键时不能被清掉。"""
+    for key in REVIEW_FIELDS:
+        if key not in new_q and key in old_q:
+            new_q[key] = old_q[key]
+
+
 # ==================== 查重 ====================
 _WS_RE = re.compile(r'\s+')
 def _norm_text(s) -> str:
@@ -3439,7 +3459,7 @@ class H(BaseHTTPRequestHandler):
             _drop_session(self._cookie_token())
             self._redirect("/login")
             return True
-        if p in ("/api/device/heartbeat", "/api/submit"):
+        if p in ("/api/device/heartbeat", "/api/submit", "/api/question-review"):
             return False
         if not self._session():
             self._send_json(401, {"ok": False, "code": "UNAUTHORIZED",
@@ -3662,6 +3682,7 @@ class H(BaseHTTPRequestHandler):
                             seen.add(s); subjects.append(s)
             edition_raw = _first("edition", "")
             edition_match = _first("edition_match", "")
+            exclude_pending = _first("exclude_pending", "").strip().lower() in ("1", "true", "yes")
             editions = ([e.strip() for e in edition_raw.split(",")]
                         if subjects and edition_raw else [])
             with BANK_LOCK:
@@ -3674,6 +3695,8 @@ class H(BaseHTTPRequestHandler):
             for subject in subjects:
                 base = [x for x in snapshot
                         if x.get("grade") == grade and x.get("subject") == subject]
+                if exclude_pending:
+                    base = [x for x in base if not _flag_on(x.get("review_pending"))]
                 if editions:
                     if len(editions) == 1:
                         expected = editions[0]
@@ -3720,12 +3743,22 @@ class H(BaseHTTPRequestHandler):
                         if item and item not in seen_subjects:
                             seen_subjects.add(item)
                             subjects.append(item)
+            # D-42：exclude_pending 缺省=不过滤（旧客户端行为不变）
+            exclude_pending = _first("exclude_pending", "").strip().lower() in ("1", "true", "yes")
+            pending_fallback = False
             with BANK_LOCK:
                 snapshot = list(QUESTIONS)
                 base = [x for x in snapshot if x.get("grade") == grade]
                 if subjects:
                     subject_set = set(subjects)
                     base = [x for x in base if x.get("subject") in subject_set]
+                if exclude_pending:
+                    kept = [x for x in base if not _flag_on(x.get("review_pending"))]
+                    if len(kept) >= count:
+                        base = kept
+                    else:
+                        # 排除后不够一轮：回退为包含待复核题，避免锁屏无题可用
+                        pending_fallback = True
                 editions = [e.strip() for e in edition_raw.split(",")] if edition_raw else []
                 if editions:
                     subject_index = {name: i for i, name in enumerate(subjects)}
@@ -3850,6 +3883,7 @@ class H(BaseHTTPRequestHandler):
             return self._send_tv_json(200, {
                 "questions": result,
                 "edition_fallback": edition_fallback,
+                "pending_fallback": pending_fallback,
             })
         return self._send_json(404, {"error": admin_msg("errors", "NOT_FOUND")})
 
@@ -3927,6 +3961,7 @@ class H(BaseHTTPRequestHandler):
                     other_keys = existing_keys - {old_k}
                     if k in other_keys or k in file_keys:
                         skipped_dup += 1; continue
+                    _carry_review_fields(q, new_data["questions"][existing_map[qid]])
                     new_data["questions"][existing_map[qid]] = q
                     existing_keys.discard(old_k); existing_keys.add(k)
                     file_keys.add(k); updated += 1
@@ -4357,6 +4392,7 @@ class H(BaseHTTPRequestHandler):
                             break
                 if failure is None:
                     if idx >= 0:
+                        _carry_review_fields(q, questions[idx])
                         questions[idx] = q
                     else:
                         questions.append(q)
@@ -4397,6 +4433,72 @@ class H(BaseHTTPRequestHandler):
             if failure is not None:
                 return self._send_json(failure[0], failure[1])
             return self._send_json(200, {"ok": True, "deleted": removed})
+
+        if p == "/api/question-review":
+            raw = self._read_body(MAX_BODY_QUESTION)
+            try:
+                payload = json.loads(raw.decode("utf-8") or "{}")
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON",
+                                             "error": admin_msg("errors", "BAD_JSON", detail=e)})
+            qid = str(payload.get("question_id") or payload.get("id") or "").strip()
+            if not qid:
+                return self._send_json(400, {"ok": False, "code": "QUESTION_ID_REQUIRED",
+                                             "field": "question_id",
+                                             "error": admin_msg("errors", "QUESTION_ID_REQUIRED")})
+            pending = _flag_on(payload.get("pending", True))
+            child = str(payload.get("child_id") or "").strip()[:64]
+            now_ms = int(time.time() * 1000)
+
+            def mutate(data):
+                for item in data.get("questions") or []:
+                    if str(item.get("id", "")) == qid:
+                        item["review_pending"] = pending
+                        if pending:
+                            item["review_flag_at"] = now_ms
+                            if child:
+                                item["review_flag_by"] = child
+                        else:
+                            item["review_done_at"] = now_ms
+                        return True, True
+                return False, False
+
+            found = _mutate_bank(mutate)
+            if not found:
+                return self._send_json(404, {"ok": False, "code": "ID_NOT_FOUND",
+                                             "field": "question_id",
+                                             "error": admin_msg("errors", "ID_NOT_FOUND")})
+            return self._send_json(200, {"ok": True, "pending": pending})
+
+        if p == "/api/questions/review-done":
+            raw = self._read_body(MAX_BODY_QUESTION)
+            try:
+                payload = json.loads(raw.decode("utf-8") or "{}")
+            except Exception as e:
+                return self._send_json(400, {"ok": False, "code": "BAD_JSON",
+                                             "error": admin_msg("errors", "BAD_JSON", detail=e)})
+            ids = payload.get("ids") if isinstance(payload.get("ids"), list) else []
+            ids = {str(x) for x in ids}
+            single = str(payload.get("id") or "").strip()
+            if single:
+                ids.add(single)
+            if not ids:
+                return self._send_json(400, {"ok": False, "code": "QUESTION_ID_REQUIRED",
+                                             "field": "id",
+                                             "error": admin_msg("errors", "QUESTION_ID_REQUIRED")})
+            now_ms = int(time.time() * 1000)
+
+            def mutate(data):
+                updated = 0
+                for item in data.get("questions") or []:
+                    if str(item.get("id", "")) in ids and _flag_on(item.get("review_pending")):
+                        item["review_pending"] = False
+                        item["review_done_at"] = now_ms
+                        updated += 1
+                return updated, updated > 0
+
+            updated = _mutate_bank(mutate)
+            return self._send_json(200, {"ok": True, "updated": updated})
 
         if p == "/api/subjects":
             raw = self._read_body(MAX_BODY_SUBJECT)

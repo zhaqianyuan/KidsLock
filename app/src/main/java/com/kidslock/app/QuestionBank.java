@@ -99,6 +99,8 @@ public class QuestionBank {
         public List<String> options = new ArrayList<>();
         public String answer;
         public String explanation;
+        /** 待复核（D-42）：由家长在题库侧标记，孩子端默认排除。 */
+        public boolean reviewPending;
     }
 
     private final List<Question> all = new ArrayList<>();
@@ -163,6 +165,7 @@ public class QuestionBank {
         q.stem = o.optString("stem");
         q.answer = o.optString("answer");
         q.explanation = o.optString("explanation");
+        q.reviewPending = o.optBoolean("review_pending", false);
         JSONArray opts = o.optJSONArray("options");
         if (opts != null) {
             for (int j = 0; j < opts.length(); j++) q.options.add(opts.getString(j));
