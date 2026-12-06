@@ -2837,7 +2837,7 @@ public class MainActivity extends AppCompatActivity {
                         formatDuration(info.dailyMinutes * 60L),
                         formatDuration(info.dailyUsedSeconds),
                         formatRemainingDuration(info.dailyRemainingSeconds))
-                : getString(R.string.schedule_daily_off);
+                : getString(R.string.status_off);
         text.append('\n').append(getString(R.string.schedule_daily, dailySource, dailyDetail));
 
         String challengeSource = getString(info.challengeIndependent
@@ -2849,7 +2849,7 @@ public class MainActivity extends AppCompatActivity {
                 ? getString(R.string.schedule_challenge_on,
                         info.challengeQuestions, info.challengeMaxWrong,
                         formatDuration(info.rewardMinutes * 60L), rewardLimit)
-                : getString(R.string.schedule_challenge_off);
+                : getString(R.string.status_off);
         text.append('\n').append(getString(R.string.schedule_challenge,
                 challengeSource, challengeDetail));
 
