@@ -995,7 +995,8 @@ class P2GuardsTest(unittest.TestCase):
         dimen = (ROOT / "app" / "src" / "main" / "res" / "values" / "dimens.xml").read_text(encoding="utf-8")
         for name in ("btn_width_step", "btn_width_short", "btn_width_pair",
                      "btn_width_medium", "btn_width_primary", "btn_width_wide",
-                     "btn_step_margin", "btn_step_text_size"):
+                     "btn_step_margin", "btn_step_text_size",
+                     "delay_label_width", "delay_label_text_size"):
             self.assertIn('name="' + name + '"', dimen)
         port = ROOT / "app" / "src" / "main" / "res" / "values-port" / "dimens.xml"
         self.assertTrue(port.exists())
@@ -1003,8 +1004,17 @@ class P2GuardsTest(unittest.TestCase):
         for expected in ('<dimen name="btn_width_pair">120dp</dimen>',
                          '<dimen name="btn_width_step">80dp</dimen>',
                          '<dimen name="btn_step_margin">4dp</dimen>',
-                         '<dimen name="btn_step_text_size">16sp</dimen>'):
+                         '<dimen name="btn_step_text_size">16sp</dimen>',
+                         '<dimen name="delay_label_width">70dp</dimen>',
+                         '<dimen name="delay_label_text_size">16sp</dimen>'):
             self.assertIn(expected, port_text)
+        layout = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")
+        start = layout.index('android:id="@+id/tvDelaySeconds"')
+        block = layout[start:layout.index("/>", start)]
+        self.assertIn("@dimen/delay_label_width", block)
+        self.assertIn("@dimen/delay_label_text_size", block)
+        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
+        self.assertIn('<string name="settings_wrong_delay">%1$d 秒</string>', strings)
 
     def test_subject_scope_includes_subject_name(self):
         """出题学科摘要必须同时显示学科名和版本，不能只显示版本。"""

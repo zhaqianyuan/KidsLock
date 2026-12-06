@@ -471,10 +471,10 @@
 
             <TextView android:id="@+id/tvDelaySeconds"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:minWidth="130dp" android:gravity="center"
+                android:minWidth="@dimen/delay_label_width" android:gravity="center"
                 android:text="@string/settings_text_28"
                 android:textColor="@color/text_primary"
-                android:textSize="@dimen/text_body" />
+                android:textSize="@dimen/delay_label_text_size" />
 
             <Button android:id="@+id/btnDelayPlus"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
