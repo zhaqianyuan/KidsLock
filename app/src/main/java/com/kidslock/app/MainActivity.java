@@ -3302,7 +3302,9 @@ public class MainActivity extends AppCompatActivity {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < selected.size(); i++) {
             if (i > 0) sb.append(getString(R.string.join_separator_list));
-            String edition = pref.getEditionForSubject(selected.get(i));
+            String subject = selected.get(i);
+            sb.append(subject);
+            String edition = pref.getEditionForSubject(subject);
             sb.append(getString(R.string.edition_paren, edition.isEmpty()
                     ? getString(R.string.any_edition) : edition));
         }

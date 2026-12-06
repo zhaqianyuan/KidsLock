@@ -225,22 +225,24 @@
 
             <Button android:id="@+id/btnGradeDown"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
                 android:text="@string/settings_text_6"
-                android:textSize="@dimen/text_body"
+                android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg"
                 android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             <Button android:id="@+id/btnGradeUp"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
                 android:text="@string/settings_text_7"
-                android:textSize="@dimen/text_body"
+                android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg"
                 android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
         </LinearLayout>
 
         <TextView
@@ -334,40 +336,44 @@
 
             <Button android:id="@+id/btnIntervalMinus10"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
                 android:layout_row="0" android:layout_column="0"
                 android:text="@string/settings_step_minus_10"
-                android:textSize="@dimen/text_body"
+                android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             <Button android:id="@+id/btnIntervalMinus1"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
                 android:layout_row="0" android:layout_column="1"
                 android:text="@string/settings_step_minus_1"
-                android:textSize="@dimen/text_body"
+                android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             <Button android:id="@+id/btnIntervalPlus1"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
                 android:layout_row="0" android:layout_column="2"
                 android:text="@string/settings_step_plus_1"
-                android:textSize="@dimen/text_body"
+                android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             <Button android:id="@+id/btnIntervalPlus10"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
                 android:layout_row="0" android:layout_column="3"
                 android:text="@string/settings_step_plus_10"
-                android:textSize="@dimen/text_body"
+                android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
         </GridLayout>
 
 
@@ -387,25 +393,28 @@
 
             <Button android:id="@+id/btnUnlock3"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                android:text="@string/settings_text_8" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                android:text="@string/settings_text_8" android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             <Button android:id="@+id/btnUnlock5"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                android:text="@string/settings_text_9" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                android:text="@string/settings_text_9" android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             <Button android:id="@+id/btnUnlock10"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                android:text="@string/settings_text_10" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                android:text="@string/settings_text_10" android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
         </LinearLayout>
 
         <!-- ===== 答错后跳转方式 ===== -->
@@ -452,12 +461,13 @@
 
             <Button android:id="@+id/btnDelayMinus"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
                 android:text="@string/settings_text_27"
-                android:textSize="@dimen/text_body"
+                android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
 
             <TextView android:id="@+id/tvDelaySeconds"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -468,12 +478,13 @@
 
             <Button android:id="@+id/btnDelayPlus"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
                 android:text="@string/settings_text_29"
-                android:textSize="@dimen/text_body"
+                android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
         </LinearLayout>
 
         <Button
@@ -538,11 +549,12 @@
 
                 <Button android:id="@+id/btnDailyHourMinus"
                     android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                    android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                    android:text="@string/settings_text_13" android:textSize="@dimen/text_body"
+                    android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                    android:text="@string/settings_text_13" android:textSize="@dimen/btn_step_text_size"
                     android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                     android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
 
                 <TextView android:id="@+id/tvDailyHours"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -552,11 +564,12 @@
 
                 <Button android:id="@+id/btnDailyHourPlus"
                     android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                    android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                    android:text="@string/settings_text_15" android:textSize="@dimen/text_body"
+                    android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                    android:text="@string/settings_text_15" android:textSize="@dimen/btn_step_text_size"
                     android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                     android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             </LinearLayout>
 
             <LinearLayout
@@ -568,11 +581,12 @@
 
                 <Button android:id="@+id/btnDailyMinMinus"
                     android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                    android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                    android:text="@string/settings_text_16" android:textSize="@dimen/text_body"
+                    android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                    android:text="@string/settings_text_16" android:textSize="@dimen/btn_step_text_size"
                     android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                     android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
 
                 <TextView android:id="@+id/tvDailyMinutes"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -582,11 +596,12 @@
 
                 <Button android:id="@+id/btnDailyMinPlus"
                     android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                    android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                    android:text="@string/settings_text_18" android:textSize="@dimen/text_body"
+                    android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                    android:text="@string/settings_text_18" android:textSize="@dimen/btn_step_text_size"
                     android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                     android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -624,11 +639,12 @@
                 android:gravity="center_vertical">
                 <Button android:id="@+id/btnRewardHourMinus"
                     android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                    android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                    android:text="@string/settings_text_13" android:textSize="@dimen/text_body"
+                    android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                    android:text="@string/settings_text_13" android:textSize="@dimen/btn_step_text_size"
                     android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                     android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
                 <TextView android:id="@+id/tvRewardHours"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:text="@string/settings_text_14" android:textColor="@color/text_primary"
@@ -636,11 +652,12 @@
                     android:gravity="center" />
                 <Button android:id="@+id/btnRewardHourPlus"
                     android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                    android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                    android:text="@string/settings_text_15" android:textSize="@dimen/text_body"
+                    android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                    android:text="@string/settings_text_15" android:textSize="@dimen/btn_step_text_size"
                     android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                     android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             </LinearLayout>
 
             <LinearLayout
@@ -651,11 +668,12 @@
                 android:gravity="center_vertical">
                 <Button android:id="@+id/btnRewardMinMinus"
                     android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                    android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                    android:text="@string/settings_text_16" android:textSize="@dimen/text_body"
+                    android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                    android:text="@string/settings_text_16" android:textSize="@dimen/btn_step_text_size"
                     android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                     android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
                 <TextView android:id="@+id/tvRewardMinutes"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:text="@string/settings_text_17" android:textColor="@color/text_primary"
@@ -663,11 +681,12 @@
                     android:gravity="center" />
                 <Button android:id="@+id/btnRewardMinPlus"
                     android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                    android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                    android:text="@string/settings_text_18" android:textSize="@dimen/text_body"
+                    android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                    android:text="@string/settings_text_18" android:textSize="@dimen/btn_step_text_size"
                     android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                     android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -714,18 +733,20 @@
             android:layout_marginBottom="@dimen/spacing_small">
             <Button android:id="@+id/btnChallengeQMinus"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                android:text="@string/settings_text_21" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                android:text="@string/settings_text_21" android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             <Button android:id="@+id/btnChallengeQPlus"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                android:text="@string/settings_text_22" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                android:text="@string/settings_text_22" android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
         </LinearLayout>
 
         <TextView
@@ -744,18 +765,20 @@
             android:layout_marginBottom="@dimen/spacing_medium">
             <Button android:id="@+id/btnChallengeWrongMinus"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                android:text="@string/settings_text_23" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                android:text="@string/settings_text_23" android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             <Button android:id="@+id/btnChallengeWrongPlus"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                android:text="@string/settings_text_24" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                android:text="@string/settings_text_24" android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
         </LinearLayout>
 
         <Button
@@ -787,18 +810,20 @@
             android:layout_marginBottom="@dimen/spacing_medium">
             <Button android:id="@+id/btnChallengeRewardLimitMinus"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                android:text="@string/challenge_reward_limit_minus" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                android:text="@string/challenge_reward_limit_minus" android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
             <Button android:id="@+id/btnChallengeRewardLimitPlus"
                 android:layout_width="@dimen/btn_width_step" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="@dimen/btn_width_step"
-                android:text="@string/challenge_reward_limit_plus" android:textSize="@dimen/text_body"
+                android:layout_margin="@dimen/btn_step_margin" android:minWidth="@dimen/btn_width_step"
+                android:text="@string/challenge_reward_limit_plus" android:textSize="@dimen/btn_step_text_size"
                 android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
                 android:focusable="true" android:clickable="true" 
-                android:singleLine="true" />
+                android:singleLine="true" android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
         </LinearLayout>
 
         <Button
