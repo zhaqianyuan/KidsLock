@@ -933,5 +933,27 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("duration(remaining, true)", dash)
 
 
+    def test_native_schedule_mode_summary(self):
+        """TV 设置页日程模式文案与今日摘要和 Web 端共用数据模型。"""
+        main = read("MainActivity.java")
+        self.assertIn("updateSchedulePanel(schedule)", main)
+        self.assertIn("R.string.mode_schedule_child", main)
+        self.assertIn("R.string.mode_schedule_parent", main)
+        self.assertNotIn("R.string.mode_parent_readonly", main)
+        self.assertNotIn("R.string.mode_parent_edit", main)
+        model = (ROOT / "app" / "src" / "main" / "java" / "com" / "kidslock" / "app" / "ScheduleTodayInfo.java").read_text(encoding="utf-8")
+        self.assertIn("public final class ScheduleTodayInfo", model)
+        self.assertIn("public static ScheduleTodayInfo from(PrefManager pref)", model)
+        web = read("WebRemoteServer.java")
+        self.assertIn("ScheduleTodayInfo.from(pref)", web)
+        layout = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")
+        self.assertIn('android:id="@+id/tvScheduleHint"', layout)
+        self.assertIn('android:id="@+id/tvScheduleSummary"', layout)
+        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
+        for name in ("mode_schedule_child", "mode_schedule_parent", "schedule_web_needed",
+                     "schedule_today", "schedule_daily", "schedule_challenge"):
+            self.assertIn('name="' + name + '"', strings)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

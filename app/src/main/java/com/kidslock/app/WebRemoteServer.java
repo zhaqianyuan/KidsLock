@@ -2511,75 +2511,44 @@ public class WebRemoteServer {
     /** 日程模式下运行模式卡片的今日只读摘要数据；文案由 settings.js 组装。 */
     private JSONObject scheduleTodayJson() {
         JSONObject out = new JSONObject();
-        try {
-            String dayKey = pref.currentScheduleDayKey();
-            put(out, "dayKey", dayKey);
-            put(out, "effectiveMode", pref.isChildMode() ? "child" : "parent");
-            JSONObject root = new JSONObject(pref.getScheduleJson());
-            JSONObject days = root.optJSONObject("days");
-            JSONArray input = days == null ? null : days.optJSONArray(dayKey);
-            List<JSONObject> slots = new ArrayList<>();
-            if (input != null) {
-                for (int i = 0; i < input.length(); i++) {
-                    JSONObject item = input.optJSONObject(i);
-                    if (item == null) continue;
-                    int start = scheduleMinute(item.optString("start", ""));
-                    int end = scheduleMinute(item.optString("end", ""));
-                    if (start < 0 || end <= start) continue;
-                    JSONObject slot = new JSONObject();
-                    put(slot, "start", scheduleTime(start));
-                    put(slot, "end", scheduleTime(end));
-                    put(slot, "mode", "PARENT".equals(item.optString("mode", "CHILD")) ? "parent" : "child");
-                    slot.put("_start", start);
-                    slots.add(slot);
-                }
-            }
-            Collections.sort(slots, (a, b) -> Integer.compare(a.optInt("_start", 0), b.optInt("_start", 0)));
-            int minute = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) * 60
-                    + java.util.Calendar.getInstance().get(java.util.Calendar.MINUTE);
-            JSONObject current = null;
-            JSONObject next = null;
-            JSONArray slotArray = new JSONArray();
-            for (JSONObject slot : slots) {
-                int start = slot.optInt("_start", 0);
-                int end = scheduleMinute(slot.optString("end", ""));
-                if (current == null && minute >= start && minute < end) {
-                    current = new JSONObject(slot.toString());
-                }
-                if (next == null && start > minute) {
-                    next = new JSONObject(slot.toString());
-                }
-                JSONObject clean = new JSONObject(slot.toString());
-                clean.remove("_start");
-                slotArray.put(clean);
-            }
-            if (current != null) current.remove("_start");
-            if (next != null) next.remove("_start");
-            put(out, "slots", slotArray);
-            if (current != null) put(out, "current", current);
-            if (next != null) put(out, "next", next);
-
-            JSONObject daily = new JSONObject();
-            put(daily, "independent", pref.hasDailyLimitOverrideToday());
-            put(daily, "enabled", pref.isDailyLimitEnabledToday());
-            put(daily, "minutes", pref.getDailyLimitMinutesToday());
-            put(daily, "usedSeconds", pref.getDailyUsedSeconds());
-            put(daily, "remainingSeconds", pref.getDailyRemainingSeconds());
-            put(out, "daily", daily);
-
-            JSONObject challenge = new JSONObject();
-            put(challenge, "independent", pref.hasChallengeOverrideToday());
-            put(challenge, "enabled", pref.isChallengeEnabledToday());
-            put(challenge, "questions", pref.getChallengeQuestionsToday());
-            put(challenge, "maxWrong", pref.getChallengeMaxWrongToday());
-            put(challenge, "rewardMinutes", pref.getRewardMinutesToday());
-            put(challenge, "rewardLimitEnabled", pref.isChallengeRewardLimitEnabledToday());
-            put(challenge, "rewardLimit", pref.getChallengeRewardLimitToday());
-            put(challenge, "rewardsUsed", pref.getDailyChallengeRewards());
-            put(out, "challenge", challenge);
-        } catch (Exception ignore) {
+        ScheduleTodayInfo info = ScheduleTodayInfo.from(pref);
+        put(out, "dayKey", info.dayKey);
+        put(out, "effectiveMode", pref.isChildMode() ? "child" : "parent");
+        JSONArray slotArray = new JSONArray();
+        for (ScheduleTodayInfo.Slot slot : info.slots) {
+            slotArray.put(scheduleSlotJson(slot));
         }
+        put(out, "slots", slotArray);
+        if (info.current != null) put(out, "current", scheduleSlotJson(info.current));
+        if (info.next != null) put(out, "next", scheduleSlotJson(info.next));
+
+        JSONObject daily = new JSONObject();
+        put(daily, "independent", info.dailyIndependent);
+        put(daily, "enabled", info.dailyEnabled);
+        put(daily, "minutes", info.dailyMinutes);
+        put(daily, "usedSeconds", info.dailyUsedSeconds);
+        put(daily, "remainingSeconds", info.dailyRemainingSeconds);
+        put(out, "daily", daily);
+
+        JSONObject challenge = new JSONObject();
+        put(challenge, "independent", info.challengeIndependent);
+        put(challenge, "enabled", info.challengeEnabled);
+        put(challenge, "questions", info.challengeQuestions);
+        put(challenge, "maxWrong", info.challengeMaxWrong);
+        put(challenge, "rewardMinutes", info.rewardMinutes);
+        put(challenge, "rewardLimitEnabled", info.rewardLimitEnabled);
+        put(challenge, "rewardLimit", info.rewardLimit);
+        put(challenge, "rewardsUsed", info.rewardsUsed);
+        put(out, "challenge", challenge);
         return out;
+    }
+
+    private JSONObject scheduleSlotJson(ScheduleTodayInfo.Slot slot) {
+        JSONObject item = new JSONObject();
+        put(item, "start", slot.start);
+        put(item, "end", slot.end);
+        put(item, "mode", slot.mode);
+        return item;
     }
 
     private String cardsJson() {

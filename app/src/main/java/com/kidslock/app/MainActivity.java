@@ -104,6 +104,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvOnline;
     private LinearLayout layoutSubjectScope;
     private Button btnModeToggle, btnScheduleMode, btnGradeDown, btnGradeUp;
+    private TextView tvScheduleHint, tvScheduleSummary;
     private Button btnEnableChild, btnPracticeQuiz;
     private Button btnAdvanceDelay, btnAdvanceManual, btnDelayMinus, btnDelayPlus;
     private TextView tvDelaySeconds;
@@ -367,6 +368,8 @@ public class MainActivity extends AppCompatActivity {
         updateQuizOrientationButton();
         btnModeToggle = findViewById(R.id.btnModeToggle);
         btnScheduleMode = findViewById(R.id.btnScheduleMode);
+        tvScheduleHint = findViewById(R.id.tvScheduleHint);
+        tvScheduleSummary = findViewById(R.id.tvScheduleSummary);
         btnGradeDown = findViewById(R.id.btnGradeDown);
         btnGradeUp = findViewById(R.id.btnGradeUp);
         btnEnableChild = findViewById(R.id.btnEnableChild);
@@ -2779,6 +2782,94 @@ public class MainActivity extends AppCompatActivity {
                 || uiMode == Configuration.UI_MODE_TYPE_TELEVISION;
     }
 
+    /** 日程模式下的 TV 设置页提示与今日摘要（与 Web 运行模式卡片同源）。 */
+    private void updateSchedulePanel(boolean schedule) {
+        if (tvScheduleHint == null || tvScheduleSummary == null) return;
+        if (!schedule) {
+            tvScheduleHint.setVisibility(View.GONE);
+            tvScheduleSummary.setVisibility(View.GONE);
+            return;
+        }
+        ScheduleTodayInfo info = ScheduleTodayInfo.from(pref);
+        if (!pref.isWebRemoteEnabled()) {
+            tvScheduleHint.setText(R.string.schedule_web_needed);
+            tvScheduleHint.setVisibility(View.VISIBLE);
+        } else if (!info.hasSlots()) {
+            tvScheduleHint.setText(R.string.schedule_need_config);
+            tvScheduleHint.setVisibility(View.VISIBLE);
+        } else {
+            tvScheduleHint.setVisibility(View.GONE);
+        }
+
+        StringBuilder text = new StringBuilder();
+        text.append(getString(R.string.schedule_today, scheduleWeekday(info.dayKey)));
+        if (info.current != null) {
+            text.append('\n').append(getString(R.string.schedule_current,
+                    schedulePeriod("child".equals(info.current.mode)),
+                    info.current.start, info.current.end));
+        } else {
+            text.append('\n').append(getString(R.string.schedule_current_empty,
+                    getString(pref.isChildMode()
+                            ? R.string.schedule_default_child : R.string.schedule_default_parent)));
+        }
+        if (info.next != null) {
+            text.append('\n').append(getString(R.string.schedule_next,
+                    schedulePeriod("child".equals(info.next.mode)),
+                    info.next.start, info.next.end));
+        }
+        if (info.slots.isEmpty()) {
+            text.append('\n').append(getString(R.string.schedule_no_slots));
+        } else {
+            StringBuilder slots = new StringBuilder();
+            for (int i = 0; i < info.slots.size(); i++) {
+                ScheduleTodayInfo.Slot slot = info.slots.get(i);
+                if (i > 0) slots.append(" · ");
+                slots.append(slot.start).append('-').append(slot.end).append(' ')
+                        .append(schedulePeriod("child".equals(slot.mode)));
+            }
+            text.append('\n').append(getString(R.string.schedule_slots, slots));
+        }
+
+        String dailySource = getString(info.dailyIndependent
+                ? R.string.schedule_source_independent : R.string.schedule_source_global);
+        String dailyDetail = info.dailyEnabled
+                ? getString(R.string.schedule_daily_on,
+                        formatDuration(info.dailyMinutes * 60L),
+                        formatDuration(info.dailyUsedSeconds),
+                        formatRemainingDuration(info.dailyRemainingSeconds))
+                : getString(R.string.schedule_daily_off);
+        text.append('\n').append(getString(R.string.schedule_daily, dailySource, dailyDetail));
+
+        String challengeSource = getString(info.challengeIndependent
+                ? R.string.schedule_source_independent : R.string.schedule_source_global);
+        String rewardLimit = info.rewardLimitEnabled
+                ? info.rewardsUsed + "/" + info.rewardLimit
+                : getString(R.string.schedule_reward_unlimited);
+        String challengeDetail = info.challengeEnabled
+                ? getString(R.string.schedule_challenge_on,
+                        info.challengeQuestions, info.challengeMaxWrong,
+                        formatDuration(info.rewardMinutes * 60L), rewardLimit)
+                : getString(R.string.schedule_challenge_off);
+        text.append('\n').append(getString(R.string.schedule_challenge,
+                challengeSource, challengeDetail));
+
+        tvScheduleSummary.setText(text.toString());
+        tvScheduleSummary.setVisibility(View.VISIBLE);
+    }
+
+    private String scheduleWeekday(String dayKey) {
+        String[] keys = {"mon", "tue", "wed", "thu", "fri", "sat", "sun"};
+        String[] labels = getResources().getStringArray(R.array.schedule_weekdays);
+        for (int i = 0; i < keys.length && i < labels.length; i++) {
+            if (keys[i].equals(dayKey)) return labels[i];
+        }
+        return dayKey == null ? "" : dayKey;
+    }
+
+    private String schedulePeriod(boolean child) {
+        return getString(child ? R.string.schedule_period_child : R.string.schedule_period_parent);
+    }
+
     private void updateStatus() {
         updateDefaultPinWarning();
         refreshSubjectScopeIfChanged();
@@ -2786,13 +2877,12 @@ public class MainActivity extends AppCompatActivity {
         boolean child = pref.isChildMode();
         boolean schedule = pref.isScheduleMode();
         String modeText = schedule
-                ? getString(R.string.mode_schedule) + "（"
-                + getString(child ? R.string.mode_child : R.string.mode_parent) + "）"
-                : getString(child ? R.string.mode_child
-                : (editMode ? R.string.mode_parent_edit : R.string.mode_parent_readonly));
+                ? getString(child ? R.string.mode_schedule_child : R.string.mode_schedule_parent)
+                : getString(child ? R.string.mode_child : R.string.mode_parent);
         tvMode.setText(getString(R.string.mode_value, modeText));
         btnModeToggle.setText(child ? R.string.mode_toggle_parent : R.string.mode_toggle_child);
         btnScheduleMode.setText(schedule ? R.string.settings_schedule_active : R.string.settings_schedule);
+        updateSchedulePanel(schedule);
 
         // 配置项只在「设置模式」（验证 PIN 且未超时）可改，孩子/家长模式都可以进
         boolean editable = editMode;
