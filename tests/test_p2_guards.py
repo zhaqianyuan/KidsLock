@@ -949,8 +949,12 @@ class P2GuardsTest(unittest.TestCase):
         layout = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")
         self.assertIn('android:id="@+id/tvScheduleHint"', layout)
         self.assertIn('android:id="@+id/tvScheduleSummary"', layout)
+        self.assertIn('android:id="@+id/scheduleSummaryBox"', layout)
+        self.assertIn('android:textColor="@color/warning_orange"', layout)
+        self.assertIn('android:gravity="center"', layout)
         strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
         for name in ("mode_schedule_child", "mode_schedule_parent", "schedule_web_needed",
+                     "schedule_need_config", "schedule_configured",
                      "schedule_today", "schedule_daily", "schedule_challenge"):
             self.assertIn('name="' + name + '"', strings)
 

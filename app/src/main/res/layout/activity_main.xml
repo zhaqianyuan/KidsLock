@@ -137,19 +137,33 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/spacing_small"
-            android:textColor="@color/text_secondary"
+            android:gravity="center"
+            android:textAlignment="center"
+            android:textColor="@color/warning_orange"
             android:textSize="@dimen/text_small"
             android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/tvScheduleSummary"
+        <LinearLayout
+            android:id="@+id/scheduleSummaryBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/spacing_medium"
-            android:lineSpacingExtra="2dp"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_small"
-            android:visibility="gone" />
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvScheduleSummary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="start"
+                android:lineSpacingExtra="2dp"
+                android:textAlignment="viewStart"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_small" />
+        </LinearLayout>
 
         <!-- ===== 操作 ===== -->
         <TextView

@@ -105,6 +105,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout layoutSubjectScope;
     private Button btnModeToggle, btnScheduleMode, btnGradeDown, btnGradeUp;
     private TextView tvScheduleHint, tvScheduleSummary;
+    private View scheduleSummaryBox;
     private Button btnEnableChild, btnPracticeQuiz;
     private Button btnAdvanceDelay, btnAdvanceManual, btnDelayMinus, btnDelayPlus;
     private TextView tvDelaySeconds;
@@ -370,6 +371,7 @@ public class MainActivity extends AppCompatActivity {
         btnScheduleMode = findViewById(R.id.btnScheduleMode);
         tvScheduleHint = findViewById(R.id.tvScheduleHint);
         tvScheduleSummary = findViewById(R.id.tvScheduleSummary);
+        scheduleSummaryBox = findViewById(R.id.scheduleSummaryBox);
         btnGradeDown = findViewById(R.id.btnGradeDown);
         btnGradeUp = findViewById(R.id.btnGradeUp);
         btnEnableChild = findViewById(R.id.btnEnableChild);
@@ -2784,22 +2786,21 @@ public class MainActivity extends AppCompatActivity {
 
     /** 日程模式下的 TV 设置页提示与今日摘要（与 Web 运行模式卡片同源）。 */
     private void updateSchedulePanel(boolean schedule) {
-        if (tvScheduleHint == null || tvScheduleSummary == null) return;
+        if (tvScheduleHint == null || tvScheduleSummary == null || scheduleSummaryBox == null) return;
         if (!schedule) {
             tvScheduleHint.setVisibility(View.GONE);
-            tvScheduleSummary.setVisibility(View.GONE);
+            scheduleSummaryBox.setVisibility(View.GONE);
             return;
         }
         ScheduleTodayInfo info = ScheduleTodayInfo.from(pref);
         if (!pref.isWebRemoteEnabled()) {
             tvScheduleHint.setText(R.string.schedule_web_needed);
-            tvScheduleHint.setVisibility(View.VISIBLE);
         } else if (!info.hasSlots()) {
             tvScheduleHint.setText(R.string.schedule_need_config);
-            tvScheduleHint.setVisibility(View.VISIBLE);
         } else {
-            tvScheduleHint.setVisibility(View.GONE);
+            tvScheduleHint.setText(R.string.schedule_configured);
         }
+        tvScheduleHint.setVisibility(View.VISIBLE);
 
         StringBuilder text = new StringBuilder();
         text.append(getString(R.string.schedule_today, scheduleWeekday(info.dayKey)));
@@ -2854,7 +2855,7 @@ public class MainActivity extends AppCompatActivity {
                 challengeSource, challengeDetail));
 
         tvScheduleSummary.setText(text.toString());
-        tvScheduleSummary.setVisibility(View.VISIBLE);
+        scheduleSummaryBox.setVisibility(View.VISIBLE);
     }
 
     private String scheduleWeekday(String dayKey) {

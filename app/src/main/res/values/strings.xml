@@ -525,6 +525,7 @@
     <string name="mode_schedule_parent">日程模式[家长时段（不弹题）]</string>
     <string name="schedule_web_needed">需开启 Web 远程管理并进行日程设置</string>
     <string name="schedule_need_config">请通过 Web 管理页进行日程设置</string>
+    <string name="schedule_configured">日程已配置，可在 Web 管理页修改</string>
     <string name="schedule_today">今日：%1$s</string>
     <string name="schedule_current">当前：%1$s %2$s-%3$s</string>
     <string name="schedule_current_empty">当前空档，按默认%1$s</string>
