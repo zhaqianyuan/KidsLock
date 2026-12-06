@@ -399,6 +399,69 @@
                 android:focusable="true" android:clickable="true" />
         </LinearLayout>
 
+        <!-- ===== 答错后跳转方式 ===== -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_section_wrong"
+            android:textColor="@color/highlight"
+            android:textSize="@dimen/text_body"
+            android:layout_marginTop="@dimen/spacing_medium" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <Button android:id="@+id/btnAdvanceDelay"
+                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                android:minWidth="200dp" android:layout_margin="@dimen/btn_margin"
+                android:text="@string/settings_text_25"
+                android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                android:focusable="true" android:clickable="true" />
+
+            <Button android:id="@+id/btnAdvanceManual"
+                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                android:minWidth="200dp" android:layout_margin="@dimen/btn_margin"
+                android:text="@string/settings_text_26"
+                android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                android:focusable="true" android:clickable="true" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="@dimen/spacing_medium">
+
+            <Button android:id="@+id/btnDelayMinus"
+                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
+                android:text="@string/settings_text_27"
+                android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                android:focusable="true" android:clickable="true" />
+
+            <TextView android:id="@+id/tvDelaySeconds"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:minWidth="130dp" android:gravity="center"
+                android:text="@string/settings_text_28"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_body" />
+
+            <Button android:id="@+id/btnDelayPlus"
+                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
+                android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
+                android:text="@string/settings_text_29"
+                android:textSize="@dimen/text_body"
+                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
+                android:focusable="true" android:clickable="true" />
+        </LinearLayout>
+
         <Button
             android:id="@+id/btnQuizOrientation"
             android:layout_width="wrap_content"
@@ -735,69 +798,6 @@
             android:textColor="@color/btn_text"
             android:focusable="true"
             android:clickable="true" />
-
-        <!-- ===== 答错后跳转方式 ===== -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_section_wrong"
-            android:textColor="@color/highlight"
-            android:textSize="@dimen/text_body"
-            android:layout_marginTop="@dimen/spacing_medium" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <Button android:id="@+id/btnAdvanceDelay"
-                android:layout_width="0dp" android:layout_height="@dimen/btn_height"
-                android:layout_weight="1" android:layout_margin="@dimen/btn_margin"
-                android:text="@string/settings_text_25"
-                android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
-
-            <Button android:id="@+id/btnAdvanceManual"
-                android:layout_width="0dp" android:layout_height="@dimen/btn_height"
-                android:layout_weight="1" android:layout_margin="@dimen/btn_margin"
-                android:text="@string/settings_text_26"
-                android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginBottom="@dimen/spacing_medium">
-
-            <Button android:id="@+id/btnDelayMinus"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
-                android:text="@string/settings_text_27"
-                android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
-
-            <TextView android:id="@+id/tvDelaySeconds"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:minWidth="130dp" android:gravity="center"
-                android:text="@string/settings_text_28"
-                android:textColor="@color/text_primary"
-                android:textSize="@dimen/text_body" />
-
-            <Button android:id="@+id/btnDelayPlus"
-                android:layout_width="wrap_content" android:layout_height="@dimen/btn_height"
-                android:layout_margin="@dimen/btn_margin" android:minWidth="80dp"
-                android:text="@string/settings_text_29"
-                android:textSize="@dimen/text_body"
-                android:background="@drawable/btn_settings_bg" android:textColor="@color/btn_text"
-                android:focusable="true" android:clickable="true" />
-        </LinearLayout>
 
         <!-- ===== 在线题库（可选） ===== -->
         <TextView

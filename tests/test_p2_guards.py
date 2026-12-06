@@ -959,5 +959,16 @@ class P2GuardsTest(unittest.TestCase):
             self.assertIn('name="' + name + '"', strings)
 
 
+    def test_wrong_handling_moved_above_orientation(self):
+        """错题处理移到答题方向之前，且不再用 weight 撑满整行。"""
+        layout = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")
+        self.assertLess(layout.index("settings_section_wrong"), layout.index("@+id/btnQuizOrientation"))
+        start = layout.index('android:id="@+id/btnAdvanceDelay"')
+        end = layout.index("</LinearLayout>", start)
+        block = layout[start:end]
+        self.assertNotIn("layout_weight", block)
+        self.assertIn('android:minWidth="200dp"', block)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
