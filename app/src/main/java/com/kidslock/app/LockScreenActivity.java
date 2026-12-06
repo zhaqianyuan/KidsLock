@@ -15,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -24,6 +25,7 @@ import android.widget.FrameLayout;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -214,6 +216,12 @@ public class LockScreenActivity extends AppCompatActivity {
     private TextView tvSubject;
     private TextView tvStem;
     private TextView tvProgress;
+    /** 进度行容器（进度 + 错题反馈勾选框）；加载题目时整行隐藏。 */
+    private View layoutProgressRow;
+    /** 错题反馈勾选框（D-42 方案 B）。 */
+    private CheckBox cbQuestionFlag;
+    /** 反馈请求进行中：禁用勾选框，避免连点产生乱序写回。 */
+    private boolean flagRequestInFlight;
     private TextView tvFeedback;
     private Button btnParentUnlock;
     private List<Button> optionButtons = new ArrayList<>();
@@ -504,8 +512,14 @@ public class LockScreenActivity extends AppCompatActivity {
         tvSubject = findViewById(R.id.tvSubject);
         tvStem = findViewById(R.id.tvStem);
         tvProgress = findViewById(R.id.tvProgress);
+        layoutProgressRow = findViewById(R.id.layoutProgressRow);
         tvFeedback = findViewById(R.id.tvFeedback);
         tvChallengeBadges = findViewById(R.id.tvChallengeBadges);
+        cbQuestionFlag = findViewById(R.id.cbQuestionFlag);
+        if (cbQuestionFlag != null) {
+            cbQuestionFlag.setEnabled(false);
+            cbQuestionFlag.setOnClickListener(v -> toggleQuestionFlag());
+        }
 
         layoutOptions = findViewById(R.id.layoutOptions);
 
@@ -653,22 +667,22 @@ public class LockScreenActivity extends AppCompatActivity {
                     one.put(subject, editions.get(subject) == null ? "" : editions.get(subject));
                     if (onlineStrict != null) {
                         addPool(pool, QuestionBank.filterScope(onlineStrict, grade,
-                                Collections.singletonList(subject), one), seen);
+                                Collections.singletonList(subject), one), seen, "online");
                     }
                     if (onlineAny != null) {
                         addPool(pool, QuestionBank.filterScope(onlineAny, grade,
-                                Collections.singletonList(subject), null), seen);
+                                Collections.singletonList(subject), null), seen, "online");
                     }
                     // 内置严格版本 → 内置同科任意版本
                     List<QuestionBank.Question> localStrict = bank.localCandidates(
                             grade, subject, editions.get(subject), false);
-                    addPool(pool, localStrict, seen);
+                    addPool(pool, localStrict, seen, "local");
                     for (QuestionBank.Question q : localStrict) {
                         localIds.add(questionKey(q));
                     }
                     List<QuestionBank.Question> localAny = bank.localCandidates(
                             grade, subject, "", true);
-                    addPool(pool, localAny, seen);
+                    addPool(pool, localAny, seen, "local");
                     for (QuestionBank.Question q : localAny) {
                         localIds.add(questionKey(q));
                     }
@@ -749,11 +763,15 @@ public class LockScreenActivity extends AppCompatActivity {
     }
 
     private static void addPool(List<QuestionBank.Question> pool,
-                                List<QuestionBank.Question> add, Set<String> seen) {
+                                List<QuestionBank.Question> add, Set<String> seen,
+                                String source) {
         if (add == null) return;
         for (QuestionBank.Question q : add) {
             String key = questionKey(q);
-            if (seen.add(key)) pool.add(q);
+            if (seen.add(key)) {
+                q.source = source;
+                pool.add(q);
+            }
         }
     }
 
@@ -943,6 +961,13 @@ public class LockScreenActivity extends AppCompatActivity {
             tvFeedback.setVisibility(View.GONE);
             if (layoutOptions != null) layoutOptions.removeAllViews();
             optionButtons.clear();
+            if (layoutProgressRow != null) layoutProgressRow.setVisibility(View.GONE);
+            if (cbQuestionFlag != null) {
+                cbQuestionFlag.setChecked(false);
+                cbQuestionFlag.setText(R.string.lock_review_ask);
+                cbQuestionFlag.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+                cbQuestionFlag.setEnabled(false);
+            }
         } catch (Exception ignore) {
         }
     }
@@ -982,6 +1007,7 @@ public class LockScreenActivity extends AppCompatActivity {
         }
         renderOptions(optTextSize, portrait);
         updateProgress();
+        syncQuestionFlagUi();
         tvFeedback.setVisibility(View.GONE);
         if (btnParentUnlock != null) btnParentUnlock.setFocusable(true);
         focusFirstOption();
@@ -1109,6 +1135,106 @@ public class LockScreenActivity extends AppCompatActivity {
             tvProgress.setText(getString(R.string.lock_progress_normal, roundIndex + 1, total,
                     getString(p.voluntary() ? R.string.lock_all_correct_practice : R.string.lock_all_correct_unlock)));
         }
+    }
+
+    // ==================== 错题反馈（D-42 方案 B） ====================
+
+    /** 按当前题刷新勾选状态；没有题目或加载中时整行隐藏，避免只剩一个勾选框。 */
+    private void syncQuestionFlagUi() {
+        if (cbQuestionFlag == null) return;
+        boolean hasQuestion = current != null;
+        if (layoutProgressRow != null) {
+            layoutProgressRow.setVisibility(hasQuestion ? View.VISIBLE : View.GONE);
+        }
+        boolean flaggable = hasQuestion && current.id != null && !current.id.isEmpty();
+        cbQuestionFlag.setVisibility(flaggable ? View.VISIBLE : View.GONE);
+        cbQuestionFlag.setEnabled(flaggable && !flagRequestInFlight);
+        applyQuestionFlagUi(flaggable && current.reviewPending);
+    }
+
+    private void applyQuestionFlagUi(boolean flagged) {
+        if (cbQuestionFlag == null) return;
+        cbQuestionFlag.setChecked(flagged);
+        cbQuestionFlag.setText(flagged ? R.string.lock_review_flagged : R.string.lock_review_ask);
+        cbQuestionFlag.setTextColor(ContextCompat.getColor(this,
+                flagged ? R.color.challenge_reward_tint : R.color.text_secondary));
+    }
+
+    /** 孩子点「这题有问题？」：按题目来源写回本地题库或 NAS，失败回滚并提示。 */
+    private void toggleQuestionFlag() {
+        final QuestionBank.Question q = current;
+        if (q == null || q.id == null || q.id.isEmpty() || flagRequestInFlight) {
+            syncQuestionFlagUi();
+            return;
+        }
+        final boolean target = cbQuestionFlag.isChecked();
+        q.reviewPending = target;
+        applyQuestionFlagUi(target);
+        flagRequestInFlight = true;
+        cbQuestionFlag.setEnabled(false);
+
+        if ("online".equals(q.source)) {
+            final String serverUrl = pref.getServerUrl();
+            final String childId = pref.getChildId();
+            if (!pref.isOnline() || serverUrl.isEmpty() || childId.isEmpty()) {
+                revertQuestionFlag(q, target, R.string.lock_review_failed);
+                return;
+            }
+            new Thread(() -> {
+                final int code = QuestionBank.flagReview(serverUrl, childId, q.id, target);
+                runOnUiThread(() -> {
+                    if (code == 200) {
+                        finishQuestionFlagRequest(q, target);
+                    } else {
+                        revertQuestionFlag(q, target, code == 404
+                                ? R.string.lock_review_unsupported : R.string.lock_review_failed);
+                    }
+                });
+            }).start();
+            return;
+        }
+
+        new Thread(() -> {
+            final boolean ok = saveLocalReviewFlag(q.id, target);
+            runOnUiThread(() -> {
+                if (ok) finishQuestionFlagRequest(q, target);
+                else revertQuestionFlag(q, target, R.string.lock_review_failed);
+            });
+        }).start();
+    }
+
+    private void finishQuestionFlagRequest(QuestionBank.Question q, boolean target) {
+        flagRequestInFlight = false;
+        q.reviewPending = target;
+        if (current == q) syncQuestionFlagUi();
+    }
+
+    private void revertQuestionFlag(QuestionBank.Question q, boolean attempted, int messageRes) {
+        flagRequestInFlight = false;
+        q.reviewPending = !attempted;
+        if (current == q) syncQuestionFlagUi();
+        Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show();
+    }
+
+    /** 内置题库：把标记写进本地 questions.json（BuiltinBank 负责原子写与备份）。 */
+    private boolean saveLocalReviewFlag(String id, boolean pending) {
+        try {
+            JSONObject root = BuiltinBank.loadRoot(this);
+            JSONArray questions = root.getJSONArray("questions");
+            for (int i = 0; i < questions.length(); i++) {
+                JSONObject q = questions.getJSONObject(i);
+                if (id.equals(q.optString("id"))) {
+                    q.put("review_pending", pending);
+                    q.put(pending ? "review_flag_at" : "review_done_at",
+                            System.currentTimeMillis());
+                    BuiltinBank.save(this, root);
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            Log.w("LockScreenActivity", "save review flag failed", e);
+        }
+        return false;
     }
 
     /** 记录一次答题结果，用于本轮结束后回传后台。 */

@@ -65,14 +65,33 @@
             android:layout_marginTop="@dimen/spacing_medium"
             android:visibility="gone" />
 
-        <!-- 进度 -->
-        <TextView
-            android:id="@+id/tvProgress"
+        <!-- 进度 + 错题反馈（D-42 方案 B） -->
+        <LinearLayout
+            android:id="@+id/layoutProgressRow"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_body"
-            android:layout_marginTop="@dimen/spacing_small" />
+            android:layout_marginTop="@dimen/spacing_small"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvProgress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_body" />
+
+            <CheckBox
+                android:id="@+id/cbQuestionFlag"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/spacing_medium"
+                android:buttonTint="@color/question_flag_tint"
+                android:focusable="true"
+                android:text="@string/lock_review_ask"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
 
         <!-- 家长解锁按钮 -->
         <Button

@@ -833,6 +833,28 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("lines.push(t.overrideToday);", js)
 
 
+    def test_question_review_button(self):
+        """D-42 方案 B：进度行右侧的「这题有问题？」勾选框，按题目来源分流写回。"""
+        layout = (ROOT / "app" / "src" / "main" / "res" / "layout"
+                  / "activity_lock_screen.xml").read_text(encoding="utf-8")
+        self.assertIn('android:id="@+id/cbQuestionFlag"', layout)
+        self.assertIn("@string/lock_review_ask", layout)
+        lock = read("LockScreenActivity.java")
+        self.assertIn("private void toggleQuestionFlag()", lock)
+        self.assertIn('"online".equals(q.source)', lock)
+        self.assertIn("QuestionBank.flagReview(", lock)
+        self.assertIn("saveLocalReviewFlag(", lock)
+        self.assertIn("R.string.lock_review_unsupported", lock)
+        # 加载题目时整行隐藏，避免只有勾选框浮在空题干下面
+        self.assertIn("layoutProgressRow.setVisibility(View.GONE)", lock)
+        self.assertIn("layoutProgressRow.setVisibility(hasQuestion ? View.VISIBLE : View.GONE)", lock)
+        strings = (ROOT / "app" / "src" / "main" / "res" / "values"
+                   / "strings.xml").read_text(encoding="utf-8")
+        for key in ("lock_review_ask", "lock_review_flagged",
+                    "lock_review_failed", "lock_review_unsupported"):
+            self.assertIn('name="%s"' % key, strings)
+
+
     def test_accessibility_first_lock_ui(self):
         """有可用无障碍时先由无障碍拉 Activity，超时再悬浮层/通知。"""
         lock = read("LockService.java")
