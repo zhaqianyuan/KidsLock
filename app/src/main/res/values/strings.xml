@@ -143,7 +143,7 @@
     <string name="settings_text_25">延时</string>
     <string name="settings_text_26">任意键</string>
     <string name="settings_text_27">- 秒</string>
-    <string name="settings_text_28">延时 3 秒</string>
+    <string name="settings_text_28">3 秒</string>
     <string name="settings_text_29">+ 秒</string>
     <string name="settings_text_30">配置服务器/孩子ID</string>
     <string name="settings_text_31">开启/关闭联网</string>
@@ -217,7 +217,7 @@
     <string name="settings_toast_40">至少保留一个学科</string>
 
     <string name="settings_unlock_count">解锁题数设为 %1$d 题</string>
-    <string name="settings_wrong_delay">延时 %1$d 秒</string>
+    <string name="settings_wrong_delay">%1$d 秒</string>
     <string name="settings_uninstall_on">已开启防卸载：电视上无法卸载</string>
     <string name="settings_uninstall_off">已关闭卸载拦截（管理员仍在，卸载前需先释放管理员）</string>
     <string name="settings_autostart">开机自动锁屏：%1$s</string>

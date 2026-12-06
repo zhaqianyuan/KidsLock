@@ -959,5 +959,70 @@ class P2GuardsTest(unittest.TestCase):
             self.assertIn('name="' + name + '"', strings)
 
 
+    def test_wrong_handling_moved_above_orientation(self):
+        """错题处理移到答题方向之前，且不再用 weight 撑满整行。"""
+        layout = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")
+        self.assertLess(layout.index("settings_section_wrong"), layout.index("@+id/btnQuizOrientation"))
+        start = layout.index('android:id="@+id/btnAdvanceDelay"')
+        end = layout.index("</LinearLayout>", start)
+        block = layout[start:end]
+        self.assertNotIn("layout_weight", block)
+        self.assertEqual(2, block.count('android:layout_width="@dimen/btn_width_pair"'))
+        self.assertEqual(2, block.count('android:singleLine="true"'))
+
+    def test_settings_buttons_use_width_tokens(self):
+        """设置页按钮宽度归一为 5 类，错题处理用成对宽度。"""
+        import xml.etree.ElementTree as ET
+        layout_path = ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml"
+        root = ET.parse(layout_path).getroot()
+        ns = "{http://schemas.android.com/apk/res/android}"
+        buttons = [e for e in root.iter() if e.tag.split("}")[-1] == "Button"]
+        self.assertEqual(64, len(buttons))
+        for button in buttons:
+            min_width = button.get(ns + "minWidth")
+            if min_width is not None:
+                self.assertTrue(min_width.startswith("@dimen/"), min_width)
+        step_buttons = [b for b in buttons if b.get(ns + "minWidth") == "@dimen/btn_width_step"]
+        self.assertEqual(25, len(step_buttons))
+        for button in step_buttons:
+            self.assertEqual("@dimen/btn_width_step", button.get(ns + "layout_width"))
+            self.assertEqual("true", button.get(ns + "singleLine"))
+            self.assertEqual("@dimen/btn_step_text_size", button.get(ns + "textSize"))
+            self.assertEqual("@dimen/btn_step_margin", button.get(ns + "layout_margin"))
+        for button_id in ("btnQuizOrientation", "btnResetReward", "btnConfigOnline", "btnAppBlockChoose"):
+            button = next(b for b in buttons if b.get(ns + "id") == "@+id/" + button_id)
+            self.assertEqual("@dimen/btn_width_primary", button.get(ns + "minWidth"))
+        dimen = (ROOT / "app" / "src" / "main" / "res" / "values" / "dimens.xml").read_text(encoding="utf-8")
+        for name in ("btn_width_step", "btn_width_short", "btn_width_pair",
+                     "btn_width_medium", "btn_width_primary", "btn_width_wide",
+                     "btn_step_margin", "btn_step_text_size",
+                     "delay_label_width", "delay_label_text_size"):
+            self.assertIn('name="' + name + '"', dimen)
+        port = ROOT / "app" / "src" / "main" / "res" / "values-port" / "dimens.xml"
+        self.assertTrue(port.exists())
+        port_text = port.read_text(encoding="utf-8")
+        for expected in ('<dimen name="btn_width_pair">120dp</dimen>',
+                         '<dimen name="btn_width_step">80dp</dimen>',
+                         '<dimen name="btn_step_margin">4dp</dimen>',
+                         '<dimen name="btn_step_text_size">16sp</dimen>',
+                         '<dimen name="delay_label_width">70dp</dimen>',
+                         '<dimen name="delay_label_text_size">16sp</dimen>'):
+            self.assertIn(expected, port_text)
+        layout = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")
+        start = layout.index('android:id="@+id/tvDelaySeconds"')
+        block = layout[start:layout.index("/>", start)]
+        self.assertIn("@dimen/delay_label_width", block)
+        self.assertIn("@dimen/delay_label_text_size", block)
+        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
+        self.assertIn('<string name="settings_wrong_delay">%1$d 秒</string>', strings)
+
+    def test_subject_scope_includes_subject_name(self):
+        """出题学科摘要必须同时显示学科名和版本，不能只显示版本。"""
+        main = read("MainActivity.java")
+        self.assertIn("String subject = selected.get(i);", main)
+        self.assertIn("sb.append(subject);", main)
+        self.assertIn('R.string.edition_paren', main)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
