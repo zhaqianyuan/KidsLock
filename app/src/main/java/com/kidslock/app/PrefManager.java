@@ -1411,9 +1411,15 @@ public class PrefManager {
         long duration = (long) safeMinutes * 60 * 1000L;
         synchronized (DAILY_LOCK) {
             ensureDailyReset();
+            long nowWall = System.currentTimeMillis();
+            long nowElapsed = SystemClock.elapsedRealtime();
+            // 累加而不是覆盖：已有奖励窗口没结束时从原结束时间往后叠加，
+            // 否则连续两次挑战成功会把剩下的奖励时长抹掉（D-40）。
+            long baseWall = Math.max(nowWall, prefs.getLong(KEY_REWARD_END_TIME, 0L));
+            long baseElapsed = Math.max(nowElapsed, prefs.getLong(KEY_REWARD_END_ELAPSED, 0L));
             prefs.edit()
-                    .putLong(KEY_REWARD_END_TIME, System.currentTimeMillis() + duration)
-                    .putLong(KEY_REWARD_END_ELAPSED, SystemClock.elapsedRealtime() + duration)
+                    .putLong(KEY_REWARD_END_TIME, baseWall + duration)
+                    .putLong(KEY_REWARD_END_ELAPSED, baseElapsed + duration)
                     .putLong(KEY_DAILY_REWARD_SECONDS, getDailyRewardSeconds() + safeMinutes * 60L)
                     .apply();
         }
