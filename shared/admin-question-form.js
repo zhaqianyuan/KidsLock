@@ -4,6 +4,9 @@
   var TEXT = {
     titleAdd: '新增题目',
     titleEdit: '编辑题目',
+    reviewDone: '复核完成',
+    reviewStatusPending: '待复核 · {0} · {1}',
+    reviewStatusDone: '已复核 · {0}',
     idLabel: 'ID（唯一标识）',
     idPlaceholder: '如 math_g5_q1',
     idTitle: '只能包含小写字母、数字、下划线，且以字母开头',

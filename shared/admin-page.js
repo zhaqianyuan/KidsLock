@@ -17,6 +17,7 @@
     allGrades: '全部年级',
     allUnits: '全部单元',
     allKnowledge: '全部知识点',
+    reviewPendingTag: '待复核',
     loadFailed: '加载失败',
     deleteFailed: '删除失败',
     saved: '已保存',
