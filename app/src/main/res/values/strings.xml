@@ -471,8 +471,6 @@
     <string name="orientation_landscape">横屏</string>
     <string name="orientation_portrait">竖屏</string>
     <string name="mode_value">当前模式：%1$s</string>
-    <string name="mode_parent_edit">家长模式（不弹题）· 设置模式</string>
-    <string name="mode_parent_readonly">家长模式（不弹题）· 配置只读</string>
     <string name="mode_toggle_parent">切换到家长模式（需PIN）</string>
     <string name="mode_toggle_child">切换到孩子模式</string>
     <string name="grade_value">当前年级：%1$s</string>
@@ -523,6 +521,36 @@
     <string name="service_status_stopped">未运行（无心跳记录）</string>
     <string name="settings_schedule">切换到日程模式</string>
     <string name="settings_schedule_active">日程模式已启用</string>
-    <string name="mode_schedule">日程模式</string>
+    <string name="mode_schedule_child">日程模式[孩子时段（答题解锁）]</string>
+    <string name="mode_schedule_parent">日程模式[家长时段（不弹题）]</string>
+    <string name="schedule_web_needed">需开启 Web 远程管理并进行日程设置</string>
+    <string name="schedule_need_config">请通过 Web 管理页进行日程设置</string>
+    <string name="schedule_configured">日程已配置，可在 Web 管理页修改</string>
+    <string name="schedule_today">今日：%1$s</string>
+    <string name="schedule_current">当前：%1$s %2$s-%3$s</string>
+    <string name="schedule_current_empty">当前空档，按默认%1$s</string>
+    <string name="schedule_next">下一段：%1$s %2$s-%3$s</string>
+    <string name="schedule_slots">今日时段：%1$s</string>
+    <string name="schedule_no_slots">今天未设置时段，按默认模式</string>
+    <string name="schedule_period_child">孩子时段</string>
+    <string name="schedule_period_parent">家长时段</string>
+    <string name="schedule_default_child">孩子</string>
+    <string name="schedule_default_parent">家长</string>
+    <string name="schedule_daily">每日限时：%1$s · %2$s</string>
+    <string name="schedule_daily_on">已开启 %1$s · 已用 %2$s · 剩余 %3$s</string>
+    <string name="schedule_challenge">答题挑战：%1$s · %2$s</string>
+    <string name="schedule_challenge_on">已开启 · %1$d题/允许错%2$d题 · 奖励%3$s · 奖励次数 %4$s</string>
+    <string name="schedule_source_independent">独立</string>
+    <string name="schedule_source_global">全局</string>
+    <string name="schedule_reward_unlimited">不限</string>
+    <string-array name="schedule_weekdays">
+        <item>周一</item>
+        <item>周二</item>
+        <item>周三</item>
+        <item>周四</item>
+        <item>周五</item>
+        <item>周六</item>
+        <item>周日</item>
+    </string-array>
     <string name="app_name">儿童锁屏</string>
 </resources>
