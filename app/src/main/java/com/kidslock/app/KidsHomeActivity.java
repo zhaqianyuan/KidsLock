@@ -16,6 +16,7 @@ import android.os.UserManager;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -56,6 +57,8 @@ public class KidsHomeActivity extends AppCompatActivity {
     private LinearLayout rowsContainer;
     private TextView tvStatus;
     private TextView tvEmpty;
+    /** 桌面「主动答题 / 答题挑战」入口；文案随今日是否开启挑战切换。 */
+    private Button btnHomePractice;
     /** 当前已渲染的格子，用于判断是否为空和首次聚焦。 */
     private final List<View> tiles = new ArrayList<>();
     /** 当前显示的应用（已筛选、已排序），调整顺序时直接重排这份列表。 */
@@ -161,7 +164,8 @@ public class KidsHomeActivity extends AppCompatActivity {
         // 这里补启 Web 服务与锁屏守护，避免网页打不开、到点不锁屏。
         ensureServices();
 
-        findViewById(R.id.btnHomePractice).setOnClickListener(v -> openPractice());
+        btnHomePractice = findViewById(R.id.btnHomePractice);
+        btnHomePractice.setOnClickListener(v -> openPractice());
         findViewById(R.id.btnHomeSettings).setOnClickListener(v -> openSettings());
 
         if (pref.isLocked()) {
@@ -393,6 +397,11 @@ public class KidsHomeActivity extends AppCompatActivity {
 
     private void updateStatus() {
         if (tvStatus == null) return;
+        // 今日开启答题挑战：入口文案改成「答题挑战」（D-40）
+        if (btnHomePractice != null && pref != null) {
+            btnHomePractice.setText(pref.isChallengeEnabledToday()
+                    ? R.string.home_practice_challenge : R.string.home_practice);
+        }
         if (adjustMode && adjustingPkg != null) {
             String label = "";
             for (HomeApp app : displayedApps) {

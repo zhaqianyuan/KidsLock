@@ -46,6 +46,8 @@
     <string name="lock_prompt_back_quiz">返回答题</string>
     <string name="lock_practice_title">主动答题</string>
     <string name="lock_practice_title_timing">主动答题（计时暂停）</string>
+    <string name="lock_challenge_title">答题挑战</string>
+    <string name="lock_challenge_title_timing">答题挑战（计时暂停）</string>
     <string name="lock_exit_practice">退出答题</string>
     <string name="lock_locked_reward">屏幕已锁定（剩余奖励时间%1$s）</string>
     <string name="lock_locked_daily_challenge">屏幕已锁定（今日观看已超%1$s，可答题挑战解锁）</string>
@@ -121,6 +123,7 @@
     <string name="settings_section_app_list">应用列表筛选（桌面模式）</string>
     <string name="settings_section_monitor">应用监控与使用限制</string>
     <string name="settings_text_2">主动答题（暂停计时）</string>
+    <string name="settings_text_2_challenge">答题挑战（暂停计时）</string>
     <string name="settings_text_3">切换模式</string>
     <string name="settings_text_6">− 降年级</string>
     <string name="settings_text_7">升年级 +</string>
@@ -277,6 +280,7 @@
     <!-- 电视桌面 -->
     <string name="home_title">儿童锁屏 · 电视桌面</string>
     <string name="home_practice">主动答题</string>
+    <string name="home_practice_challenge">答题挑战</string>
     <string name="home_settings">家长设置</string>
     <string name="home_no_apps">没有找到可启动的电视应用</string>
     <string name="home_boot_loading">正在启动…</string>
@@ -436,6 +440,7 @@
     <string name="challenge_reward_limit_minus">− 1 次</string>
     <string name="challenge_reward_limit_plus">+ 1 次</string>
     <string name="challenge_reward_limit_need_enable">请先开启每日奖励上限</string>
+    <string name="lock_challenge_reward">答题挑战成功，奖励 %1$s</string>
     <string name="lock_challenge_no_reward">今日奖励次数已用完（%1$d/%2$d），本次挑战仅记录。</string>
     <string name="challenge_questions">挑战题数：%1$d 题</string>
     <string name="challenge_wrong">允许错题数：%1$d 题</string>

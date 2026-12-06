@@ -2884,6 +2884,9 @@ public class MainActivity extends AppCompatActivity {
         btnModeToggle.setText(child ? R.string.mode_toggle_parent : R.string.mode_toggle_child);
         btnScheduleMode.setText(schedule ? R.string.settings_schedule_active : R.string.settings_schedule);
         updateSchedulePanel(schedule);
+        // 答题挑战今日开启时，主动入口改名为「答题挑战（暂停计时）」（D-40）
+        btnPracticeQuiz.setText(pref.isChallengeEnabledToday()
+                ? R.string.settings_text_2_challenge : R.string.settings_text_2);
 
         // 配置项只在「设置模式」（验证 PIN 且未超时）可改，孩子/家长模式都可以进
         boolean editable = editMode;
