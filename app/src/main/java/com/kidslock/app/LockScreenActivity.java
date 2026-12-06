@@ -1751,12 +1751,13 @@ public class LockScreenActivity extends AppCompatActivity {
         }
     }
 
-    /** 日程切到家长时段时，由 LockService 关闭残留的锁屏页。 */
+    /** 日程切到家长时段时，由 LockService 关闭残留的锁屏页；主动答题独立于锁屏，不受影响。 */
     public static void finishForScheduleParent() {
         final LockScreenActivity activity = currentInstance;
         if (activity == null) return;
         activity.runOnUiThread(() -> {
-            if (!activity.isFinishing()) activity.finish();
+            // 主动答题/挑战不参与锁屏解锁，日程切家长时段不能把练习页一起关掉
+            if (!activity.isFinishing() && !activity.policy().voluntary()) activity.finish();
         });
     }
 

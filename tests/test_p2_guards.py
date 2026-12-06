@@ -882,6 +882,15 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn(".review-tag", css)
 
 
+    def test_schedule_parent_keeps_voluntary(self):
+        """日程切家长时段只收锁屏会话，主动答题/挑战不能被 LockService 关掉。"""
+        lock = read("LockScreenActivity.java")
+        self.assertIn("static void finishForScheduleParent()", lock)
+        self.assertIn("!activity.policy().voluntary()", lock)
+        service = read("LockService.java")
+        self.assertIn("LockScreenActivity.finishForScheduleParent();", service)
+
+
     def test_accessibility_first_lock_ui(self):
         """有可用无障碍时先由无障碍拉 Activity，超时再悬浮层/通知。"""
         lock = read("LockService.java")
