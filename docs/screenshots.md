@@ -73,6 +73,76 @@
 
 ![Web 设置](screenshots/web-remote-settings.png)
 
+- 顶部运行模式卡片显示日程模式今日摘要：当前/下一段、每日限时、答题挑战。
+
+### 日程设置
+
+![Web 日程设置](screenshots/web-remote-schedule.png)
+
+- 按星期设置时段，默认模式用于空档。
+- 每天可展开「每日覆盖设置」，选择使用全局或独立设置。
+
+### 日程每日覆盖
+
+![日程每日覆盖](screenshots/web-remote-schedule-overrides.png)
+
+- 独立设置每日限时和答题挑战，包含奖励时长与每日奖励次数。
+- 收起后摘要显示「使用全局」或独立设置内容。
+
+### 出题范围
+
+![出题范围](screenshots/web-remote-settings-range.png)
+
+- 选择年级、学科和教材版本，底部显示题库数量与上次取题结果。
+
+### 出题间隔
+
+![出题间隔](screenshots/web-remote-settings-interval.png)
+
+- 设置出题间隔、间隔锁屏模式、解锁题数和错题处理方式。
+
+### 每日限时
+
+![每日限时](screenshots/web-remote-settings-daily.png)
+
+- 保留当前剩余/已观看统计。
+
+### 答题挑战
+
+![答题挑战](screenshots/web-remote-settings-challenge.png)
+
+- 设置奖励时长、挑战题数、允许错题、每日奖励次数和集章显示。
+
+### 在线题库
+
+![在线题库](screenshots/web-remote-settings-online.png)
+
+- 设置服务器地址和孩子 ID。
+
+### 内容限制
+
+![内容限制](screenshots/web-remote-settings-content.png)
+
+- 配置应用使用限制、自定义桌面和标题关键词限制。
+
+### 重启设备
+
+![重启设备](screenshots/web-remote-settings-reboot.png)
+
+- 重启前需要家长 PIN 二次验证，并勾选确认。
+
+### ADB 网络调试
+
+![ADB 网络调试](screenshots/web-remote-settings-adb.png)
+
+- 查看 ADB 监听/开关状态，验证 PIN 后尝试启用或关闭。
+
+### 本机升级
+
+![本机升级](screenshots/web-remote-settings-update.png)
+
+- 选择 APK 后先解析版本，确认后直接安装到本机。
+
 ### 日志
 
 ![Web 日志](screenshots/web-remote-logs.png)
