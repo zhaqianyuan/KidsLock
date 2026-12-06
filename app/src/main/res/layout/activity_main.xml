@@ -272,6 +272,27 @@
             android:gravity="center_horizontal"
             android:layout_marginBottom="@dimen/spacing_medium" />
 
+        <!-- 出题范围：是否包含待复核题（D-42，默认不包含） -->
+        <CheckBox
+            android:id="@+id/cbIncludeReviewPending"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/spacing_small"
+            android:buttonTint="@color/text_primary"
+            android:text="@string/settings_include_review_pending"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/text_body" />
+
+        <TextView
+            android:id="@+id/tvIncludeReviewPendingTip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/spacing_medium"
+            android:gravity="center"
+            android:text="@string/settings_include_review_pending_tip"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_small" />
+
         <!-- ===== 出题设置 ===== -->
         <TextView
             android:layout_width="wrap_content"

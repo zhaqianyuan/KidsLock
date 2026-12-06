@@ -644,18 +644,19 @@ public class LockScreenActivity extends AppCompatActivity {
             // 服务端只支持单一 edition：各学科版本一致时下发，否则拉"任意版本"再由客户端筛
             final String editionParam = editionParameter(subjects, editions);
             final int fetchCount = Math.max(requiredCount, requiredCount * 4);
+            final boolean excludePending = !pref.isIncludeReviewPending();
             tvStem.setText(R.string.lock_loading);
             tvProgress.setText("");
             for (Button b : optionButtons) b.setVisibility(View.GONE);
             new Thread(() -> {
                 // 在线严格版本
                 List<QuestionBank.Question> onlineStrict = QuestionBank.fetchRoundFromServer(
-                        serverUrl, childId, grade, editionParam, fetchCount, subjects);
+                        serverUrl, childId, grade, editionParam, fetchCount, subjects, excludePending);
                 // 在线同科任意版本
                 List<QuestionBank.Question> onlineAny =
                         (onlineStrict == null || onlineStrict.size() < fetchCount)
                         ? QuestionBank.fetchRoundFromServer(
-                        serverUrl, childId, grade, "", fetchCount, subjects)
+                        serverUrl, childId, grade, "", fetchCount, subjects, excludePending)
                         : null;
 
                 Map<String, List<QuestionBank.Question>> pools = new LinkedHashMap<>();
@@ -689,11 +690,34 @@ public class LockScreenActivity extends AppCompatActivity {
                     pools.put(subject, pool);
                 }
 
+                // D-42：默认排除待复核题；过滤后一题不剩时回退为包含并提示
+                Map<String, List<QuestionBank.Question>> effectivePools = pools;
+                boolean localPendingFallback = false;
+                if (!pref.isIncludeReviewPending()) {
+                    Map<String, List<QuestionBank.Question>> filtered = new LinkedHashMap<>();
+                    int keptTotal = 0;
+                    int allTotal = 0;
+                    for (Map.Entry<String, List<QuestionBank.Question>> entry : pools.entrySet()) {
+                        List<QuestionBank.Question> kept = new ArrayList<>();
+                        for (QuestionBank.Question q : entry.getValue()) {
+                            allTotal++;
+                            if (q == null || !q.reviewPending) kept.add(q);
+                        }
+                        filtered.put(entry.getKey(), kept);
+                        keptTotal += kept.size();
+                    }
+                    if (keptTotal > 0) {
+                        effectivePools = filtered;
+                    } else if (allTotal > 0) {
+                        localPendingFallback = true;
+                    }
+                }
+
                 List<QuestionBank.Question> result = new ArrayList<>();
                 // 先保证每科尽可能 1 题
                 for (String subject : subjects) {
                     if (result.size() >= requiredCount) break;
-                    List<QuestionBank.Question> pool = pools.get(subject);
+                    List<QuestionBank.Question> pool = effectivePools.get(subject);
                     if (pool != null && !pool.isEmpty()) result.add(pool.remove(0));
                 }
                 // 剩余名额按学科轮转补足
@@ -701,7 +725,7 @@ public class LockScreenActivity extends AppCompatActivity {
                     boolean added = false;
                     for (String subject : subjects) {
                         if (result.size() >= requiredCount) break;
-                        List<QuestionBank.Question> pool = pools.get(subject);
+                        List<QuestionBank.Question> pool = effectivePools.get(subject);
                         if (pool != null && !pool.isEmpty()) {
                             result.add(pool.remove(0));
                             added = true;
@@ -720,8 +744,11 @@ public class LockScreenActivity extends AppCompatActivity {
                 final boolean finalUsedLocal = usedLocal;
                 final List<QuestionBank.Question> finalResult = result;
                 final boolean onlineFetched = onlineStrict != null || onlineAny != null;
+                final boolean finalLocalPendingFallback = localPendingFallback;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
+                    boolean pendingFallback = QuestionBank.consumePendingFallback()
+                            || finalLocalPendingFallback;
                     if (generation != roundGeneration) {
                         // 已有更新的取题请求，丢弃这次晚到的结果
                         return;
@@ -741,6 +768,10 @@ public class LockScreenActivity extends AppCompatActivity {
                         roundIndex = 0;
                         startAnswerLog();
                         loadCurrent();
+                        if (pendingFallback) {
+                            Toast.makeText(this, R.string.lock_review_fallback,
+                                    Toast.LENGTH_SHORT).show();
+                        }
                     } else {
                         pref.setLastFetchResult(onlineFetched
                                 ? "online_empty_local" : "online_error_local");
@@ -842,6 +873,17 @@ public class LockScreenActivity extends AppCompatActivity {
         List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(grade));
         round = bank.getRound(grade, subjects, currentEditionScope(grade, subjects),
                 requiredCount, pref.getMasteryJson(), pref.getSelectionJson());
+        if (!pref.isIncludeReviewPending() && round != null && !round.isEmpty()) {
+            List<QuestionBank.Question> kept = new ArrayList<>();
+            for (QuestionBank.Question q : round) {
+                if (q == null || !q.reviewPending) kept.add(q);
+            }
+            if (!kept.isEmpty()) {
+                round = kept;
+            } else {
+                Toast.makeText(this, R.string.lock_review_fallback, Toast.LENGTH_SHORT).show();
+            }
+        }
         pref.setSelectionJson(bank.getLastSelectionJson());
         if (policy().challenge) padChallengeRound(round);
         if (!pref.isOnline() || pref.getServerUrl().isEmpty() || pref.getChildId().isEmpty()) {

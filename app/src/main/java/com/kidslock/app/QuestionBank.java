@@ -37,6 +37,8 @@ import java.util.Set;
 public class QuestionBank {
 
     private static final String TAG = "QuestionBank";
+    /** D-42：服务端因题目不足回退为包含待复核题时置位；consumePendingFallback() 读完即清。 */
+    private static volatile boolean pendingFallback;
     private static final int CONNECT_TIMEOUT_MS = 4000;
     private static final int READ_TIMEOUT_MS = 6000;
 
@@ -193,13 +195,23 @@ public class QuestionBank {
     public static List<Question> fetchRoundFromServer(String baseUrl, String childId,
                                                       int grade, String edition, int count,
                                                       List<String> subjects) {
+        return fetchRoundFromServer(baseUrl, childId, grade, edition, count, subjects, false);
+    }
+
+    /**
+     * D-42：excludePending=true 时请求服务端跳过待复核题；旧服务端会忽略该参数。
+     */
+    public static List<Question> fetchRoundFromServer(String baseUrl, String childId,
+                                                      int grade, String edition, int count,
+                                                      List<String> subjects, boolean excludePending) {
         HttpURLConnection conn = null;
         try {
             String subjectParam = buildSubjectsParam(subjects);
             String url = normalizeBase(baseUrl) + "/api/next?child_id=" + enc(childId)
                     + "&count=" + count + "&grade=" + grade + "&edition=" + enc(edition)
                     + "&edition_match=prefix"
-                    + subjectParam;
+                    + subjectParam
+                    + (excludePending ? "&exclude_pending=1" : "");
             conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
@@ -211,6 +223,7 @@ public class QuestionBank {
             }
             String body = readAll(conn.getInputStream());
             JSONObject root = new JSONObject(body);
+            pendingFallback = root.optBoolean("pending_fallback", false);
             JSONArray arr = root.getJSONArray("questions");
             List<Question> out = new ArrayList<>();
             for (int i = 0; i < arr.length(); i++) {
@@ -227,6 +240,13 @@ public class QuestionBank {
         } finally {
             if (conn != null) conn.disconnect();
         }
+    }
+
+    /** 上一轮在线取题是否因题目不足回退为包含待复核题（D-42）；读取后清空。 */
+    public static boolean consumePendingFallback() {
+        boolean value = pendingFallback;
+        pendingFallback = false;
+        return value;
     }
 
     /**

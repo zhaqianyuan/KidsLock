@@ -1653,6 +1653,7 @@ public class WebRemoteServer {
                 pref.setSubjectEdition(subjects.get(i), value(p, "ed" + i));
             }
             normalizeScopeForGrade(grade);
+            pref.setIncludeReviewPending(p.containsKey("include_review_pending"));
             return null;
         }
         if ("interval".equals(section)) {
@@ -2962,6 +2963,7 @@ public class WebRemoteServer {
             list.put(item);
         }
         put(root, "subjects", list);
+        put(root, "include_review_pending", pref.isIncludeReviewPending());
         return jsonForScript(root.toString());
     }
 
