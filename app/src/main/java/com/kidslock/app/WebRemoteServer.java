@@ -571,8 +571,8 @@ public class WebRemoteServer {
                     redirect(out, "/");
                     return;
                 }
-                remoteChildLock();
-                setFlash(session, "CHILD_MODE_ON");
+                // 日程家长时段会被拒绝（D-41），给出提示而不是静默无效
+                setFlash(session, remoteChildLock() ? "CHILD_MODE_ON" : "LOCK_NOW_PARENT_PERIOD");
                 redirect(out, "/dashboard");
                 return;
             }
@@ -1603,14 +1603,9 @@ public class WebRemoteServer {
 
     }
 
-    /** Web 远程立即进入孩子模式并锁屏。 */
-    private void remoteChildLock() {
-        pref.setMode(PrefManager.MODE_CHILD);
-        pref.setLocked(true);
-        pref.setHomeAliasEnabled(context, true);
-        pref.stopTimer();
-        // D-17：不再自己 startActivity，统一交给 LockService 的锁屏链路
-        UiLauncher.requestLock(context, "web_child_lock");
+    /** Web 远程立即锁屏；日程家长时段返回 false（D-41）。 */
+    private boolean remoteChildLock() {
+        return UiLauncher.requestLockNow(context, "web_child_lock");
     }
 
     private static String scopeEditionParameter(List<String> subjects,

@@ -193,6 +193,7 @@ window.SETTINGS_TEXT = {
     lastLockNone: '上次锁屏：无',
     lastLock: '上次锁屏：{0} · {1}',
     scheduleToday: '今日：{0}',
+    overrideToday: '今日独立覆盖生效中（日程模式未启用）',
     scheduleCurrent: '当前：{0} {1}-{2}',
     scheduleEmpty: '当前空档，按默认{0}',
     scheduleNext: '下一段：{0} {1}-{2}',
@@ -712,13 +713,24 @@ document.addEventListener('change', function (e) {
   function renderScheduleSummary(data) {
     var box = document.getElementById('scheduleTodaySummary');
     if (!box) return;
-    if (data.mode !== 'schedule' || !data.schedule) {
+    var s = data.schedule;
+    if (!s) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    var scheduled = data.mode === 'schedule';
+    var daily = s.daily || {};
+    var challenge = s.challenge || {};
+    var dailyOverride = !!daily.independent;
+    var challengeOverride = !!challenge.independent;
+    // 非日程模式：只有今天存在独立覆盖时才提示（D-41），否则保持隐藏
+    if (!scheduled && !dailyOverride && !challengeOverride) {
       box.hidden = true;
       box.textContent = '';
       return;
     }
     var t = SETTINGS_TEXT.statusCards;
-    var s = data.schedule;
     var dayNames = {mon: '周一', tue: '周二', wed: '周三', thu: '周四',
                     fri: '周五', sat: '周六', sun: '周日'};
     var modeName = function (mode) {
@@ -727,44 +739,52 @@ document.addEventListener('change', function (e) {
     var source = function (independent) {
       return independent ? t.sourceIndependent : t.sourceGlobal;
     };
-    var lines = [];
-    lines.push(fill(t.scheduleToday, [dayNames[s.dayKey] || s.dayKey || '']));
-    var current = s.current;
-    if (current) {
-      lines.push(fill(t.scheduleCurrent, [modeName(current.mode), current.start, current.end]));
-    } else {
-      var fallback = s.effectiveMode === 'child' ? t.scheduleChild : t.scheduleParent;
-      lines.push(fill(t.scheduleEmpty, [fallback]));
-    }
-    if (s.next) {
-      lines.push(fill(t.scheduleNext, [modeName(s.next.mode), s.next.start, s.next.end]));
-    }
-    var slots = s.slots || [];
-    if (slots.length) {
-      lines.push(fill(t.scheduleSlots, [slots.map(function (slot) {
-        return slot.start + '-' + slot.end + ' ' + modeName(slot.mode);
-      }).join(' · ')]));
-    } else {
-      lines.push(t.scheduleNoSlots);
-    }
-    var daily = s.daily || {};
-    if (daily.enabled) {
-      lines.push(fill(t.dailySummary, [source(daily.independent),
+    var dailyLine = function () {
+      if (!daily.enabled) {
+        return fill(t.dailySummary, [source(dailyOverride), t.dailyOff]);
+      }
+      return fill(t.dailySummary, [source(dailyOverride),
         fill(t.dailyOn, [durationText((daily.minutes || 0) * 60),
-          durationText(daily.usedSeconds || 0), durationText(daily.remainingSeconds || 0, true)])]));
-    } else {
-      lines.push(fill(t.dailySummary, [source(daily.independent), t.dailyOff]));
-    }
-    var challenge = s.challenge || {};
-    if (challenge.enabled) {
+          durationText(daily.usedSeconds || 0), durationText(daily.remainingSeconds || 0, true)])]);
+    };
+    var challengeLine = function () {
+      if (!challenge.enabled) {
+        return fill(t.challengeSummary, [source(challengeOverride), t.challengeOff]);
+      }
       var limit = challenge.rewardLimitEnabled
         ? (challenge.rewardsUsed || 0) + '/' + challenge.rewardLimit
         : t.challengeUnlimited;
-      lines.push(fill(t.challengeSummary, [source(challenge.independent),
+      return fill(t.challengeSummary, [source(challengeOverride),
         fill(t.challengeOn, [challenge.questions, challenge.maxWrong,
-          durationText((challenge.rewardMinutes || 0) * 60), limit])]));
+          durationText((challenge.rewardMinutes || 0) * 60), limit])]);
+    };
+    var lines = [];
+    if (scheduled) {
+      lines.push(fill(t.scheduleToday, [dayNames[s.dayKey] || s.dayKey || '']));
+      var current = s.current;
+      if (current) {
+        lines.push(fill(t.scheduleCurrent, [modeName(current.mode), current.start, current.end]));
+      } else {
+        var fallback = s.effectiveMode === 'child' ? t.scheduleChild : t.scheduleParent;
+        lines.push(fill(t.scheduleEmpty, [fallback]));
+      }
+      if (s.next) {
+        lines.push(fill(t.scheduleNext, [modeName(s.next.mode), s.next.start, s.next.end]));
+      }
+      var slots = s.slots || [];
+      if (slots.length) {
+        lines.push(fill(t.scheduleSlots, [slots.map(function (slot) {
+          return slot.start + '-' + slot.end + ' ' + modeName(slot.mode);
+        }).join(' · ')]));
+      } else {
+        lines.push(t.scheduleNoSlots);
+      }
+      lines.push(dailyLine());
+      lines.push(challengeLine());
     } else {
-      lines.push(fill(t.challengeSummary, [source(challenge.independent), t.challengeOff]));
+      lines.push(t.overrideToday);
+      if (dailyOverride) lines.push(dailyLine());
+      if (challengeOverride) lines.push(challengeLine());
     }
     box.textContent = lines.join('\n');
     box.hidden = false;

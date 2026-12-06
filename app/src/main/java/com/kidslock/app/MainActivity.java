@@ -890,13 +890,12 @@ public class MainActivity extends AppCompatActivity {
             startActivity(practiceIntent);
         });
 
-        // 开启孩子模式（立即锁屏）
+        // 立即锁屏（D-41）：固定模式切孩子模式；日程模式只锁不切模式，家长时段拒绝
         btnEnableChild.setOnClickListener(v -> {
-            pref.setMode(PrefManager.MODE_CHILD);
-            pref.setLocked(true);
-            pref.setHomeAliasEnabled(this, true);
-            pref.stopTimer();
-            startLockService();
+            if (!UiLauncher.requestLockNow(this, "settings_lock_now")) {
+                toast(getString(R.string.lock_now_parent_period));
+                return;
+            }
             Intent lockIntent = new Intent(this, LockScreenActivity.class);
             lockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(lockIntent);
@@ -2784,15 +2783,25 @@ public class MainActivity extends AppCompatActivity {
                 || uiMode == Configuration.UI_MODE_TYPE_TELEVISION;
     }
 
-    /** 日程模式下的 TV 设置页提示与今日摘要（与 Web 运行模式卡片同源）。 */
+    /** 日程模式下的 TV 设置页提示与今日摘要（与 Web 运行模式卡片同源）；非日程模式也提示今日独立覆盖（D-41）。 */
     private void updateSchedulePanel(boolean schedule) {
         if (tvScheduleHint == null || tvScheduleSummary == null || scheduleSummaryBox == null) return;
-        if (!schedule) {
+        boolean dailyOverride = pref.hasDailyLimitOverrideToday();
+        boolean challengeOverride = pref.hasChallengeOverrideToday();
+        if (!schedule && !dailyOverride && !challengeOverride) {
             tvScheduleHint.setVisibility(View.GONE);
             scheduleSummaryBox.setVisibility(View.GONE);
             return;
         }
         ScheduleTodayInfo info = ScheduleTodayInfo.from(pref);
+        if (!schedule) {
+            // 日程模式未启用但今天有独立覆盖：只提示覆盖，不显示时段
+            tvScheduleHint.setText(R.string.schedule_override_today);
+            tvScheduleHint.setVisibility(View.VISIBLE);
+            tvScheduleSummary.setText(scheduleOverridesText(info, true));
+            scheduleSummaryBox.setVisibility(View.VISIBLE);
+            return;
+        }
         if (!pref.isWebRemoteEnabled()) {
             tvScheduleHint.setText(R.string.schedule_web_needed);
         } else if (!info.hasSlots()) {
@@ -2831,31 +2840,42 @@ public class MainActivity extends AppCompatActivity {
             text.append('\n').append(getString(R.string.schedule_slots, slots));
         }
 
-        String dailySource = getString(info.dailyIndependent
-                ? R.string.schedule_source_independent : R.string.schedule_source_global);
-        String dailyDetail = info.dailyEnabled
-                ? getString(R.string.schedule_daily_on,
-                        formatDuration(info.dailyMinutes * 60L),
-                        formatDuration(info.dailyUsedSeconds),
-                        formatRemainingDuration(info.dailyRemainingSeconds))
-                : getString(R.string.status_off);
-        text.append('\n').append(getString(R.string.schedule_daily, dailySource, dailyDetail));
-
-        String challengeSource = getString(info.challengeIndependent
-                ? R.string.schedule_source_independent : R.string.schedule_source_global);
-        String rewardLimit = info.rewardLimitEnabled
-                ? info.rewardsUsed + "/" + info.rewardLimit
-                : getString(R.string.schedule_reward_unlimited);
-        String challengeDetail = info.challengeEnabled
-                ? getString(R.string.schedule_challenge_on,
-                        info.challengeQuestions, info.challengeMaxWrong,
-                        formatDuration(info.rewardMinutes * 60L), rewardLimit)
-                : getString(R.string.status_off);
-        text.append('\n').append(getString(R.string.schedule_challenge,
-                challengeSource, challengeDetail));
+        String overrides = scheduleOverridesText(info, false);
+        if (!overrides.isEmpty()) text.append('\n').append(overrides);
 
         tvScheduleSummary.setText(text.toString());
         scheduleSummaryBox.setVisibility(View.VISIBLE);
+    }
+
+    /** 每日限时 + 答题挑战摘要；onlyIndependent=true 时只输出今天有独立覆盖的项。 */
+    private String scheduleOverridesText(ScheduleTodayInfo info, boolean onlyIndependent) {
+        StringBuilder text = new StringBuilder();
+        if (!onlyIndependent || info.dailyIndependent) {
+            String dailySource = getString(info.dailyIndependent
+                    ? R.string.schedule_source_independent : R.string.schedule_source_global);
+            String dailyDetail = info.dailyEnabled
+                    ? getString(R.string.schedule_daily_on,
+                            formatDuration(info.dailyMinutes * 60L),
+                            formatDuration(info.dailyUsedSeconds),
+                            formatRemainingDuration(info.dailyRemainingSeconds))
+                    : getString(R.string.status_off);
+            text.append(getString(R.string.schedule_daily, dailySource, dailyDetail));
+        }
+        if (!onlyIndependent || info.challengeIndependent) {
+            if (text.length() > 0) text.append('\n');
+            String challengeSource = getString(info.challengeIndependent
+                    ? R.string.schedule_source_independent : R.string.schedule_source_global);
+            String rewardLimit = info.rewardLimitEnabled
+                    ? info.rewardsUsed + "/" + info.rewardLimit
+                    : getString(R.string.schedule_reward_unlimited);
+            String challengeDetail = info.challengeEnabled
+                    ? getString(R.string.schedule_challenge_on,
+                            info.challengeQuestions, info.challengeMaxWrong,
+                            formatDuration(info.rewardMinutes * 60L), rewardLimit)
+                    : getString(R.string.status_off);
+            text.append(getString(R.string.schedule_challenge, challengeSource, challengeDetail));
+        }
+        return text.toString();
     }
 
     private String scheduleWeekday(String dayKey) {
