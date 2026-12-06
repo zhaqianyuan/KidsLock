@@ -236,7 +236,9 @@ window.SETTINGS_TEXT = {
     primary: '小学', suffix: '年级',
     j1: '初一', j2: '初二', j3: '初三',
     anyEdition: '任意版本',
-    noSubjects: '该年级暂无内置学科题库。'
+    noSubjects: '该年级暂无内置学科题库。',
+    includePending: '包含待复核题',
+    includePendingTip: '默认不包含：孩子标记「这题有问题」的题目，复核完成前不再出现。'
   },
   coverage: {
     bankLabel: '题库数：',
@@ -423,6 +425,12 @@ document.addEventListener('change', function (e) {
     if (!node) return;
     var data;
     try { data = JSON.parse(node.textContent || '{}'); } catch (e) { return; }
+    var includeCb = body.querySelector('input[name=include_review_pending]');
+    if (includeCb) includeCb.checked = !!data.include_review_pending;
+    var includeLabel = body.querySelector('#includeReviewPendingLabel');
+    if (includeLabel) includeLabel.textContent = SETTINGS_TEXT.range.includePending;
+    var includeTip = body.querySelector('#includeReviewPendingTip');
+    if (includeTip) includeTip.textContent = SETTINGS_TEXT.range.includePendingTip;
     var select = body.querySelector('select[name=grade]');
     if (select) {
       select.innerHTML = '';

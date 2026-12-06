@@ -563,5 +563,8 @@
         <item>周六</item>
         <item>周日</item>
     </string-array>
+    <string name="settings_include_review_pending">包含待复核题</string>
+    <string name="settings_include_review_pending_tip">默认不包含：孩子标记「这题有问题」的题目，复核完成前不再出现在答题中。</string>
+    <string name="lock_review_fallback">题目不足，已包含待复核题</string>
     <string name="app_name">儿童锁屏</string>
 </resources>

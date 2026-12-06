@@ -149,6 +149,8 @@ public class PrefManager {
     private static final String KEY_CHALLENGE_REWARD_LIMIT_ENABLED = "challenge_reward_limit_enabled";
     /** 每日奖励次数上限（1~20）。 */
     private static final String KEY_CHALLENGE_REWARD_LIMIT = "challenge_reward_limit";
+    /** D-42：出题范围是否包含待复核题（默认 false=排除）。 */
+    private static final String KEY_INCLUDE_REVIEW_PENDING = "include_review_pending";
     /** 今日已发放奖励的次数（= 金星/皇冠里的皇冠数）。 */
     private static final String KEY_DAILY_CHALLENGE_REWARDS = "daily_challenge_rewards";
     /** 今日挑战成功总次数（皇冠 + 星星）。 */
@@ -658,6 +660,15 @@ public class PrefManager {
             prefs.edit().putString(KEY_SUBJECT_SCOPE, scope.toString()).apply();
         } catch (Exception ignore) {
         }
+    }
+
+    /** 出题范围是否包含待复核题（D-42，默认 false：排除待复核题）。 */
+    public boolean isIncludeReviewPending() {
+        return prefs.getBoolean(KEY_INCLUDE_REVIEW_PENDING, false);
+    }
+
+    public void setIncludeReviewPending(boolean include) {
+        prefs.edit().putBoolean(KEY_INCLUDE_REVIEW_PENDING, include).apply();
     }
 
     // --- 在线题库（NAS 后台）---

@@ -644,18 +644,19 @@ public class LockScreenActivity extends AppCompatActivity {
             // 服务端只支持单一 edition：各学科版本一致时下发，否则拉"任意版本"再由客户端筛
             final String editionParam = editionParameter(subjects, editions);
             final int fetchCount = Math.max(requiredCount, requiredCount * 4);
+            final boolean excludePending = !pref.isIncludeReviewPending();
             tvStem.setText(R.string.lock_loading);
             tvProgress.setText("");
             for (Button b : optionButtons) b.setVisibility(View.GONE);
             new Thread(() -> {
                 // 在线严格版本
                 List<QuestionBank.Question> onlineStrict = QuestionBank.fetchRoundFromServer(
-                        serverUrl, childId, grade, editionParam, fetchCount, subjects);
+                        serverUrl, childId, grade, editionParam, fetchCount, subjects, excludePending);
                 // 在线同科任意版本
                 List<QuestionBank.Question> onlineAny =
                         (onlineStrict == null || onlineStrict.size() < fetchCount)
                         ? QuestionBank.fetchRoundFromServer(
-                        serverUrl, childId, grade, "", fetchCount, subjects)
+                        serverUrl, childId, grade, "", fetchCount, subjects, excludePending)
                         : null;
 
                 Map<String, List<QuestionBank.Question>> pools = new LinkedHashMap<>();
@@ -722,6 +723,8 @@ public class LockScreenActivity extends AppCompatActivity {
                 final boolean onlineFetched = onlineStrict != null || onlineAny != null;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
+                    boolean pendingFallback = QuestionBank.consumePendingFallback()
+                            || takePendingAdjusted();
                     if (generation != roundGeneration) {
                         // 已有更新的取题请求，丢弃这次晚到的结果
                         return;
@@ -737,10 +740,15 @@ public class LockScreenActivity extends AppCompatActivity {
                         round = finalResult.size() > requiredCount
                                 ? new ArrayList<>(finalResult.subList(0, requiredCount))
                                 : finalResult;
+                        round = applyReviewExclusion(round);
                         if (policy().challenge) padChallengeRound(round);
                         roundIndex = 0;
                         startAnswerLog();
                         loadCurrent();
+                        if (pendingFallback) {
+                            Toast.makeText(this, R.string.lock_review_fallback,
+                                    Toast.LENGTH_SHORT).show();
+                        }
                     } else {
                         pref.setLastFetchResult(onlineFetched
                                 ? "online_empty_local" : "online_error_local");
@@ -842,6 +850,10 @@ public class LockScreenActivity extends AppCompatActivity {
         List<String> subjects = pref.getSelectedSubjects(bank.gradeSubjects(grade));
         round = bank.getRound(grade, subjects, currentEditionScope(grade, subjects),
                 requiredCount, pref.getMasteryJson(), pref.getSelectionJson());
+        round = applyReviewExclusion(round);
+        if (takePendingAdjusted()) {
+            Toast.makeText(this, R.string.lock_review_fallback, Toast.LENGTH_SHORT).show();
+        }
         pref.setSelectionJson(bank.getLastSelectionJson());
         if (policy().challenge) padChallengeRound(round);
         if (!pref.isOnline() || pref.getServerUrl().isEmpty() || pref.getChildId().isEmpty()) {
@@ -859,6 +871,41 @@ public class LockScreenActivity extends AppCompatActivity {
         roundIndex = 0;
         startAnswerLog();
         loadCurrent();
+    }
+
+    /** D-42：上一次取题是否因排除待复核题而回退或补题（用于只提示一次）。 */
+    private boolean pendingReviewAdjusted;
+
+    private boolean takePendingAdjusted() {
+        boolean value = pendingReviewAdjusted;
+        pendingReviewAdjusted = false;
+        return value;
+    }
+
+    /**
+     * D-42：默认排除待复核题。排除后不足一轮时，用同一轮里的待复核题补足并记一次提示，
+     * 避免轮次变短把「解锁题数」变相减少；整轮都被排除时整轮回退为包含。
+     */
+    private List<QuestionBank.Question> applyReviewExclusion(List<QuestionBank.Question> src) {
+        if (pref.isIncludeReviewPending() || src == null || src.isEmpty()) return src;
+        List<QuestionBank.Question> kept = new ArrayList<>();
+        List<QuestionBank.Question> pending = new ArrayList<>();
+        for (QuestionBank.Question q : src) {
+            if (q == null || !q.reviewPending) kept.add(q);
+            else pending.add(q);
+        }
+        if (pending.isEmpty()) return kept;
+        int need = Math.max(1, requiredCount);
+        if (kept.isEmpty()) {
+            pendingReviewAdjusted = true;
+            return src;
+        }
+        if (kept.size() < need) {
+            int top = Math.min(pending.size(), need - kept.size());
+            kept.addAll(pending.subList(0, top));
+            if (top > 0) pendingReviewAdjusted = true;
+        }
+        return kept;
     }
 
     /** 挑战题数固定；题库不足时重复已有题目，避免中途补题。 */

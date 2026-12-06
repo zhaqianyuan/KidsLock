@@ -385,7 +385,7 @@ class P2GuardsTest(unittest.TestCase):
         """D-35：settings.html 只留数据注入，页面逻辑在 settings.js。"""
         pages = ROOT / "app" / "src" / "main" / "assets" / "web-remote"
         html = (pages / "settings.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="/settings.js?v=21"></script>', html)
+        self.assertIn('<script src="/settings.js?v=22"></script>', html)
         script_lines = 0
         for block in __import__("re").findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, __import__("re").S):
             script_lines += len([line for line in block.splitlines() if line.strip()])
@@ -725,7 +725,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("showUpdateRefreshHint", js)
         html = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "settings.html").read_text(encoding="utf-8")
         self.assertIn('id="updateRefresh"', html)
-        self.assertIn("/settings.js?v=21", html)
+        self.assertIn("/settings.js?v=22", html)
         css = (ROOT / "app" / "src" / "main" / "assets" / "web-remote" / "web.css").read_text(encoding="utf-8")
         self.assertIn(".modal-actions button[hidden]", css)
         boot = read("BootReceiver.java")
@@ -889,6 +889,34 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("!activity.policy().voluntary()", lock)
         service = read("LockService.java")
         self.assertIn("LockScreenActivity.finishForScheduleParent();", service)
+
+
+    def test_include_review_pending_setting(self):
+        """D-42 PR-D：出题范围「包含待复核题」开关（默认排除，取题联动）。"""
+        pref = read("PrefManager.java")
+        self.assertIn('"include_review_pending"', pref)
+        self.assertIn("isIncludeReviewPending()", pref)
+        self.assertIn("prefs.getBoolean(KEY_INCLUDE_REVIEW_PENDING, false)", pref)
+        main = read("MainActivity.java")
+        self.assertIn("R.id.cbIncludeReviewPending", main)
+        self.assertIn("setIncludeReviewPending(", main)
+        server = read("WebRemoteServer.java")
+        self.assertIn('p.containsKey("include_review_pending")', server)
+        self.assertIn('put(root, "include_review_pending"', server)
+        bank = read("QuestionBank.java")
+        self.assertIn('"&exclude_pending=1"', bank)
+        self.assertIn("consumePendingFallback", bank)
+        lock = read("LockScreenActivity.java")
+        self.assertIn("!pref.isIncludeReviewPending()", lock)
+        self.assertIn("consumePendingFallback()", lock)
+        self.assertIn("R.string.lock_review_fallback", lock)
+        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
+        for key in ("settings_include_review_pending", "settings_include_review_pending_tip",
+                    "lock_review_fallback"):
+            self.assertIn('name="%s"' % key, strings)
+        layout = (ROOT / "app" / "src" / "main" / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8")
+        self.assertIn('@+id/cbIncludeReviewPending', layout)
+        self.assertIn('@+id/tvIncludeReviewPendingTip', layout)
 
 
     def test_accessibility_first_lock_ui(self):

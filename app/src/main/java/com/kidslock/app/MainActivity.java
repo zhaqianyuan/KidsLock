@@ -28,6 +28,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.BaseAdapter;
 import android.widget.GridLayout;
@@ -103,6 +104,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvVersion;
     private TextView tvOnline;
     private LinearLayout layoutSubjectScope;
+    /** 出题范围：是否包含待复核题（D-42）。 */
+    private CheckBox cbIncludeReviewPending;
     private Button btnModeToggle, btnScheduleMode, btnGradeDown, btnGradeUp;
     private TextView tvScheduleHint, tvScheduleSummary;
     private View scheduleSummaryBox;
@@ -363,6 +366,18 @@ public class MainActivity extends AppCompatActivity {
         tvSubjects = findViewById(R.id.tvSubjects);
         tvSubjectCoverageHint = findViewById(R.id.tvSubjectCoverageHint);
         layoutSubjectScope = findViewById(R.id.layoutSubjectScope);
+        cbIncludeReviewPending = findViewById(R.id.cbIncludeReviewPending);
+        if (cbIncludeReviewPending != null) {
+            cbIncludeReviewPending.setChecked(pref.isIncludeReviewPending());
+            cbIncludeReviewPending.setOnClickListener(v -> {
+                if (!requireEditMode()) {
+                    cbIncludeReviewPending.setChecked(pref.isIncludeReviewPending());
+                    return;
+                }
+                pref.setIncludeReviewPending(cbIncludeReviewPending.isChecked());
+                updateStatus();
+            });
+        }
         tvInterval = findViewById(R.id.tvInterval);
         tvUnlockCount = findViewById(R.id.tvUnlockCount);
         btnQuizOrientation = findViewById(R.id.btnQuizOrientation);
@@ -3296,6 +3311,10 @@ public class MainActivity extends AppCompatActivity {
 
     /** 出题范围可编辑状态：未进入设置模式时整块置灰。 */
     private void setScopeEnabled(boolean enabled) {
+        if (cbIncludeReviewPending != null) {
+            cbIncludeReviewPending.setChecked(pref.isIncludeReviewPending());
+            cbIncludeReviewPending.setAlpha(enabled ? 1f : 0.4f);
+        }
         if (layoutSubjectScope == null) return;
         List<String> all = bank.gradeSubjects(pref.getGrade());
         for (int i = 0; i < layoutSubjectScope.getChildCount(); i++) {
