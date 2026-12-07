@@ -904,6 +904,18 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("out.isEmpty() ? null : out", qb)
 
 
+    def test_admin_refresh_button(self):
+        """题库页工具条刷新按钮：静默 reload、清空选中、失败保留旧列表。"""
+        shell = (ROOT / "shared" / "admin-shell.js").read_text(encoding="utf-8")
+        self.assertIn("id: 'refreshBtn'", shell)
+        self.assertIn("refresh: '刷新'", shell)
+        boot = (ROOT / "shared" / "admin-boot.js").read_text(encoding="utf-8")
+        self.assertIn("bind('refreshBtn', refreshNow)", boot)
+        self.assertIn("state.selected.clear()", boot)
+        self.assertIn("if (loadFailed)", boot)
+        self.assertIn("['addBtn', 'subjectsBtn', 'refreshBtn'", boot)
+
+
     def test_review_undo_keeps_done_at_null(self):
         """D-42：撤销反馈只清 pending，不写 review_done_at（撤销 != 复核完成）。"""
         server = (ROOT / "server" / "server.py").read_text(encoding="utf-8")

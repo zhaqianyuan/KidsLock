@@ -3,6 +3,9 @@
 
   var TEXT = {
     loadFailed: '加载失败：',
+    refreshing: '刷新中…',
+    refreshed: '已刷新',
+    unitQuestions: ' 题',
     titleBuiltin: '内置题库 · 编辑器',
     typeLabel: {choice: '选择题', bool: '判断题'},
     successUpdated: '题目已更新',
@@ -21,6 +24,7 @@
       filters: { subject: '', grade: '', type: '', unit: '', knowledge: '', dup: '', review: '' },
       selected: new Set()
     };
+    var loadFailed = false;
 
     function byId(id) { return document.getElementById(id); }
     function getBank() { return c.getBank ? c.getBank() : state.bank; }
@@ -51,6 +55,7 @@
     }
 
     async function load(silent) {
+      loadFailed = false;
       await global.AdminPage.loadPage({
         adapter: c.adapter,
         getBank: getBank,
@@ -67,6 +72,7 @@
         onChange: render,
         render: render,
         onError: c.onError || function (e) {
+          loadFailed = true;
           var box = byId('tableBox');
           if (!box) return;
           box.textContent = '';
@@ -74,7 +80,7 @@
             TEXT.loadFailed + (e && e.message ? e.message : e)));
         },
         onLoaded: function () {
-          ['addBtn', 'subjectsBtn', 'masteryBtn', 'exportJsonBtn'].forEach(function (id) {
+          ['addBtn', 'subjectsBtn', 'refreshBtn', 'masteryBtn', 'exportJsonBtn'].forEach(function (id) {
             var el = byId(id); if (el) el.disabled = false;
           });
           global.AdminPage.updateDeleteButton(state.selected);
@@ -113,6 +119,33 @@
       });
     });
     bind('subjectsBtn', function () { if (global.openSubjects) global.openSubjects(); });
+
+    var refreshing = false;
+    async function refreshNow() {
+      if (refreshing) return;
+      refreshing = true;
+      var btn = byId('refreshBtn');
+      var label = btn ? btn.querySelector('[data-field="label"]') : null;
+      var oldLabel = label ? label.textContent : '';
+      if (btn) btn.disabled = true;
+      if (label) label.textContent = TEXT.refreshing;
+      try {
+        state.selected.clear();
+        global.AdminPage.updateDeleteButton(state.selected);
+        await load(true);
+        if (loadFailed) {
+          render();
+          global.AdminShell.toast(TEXT.loadFailed, true);
+          return;
+        }
+        global.AdminShell.toast(TEXT.refreshed + ' · ' + getQuestions().length + TEXT.unitQuestions);
+      } finally {
+        refreshing = false;
+        if (btn) btn.disabled = false;
+        if (label) label.textContent = oldLabel;
+      }
+    }
+    bind('refreshBtn', refreshNow);
     bind('exportJsonBtn', function () { global.AdminPage.exportFile('json', c.adapter); });
     bind('exportExcelBtn', function () { global.AdminPage.exportFile('excel', c.adapter); });
 
