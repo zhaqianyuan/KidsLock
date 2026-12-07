@@ -69,7 +69,7 @@
       if (filters.dup === 'dup' && !isDup(q)) return false;
       if (filters.dup === 'nodup' && isDup(q)) return false;
       if (filters.review === 'pending' && !q.review_pending) return false;
-      if (filters.review === 'done' && q.review_pending) return false;
+      if (filters.review === 'done' && !q.review_done_at) return false;
       if (!kws.length) return true;
       var hay = [
         q.id, q.subject, q.grade, q.edition, q.unit, q.knowledge,

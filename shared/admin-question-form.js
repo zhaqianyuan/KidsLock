@@ -301,6 +301,7 @@
     var reviewIntent = byId('aqReviewIntent');
     if (reviewIntent && reviewIntent.value === '1') {
       q.review_pending = false;
+      q.review_done_at = Date.now();
       reviewIntent.value = '';
     }
     var err = validate(q);

@@ -864,10 +864,11 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn('id="aqReviewStatus"', html)
         core = (ROOT / "shared" / "admin-core.js").read_text(encoding="utf-8")
         self.assertIn("filters.review === 'pending'", core)
-        self.assertIn("filters.review === 'done'", core)
+        self.assertIn("filters.review === 'done' && !q.review_done_at", core)
         self.assertIn("review-tag", core)
         form = (ROOT / "shared" / "admin-question-form.js").read_text(encoding="utf-8")
         self.assertIn("q.review_pending = false", form)
+        self.assertIn("q.review_done_at = Date.now()", form)
         self.assertIn("aqReviewIntent", form)
         self.assertIn("reviewStatusPending", form)
         self.assertIn("reviewDone", form)
@@ -889,6 +890,18 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("!activity.policy().voluntary()", lock)
         service = read("LockService.java")
         self.assertIn("LockScreenActivity.finishForScheduleParent();", service)
+
+
+    def test_online_empty_falls_back_to_local(self):
+        """在线题库为空/不可用时走本地选题算法，不能用池头硬拼（会每轮同一题）。"""
+        lock = read("LockScreenActivity.java")
+        guard = "onlineStrict == null && onlineAny == null"
+        self.assertIn(guard, lock)
+        seg = lock[lock.index(guard):lock.index(guard) + 500]
+        self.assertIn("loadLocalRound()", seg)
+        self.assertIn('pref.setLastFetchResult("online_empty_local")', lock)
+        qb = read("QuestionBank.java")
+        self.assertIn("out.isEmpty() ? null : out", qb)
 
 
     def test_include_review_pending_setting(self):
