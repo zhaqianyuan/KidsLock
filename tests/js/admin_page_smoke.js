@@ -171,12 +171,12 @@ check('题型筛选含选择题/判断题',
 check('清空筛选按钮带 title',
   doc.getElementById('clearFiltersBtn').getAttribute('title') === '清空筛选');
 
-const revQ = [{ id: 'a', review_pending: true }, { id: 'b' }];
+const revQ = [{ id: 'a', review_pending: true }, { id: 'b', review_done_at: 1 }, { id: 'c' }];
 const revPending = global.AdminCore.filterQuestions(revQ, { review: 'pending' }, '').list;
 const revDone = global.AdminCore.filterQuestions(revQ, { review: 'done' }, '').list;
 check('复核状态筛选：待复核只留标记题',
   revPending.length === 1 && revPending[0].id === 'a', JSON.stringify(revPending));
-check('复核状态筛选：已复核只留未标记题',
+check('复核状态筛选：已复核只留复核过的题',
   revDone.length === 1 && revDone[0].id === 'b', JSON.stringify(revDone));
 
 global.AdminShell.mountSearchStats();
