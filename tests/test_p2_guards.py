@@ -904,6 +904,17 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("out.isEmpty() ? null : out", qb)
 
 
+    def test_service_restart_recovers_heartbeat(self):
+        """进程重启后 Web/Lock 服务要补启心跳，并重新武装看门狗。"""
+        web = read("WebRemoteService.java")
+        self.assertIn("restoreChildGuard()", web)
+        self.assertIn("DeviceHeartbeat.start(this)", web)
+        self.assertIn("KeepAlive.startService(this, null)", web)
+        self.assertIn("KeepAlive.armWatchdog(this)", web)
+        lock = read("LockService.java")
+        self.assertIn("DeviceHeartbeat.start(this)", lock)
+
+
     def test_admin_refresh_button(self):
         """题库页工具条刷新按钮：静默 reload、清空选中、失败保留旧列表。"""
         shell = (ROOT / "shared" / "admin-shell.js").read_text(encoding="utf-8")
