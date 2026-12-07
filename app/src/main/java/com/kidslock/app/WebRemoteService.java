@@ -61,6 +61,8 @@ public class WebRemoteService extends Service {
     public void onCreate() {
         super.onCreate();
         sInstance = this;
+        // 进程被系统重启后 Web 前台服务先回来：补启心跳与锁屏守护
+        restoreChildGuard();
         createNotificationChannel();
         try {
             startForeground(NOTIFICATION_ID, buildNotification());
@@ -68,6 +70,21 @@ public class WebRemoteService extends Service {
             // 通知被关闭或 ROM 限制时不要让服务创建直接抛异常
             Log.w(TAG, "startForeground failed", e);
         }
+    }
+
+    /**
+     * 进程重启恢复：心跳线程随进程消失，LockService 也可能没被系统粘回。
+     * 在 Web 前台服务创建时补启一次，并重新武装看门狗；后台 FGS 受限时
+     * KeepAlive.startService 会发一条可点击通知兜底。
+     */
+    private void restoreChildGuard() {
+        DeviceHeartbeat.start(this);
+        PrefManager pref = new PrefManager(this);
+        if (!KeepAlive.needKeepAlive(pref)) return;
+        if (KeepAlive.isServiceHeartbeatFresh(pref)) return;
+        Log.i(TAG, "web service restart: LockService stale, restarting");
+        KeepAlive.startService(this, null);
+        KeepAlive.armWatchdog(this);
     }
 
     @Override

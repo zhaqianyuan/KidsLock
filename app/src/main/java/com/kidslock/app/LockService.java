@@ -158,6 +158,8 @@ public class LockService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        // 任何一次服务启动都补启心跳：进程重启后心跳线程不会自己回来
+        DeviceHeartbeat.start(this);
         try {
             startForeground(NOTIFICATION_ID, buildNotification());
         } catch (Exception e) {
