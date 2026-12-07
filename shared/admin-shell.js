@@ -16,6 +16,7 @@
       addQuestion: '新增题目',
       deleteSelected: '删除选中',
       manageSubjects: '学科管理',
+      refresh: '刷新',
       mastery: '掌握度',
       importMenu: '导入题库',
       exportMenu: '导出题库',
@@ -113,7 +114,8 @@
     var nodes = [
       toolbarButton({ id: 'addBtn', className: 'primary', icon: 'fa-plus-circle', label: TEXT.shell.addQuestion, disabled: true }),
       toolbarButton({ id: 'delSelBtn', icon: 'fa-trash-alt', label: TEXT.shell.deleteSelected, disabled: true }),
-      toolbarButton({ id: 'subjectsBtn', icon: 'fa-tags', label: TEXT.shell.manageSubjects, disabled: true })
+      toolbarButton({ id: 'subjectsBtn', icon: 'fa-tags', label: TEXT.shell.manageSubjects, disabled: true }),
+      toolbarButton({ id: 'refreshBtn', icon: 'fa-rotate', label: TEXT.shell.refresh, disabled: true })
     ];
     if (f.mastery) {
       nodes.push(toolbarButton({ id: 'masteryBtn', icon: 'fa-chart-simple', label: TEXT.shell.mastery, disabled: true }));

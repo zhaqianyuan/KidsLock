@@ -146,6 +146,10 @@ check('新增题目按钮默认禁用', doc.getElementById('addBtn').disabled ==
 check('导入菜单两项', doc.getElementById('importMenu').querySelectorAll('button').length === 2);
 check('导出菜单两项', doc.getElementById('exportMenu').querySelectorAll('button').length === 2);
 check('导入按钮带 title', doc.getElementById('importBtn').getAttribute('title') === '导入题库');
+check('刷新按钮带文案并默认禁用',
+  !!doc.getElementById('refreshBtn')
+  && doc.getElementById('refreshBtn').textContent.indexOf('刷新') >= 0
+  && doc.getElementById('refreshBtn').disabled === true);
 check('返回设备按钮带 data-href',
   !!toolbar.querySelector('[data-href="/devices"]'));
 
