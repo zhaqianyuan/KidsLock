@@ -904,6 +904,17 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("out.isEmpty() ? null : out", qb)
 
 
+    def test_review_undo_keeps_done_at_null(self):
+        """D-42：撤销反馈只清 pending，不写 review_done_at（撤销 != 复核完成）。"""
+        server = (ROOT / "server" / "server.py").read_text(encoding="utf-8")
+        self.assertIn("撤销只清 pending", server)
+        head = server[server.index('if p == "/api/question-review"'):]
+        block = head[head.index("def mutate(data):"):head.index("_mutate_bank(mutate)")]
+        self.assertNotIn('item["review_done_at"]', block)
+        lock = read("LockScreenActivity.java")
+        self.assertIn('if (pending) q.put("review_flag_at"', lock)
+
+
     def test_include_review_pending_setting(self):
         """D-42 PR-D：出题范围「包含待复核题」开关（默认排除，取题联动）。"""
         pref = read("PrefManager.java")
