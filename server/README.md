@@ -2,9 +2,9 @@
 
 儿童锁屏 App 的 NAS 服务端：Python 服务，默认端口 `8000`。
 
-当前发布版本：`v2.4.0`。普通包 `server_v2.4.0.zip` 与单文件包 `server_v2.4.0_single.zip` 功能一致。
+当前发布版本：`v2.5.0`。普通包 `server_v2.5.0.zip` 与单文件包 `server_v2.5.0_single.zip` 功能一致。
 
-> v2.4.0 App 的 API 路径和错误结构有调整；App 升级后请同步更新服务端。普通包需同步整个 `shared/`（包含 `partials/`），单文件包直接替换 `server.py`。
+> v2.5.0 新增复核接口与 `exclude_pending` 参数；App 升级后请同步更新服务端，否则在线题库的「错题反馈 / 待复核」与出题范围开关不可用。普通包需同步整个 `shared/`（包含 `partials/`），单文件包直接替换 `server.py`。
 
 发布形态有两种，功能一致：
 
@@ -610,6 +610,15 @@ pip install openpyxl
 `server-check` 会校验 OpenAPI 语法、`info.version` 与最新 tag、必需接口和公开接口标记。
 
 ---
+
+## v2.5.0 服务端更新
+
+- 新增 `POST /api/question-review`：孩子端标记/撤销待复核，无需管理员会话（与 `/api/submit`、`/api/device/heartbeat` 同级）；
+- 新增 `POST /api/questions/review-done`：家长复核完成，支持单条 `id` 或批量 `ids`，只对 `review_pending=true` 计数；
+- `GET /api/next`、`GET /api/availability` 增加可选 `exclude_pending=1`：缺省保持旧行为（包含待复核题），排除后不足一轮时回退并在 `/api/next` 返回 `pending_fallback`；
+- 题目新增 `review_pending` / `review_flag_at` / `review_flag_by` / `review_done_at`；保存与导入更新时保留旧的复核字段；**撤销反馈不写** `review_done_at`；
+- 在线题库管理页（`shared/`）新增「待复核 / 已复核」筛选、行内徽章、编辑弹窗「复核完成」与工具条「刷新」按钮；
+- 发布包写入 `VERSION=v2.5.0`，管理页标题和 `/api/admin/bootstrap` 返回同一版本。
 
 ## v2.4.0 服务端更新
 
