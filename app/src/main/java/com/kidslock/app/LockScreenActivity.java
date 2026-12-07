@@ -1284,8 +1284,8 @@ public class LockScreenActivity extends AppCompatActivity {
                 JSONObject q = questions.getJSONObject(i);
                 if (id.equals(q.optString("id"))) {
                     q.put("review_pending", pending);
-                    q.put(pending ? "review_flag_at" : "review_done_at",
-                            System.currentTimeMillis());
+                    // 撤销只清 pending，不写 review_done_at（撤销 != 复核完成）
+                    if (pending) q.put("review_flag_at", System.currentTimeMillis());
                     BuiltinBank.save(this, root);
                     return true;
                 }

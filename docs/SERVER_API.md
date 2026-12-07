@@ -592,7 +592,7 @@ TV API 只由在线服务端提供，内置题库不实现。
 { "ok": true, "pending": true }
 ```
 
-- `pending=false` 表示撤销反馈（孩子再点一次），会写入 `review_done_at`；
+- `pending=false` 表示撤销反馈（孩子再点一次）：只清 `review_pending`，**不写** `review_done_at`（撤销不等于复核完成）；`review_flag_*` 作为历史保留；
 - 题目不存在返回 `404 + ID_NOT_FOUND`（统一错误结构）；
 - 内置题库不走这个接口：App 直接改本地 `questions.json`。
 

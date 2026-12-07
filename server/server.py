@@ -4458,8 +4458,7 @@ class H(BaseHTTPRequestHandler):
                             item["review_flag_at"] = now_ms
                             if child:
                                 item["review_flag_by"] = child
-                        else:
-                            item["review_done_at"] = now_ms
+                        # 撤销只清 pending：不写 review_done_at（D-42，撤销 != 复核完成）
                         return True, True
                 return False, False
 

@@ -207,6 +207,20 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertEqual(status, 200, body)
         self.assertTrue(body["pending"])
 
+        # 撤销：只清 pending，不写 review_done_at（撤销 != 复核完成）
+        status, body = self.request("POST", "/api/question-review", {
+            "question_id": "reviewtest_q1", "pending": False})
+        self.assertEqual(status, 200, body)
+        self.assertFalse(body["pending"])
+        status, body = self.request("GET", "/api/questions")
+        q1 = next(q for q in body["data"]["questions"] if q["id"] == "reviewtest_q1")
+        self.assertFalse(q1["review_pending"])
+        self.assertIsNone(q1.get("review_done_at"))
+        # 重新标记，继续后面的用例
+        status, body = self.request("POST", "/api/question-review", {
+            "question_id": "reviewtest_q1", "child_id": "t1", "pending": True})
+        self.assertEqual(status, 200, body)
+
         status, body = self.request("GET", "/api/questions")
         q1 = next(q for q in body["data"]["questions"] if q["id"] == "reviewtest_q1")
         self.assertTrue(q1["review_pending"])
