@@ -659,6 +659,18 @@ public class LockScreenActivity extends AppCompatActivity {
                         serverUrl, childId, grade, "", fetchCount, subjects, excludePending)
                         : null;
 
+                // 在线题库完全不可用（网络失败，或该年级/学科在线没有题）：
+                // 直接走本地选题算法，避免用池头硬拼导致每轮同一题、selection 状态不更新。
+                if (onlineStrict == null && onlineAny == null) {
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (generation != roundGeneration) return;
+                        pref.setLastFetchResult("online_empty_local");
+                        loadLocalRound();
+                    });
+                    return;
+                }
+
                 Map<String, List<QuestionBank.Question>> pools = new LinkedHashMap<>();
                 Set<String> localIds = new HashSet<>();
                 Set<String> seen = new HashSet<>();
