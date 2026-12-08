@@ -235,7 +235,7 @@ function statusText(d) {
 
   // 三排展示：第一排能力权限、第二排所有权、第三排辅助状态
   var PERM_ROWS = [
-    ['overlay', 'accessibility', 'full_screen_intent', 'notifications'],
+    ['accessibility', 'overlay', 'full_screen_intent', 'notifications'],
     [],
     ['notification_access']
   ];
@@ -323,11 +323,13 @@ function statusText(d) {
   }
 
   function roleBadge(d) {
+    // 离线时保留角色颜色，只做半透明（与服务端 permissions_stale 的语义一致）
+    var suffix = d.app_online === false ? ' stale' : '';
     if (d.schedule_mode === true) {
-      return badgeNode(TEXT.mode.schedule + (d.child_mode === true ? TEXT.mode.childPeriod : TEXT.mode.parentPeriod), 'mode-schedule');
+      return badgeNode(TEXT.mode.schedule + (d.child_mode === true ? TEXT.mode.childPeriod : TEXT.mode.parentPeriod), 'mode-schedule' + suffix);
     }
-    if (d.child_mode === true) return badgeNode(TEXT.mode.child, 'mode-child');
-    if (d.child_mode === false) return badgeNode(TEXT.mode.parent, 'mode-parent');
+    if (d.child_mode === true) return badgeNode(TEXT.mode.child, 'mode-child' + suffix);
+    if (d.child_mode === false) return badgeNode(TEXT.mode.parent, 'mode-parent' + suffix);
     return badgeNode(TEXT.mode.roleUnknown, 'web-unknown');
   }
 

@@ -247,6 +247,10 @@
     "notifications": {
       "label": "通知栏",
       "sdk": {
+        "21": {
+          "hint_on": "Android 5–12 没有独立的通知权限（POST_NOTIFICATIONS），无需 adb 授权；通知开关在系统设置 → 应用 → 儿童锁屏 → 通知 里。",
+          "hint_off": "Android 5–12 关闭通知：系统设置 → 应用 → 儿童锁屏 → 通知，关闭总开关即可。"
+        },
         "33": {
           "on": [
             "pm",
