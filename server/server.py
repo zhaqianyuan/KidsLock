@@ -1389,7 +1389,9 @@ def _clean_playing(payload):
     return {"active": bool(obj.get("active")),
             "title": _snapshot_text(obj, "title", 120),
             "artist": _snapshot_text(obj, "artist", 120),
-            "package": _snapshot_text(obj, "package", 120)}
+            "package": _snapshot_text(obj, "package", 120),
+            # 界面标题回退标记：卡片据此显示来源，不能丢
+            "uiFallback": bool(obj.get("uiFallback"))}
 
 
 def _clean_status(payload):

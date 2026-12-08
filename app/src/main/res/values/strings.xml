@@ -228,7 +228,11 @@
     <string name="settings_uninstall_on">已开启防卸载：电视上无法卸载</string>
     <string name="settings_uninstall_off">已关闭卸载拦截（管理员仍在，卸载前需先释放管理员）</string>
     <string name="settings_autostart">开机自动锁屏：%1$s</string>
-    <string name="settings_port_busy">端口 %1$d 已被占用，请先修改端口</string>
+    <string name="remote_starting">Web 远程管理：启动中…</string>
+    <string name="remote_start_failed_dialog_title">Web 远程管理启动失败</string>
+    <string name="remote_start_failed_dialog_message">端口 %1$d 未能监听。可以修改端口后重试，或先关闭 Web 远程管理。</string>
+    <string name="remote_action_change_port">修改端口</string>
+    <string name="remote_action_retry">重试</string>
     <string name="settings_off">已关闭</string>
 
     <!-- Web 远程管理：状态/日志/诊断文案 -->
@@ -397,6 +401,10 @@
     <string name="device_owner_unset">管理员：未设置 · 需电脑执行一次 adb 命令后才能启用</string>
 
     <string name="accessibility_state">锁屏守护（无障碍）：%1$s</string>
+    <string name="a11y_missing_title">锁屏守护未开启</string>
+    <string name="a11y_missing_message">无障碍已关闭：锁屏拦截、应用限制和标题限制都不会生效，重启后也可能需要重新授权。建议现在去开启。</string>
+    <string name="a11y_missing_action">去开启</string>
+    <string name="action_later">稍后</string>
     <string name="accessibility_btn_on">锁屏守护：已开启</string>
     <string name="accessibility_btn_off">锁屏守护：未开启</string>
     <string name="overlay_btn_on">悬浮窗：已开启</string>
@@ -429,9 +437,7 @@
     <string name="remote_off">Web 远程管理未开启（默认关闭）</string>
     <string name="status_need_pin">Web 远程管理已关闭：请先修改家长 PIN</string>
     <string name="need_change_pin">家长 PIN 仍是默认值，请先修改 PIN 再开启 Web 远程管理</string>
-    <string name="remote_start_failed_port">Web 远程管理启动失败：端口 %1$d 被占用</string>
-    <string name="remote_start_failed_off">Web 远程管理启动失败，已自动关闭</string>
-
+        
     <string name="challenge_btn">答题挑战：%1$s</string>
     <string name="challenge_reward_limit_btn">每日奖励上限：%1$s</string>
     <string name="challenge_badge_period_btn">集章期：%1$s</string>

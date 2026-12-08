@@ -2443,28 +2443,17 @@ public class WebRemoteServer {
             put(root, "foreground", fg);
         }
         JSONObject playing = new JSONObject();
-        boolean nowPlayingFresh = pref.isNowPlayingFresh();
-        String title = nowPlayingFresh ? pref.getNowPlayingTitle() : "";
-        String artist = nowPlayingFresh ? pref.getNowPlayingArtist() : "";
-        String pkg = nowPlayingFresh ? pref.getNowPlayingPackage() : "";
-        boolean uiFallback = false;
-        if ((title == null || title.trim().isEmpty())
-                && NowPlayingService.isValidTitle(pref.getUiTitle())
-                && pref.getUiTitlePackage().equals(pref.getForegroundPackage())
-                && !pref.getUiTitlePackage().equals(defaultHomePackage())
-                && System.currentTimeMillis() - pref.getUiTitleAt() <= 60_000L) {
-            title = pref.getUiTitle();
-            pkg = pref.getUiTitlePackage();
-            artist = "";
-            uiFallback = true;
-        }
-        if (title == null || title.trim().isEmpty()) {
+        JSONObject snapshot = PlayingSnapshot.build(context, pref);
+        String title = snapshot.optString("title", "");
+        boolean uiFallback = snapshot.optBoolean("uiFallback", false);
+        if (title.trim().isEmpty()) {
             put(playing, "none", true);
         } else {
+            String pkg = snapshot.optString("package", "");
             put(playing, "none", false);
             put(playing, "title", title);
-            put(playing, "artist", artist == null ? "" : artist);
-            put(playing, "label", pkg == null || pkg.isEmpty() ? "" : appLabel(pkg));
+            put(playing, "artist", snapshot.optString("artist", ""));
+            put(playing, "label", pkg.isEmpty() ? "" : appLabel(pkg));
             put(playing, "uiFallback", uiFallback);
         }
         put(root, "playing", playing);

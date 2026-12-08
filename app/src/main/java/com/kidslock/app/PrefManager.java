@@ -151,6 +151,8 @@ public class PrefManager {
     private static final String KEY_CHALLENGE_REWARD_LIMIT = "challenge_reward_limit";
     /** D-42：出题范围是否包含待复核题（默认 false=排除）。 */
     private static final String KEY_INCLUDE_REVIEW_PENDING = "include_review_pending";
+    /** 上次提示「无障碍未开启」的时间（6 小时内不重复打扰）。 */
+    private static final String KEY_A11Y_PROMPT_AT = "a11y_prompt_at";
     /** 今日已发放奖励的次数（= 金星/皇冠里的皇冠数）。 */
     private static final String KEY_DAILY_CHALLENGE_REWARDS = "daily_challenge_rewards";
     /** 今日挑战成功总次数（皇冠 + 星星）。 */
@@ -669,6 +671,14 @@ public class PrefManager {
 
     public void setIncludeReviewPending(boolean include) {
         prefs.edit().putBoolean(KEY_INCLUDE_REVIEW_PENDING, include).apply();
+    }
+
+    public long getA11yPromptAt() {
+        return prefs.getLong(KEY_A11Y_PROMPT_AT, 0L);
+    }
+
+    public void setA11yPromptAt(long at) {
+        prefs.edit().putLong(KEY_A11Y_PROMPT_AT, at).apply();
     }
 
     // --- 在线题库（NAS 后台）---
