@@ -70,7 +70,7 @@ var TEXT = {
     status: '当前状态',
     mode: '当前模式',
     noReadableTitle: '未检测到可读标题',
-    uiTitleTag: '（界面标题）',
+    uiTitleTag: ' · 界面识别',
     webUnknown: 'Web 未知',
     permissionUnavailable: '权限无法获取，请更新客户端版本',
     offlineHint: '客户端离线，显示最后一次上报的权限状态'

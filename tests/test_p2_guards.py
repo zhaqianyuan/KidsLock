@@ -757,7 +757,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("function uninstallChip", js)
         self.assertIn("owner: '所有者'", js)
         self.assertIn("未显式开启，建议开启；所有者通常仍可阻止卸载", js)
-        self.assertIn("/devices-common.js?v=37", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
+        self.assertIn("/devices-common.js?v=38", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("| App 锁屏与答题 | 题库管理 | 集中管控 |", readme)
         shots = (ROOT / "docs" / "screenshots.md").read_text(encoding="utf-8")
@@ -922,8 +922,10 @@ class P2GuardsTest(unittest.TestCase):
             self.assertIn('name="%s"' % key, strings)
         js = (ROOT / "shared" / "devices-common.js").read_text(encoding="utf-8")
         self.assertIn("uiTitleTag", js)
+        self.assertIn("uiTitleTag: ' \u00b7 \u754c\u9762\u8bc6\u522b'", js)
         page = (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8")
-        self.assertIn("/devices-common.js?v=37", page)
+        self.assertIn("/devices-common.js?v=38", page)
+        self.assertIn("\"uiFallback\": bool", (ROOT / "server" / "server.py").read_text(encoding="utf-8"))
 
 
     def test_notification_help_and_device_badges(self):
@@ -945,7 +947,8 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn(".device-badge.mode-parent { background:#fff3cd; color:#8a5b00; border:1px solid #f1d48a; }", css)
         page = (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8")
         self.assertIn("/devices.css?v=16", page)
-        self.assertIn("/devices-common.js?v=37", page)
+        self.assertIn("/devices-common.js?v=38", page)
+        self.assertIn("\"uiFallback\": bool", (ROOT / "server" / "server.py").read_text(encoding="utf-8"))
 
 
     def test_service_restart_recovers_heartbeat(self):

@@ -410,6 +410,20 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertEqual(body["code"], "PAYLOAD_INVALID")
         self.assertIn("心跳", body["error"])
 
+    def test_heartbeat_playing_ui_fallback_passthrough(self):
+        """心跳的 uiFallback 必须透传到设备记录（卡片据此显示「界面识别」）。"""
+        status, _ = self.request("POST", "/api/device/heartbeat", {
+            "device_id": "playing_tv", "child_id": "playing_child",
+            "playing": {"active": True, "title": "第1季 收官特辑", "artist": "",
+                        "package": "tv.emby.embyatv", "uiFallback": True},
+        })
+        self.assertEqual(status, 200)
+        status, body = self.request("GET", "/api/devices")
+        device = next(d for d in body["devices"] if d["device_id"] == "playing_tv")
+        self.assertEqual(device["playing"]["title"], "第1季 收官特辑")
+        self.assertIs(device["playing"]["uiFallback"], True)
+
+
     def test_device_status_labels_are_localized(self):
         status, _ = self.request("POST", "/api/device/heartbeat", {
             "device_id": "contract_tv", "child_id": "contract_child", "web_enabled": False,
