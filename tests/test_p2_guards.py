@@ -916,7 +916,7 @@ class P2GuardsTest(unittest.TestCase):
         snap = read("PlayingSnapshot.java")
         self.assertIn("uiFallback", snap)
         self.assertIn("PlayingSnapshot.build(context, pref)", read("DeviceHeartbeat.java"))
-        self.assertIn("PlayingSnapshot.build(this, pref)", read("WebRemoteServer.java"))
+        self.assertIn("PlayingSnapshot.build(context, pref)", read("WebRemoteServer.java"))
         strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
         for key in ("remote_starting", "remote_start_failed_dialog_title", "a11y_missing_title", "action_later"):
             self.assertIn('name="%s"' % key, strings)
