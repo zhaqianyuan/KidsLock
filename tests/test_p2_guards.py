@@ -904,6 +904,14 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("out.isEmpty() ? null : out", qb)
 
 
+    def test_update_list_prunes_missing_files(self):
+        """升级列表以实际文件为准；清理文件时同步收口索引。"""
+        server = (ROOT / "server" / "server.py").read_text(encoding="utf-8")
+        self.assertIn("_update_file_exists", server)
+        self.assertIn("if not _update_file_exists(sha):", server)
+        self.assertIn("alive = [it for it in index if _update_file_exists(", server)
+
+
     def test_web_start_state_and_playing_snapshot(self):
         """Web 启动状态机、无障碍提示、播放快照统一（A1/A1b/A2）。"""
         main = read("MainActivity.java")

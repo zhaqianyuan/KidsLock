@@ -1536,21 +1536,36 @@ def _remember_update(sha, name, size):
     _save_updates_index(items)
 
 
+def _update_file_exists(sha) -> bool:
+    sha = str(sha or "").strip()
+    return bool(sha) and os.path.isfile(os.path.join(UPDATES_DIR, sha + ".apk"))
+
+
 def list_updates():
-    """上传过的 APK；没有元数据的老文件用 sha256.apk 兜底。"""
-    items = _load_updates_index()
-    known = {it.get("sha256") for it in items}
+    """上传过的 APK；没有元数据的老文件用 sha256.apk 兜底。
+
+    索引里的条目可能已被 _cleanup_updates 删掉文件（历史上没同步清理索引），
+    这里以「文件是否真的存在」为准，避免列表比实际文件多。
+    """
+    out = []
+    known = set()
+    for it in _load_updates_index():
+        sha = str(it.get("sha256") or "")
+        if not _update_file_exists(sha):
+            continue
+        out.append(it)
+        known.add(sha)
     try:
         for n in os.listdir(UPDATES_DIR):
             if not n.endswith(".apk") or n[:-4] in known:
                 continue
             path = os.path.join(UPDATES_DIR, n)
-            items.append({"sha256": n[:-4], "original_name": n,
-                          "size": os.path.getsize(path),
-                          "uploaded_at": int(os.path.getmtime(path) * 1000)})
+            out.append({"sha256": n[:-4], "original_name": n,
+                        "size": os.path.getsize(path),
+                        "uploaded_at": int(os.path.getmtime(path) * 1000)})
     except OSError:
         pass
-    return items
+    return out
 
 
 def _note_download(sha, client_ip):
@@ -1606,6 +1621,11 @@ def _cleanup_updates():
                 os.remove(path)
             except OSError:
                 pass
+        # 文件删了，索引也要跟着收口，否则列表会残留失效条目
+        index = _load_updates_index()
+        alive = [it for it in index if _update_file_exists(it.get("sha256"))]
+        if len(alive) != len(index):
+            _save_updates_index(alive)
     except OSError:
         pass
 
