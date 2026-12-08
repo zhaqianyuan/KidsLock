@@ -1634,7 +1634,7 @@ public class MainActivity extends AppCompatActivity {
         if (areNotificationsAllowed()) {
             confirmDisable(getString(R.string.confirm_disable_notifications_title),
                     getString(R.string.confirm_disable_notifications_message),
-                    this::openNotificationSettings);
+                    () -> openNotificationSettings(true));
             return;
         }
         requestNotificationPermission();
@@ -1650,22 +1650,23 @@ public class MainActivity extends AppCompatActivity {
             try {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
             } catch (Exception e) {
-                showNotificationAdbHelp();
+                showNotificationAdbHelp(false);
             }
             return;
         }
         // 已授权但系统通知/渠道被关闭时，进入系统通知设置
-        openNotificationSettings();
+        openNotificationSettings(false);
     }
 
-    private void openNotificationSettings() {
+    /** @param disable true 表示本次是「关闭通知」路径，兜底文案要给关闭命令 */
+    private void openNotificationSettings(boolean disable) {
         if (tryStart(notificationSettingsIntent())) return;
         if (tryStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + getPackageName())))) {
             toast(getString(R.string.settings_toast_26));
             return;
         }
-        showNotificationAdbHelp();
+        showNotificationAdbHelp(disable);
     }
 
     private Intent notificationSettingsIntent() {
@@ -1679,9 +1680,9 @@ public class MainActivity extends AppCompatActivity {
         return legacy;
     }
 
-    private void showNotificationAdbHelp() {
-        showAdbHelp(R.string.adb_notification_title,
-                AdbCommands.hint(this, "notifications", true, R.string.adb_help_unavailable));
+    private void showNotificationAdbHelp(boolean disable) {
+        showAdbHelp(disable ? R.string.confirm_disable_notifications_title : R.string.adb_notification_title,
+                AdbCommands.hint(this, "notifications", !disable, R.string.adb_help_unavailable));
     }
 
     @Override
@@ -1694,7 +1695,7 @@ public class MainActivity extends AppCompatActivity {
                 toast(getString(R.string.notify_enabled));
             } else if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
                 // 系统没有权限弹窗，或用户选了「不再询问」：给出 adb 授权方式
-                showNotificationAdbHelp();
+                showNotificationAdbHelp(false);
             } else {
                 toast(getString(R.string.settings_toast_28));
             }

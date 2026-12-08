@@ -662,7 +662,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("grid-template-columns: repeat(auto-fit, minmax(120px, 1fr))", devices)
         self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", devices)
         self.assertIn("display: contents", devices)
-        self.assertIn("/devices.css?v=15", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
+        self.assertIn("/devices.css?v=16", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
 
 
 
@@ -757,7 +757,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("function uninstallChip", js)
         self.assertIn("owner: '所有者'", js)
         self.assertIn("未显式开启，建议开启；所有者通常仍可阻止卸载", js)
-        self.assertIn("/devices-common.js?v=35", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
+        self.assertIn("/devices-common.js?v=36", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("| App 锁屏与答题 | 题库管理 | 集中管控 |", readme)
         shots = (ROOT / "docs" / "screenshots.md").read_text(encoding="utf-8")
@@ -902,6 +902,28 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn('pref.setLastFetchResult("online_empty_local")', lock)
         qb = read("QuestionBank.java")
         self.assertIn("out.isEmpty() ? null : out", qb)
+
+
+    def test_notification_help_and_device_badges(self):
+        """通知 ADB 帮助分开关闭路径；设备卡片徽章顺序/离线/边线。"""
+        main = read("MainActivity.java")
+        self.assertIn("showNotificationAdbHelp(boolean disable)", main)
+        self.assertIn("AdbCommands.hint(this, \"notifications\", !disable", main)
+        self.assertIn("R.string.confirm_disable_notifications_title", main)
+        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
+        self.assertIn('name="confirm_disable_notifications_title"', strings)
+        cmds = (ROOT / "shared" / "adb-commands.json").read_text(encoding="utf-8")
+        self.assertIn('"21": {', cmds)
+        js = (ROOT / "shared" / "devices-common.js").read_text(encoding="utf-8")
+        self.assertIn("['accessibility', 'overlay', 'full_screen_intent', 'notifications']", js)
+        self.assertIn("d.app_online === false ? ' stale' : ''", js)
+        css = (ROOT / "shared" / "devices.css").read_text(encoding="utf-8")
+        self.assertIn(".device-badge.stale{opacity:.55}", css)
+        self.assertIn(".device-badge.mode-child { background:#d4edda; color:#0d5e2e; border:1px solid #a9d9b8; }", css)
+        self.assertIn(".device-badge.mode-parent { background:#fff3cd; color:#8a5b00; border:1px solid #f1d48a; }", css)
+        page = (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8")
+        self.assertIn("/devices.css?v=16", page)
+        self.assertIn("/devices-common.js?v=36", page)
 
 
     def test_service_restart_recovers_heartbeat(self):

@@ -65,8 +65,8 @@ const full = chips.filter(function (c) { return c.textContent.indexOf('全屏通
 check('全屏通知为关闭状态', !!full && full.classList.contains('bad'));
 
 const firstRow = rows[0].textContent;
-check('第一排顺序：悬浮窗在无障碍之前',
-  firstRow.indexOf('悬浮窗') >= 0 && firstRow.indexOf('悬浮窗') < firstRow.indexOf('无障碍'));
+check('第一排顺序：无障碍在悬浮窗之前',
+  firstRow.indexOf('无障碍') >= 0 && firstRow.indexOf('无障碍') < firstRow.indexOf('悬浮窗'));
 
 const third = rows[2].textContent;
 check('电池与 ADB 在第三排', third.indexOf('电池优化') >= 0 && third.indexOf('ADB') >= 0);
