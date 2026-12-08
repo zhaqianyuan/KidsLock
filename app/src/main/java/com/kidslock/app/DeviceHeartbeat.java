@@ -334,19 +334,8 @@ public final class DeviceHeartbeat {
     }
 
     private JSONObject buildPlaying(PrefManager pref) {
-        JSONObject o = new JSONObject();
-        try {
-            boolean fresh = pref.isNowPlayingFresh();
-            String title = fresh ? pref.getNowPlayingTitle() : "";
-            String artist = fresh ? pref.getNowPlayingArtist() : "";
-            String pkg = fresh ? pref.getNowPlayingPackage() : "";
-            o.put("active", fresh && title != null && !title.isEmpty());
-            o.put("title", title == null ? "" : title);
-            o.put("artist", artist == null ? "" : artist);
-            o.put("package", pkg == null ? "" : pkg);
-        } catch (Exception ignore) {
-        }
-        return o;
+        // 与 Web 概览共用同一份快照（含界面标题回退），避免两边显示不一致
+        return PlayingSnapshot.build(context, pref);
     }
 
     private JSONObject buildStatus(PrefManager pref) {

@@ -146,6 +146,14 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["result"], {"name": "英语", "deleted": True})
 
+    def test_save_malformed_payload_returns_400(self):
+        """畸形载荷（空对象/非对象）必须是 400 JSON，而不是断连。"""
+        for payload in ({"question": {}}, {}, {"question": "x"}):
+            status, body = self.request("POST", "/api/questions/save", payload)
+            self.assertEqual(status, 400, body)
+            self.assert_error_shape(body)
+
+
     def test_save_delete_shape(self):
         status, body = self.request(
             "POST", "/api/questions/save",

@@ -757,7 +757,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("function uninstallChip", js)
         self.assertIn("owner: '所有者'", js)
         self.assertIn("未显式开启，建议开启；所有者通常仍可阻止卸载", js)
-        self.assertIn("/devices-common.js?v=36", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
+        self.assertIn("/devices-common.js?v=37", (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("| App 锁屏与答题 | 题库管理 | 集中管控 |", readme)
         shots = (ROOT / "docs" / "screenshots.md").read_text(encoding="utf-8")
@@ -904,6 +904,28 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("out.isEmpty() ? null : out", qb)
 
 
+    def test_web_start_state_and_playing_snapshot(self):
+        """Web 启动状态机、无障碍提示、播放快照统一（A1/A1b/A2）。"""
+        main = read("MainActivity.java")
+        self.assertIn("WEB_START_GRACE_MS", main)
+        self.assertIn("showWebStartFailedDialog", main)
+        self.assertIn("R.string.remote_starting", main)
+        self.assertIn("maybeWarnAccessibility", main)
+        pref = read("PrefManager.java")
+        self.assertIn('"a11y_prompt_at"', pref)
+        snap = read("PlayingSnapshot.java")
+        self.assertIn("uiFallback", snap)
+        self.assertIn("PlayingSnapshot.build(context, pref)", read("DeviceHeartbeat.java"))
+        self.assertIn("PlayingSnapshot.build(this, pref)", read("WebRemoteServer.java"))
+        strings = (ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
+        for key in ("remote_starting", "remote_start_failed_dialog_title", "a11y_missing_title", "action_later"):
+            self.assertIn('name="%s"' % key, strings)
+        js = (ROOT / "shared" / "devices-common.js").read_text(encoding="utf-8")
+        self.assertIn("uiTitleTag", js)
+        page = (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8")
+        self.assertIn("/devices-common.js?v=37", page)
+
+
     def test_notification_help_and_device_badges(self):
         """通知 ADB 帮助分开关闭路径；设备卡片徽章顺序/离线/边线。"""
         main = read("MainActivity.java")
@@ -923,7 +945,7 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn(".device-badge.mode-parent { background:#fff3cd; color:#8a5b00; border:1px solid #f1d48a; }", css)
         page = (ROOT / "shared" / "devices-page.html").read_text(encoding="utf-8")
         self.assertIn("/devices.css?v=16", page)
-        self.assertIn("/devices-common.js?v=36", page)
+        self.assertIn("/devices-common.js?v=37", page)
 
 
     def test_service_restart_recovers_heartbeat(self):

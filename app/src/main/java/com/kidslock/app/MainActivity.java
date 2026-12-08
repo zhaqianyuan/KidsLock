@@ -178,7 +178,11 @@ public class MainActivity extends AppCompatActivity {
 
     /** Web 远程启动后多久确认端口在监听（DECISIONS D-13）。 */
     private static final long WEB_START_CHECK_MS = 2000L;
+    /** 启动宽限期：期间显示「启动中」，避免慢设备被误判为失败。 */
+    private static final long WEB_START_GRACE_MS = 12_000L;
     private int webStartFailures;
+    private long webStartAt;
+    private boolean webStartDialogShown;
     private final Runnable webStartCheck = new Runnable() {
         @Override
         public void run() {
@@ -186,26 +190,21 @@ public class MainActivity extends AppCompatActivity {
                 webStartFailures = 0;
                 return;
             }
-            if (WebRemoteService.isHttpListening()) {
+            if (WebRemoteService.isHttpListening() || WebRemoteService.isHttpRunning()) {
                 webStartFailures = 0;
                 return;
             }
-            webStartFailures++;
-            if (webStartFailures >= 2) {
-                // 连续失败：关闭开关并真正停掉服务，避免「UI 显示关闭但端口仍可访问」（复审 N-25）
-                pref.setWebRemoteEnabled(false);
-                try {
-                    MainActivity.this.stopService(
-                            new Intent(MainActivity.this, WebRemoteService.class));
-                } catch (Exception e) {
-                    android.util.Log.w("MainActivity", "stop web service failed", e);
-                }
-                WebRemoteService.invalidateSessions(MainActivity.this);
-                toast(getString(R.string.remote_start_failed_off));
-            } else {
-                toast(getString(R.string.remote_start_failed_port, pref.getWebPort()));
+            if (System.currentTimeMillis() - webStartAt < WEB_START_GRACE_MS) {
+                // 宽限期内继续等：电视盒子首次启动可能超过 4 秒
+                webStartFailures = 0;
+                updateStatus();
+                handler.postDelayed(this, 1000);
+                return;
             }
-            updateStatus();
+            webStartFailures++;
+            if (webStartDialogShown) return;
+            webStartDialogShown = true;
+            showWebStartFailedDialog();
         }
     };
 
@@ -303,6 +302,7 @@ public class MainActivity extends AppCompatActivity {
         }
         pref.setSettingsVisible(true);
         refreshSubjectScopeIfChanged();
+        maybeWarnAccessibility();
         // 兜底：进程被系统/ROM 清理后，重新打开设置页也能把锁屏/计时服务拉起来；
         // 主动答题异常退出残留的暂停状态也在这里恢复，避免计时永久冻结。
         if (pref.isChildMode()) {
@@ -854,12 +854,8 @@ public class MainActivity extends AppCompatActivity {
                     toast(getString(R.string.need_change_pin));
                     return;
                 }
-                int port = pref.getWebPort();
-                if (!isPortAvailable(port) && !WebRemoteService.isHttpListening()) {
-                    // 自己已经在监听同一端口时不算被占用（复审 N-56）
-                    toast(getString(R.string.settings_port_busy, port));
-                    return;
-                }
+                // 不再做端口预检：预检 socket 没开 SO_REUSEADDR，服务刚停/刚启时会误报占用；
+                // 直接启动，由 webStartCheck 在宽限期后判断并给「修改端口 / 重试 / 取消」对话框。
                 pref.setWebRemoteEnabled(true);
                 startWebService();
                 toast(getString(R.string.settings_toast_12));
@@ -1159,6 +1155,46 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean isOverlayGranted() {
         return OverlayState.isAllowed(this);
+    }
+
+    /** 无障碍关闭时在启动/回到设置页给出醒目提示（6 小时冷却）。 */
+    private void maybeWarnAccessibility() {
+        if (pref == null || !pref.isChildMode() || isAccessibilityEnabled()) return;
+        boolean need = pref.isLocked() || pref.isAppBlockEnabled() || pref.isTitleBlockEnabled();
+        if (!need) return;
+        long now = System.currentTimeMillis();
+        if (now - pref.getA11yPromptAt() < 6 * 3600_000L) return;
+        pref.setA11yPromptAt(now);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.a11y_missing_title)
+                .setMessage(R.string.a11y_missing_message)
+                .setPositiveButton(R.string.a11y_missing_action,
+                        (d, w) -> openAccessibilitySettings(false))
+                .setNegativeButton(R.string.action_later, null)
+                .show();
+    }
+
+    /** Web 启动超时：给「修改端口 / 重试 / 取消」三个可操作选项。 */
+    private void showWebStartFailedDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.remote_start_failed_dialog_title)
+                .setMessage(getString(R.string.remote_start_failed_dialog_message, pref.getWebPort()))
+                .setPositiveButton(R.string.remote_action_change_port,
+                        (d, w) -> showWebPortDialog())
+                .setNeutralButton(R.string.remote_action_retry, (d, w) -> {
+                    startWebService();
+                    updateStatus();
+                })
+                .setNegativeButton(R.string.action_cancel, (d, w) -> {
+                    pref.setWebRemoteEnabled(false);
+                    try {
+                        stopService(new Intent(this, WebRemoteService.class));
+                    } catch (Exception ignore) {
+                    }
+                    WebRemoteService.invalidateSessions(this);
+                    updateStatus();
+                })
+                .show();
     }
 
     /** 防绕过权限的状态与开启按钮。 */
@@ -1913,7 +1949,10 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception e) {
             toast(getString(R.string.settings_toast_36));
         }
-        // DECISIONS D-13：启动后确认真的在监听，失败则回滚开关
+        // DECISIONS D-13：启动后给宽限期，期间状态显示「启动中」；超时才提示失败
+        webStartAt = System.currentTimeMillis();
+        webStartDialogShown = false;
+        updateStatus();
         handler.removeCallbacks(webStartCheck);
         handler.postDelayed(webStartCheck, WEB_START_CHECK_MS);
     }
@@ -1922,7 +1961,9 @@ public class MainActivity extends AppCompatActivity {
     private boolean isPortAvailable(int port) {
         ServerSocket socket = null;
         try {
-            socket = new ServerSocket(port);
+            socket = new ServerSocket();
+            socket.setReuseAddress(true);
+            socket.bind(new java.net.InetSocketAddress(port));
             return true;
         } catch (Exception e) {
             return false;
@@ -1980,9 +2021,16 @@ public class MainActivity extends AppCompatActivity {
         btnWebPort.setEnabled(true);
         btnWebPort.setAlpha(editable ? 1f : 0.4f);
 
-        if (on && WebRemoteService.isHttpRunning()) {
+        boolean webRunning = on
+                && (WebRemoteService.isHttpRunning() || WebRemoteService.isHttpListening());
+        boolean webStarting = on && !webRunning
+                && System.currentTimeMillis() - webStartAt < WEB_START_GRACE_MS;
+        if (webRunning) {
             tvWebStatus.setText(getString(R.string.status_url, NetUtils.webUrl(pref.getWebPort())));
             tvWebStatus.setTextColor(getResources().getColor(R.color.correct_green));
+        } else if (webStarting) {
+            tvWebStatus.setText(R.string.remote_starting);
+            tvWebStatus.setTextColor(getResources().getColor(R.color.warning_orange));
         } else if (on) {
             tvWebStatus.setText(getString(R.string.status_not_listening, pref.getWebPort()));
             tvWebStatus.setTextColor(getResources().getColor(R.color.warning_orange));
