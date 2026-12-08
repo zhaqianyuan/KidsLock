@@ -2443,7 +2443,7 @@ public class WebRemoteServer {
             put(root, "foreground", fg);
         }
         JSONObject playing = new JSONObject();
-        JSONObject snapshot = PlayingSnapshot.build(this, pref);
+        JSONObject snapshot = PlayingSnapshot.build(context, pref);
         String title = snapshot.optString("title", "");
         boolean uiFallback = snapshot.optBoolean("uiFallback", false);
         if (title.trim().isEmpty()) {
