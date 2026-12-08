@@ -424,6 +424,19 @@ class AdminApiContractTest(unittest.TestCase):
         self.assertIs(device["playing"]["uiFallback"], True)
 
 
+    def test_update_list_skips_missing_files(self):
+        """索引里残留、但文件已不存在的条目不应出现在升级列表里。"""
+        module = self.server_module
+        os.makedirs(module.UPDATES_DIR, exist_ok=True)
+        ghost = "f" * 64
+        module._save_updates_index([{"sha256": ghost, "original_name": "ghost.apk",
+                                     "size": 1, "uploaded_at": 1}])
+        status, body = self.request("GET", "/api/device-updates")
+        self.assertEqual(status, 200)
+        names = [f.get("original_name") for f in body["files"]]
+        self.assertNotIn("ghost.apk", names)
+
+
     def test_device_status_labels_are_localized(self):
         status, _ = self.request("POST", "/api/device/heartbeat", {
             "device_id": "contract_tv", "child_id": "contract_child", "web_enabled": False,
