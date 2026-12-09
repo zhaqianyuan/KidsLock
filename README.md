@@ -102,19 +102,28 @@ NAS 服务端不再只是题库接口：它还负责设备心跳/在线状态、
 
 [↑ 返回目录](#目录)
 
-### 方法一：GitHub Actions 自动出包（推荐，无需本地 Android Studio）
+### 下载方式
+
+#### 方式一：从 Releases 直接下载（推荐）
+1. 打开本仓库的 [Releases](https://github.com/zhaqianyuan/KidsLock/releases) 页面，选择需要的版本。
+2. 在对应版本的 **Assets** 里下载 `kidslock-v<版本>-release.apk`（正式签名包）。
+3. 下载完成后按下方「安装方式」安装到电视/盒子。
+
+#### 方式二：GitHub Actions 自动出包（自行构建）
 1. 把本仓库推送到**你自己的** GitHub 仓库（不要推到上游 wplleo/kidslock）。
 2. 仓库 **Actions** 自动构建，完成后在 **Artifacts** 下载 `tv-quiz-lock-apk`，内含 `app-universal-debug.apk`。
 3. 打 Release 时 APK 也会自动附在 Release 资源里。
 
-### 方法二：ADB 安装与权限
+### 安装方式
+
+#### 方式一：ADB 安装与权限
 
 ADB 开启、TCL/创维安装、无障碍/悬浮窗/电池/通知命令、设备实测差异已拆分到独立文档：
 
 [ADB 调试、安装与权限](docs/ADB.md)
 
-### 方法三：U盘安装
-将 `app-universal-debug.apk` 拷贝到 U 盘，电视「文件管理」中找到并安装（需先开启「允许安装未知来源应用」）。
+#### 方式二：U盘安装
+将 APK（Releases 的 `kidslock-v<版本>-release.apk` 或 Actions 产物的 `app-universal-debug.apk`）拷贝到 U 盘，电视「文件管理」中找到并安装（需先开启「允许安装未知来源应用」）。
 
 ## 使用流程
 
