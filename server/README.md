@@ -2,7 +2,7 @@
 
 儿童锁屏 App 的 NAS 服务端：Python 服务，默认端口 `8000`。
 
-当前发布版本：`v2.5.1`。普通包 `server_v2.5.1.zip` 与单文件包 `server_v2.5.1_single.zip` 功能一致。
+当前发布版本：`v2.5.2`。普通包 `server_v2.5.2.zip` 与单文件包 `server_v2.5.2_single.zip` 功能一致。
 
 > v2.5.0 新增复核接口与 `exclude_pending` 参数；App 升级后请同步更新服务端，否则在线题库的「错题反馈 / 待复核」与出题范围开关不可用。普通包需同步整个 `shared/`（包含 `partials/`），单文件包直接替换 `server.py`。
 
@@ -610,6 +610,11 @@ pip install openpyxl
 `server-check` 会校验 OpenAPI 语法、`info.version` 与最新 tag、必需接口和公开接口标记。
 
 ---
+
+## v2.5.2 服务端更新
+
+- 无功能变更：`server.py` 与 2.5.1 相同，仅随 App 版本号重新打包；
+- 已在 2.5.1 升级过服务端的，不需要再替换；用 2.5.2 包覆盖也安全。
 
 ## v2.5.1 服务端更新
 
