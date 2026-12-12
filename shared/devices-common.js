@@ -664,9 +664,14 @@ function statusText(d) {
       text += (at ? ' ' + at : '') + '：' + (TEXT.upgrade.reasons[u.reason] || u.reason);
     }
     if (u.status === 'success') {
-      if (u.version) text += '：' + u.version + '）';
-      if (at) text += at;
-      text += '：' + upgradeSourceLabel(u.source);
+      if (u.version) text += '：' + u.version;
+      if (at || u.source) {
+        text += '（';
+        if (at) text += at;
+        if (at && u.source) text += '，';
+        if (u.source) text += upgradeSourceLabel(u.source);
+        text += '）';
+      }
     }
     return text;
   }
