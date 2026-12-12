@@ -1531,7 +1531,9 @@ public class PrefManager {
 
     /** 重置剩余奖励（今日发放统计保留，便于家长看到当天发过多少）。 */
     public void resetRewardRemaining() {
-        clearReward();
+        synchronized (DAILY_LOCK) {
+            clearReward();
+        }
     }
 
     public void recordLimitRound() {
