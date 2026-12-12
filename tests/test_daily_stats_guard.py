@@ -74,11 +74,12 @@ class DailyResetGuardTest(unittest.TestCase):
         missing = [k for k in self.counters if k not in body]
         self.assertEqual([], missing, "ensureDailyReset 缺少这些计数：%s" % missing)
 
-    def test_reward_seconds_carry_over(self):
-        """奖励时长不能简单清零：跨天仍在生效的奖励要按剩余时长结转。"""
+    def test_reward_cleared_across_day(self):
+        """D-43：跨天直接清零奖励，不再把剩余结转到新的一天。"""
         body = method_body(self.source, "private void ensureDailyReset()")
         self.assertIn("KEY_DAILY_REWARD_SECONDS", body)
-        self.assertIn("carrySeconds", body, "缺少跨天结转逻辑")
+        self.assertIn(".remove(KEY_REWARD_REMAINING_MS)", body)
+        self.assertNotIn("carrySeconds", body, "D-43 已改为跨天清零")
 
     def test_limit_config_is_not_reset(self):
         """每日限额的配置项不该被 ensureDailyReset 清零。"""

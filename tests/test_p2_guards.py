@@ -904,6 +904,20 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("out.isEmpty() ? null : out", qb)
 
 
+    def test_reward_counts_down_and_pauses(self):
+        """D-43：奖励按剩余量扣减，只在观看时扣（关机/桌面/息屏不扣），跨天清零。"""
+        pref = read("PrefManager.java")
+        self.assertIn('"reward_remaining_ms"', pref)
+        self.assertIn("MAX_REWARD_TICK_GAP_MS", pref)
+        self.assertIn("public void consumeReward()", pref)
+        self.assertIn("migrateRewardToRemaining", pref)
+        self.assertIn("putLong(KEY_REWARD_REMAINING_MS, base + duration)", pref)
+        self.assertNotIn("putLong(KEY_REWARD_END_TIME", pref)
+        self.assertIn(".remove(KEY_REWARD_REMAINING_MS)", pref)
+        lock = read("LockService.java")
+        self.assertEqual(lock.count("pref.consumeReward();"), 2)
+
+
     def test_update_list_prunes_missing_files(self):
         """升级列表以实际文件为准；清理文件时同步收口索引。"""
         server = (ROOT / "server" / "server.py").read_text(encoding="utf-8")

@@ -164,8 +164,14 @@ public class PrefManager {
     /** 是否在答题界面显示徽章（只影响显示，不影响统计）。 */
     private static final String KEY_BADGE_VISIBLE = "challenge_badge_visible";
     private static final String KEY_REWARD_MINUTES = "reward_minutes";
+    /** 旧版结束时刻键：只用于一次性迁移。 */
     private static final String KEY_REWARD_END_TIME = "reward_end_time";
     private static final String KEY_REWARD_END_ELAPSED = "reward_end_elapsed";
+    /** D-43：奖励改为「剩余毫秒」，只在观看时扣减，关机不扣，跨天清零。 */
+    private static final String KEY_REWARD_REMAINING_MS = "reward_remaining_ms";
+    /** 上次扣减时的开机时长；间隔过大说明服务刚启动/刚恢复，只重建基准。 */
+    private static final String KEY_REWARD_LAST_TICK = "reward_last_tick";
+    private static final long MAX_REWARD_TICK_GAP_MS = 5_000L;
     private static final String KEY_DAILY_LIMIT_ROUNDS = "daily_limit_rounds";
     private static final String KEY_DAILY_CHALLENGE_ROUNDS = "daily_challenge_rounds";
     private static final String KEY_DAILY_REWARD_SECONDS = "daily_reward_seconds";
@@ -1022,18 +1028,7 @@ public class PrefManager {
                 Log.w(TAG, "daily date moved backwards, keep usage: " + stored + " -> " + today);
                 return;
             }
-            // 跨天时仍在生效的奖励按剩余时长计入新的一天，
-            // 避免出现「今日奖励 0 分钟、剩余奖励 15 分钟」的矛盾显示。
-            long carrySeconds = 0;
-            long endElapsed = prefs.getLong(KEY_REWARD_END_ELAPSED, 0);
-            if (endElapsed > 0) {
-                long remaining = endElapsed - SystemClock.elapsedRealtime();
-                long endWall = prefs.getLong(KEY_REWARD_END_TIME, 0);
-                if (endWall > 0) {
-                    remaining = Math.min(remaining, endWall - System.currentTimeMillis());
-                }
-                if (remaining > 0) carrySeconds = (remaining + 999L) / 1000L;
-            }
+            // D-43：奖励与今日限时一致，跨天直接清零（不再把剩余结转到新的一天）。
             prefs.edit()
                     .putString(KEY_DAILY_DATE, today)
                     .putLong(KEY_DAILY_WATCH_SECONDS, 0)
@@ -1047,7 +1042,11 @@ public class PrefManager {
                     .putInt(KEY_DAILY_ANSWERED, 0)
                     .putInt(KEY_DAILY_CORRECT, 0)
                     .putInt(KEY_DAILY_WRONG, 0)
-                    .putLong(KEY_DAILY_REWARD_SECONDS, carrySeconds)
+                    .putLong(KEY_DAILY_REWARD_SECONDS, 0)
+                    .remove(KEY_REWARD_REMAINING_MS)
+                    .remove(KEY_REWARD_LAST_TICK)
+                    .remove(KEY_REWARD_END_TIME)
+                    .remove(KEY_REWARD_END_ELAPSED)
                     .apply();
         }
     }
@@ -1432,15 +1431,12 @@ public class PrefManager {
         long duration = (long) safeMinutes * 60 * 1000L;
         synchronized (DAILY_LOCK) {
             ensureDailyReset();
-            long nowWall = System.currentTimeMillis();
-            long nowElapsed = SystemClock.elapsedRealtime();
-            // 累加而不是覆盖：已有奖励窗口没结束时从原结束时间往后叠加，
-            // 否则连续两次挑战成功会把剩下的奖励时长抹掉（D-40）。
-            long baseWall = Math.max(nowWall, prefs.getLong(KEY_REWARD_END_TIME, 0L));
-            long baseElapsed = Math.max(nowElapsed, prefs.getLong(KEY_REWARD_END_ELAPSED, 0L));
+            migrateRewardToRemaining();
+            // 累加而不是覆盖：连续两次挑战成功不能抹掉剩余奖励（D-40）。
+            long base = Math.max(0L, prefs.getLong(KEY_REWARD_REMAINING_MS, 0L));
             prefs.edit()
-                    .putLong(KEY_REWARD_END_TIME, baseWall + duration)
-                    .putLong(KEY_REWARD_END_ELAPSED, baseElapsed + duration)
+                    .putLong(KEY_REWARD_REMAINING_MS, base + duration)
+                    .putLong(KEY_REWARD_LAST_TICK, SystemClock.elapsedRealtime())
                     .putLong(KEY_DAILY_REWARD_SECONDS, getDailyRewardSeconds() + safeMinutes * 60L)
                     .apply();
         }
@@ -1475,34 +1471,67 @@ public class PrefManager {
     }
 
     public long getRewardRemainingMillis() {
-        long endWall = prefs.getLong(KEY_REWARD_END_TIME, 0);
-        if (endWall <= 0) return 0;
-        long wallRemaining = Math.max(0, endWall - System.currentTimeMillis());
-        long endElapsed = prefs.getLong(KEY_REWARD_END_ELAPSED, 0);
-        if (endElapsed <= 0) return wallRemaining;
-        long elapsedRemaining = Math.max(0, endElapsed - SystemClock.elapsedRealtime());
-        return Math.min(wallRemaining, elapsedRemaining);
+        migrateRewardToRemaining();
+        return Math.max(0L, prefs.getLong(KEY_REWARD_REMAINING_MS, 0L));
+    }
+
+    /** 旧的「结束时刻」数据一次性折算成剩余毫秒。 */
+    private void migrateRewardToRemaining() {
+        if (prefs.contains(KEY_REWARD_REMAINING_MS)) return;
+        long endWall = prefs.getLong(KEY_REWARD_END_TIME, 0L);
+        long endElapsed = prefs.getLong(KEY_REWARD_END_ELAPSED, 0L);
+        if (endWall <= 0 && endElapsed <= 0) return;
+        long remaining = endWall > 0
+                ? Math.max(0L, endWall - System.currentTimeMillis()) : 0L;
+        if (endElapsed > 0) {
+            long elapsedRemaining = Math.max(0L, endElapsed - SystemClock.elapsedRealtime());
+            remaining = remaining > 0 ? Math.min(remaining, elapsedRemaining) : elapsedRemaining;
+        }
+        synchronized (DAILY_LOCK) {
+            SharedPreferences.Editor editor = prefs.edit();
+            if (remaining > 0) editor.putLong(KEY_REWARD_REMAINING_MS, remaining);
+            editor.remove(KEY_REWARD_END_TIME).remove(KEY_REWARD_END_ELAPSED).apply();
+        }
+    }
+
+    /**
+     * 观看时扣减奖励（D-43）：只在 shouldCountDailyWatch() 成立时由 LockService 调用。
+     * 距上次扣减超过 MAX_REWARD_TICK_GAP_MS（服务刚启动/刚恢复/息屏回来）只重建基准，
+     * 不把暂停或关机期间的时间补扣掉。
+     */
+    public void consumeReward() {
+        synchronized (DAILY_LOCK) {
+            migrateRewardToRemaining();
+            long remaining = prefs.getLong(KEY_REWARD_REMAINING_MS, 0L);
+            if (remaining <= 0) return;
+            long now = SystemClock.elapsedRealtime();
+            long last = prefs.getLong(KEY_REWARD_LAST_TICK, 0L);
+            if (last <= 0 || now < last || now - last > MAX_REWARD_TICK_GAP_MS) {
+                prefs.edit().putLong(KEY_REWARD_LAST_TICK, now).apply();
+                return;
+            }
+            long value = Math.max(0L, remaining - (now - last));
+            prefs.edit()
+                    .putLong(KEY_REWARD_REMAINING_MS, value)
+                    .putLong(KEY_REWARD_LAST_TICK, now)
+                    .apply();
+        }
     }
 
     public void clearReward() {
         synchronized (DAILY_LOCK) {
             prefs.edit()
+                    .remove(KEY_REWARD_REMAINING_MS)
+                    .remove(KEY_REWARD_LAST_TICK)
                     .remove(KEY_REWARD_END_TIME)
                     .remove(KEY_REWARD_END_ELAPSED)
                     .apply();
         }
     }
 
-    /** 重置剩余奖励，并从今日奖励总时长中扣掉尚未使用的奖励。 */
+    /** 重置剩余奖励（今日发放统计保留，便于家长看到当天发过多少）。 */
     public void resetRewardRemaining() {
         synchronized (DAILY_LOCK) {
-            long remaining = getRewardRemainingMillis();
-            if (remaining > 0) {
-                long usedSeconds = (remaining + 999L) / 1000L;
-                long totalSeconds = getDailyRewardSeconds();
-                prefs.edit().putLong(KEY_DAILY_REWARD_SECONDS,
-                        Math.max(0L, totalSeconds - usedSeconds)).apply();
-            }
             clearReward();
         }
     }
