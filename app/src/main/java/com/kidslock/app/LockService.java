@@ -389,6 +389,8 @@ public class LockService extends Service {
                         long deltaSec = (now - lastWatchTickAt) / 1000;
                         if (deltaSec > 0 && deltaSec <= MAX_TICK_DELTA_SECONDS) {
                             pref.addDailyWatchSeconds(deltaSec);
+                            // D-43：奖励只在观看时扣减；暂停/关机期间不扣
+                            pref.consumeReward();
                         } else if (deltaSec > MAX_TICK_DELTA_SECONDS) {
                             Log.w(TAG, "skip abnormal schedule delta: " + deltaSec);
                         }
@@ -467,6 +469,8 @@ public class LockService extends Service {
                         long deltaSec = (now - lastWatchTickAt) / 1000;
                         if (deltaSec > 0 && deltaSec <= MAX_TICK_DELTA_SECONDS) {
                             pref.addDailyWatchSeconds(deltaSec);
+                            // D-43：奖励只在观看时扣减；暂停/关机期间不扣
+                            pref.consumeReward();
                         } else if (deltaSec > MAX_TICK_DELTA_SECONDS) {
                             Log.w(TAG, "skip abnormal tick delta: " + deltaSec);
                         }
