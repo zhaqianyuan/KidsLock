@@ -147,7 +147,8 @@ public class GuardAccessibilityService extends AccessibilityService {
 
             startBackgroundServices();
 
-            if (pref.isLocked()) {
+            // 家长模式/家长时段不恢复锁屏（D-44），即使重启前是锁定状态
+            if (pref.isLocked() && pref.isChildMode()) {
                 pullLockScreen();
             }
         } catch (Exception e) {

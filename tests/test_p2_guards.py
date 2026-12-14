@@ -904,6 +904,17 @@ class P2GuardsTest(unittest.TestCase):
         self.assertIn("out.isEmpty() ? null : out", qb)
 
 
+    def test_boot_lock_respects_parent_mode(self):
+        """D-44：重启前是锁屏，开机后家长模式/家长时段也不恢复锁屏。"""
+        boot = read("BootReceiver.java")
+        self.assertEqual(boot.count("pref.setLocked(false);"), 2)
+        self.assertIn("Parent mode, no lock on boot", boot)
+        guard = read("GuardAccessibilityService.java")
+        self.assertIn("if (pref.isLocked() && pref.isChildMode())", guard)
+        home = read("KidsHomeActivity.java")
+        self.assertEqual(home.count("pref.isLocked() && pref.isChildMode()"), 3)
+
+
     def test_reward_counts_down_and_pauses(self):
         """D-43：奖励按剩余量扣减，只在观看时扣（关机/桌面/息屏不扣），跨天清零。"""
         pref = read("PrefManager.java")

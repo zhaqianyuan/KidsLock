@@ -143,9 +143,10 @@ public class BootReceiver extends BroadcastReceiver {
             startWebService(context);
         }
 
-        // 家长模式：不弹题，直接返回
+        // 家长模式/家长时段：不弹题；重启前锁着也要清掉残留锁状态，不恢复锁屏（D-44）
         if (!pref.isChildMode()) {
             Log.i(TAG, "Parent mode, no lock on boot");
+            pref.setLocked(false);
             return;
         }
 
@@ -182,6 +183,7 @@ public class BootReceiver extends BroadcastReceiver {
             startWebService(context);
         }
         if (!pref.isChildMode()) {
+            pref.setLocked(false);
             KeepAlive.cancelWatchdog(context);
             KeepAlive.cancelTimerExpiry(context);
             return;
