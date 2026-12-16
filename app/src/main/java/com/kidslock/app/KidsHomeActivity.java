@@ -98,7 +98,7 @@ public class KidsHomeActivity extends AppCompatActivity {
     private final Runnable lockLaunchRunnable = new Runnable() {
         @Override
         public void run() {
-            if (pref != null && pref.isLocked() && !isFinishing()) {
+            if (pref != null && pref.isLocked() && pref.isChildMode() && !isFinishing()) {
                 openLockScreen();
             }
         }
@@ -168,7 +168,7 @@ public class KidsHomeActivity extends AppCompatActivity {
         btnHomePractice.setOnClickListener(v -> openPractice());
         findViewById(R.id.btnHomeSettings).setOnClickListener(v -> openSettings());
 
-        if (pref.isLocked()) {
+        if (pref.isLocked() && pref.isChildMode()) {
             handler.removeCallbacks(lockLaunchRunnable);
             handler.postDelayed(lockLaunchRunnable, 2000);
         } else {
@@ -228,7 +228,7 @@ public class KidsHomeActivity extends AppCompatActivity {
         super.onResume();
         if (!initialized) return;
         ensureServices();
-        if (pref.isLocked()) {
+        if (pref.isLocked() && pref.isChildMode()) {
             // 不要立刻切换 Activity，等桌面稳定后再进答题页（见 lockLaunchRunnable）
             handler.removeCallbacks(lockLaunchRunnable);
             handler.postDelayed(lockLaunchRunnable, 2000);
